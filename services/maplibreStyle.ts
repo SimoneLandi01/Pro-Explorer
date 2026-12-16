@@ -32,7 +32,13 @@ export interface OutdoorStyleOptions {
   origin: string;
   demMaxZoom: number;
   hillshade?: boolean;
+  /** URL delle tessere delle curve di livello (DemSource.contourProtocolUrl di maplibre-contour) */
+  contourUrl?: string;
 }
+
+/** Livelli che il satellite sostituisce: si nascondono quando è acceso. */
+export const VECTOR_FILL_LAYERS = ['background', 'landcover', 'glacier-outline', 'water', 'buildings', 'hillshade', 'contour', 'contour-label'];
+export const SATELLITE_LAYER = 'satellite';
 
 export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification {
   const src = 'outdoor';
@@ -54,9 +60,24 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         tileSize: 256,
         maxzoom: opts.demMaxZoom,
       },
+      // Foto aeree Esri (solo con rete), come il satellite della mappa attuale
+      satellite: {
+        type: 'raster',
+        tiles: ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}'],
+        tileSize: 256,
+        maxzoom: 19,
+        attribution: 'Foto aeree © Esri, Maxar, Earthstar Geographics',
+      },
+      ...(opts.contourUrl ? {
+        contours: { type: 'vector' as const, tiles: [opts.contourUrl], maxzoom: 15 },
+      } : {}),
     },
     layers: [
       { id: 'background', type: 'background', paint: { 'background-color': '#f2efe9' } },
+      {
+        id: SATELLITE_LAYER, type: 'raster', source: 'satellite', layout: { visibility: 'none' },
+        paint: { 'raster-saturation': -0.1, 'raster-contrast': 0.05 },
+      },
 
       // --- Copertura del suolo ---
       {
@@ -79,12 +100,34 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       ...(opts.hillshade === false ? [] : [{
         id: 'hillshade', type: 'hillshade' as const, source: 'dem',
         paint: {
-          'hillshade-exaggeration': 0.45,
-          'hillshade-shadow-color': '#5a4a3a',
+          // Più leggero visto da lontano, dove le ombre coprivano tutto
+          'hillshade-exaggeration': lin([[7, 0.2], [11, 0.35], [14, 0.3]]),
+          'hillshade-shadow-color': '#6b5d50',
           'hillshade-highlight-color': '#fffaf0',
           'hillshade-accent-color': '#6b5a48',
         },
       }]),
+
+      // --- Curve di livello (calcolate dal rilievo nel telefono) ---
+      ...(opts.contourUrl ? [
+        {
+          id: 'contour', type: 'line' as const, source: 'contours', 'source-layer': 'contours', minzoom: 11,
+          paint: {
+            'line-color': '#a0784f',
+            'line-opacity': ['match', ['get', 'level'], 1, 0.55, 0.3] as ExpressionSpecification,
+            'line-width': ['match', ['get', 'level'], 1, 1, 0.5] as ExpressionSpecification,
+          },
+        },
+        {
+          id: 'contour-label', type: 'symbol' as const, source: 'contours', 'source-layer': 'contours', minzoom: 13,
+          filter: ['==', ['get', 'level'], 1] as ExpressionSpecification,
+          layout: {
+            'symbol-placement': 'line' as const, 'text-field': ['concat', ['to-string', ['get', 'ele']], ''] as ExpressionSpecification,
+            'text-font': REG, 'text-size': 9.5,
+          },
+          paint: { 'text-color': '#8a6640', 'text-halo-color': '#f5f1ea', 'text-halo-width': 1.2 },
+        },
+      ] : []),
 
       // --- Acque ---
       { id: 'water', type: 'fill', source: src, 'source-layer': 'water', paint: { 'fill-color': '#aad3df' } },
@@ -193,6 +236,10 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         paint: { 'text-color': '#b0001a', ...halo },
       },
       {
+        id: 'peak-dot', type: 'circle', source: src, 'source-layer': 'peaks', minzoom: 12,
+        paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 },
+      },
+      {
         id: 'label-peak', type: 'symbol', source: src, 'source-layer': 'peaks',
         layout: {
           'text-field': ['case', ['has', 'ele'], ['concat', ['get', 'name'], ' ', ['to-string', ['get', 'ele']]], ['get', 'name']],
@@ -200,12 +247,12 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'text-size': lin([[12, 10], [13, 11.5]]),
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
           'text-radial-offset': 0.6,
+          'text-padding': 6,
+          // A parità di spazio vince la cima più alta
+          'symbol-sort-key': ['-', 0, ['to-number', ['coalesce', ['get', 'ele'], 0], 0]],
+          'text-max-width': 9,
         },
         paint: { 'text-color': '#5b3e22', ...halo },
-      },
-      {
-        id: 'peak-dot', type: 'circle', source: src, 'source-layer': 'peaks',
-        paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 },
       },
       {
         id: 'label-hamlet', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('hamlet', 'locality', 'isolated_dwelling'),

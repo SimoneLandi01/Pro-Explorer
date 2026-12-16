@@ -1,0 +1,61 @@
+# Nuovo planner dei tour (passo 7)
+
+Proposta scritta il 16/12/2026 dopo aver provato il planner di Komoot sul telefono.
+
+## Cosa fa bene Komoot
+
+- Si tocca la mappa: compare la scheda "Punto di passaggio" con due tasti, "Inizia qui" e "Vai qui".
+  Il percorso si vede subito, prima ancora di confermare.
+- Barra in basso sempre visibile: distanza, tempo stimato, dislivello in salita e in discesa.
+- Tirando su la barra: difficoltà, andatura modificabile, profilo altimetrico, superfici
+  (asfalto, sterrato, sconosciuto, in %), tipi di strada, meteo lungo il percorso.
+- Tasti a sinistra: annulla l'ultima modifica, nascondi la linea, altre opzioni.
+- Le tappe si trascinano sulla mappa; il tratto si ricalcola sui sentieri.
+
+## Cosa manca oggi in Pro Explorer
+
+- Le tappe si aggiungono solo da un punto già presente (rifugio, cima…), massimo 10.
+- Il percorso si calcola solo con la rete (BRouter, OSRM); senza rete è una linea retta.
+- Non si possono trascinare le tappe né modificare una traccia GPX importata.
+- Nessun "annulla", nessun dettaglio di fondo e di grado SAC lungo il percorso.
+
+## Come lo farei
+
+### Percorsi senza rete: una rete dei sentieri dentro l'app
+
+1. Uno script (`maps-build/`) estrae da OpenStreetMap, per Trentino, Alto Adige e Veneto, solo
+   sentieri, mulattiere, strade forestali, piste e strade minori, con grado SAC, fondo, tipo e
+   vie ferrate.
+2. Ne fa un file compatto (nodi, tratti, lunghezze, attributi), scaricabile dal Centro Mappe Offline
+   come le mappe. Stima: 20–40 MB.
+3. Nel telefono un "worker" (un calcolo in parallelo, che non blocca la mappa) cerca il percorso
+   migliore tra due punti (algoritmo A*), con pesi diversi per escursionismo, alpinismo e
+   scialpinismo. Le quote arrivano dal file del rilievo già scaricato.
+4. Con la rete si può ancora usare BRouter per i giri lunghi o fuori zona.
+
+Alternativa scartata: leggere i sentieri dalle tessere della mappa. Sono tagliate a quadretti e
+semplificate, quindi i collegamenti tra sentieri non sono affidabili.
+
+### Interfaccia (sulla nuova mappa MapLibre)
+
+- Tocco sulla mappa: scheda con "Parti da qui", "Aggiungi tappa", "Arriva qui".
+- Tappe trascinabili; toccando la linea si inserisce una tappa in mezzo.
+- Barra in basso: distanza, tempo (formula CAI/DAV), salita, discesa.
+- Tirandola su: profilo altimetrico interattivo (il dito sul profilo mostra il punto sulla mappa),
+  fondo, tipo di strada, grado SAC per tratto, punti critici (ferrate, tratti T5–T6).
+- Annulla e ripeti.
+- Modifica GPX: spostare o cancellare punti, tagliare, invertire, unire due tracce,
+  "rifai sui sentieri" un tratto disegnato a mano.
+- Salvataggio nei tour dell'app ed esportazione GPX (menu Condividi).
+
+## Ordine
+
+1. Rete dei sentieri e calcolo nel worker, provati da soli (tempi sul telefono).
+2. Mappa MapLibre nell'app (passo 6) con tappe trascinabili.
+3. Barra, profilo, dettagli.
+4. Modifica GPX.
+
+## Domande per Simone
+
+- Il file della rete dei sentieri (circa 20–40 MB in più) va bene da scaricare a parte?
+- Andatura: va bene la formula CAI (salita 300 m/h, 4 km/h in piano), regolabile?

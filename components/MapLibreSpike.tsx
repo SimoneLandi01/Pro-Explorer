@@ -5,13 +5,16 @@ import * as maplibregl from 'maplibre-gl';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getOfflineArchiveInfo, openOfflineArchive } from '../services/offlineVectorStore';
 import { registerLocalProtocols } from '../services/maplibreProtocols';
-import { buildOutdoorStyle } from '../services/maplibreStyle';
+import { buildOutdoorStyle, SATELLITE_LAYER, VECTOR_FILL_LAYERS } from '../services/maplibreStyle';
+import mlcontour from 'maplibre-contour';
 import { loadSavedMapStartupState } from '../services/settingsService';
 
 export default function MapLibreSpike() {
   const ref = useRef<HTMLDivElement>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const [is3d, setIs3d] = useState(false);
+  const [isSat, setIsSat] = useState(false);
+  const satRestore = useRef<Record<string, [unknown, unknown]>>({});
   const [status, setStatus] = useState('Apro i file della mappa…');
 
   useEffect(() => {
@@ -22,10 +25,29 @@ export default function MapLibreSpike() {
       ]);
       if (!outdoor) { setStatus('Manca la mappa OSM Montagna: scaricala dal Centro Mappe Offline.'); return; }
       registerLocalProtocols(outdoor, terrain);
+      const demMaxZoom = terrainInfo?.maxZoom ?? 12;
+      // Curve di livello calcolate dal rilievo nel telefono: maplibre-contour chiede le tessere
+      // con getTile, che qui legge l'archivio PMTiles invece di scaricarle.
+      let contourUrl: string | undefined;
+      if (terrain) {
+        const dem = new mlcontour.DemSource({ url: 'dem-local://terrain/{z}/{x}/{y}', encoding: 'terrarium', maxzoom: demMaxZoom, worker: false });
+        (dem as any).manager.getTile = async (url: string, ac: AbortController) => {
+          const m = url.match(/(\d+)\/(\d+)\/(\d+)$/)!;
+          const tile = await terrain.getZxy(+m[1], +m[2], +m[3], ac.signal);
+          if (!tile?.data) throw Object.assign(new Error('nessuna tessera'), { status: 404 });
+          return { data: new Blob([tile.data], { type: 'image/png' }) };
+        };
+        dem.setupMaplibre(maplibregl as any);
+        contourUrl = dem.contourProtocolUrl({
+          multiplier: 1,
+          thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [20, 100], 15: [10, 50] },
+          elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
+        });
+      }
       const saved = loadSavedMapStartupState();
       map = new maplibregl.Map({
         container: ref.current!,
-        style: buildOutdoorStyle({ origin: location.origin, demMaxZoom: terrainInfo?.maxZoom ?? 12, hillshade: !!terrain }),
+        style: buildOutdoorStyle({ origin: location.origin, demMaxZoom, hillshade: !!terrain, contourUrl }),
         center: saved ? [saved.lng, saved.lat] : [11.35, 46.5],
         zoom: saved?.zoom ?? 12,
         maxPitch: 75,
@@ -35,7 +57,14 @@ export default function MapLibreSpike() {
       map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
       (window as any).__mlMap = map;
       mapRef.current = map;
-      map.on('load', () => setStatus(''));
+      map.on('load', () => {
+        setStatus('');
+        // Cielo e foschia all'orizzonte quando la mappa è inclinata
+        map!.setSky({
+          'sky-color': '#9cc3e6', 'horizon-color': '#e8eef3', 'fog-color': '#eef1f2',
+          'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.85,
+        } as any);
+      });
       map.on('error', e => console.warn('MapLibre:', e.error?.message));
     })().catch(e => setStatus(`Errore: ${e.message}`));
     return () => { map?.remove(); };
@@ -55,6 +84,27 @@ export default function MapLibreSpike() {
     setIs3d(next);
   };
 
+  const toggleSat = () => {
+    const map = mapRef.current;
+    if (!map) return;
+    const next = !isSat;
+    map.setLayoutProperty(SATELLITE_LAYER, 'visibility', next ? 'visible' : 'none');
+    for (const id of VECTOR_FILL_LAYERS) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', next ? 'none' : 'visible');
+    // Sulle foto aeree le scritte si leggono meglio bianche con il bordo scuro
+    for (const l of map.getStyle().layers) {
+      if (l.type !== 'symbol') continue;
+      if (next) {
+        satRestore.current[l.id] = [map.getPaintProperty(l.id, 'text-color'), map.getPaintProperty(l.id, 'text-halo-color')];
+        map.setPaintProperty(l.id, 'text-color', '#ffffff');
+        map.setPaintProperty(l.id, 'text-halo-color', 'rgba(20,20,20,0.85)');
+      } else if (satRestore.current[l.id]) {
+        map.setPaintProperty(l.id, 'text-color', satRestore.current[l.id][0]);
+        map.setPaintProperty(l.id, 'text-halo-color', satRestore.current[l.id][1]);
+      }
+    }
+    setIsSat(next);
+  };
+
   return (
     <div style={{ position: 'fixed', inset: 0 }}>
       <div ref={ref} style={{ position: 'absolute', inset: 0 }} />
@@ -63,6 +113,12 @@ export default function MapLibreSpike() {
         style={{ position: 'absolute', left: 12, top: 12, zIndex: 5, padding: '10px 16px', borderRadius: 12, background: '#18181b', color: '#fff', fontWeight: 700 }}
       >
         {is3d ? '2D' : '3D'}
+      </button>
+      <button
+        onClick={toggleSat}
+        style={{ position: 'absolute', left: 84, top: 12, zIndex: 5, padding: '10px 16px', borderRadius: 12, background: '#18181b', color: '#fff', fontWeight: 700 }}
+      >
+        {isSat ? 'Mappa' : 'Satellite'}
       </button>
       <button
         onClick={() => { window.location.href = window.location.pathname; }}
