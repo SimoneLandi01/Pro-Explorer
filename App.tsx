@@ -4816,6 +4816,84 @@ ${trkptsXml}
       setHoveredTrackIndex(null);
   };
 
+  // ---- Tasto "Indietro" di Android / gesto indietro ----
+  // Senza una voce nella cronologia, "Indietro" con un pannello aperto chiudeva l'intera app.
+  // Quando si apre un pannello si aggiunge una voce; "Indietro" chiude il pannello più in alto.
+  const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
+  const anyOverlayOpen =
+    showIOSGuide ||
+    isSettingsOpen ||
+    isOfflineManagerOpen ||
+    showSuggestions ||
+    isWeatherPanelOpen ||
+    isDetailOverlayOpen ||
+    isSidebarOpen ||
+    (isTrackPanelOpen && tracks.length > 0) ||
+    isLayersMenuOpen ||
+    isTrailsMenuOpen ||
+    isTourPlannerOpen ||
+    viewMode === 'list';
+  const backGuardPushedRef = useRef(false);
+  const ignoreNextPopRef = useRef(false);
+  const [backGuardTick, setBackGuardTick] = useState(0);
+  const closeTopOverlayRef = useRef<() => boolean>(() => false);
+  closeTopOverlayRef.current = () => {
+    if (showIOSGuide) { setShowIOSGuide(false); return true; }
+    if (isSettingsOpen) { setIsSettingsOpen(false); return true; }
+    if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
+    if (showSuggestions) { setShowSuggestions(false); return true; }
+    if (isWeatherPanelOpen) { setIsWeatherPanelOpen(false); return true; }
+    if (isDetailOverlayOpen) {
+      // Come la freccia della scheda: torna al punto precedente, se c'è
+      if (poiDetailHistory.length > 0) {
+        const prevPoi = poiDetailHistory[poiDetailHistory.length - 1];
+        setPoiDetailHistory(prev => prev.slice(0, -1));
+        setSelectedPoi(prevPoi);
+        if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0;
+      } else {
+        setIsDetailPanelOpen(false);
+      }
+      return true;
+    }
+    if (isSidebarOpen) { setIsSidebarOpen(false); return true; }
+    if (isTrackPanelOpen && tracks.length > 0) {
+      if (isTrackPanelExpanded) setIsTrackPanelExpanded(false);
+      else setIsTrackPanelOpen(false);
+      return true;
+    }
+    if (isLayersMenuOpen || isTrailsMenuOpen) { setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); return true; }
+    if (isTourPlannerOpen) { setIsTourPlannerOpen(false); return true; }
+    if (viewMode === 'list') { setViewMode('map'); return true; }
+    return false;
+  };
+
+  useEffect(() => {
+    if (anyOverlayOpen && !backGuardPushedRef.current) {
+      window.history.pushState({ mountproOverlay: true }, '');
+      backGuardPushedRef.current = true;
+    } else if (!anyOverlayOpen && backGuardPushedRef.current) {
+      // Pannello chiuso dall'interfaccia: togli la voce, così il prossimo "Indietro" non va sprecato
+      backGuardPushedRef.current = false;
+      ignoreNextPopRef.current = true;
+      window.history.back();
+    }
+  }, [anyOverlayOpen, backGuardTick]);
+
+  useEffect(() => {
+    const onPopState = () => {
+      if (ignoreNextPopRef.current) {
+        ignoreNextPopRef.current = false;
+        return;
+      }
+      if (!backGuardPushedRef.current) return;
+      backGuardPushedRef.current = false;
+      // Se restano pannelli aperti, l'effetto sopra rimette la voce nella cronologia
+      if (closeTopOverlayRef.current()) setBackGuardTick(t => t + 1);
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
   return (
     <div
       ref={appRootRef}

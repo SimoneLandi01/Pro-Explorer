@@ -7,7 +7,7 @@ import { dbService } from './dbService.ts';
 const OVERPASS_INSTANCES = [
   'https://overpass-api.de/api/interpreter',
   'https://overpass.kumi.systems/api/interpreter',
-  'https://api.openstreetmap.fr/oapi/interpreter'
+  'https://overpass.private.coffee/api/interpreter'
 ];
 
 // Nominatim for text search (Standard OSM Search)
@@ -1382,7 +1382,7 @@ const fetchTrailOverpassData = async (query: string): Promise<any> => {
     'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    'https://api.openstreetmap.fr/oapi/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
   ];
 
   for (const url of instances) {
