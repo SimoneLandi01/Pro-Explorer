@@ -34,6 +34,8 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 11 | Mappa (rotazione) | Con la mappa ruotata in senso negativo (es. 350°), il tasto per raddrizzarla torna a 0° girando in senso antiorario quasi per un giro intero, e troppo in fretta. Dovrebbe fare la strada più corta (10° in senso orario) | Ruota la mappa di poco verso sinistra, poi tocca la bussola | media | 2026-12-16 |
 | 12 | Ricerca | La scheda del punto selezionato resta sopra l'elenco dei risultati di ricerca e ne copre una parte | Seleziona un punto, poi cerca qualcosa | bassa | 2026-12-16 |
 | 13 | Mappa pericolo valanghe | Il grado 1 (verde chiaro) si distingue poco dal colore dei prati della mappa OSM Montagna | Attiva "Pericolo valanghe" con grado 1 | bassa | 2026-12-16 |
+| 14 | Mappa (gesti) | La mappa non è ancora fluida in tutti i movimenti touch (spostamento, zoom, rotazione) | Usa la mappa con le dita, soprattutto con molti punti visibili | alta | 2026-12-16 |
+| 15 | Mappa (gesti) | Manca lo zoom con un dito: doppio tocco tenendo premuto il secondo, poi scorrere in su o in giù per ridurre o ingrandire (come in Google Maps) | Tocca due volte e trascina | alta | 2026-12-16 |
 |   |      |              |                 |          |      |
 
 ## Risolti
