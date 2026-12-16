@@ -11,6 +11,8 @@ dependencies {
     implementation project(':capacitor-app')
     implementation project(':capacitor-file-transfer')
     implementation project(':capacitor-filesystem')
+    implementation project(':capawesome-team-capacitor-file-opener')
+    implementation project(':capgo-capacitor-updater')
 
 }
 

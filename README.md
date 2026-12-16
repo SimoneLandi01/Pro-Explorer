@@ -45,19 +45,38 @@ Per aggiornare i dati (ad esempio a inizio stagione), poi ricompilare l'APK:
 npm run data:poi
 ```
 
-## APK da condividere
+## Pubblicare un aggiornamento
 
-1. Aumenta `versionCode` (e `versionName`) in `android/app/build.gradle`: Android aggiorna solo
-   se il numero cresce.
-2. Compila: `npm run build`, `npx cap sync android`, poi in `android/` `./gradlew assembleRelease`.
-3. Copia `android/app/build/outputs/apk/release/app-release.apk` in
-   `release/ProExplorer-<versione>.apk` (cartella fuori dal repo) e mandalo con la guida
-   `docs/guida-amici.md`.
-4. Pubblicalo come release GitHub con tag `app-v<versione>`, file chiamato sempre
-   `ProExplorer.apk` e segnata come "latest". Così il link fisso
+L'app si aggiorna da sola (`services/appUpdater.ts`). All'avvio e quando torna in primo piano, al
+massimo ogni 15 minuti, legge `update.json` dalla release GitHub più recente:
+
+- **Parte web** (interfaccia, funzioni, dati): si scarica in background e si attiva alla prossima
+  apertura. Il plugin `@capgo/capacitor-updater` installa solo pacchetti firmati con
+  `keys/live-update-private.pem`; se la nuova versione non parte, torna da solo alla precedente.
+  Nessun server Capgo: statistiche e controlli del plugin sono spenti in `capacitor.config.ts`.
+- **Nuovo APK** (cambi alla parte Android, nuovi plugin): l'app mostra "Nuova versione", lo
+  scarica e apre l'installatore di Android, che chiede conferma.
+
+Passi:
+
+1. Aumenta `version` in `package.json` (sempre, a ogni pubblicazione).
+2. Solo se cambia la parte Android: aumenta `versionCode` e `versionName` in
+   `android/app/build.gradle`. Se il codice web usa un plugin Android nuovo, metti lo stesso
+   `versionCode` in `proExplorer.minApkVersionCode` di `package.json`: chi ha un APK più vecchio
+   riceve prima l'avviso APK.
+3. Compila: `npm run build`, `npx cap sync android`, poi in `android/` `./gradlew assembleRelease`, e
+   copia `android/app/build/outputs/apk/release/app-release.apk` in `release/ProExplorer.apk`.
+4. Fai commit e push del ramo.
+5. `node scripts/publish-update.mjs "Cosa cambia"` (con `--dry-run` prepara i file senza
+   pubblicare). Crea la release `v<versione>` segnata "latest" con il pacchetto web cifrato,
+   `update.json` e `ProExplorer.apk`. Il link fisso
    <https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/ProExplorer.apk>
    scarica sempre l'ultima versione. Le release delle mappe (`mappe-...`) non vanno segnate come
    "latest".
+
+**Tieni una copia di sicurezza di `keys/live-update-private.pem`** (fuori dal repo): senza, le
+app già installate non accettano più aggiornamenti della parte web finché non si installa un nuovo
+APK con una nuova chiave.
 
 La firma usa `android/pro-explorer.keystore` e `android/keystore.properties`, che restano fuori dal
 repo. È la stessa chiave del debug di questo PC, così gli APK si installano sopra quelli di prova.

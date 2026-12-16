@@ -15,7 +15,7 @@ bollettino valanghe e SOS. Funziona solo su Android e non è sul Play Store: si 
    **Installa comunque**. L'avviso compare perché l'app non viene dal Play Store.
 4. Dopo l'installazione puoi togliere il permesso del punto 2.
 
-**Aggiornare:** scarica di nuovo dallo stesso link e installa sopra la versione vecchia, senza disinstallare. Mappa, preferiti
+**Aggiornare:** è automatico. Le novità piccole arrivano da sole e si vedono alla prossima apertura dell'app. Per quelle grandi compare l'avviso "Nuova versione": tocca **Aggiorna**, poi scegli "Installazione pacchetti" se Android lo chiede, e conferma. La prima volta Android può chiedere di consentire a Pro Explorer di installare app: consentilo. Mappa, preferiti e impostazioni restano. Se qualcosa va storto, scarica di nuovo dallo stesso link e installa sopra, senza disinstallare.
 e note restano.
 
 ## 2. Primo avvio

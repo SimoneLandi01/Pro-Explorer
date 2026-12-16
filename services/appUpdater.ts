@@ -1,0 +1,151 @@
+// Aggiornamenti automatici dell'APK (solo app Android).
+//
+// 1. Parte web (interfaccia, funzioni, dati): si scarica da sola in background e si attiva alla
+//    prossima apertura dell'app. Il plugin @capgo/capacitor-updater installa solo pacchetti
+//    firmati con la chiave privata keys/live-update-private.pem (la pubblica è in
+//    capacitor.config.ts): un pacchetto alterato viene scartato. Se l'app non parte, il plugin
+//    torna da solo alla versione precedente.
+// 2. Nuovo APK (cambi alla parte Android): l'app lo segnala, lo scarica e apre l'installatore di
+//    Android, che chiede conferma. Android accetta solo APK firmati con la stessa chiave.
+//
+// Tutto viene dalla release GitHub più recente (scripts/publish-update.mjs la crea):
+// update.json, il pacchetto web cifrato e ProExplorer.apk.
+import { Capacitor, CapacitorHttp } from '@capacitor/core';
+
+const MANIFEST_URL = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/update.json';
+const LAST_CHECK_KEY = 'proexplorer_update_last_check_v2';
+const MIN_CHECK_INTERVAL_MS = 15 * 60 * 1000; // al massimo un controllo ogni 15 minuti
+
+export interface UpdateManifest {
+  /** Versione della parte web (package.json). */
+  version: string;
+  url: string;
+  checksum: string;
+  sessionKey: string;
+  /** versionCode dell'APK pubblicato. */
+  apkVersionCode: number;
+  apkVersionName: string;
+  apkUrl: string;
+  /** Il pacchetto web richiede almeno questo APK (es. se usa un plugin Android nuovo). */
+  minApkVersionCode: number;
+  notes?: string;
+  publishedAt?: string;
+}
+
+export interface ApkUpdateInfo {
+  versionName: string;
+  url: string;
+  notes?: string;
+}
+
+export const currentWebVersion = (): string => (typeof __WEB_VERSION__ === 'string' ? __WEB_VERSION__ : '0.0.0');
+
+/** Confronto di versioni "1.2.3": >0 se a è più nuova di b. */
+export const compareVersions = (a: string, b: string): number => {
+  const pa = a.split(/[.+-]/).map(n => parseInt(n, 10) || 0);
+  const pb = b.split(/[.+-]/).map(n => parseInt(n, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d;
+  }
+  return 0;
+};
+
+/** Da chiamare appena l'app è partita: conferma al plugin che la versione attiva funziona. */
+export const confirmAppStarted = async () => {
+  if (!Capacitor.isNativePlatform()) return;
+  try {
+    const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+    await CapacitorUpdater.notifyAppReady();
+  } catch (err) {
+    console.warn('notifyAppReady:', err);
+  }
+};
+
+const installedApkBuild = async (): Promise<number> => {
+  const { App } = await import('@capacitor/app');
+  const info = await App.getInfo();
+  return parseInt(info.build, 10) || 0;
+};
+
+const fetchManifest = async (): Promise<UpdateManifest | null> => {
+  // Richiesta nativa: le release GitHub non permettono fetch dal WebView (CORS)
+  const res = await CapacitorHttp.get({
+    url: `${MANIFEST_URL}?t=${Date.now()}`,
+    responseType: 'json',
+    connectTimeout: 15000,
+    readTimeout: 15000,
+  });
+  if (res.status !== 200) return null;
+  const m = typeof res.data === 'string' ? JSON.parse(res.data) : res.data;
+  if (!m || typeof m.version !== 'string' || typeof m.url !== 'string') return null;
+  return m as UpdateManifest;
+};
+
+/**
+ * Controlla gli aggiornamenti. Scarica e prepara da solo quello della parte web; per l'APK
+ * restituisce le informazioni, l'installazione la decide l'utente.
+ */
+export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
+  apk: ApkUpdateInfo | null;
+  webReady: string | null;
+}> => {
+  const none = { apk: null, webReady: null };
+  if (!Capacitor.isNativePlatform() || !navigator.onLine) return none;
+  const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0);
+  if (!opts.force && Date.now() - last < MIN_CHECK_INTERVAL_MS) return none;
+  const manifest = await fetchManifest();
+  if (!manifest) return none;
+  // Solo dopo una risposta valida: un controllo fallito (rete, release in caricamento) si ripete
+  localStorage.setItem(LAST_CHECK_KEY, String(Date.now()));
+  const build = await installedApkBuild();
+
+  const apk =
+    manifest.apkVersionCode > build
+      ? { versionName: manifest.apkVersionName, url: manifest.apkUrl, notes: manifest.notes }
+      : null;
+
+  let webReady: string | null = null;
+  const webIsNewer = compareVersions(manifest.version, currentWebVersion()) > 0;
+  // Un errore qui (rete, pacchetto scartato) non deve nascondere l'avviso del nuovo APK
+  if (webIsNewer && build >= (manifest.minApkVersionCode || 0)) try {
+    const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+    const { bundles } = await CapacitorUpdater.list();
+    let bundle = bundles.find(b => b.version === manifest.version && b.status !== 'error');
+    if (!bundle) {
+      bundle = await CapacitorUpdater.download({
+        url: manifest.url,
+        version: manifest.version,
+        checksum: manifest.checksum,
+        sessionKey: manifest.sessionKey,
+      });
+    }
+    // Si attiva quando l'app va in background o alla prossima apertura, senza interrompere l'uso
+    await CapacitorUpdater.next({ id: bundle.id });
+    webReady = manifest.version;
+  } catch (err) {
+    console.warn('Aggiornamento contenuti:', err);
+  }
+  return { apk, webReady };
+};
+
+/** Scarica il nuovo APK e apre l'installatore di Android. */
+export const downloadAndInstallApk = async (url: string, onProgress?: (fraction: number | null) => void) => {
+  const [{ FileTransfer }, { Filesystem, Directory }, { FileOpener }] = await Promise.all([
+    import('@capacitor/file-transfer'),
+    import('@capacitor/filesystem'),
+    import('@capawesome-team/capacitor-file-opener'),
+  ]);
+  const path = 'ProExplorer-update.apk';
+  await Filesystem.deleteFile({ directory: Directory.Cache, path }).catch(() => {});
+  const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path });
+  const listener = await FileTransfer.addListener('progress', p => {
+    if (p.url === url) onProgress?.(p.lengthComputable && p.contentLength ? p.bytes / p.contentLength : null);
+  });
+  try {
+    await FileTransfer.downloadFile({ url, path: uri, progress: true });
+  } finally {
+    await listener.remove();
+  }
+  await FileOpener.openFile({ path: uri.replace(/^file:\/\//, ''), mimeType: 'application/vnd.android.package-archive' });
+};

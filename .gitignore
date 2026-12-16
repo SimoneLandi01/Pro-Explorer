@@ -36,3 +36,6 @@ maps-build/out/
 
 # APK da condividere (si pubblicano a parte, non nel repo)
 release/
+
+# Chiavi di firma (aggiornamenti automatici): mai nel repo, tenerne una copia di sicurezza
+keys/

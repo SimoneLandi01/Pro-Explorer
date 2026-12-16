@@ -139,6 +139,7 @@ import {
   BatteryCharging
 } from 'lucide-react';
 import L from 'leaflet';
+import { Capacitor } from '@capacitor/core';
 import {
   createContourLayer,
   createSlopeAngleLayer,
@@ -149,6 +150,7 @@ import {
 import { createOutdoorVectorLayer } from './services/outdoorVectorLayer.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
+import { ApkUpdateInfo, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   openOfflineArchive,
@@ -1577,6 +1579,31 @@ ${wptsXml}
   const [microRegions, setMicroRegions] = useState<MicroRegionFeature[] | null>(null);
   const avalancheLayerRef = useRef<L.GeoJSON | null>(null);
   const [isSosOpen, setIsSosOpen] = useState(false);
+
+  // --- AGGIORNAMENTI AUTOMATICI (solo APK): vedi services/appUpdater.ts ---
+  const [apkUpdate, setApkUpdate] = useState<ApkUpdateInfo | null>(null);
+  const [apkUpdateProgress, setApkUpdateProgress] = useState<number | null | undefined>(undefined);
+  const [apkUpdateDismissed, setApkUpdateDismissed] = useState(false);
+  useEffect(() => {
+    if (!Capacitor.isNativePlatform()) return;
+    const run = () =>
+      checkForUpdates()
+        .then(r => {
+          if (r.apk) setApkUpdate(r.apk);
+        })
+        .catch(err => console.warn('Controllo aggiornamenti:', err));
+    const first = setTimeout(run, 8000); // dopo l'avvio, per non rallentarlo
+    let sub: { remove: () => void } | null = null;
+    import('@capacitor/app').then(({ App: NativeApp }) =>
+      NativeApp.addListener('resume', run).then(h => {
+        sub = h;
+      }),
+    );
+    return () => {
+      clearTimeout(first);
+      sub?.remove();
+    };
+  }, []);
 
   const refreshAvalanche = useCallback(async () => {
     setAvalancheLoading(true);
@@ -5454,6 +5481,7 @@ ${trkptsXml}
                 </span>
                 <ChevronRight size={14} className="text-zinc-400" />
               </button>
+              <p className="pt-2 text-center text-[10px] text-zinc-500">Pro Explorer {__WEB_VERSION__}</p>
             </section>
           </div>
 
@@ -7314,6 +7342,42 @@ ${trkptsXml}
           mapCenter={mapRef.current ? { lat: mapRef.current.getCenter().lat, lng: mapRef.current.getCenter().lng } : mapViewState.current.center}
           showToast={showToast}
         />
+      )}
+
+      {apkUpdate && !apkUpdateDismissed && (
+        <div className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+76px)] z-[8500] sm:left-auto sm:w-96 bg-zinc-900/95 backdrop-blur border border-emerald-500/50 rounded-2xl shadow-2xl p-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-white">Nuova versione {apkUpdate.versionName}</div>
+            <div className="text-[11px] text-zinc-400 leading-snug">
+              {apkUpdateProgress === undefined
+                ? 'Si installa sopra questa: mappa e dati restano.'
+                : apkUpdateProgress === null
+                ? 'Scarico...'
+                : `Scarico... ${Math.round(apkUpdateProgress * 100)}%`}
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={apkUpdateProgress !== undefined}
+            onClick={async () => {
+              setApkUpdateProgress(null);
+              try {
+                await downloadAndInstallApk(apkUpdate.url, setApkUpdateProgress);
+              } catch (err) {
+                console.warn('Aggiornamento APK:', err);
+                showToast('Aggiornamento non riuscito: riprova con una connessione migliore.');
+              } finally {
+                setApkUpdateProgress(undefined);
+              }
+            }}
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+          >
+            Aggiorna
+          </button>
+          <button type="button" onClick={() => setApkUpdateDismissed(true)} className="p-1.5 text-zinc-400 hover:text-white cursor-pointer" aria-label="Più tardi">
+            <X size={16} />
+          </button>
+        </div>
       )}
 
       {/* Hidden File Input for GPX Upload */}

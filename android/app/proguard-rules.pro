@@ -19,3 +19,10 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# WorkManager (usato da @capgo/capacitor-updater): R8 toglie i costruttori delle classi Room
+# create per riflessione e l'app si chiude all'avvio (NoSuchMethodException WorkDatabase_Impl)
+-keep class * extends androidx.room.RoomDatabase { <init>(); }
+-keep class androidx.work.impl.** { *; }
+# androidx.webkit (usato dal plugin di aggiornamento per marcare l'avvio riuscito)
+-keep class androidx.webkit.** { *; }
