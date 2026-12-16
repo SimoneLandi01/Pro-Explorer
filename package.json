@@ -1,9 +1,9 @@
 {
   "name": "mountpro-explorer",
   "private": true,
-  "version": "1.1.4",
+  "version": "1.1.5",
   "proExplorer": {
-    "minApkVersionCode": 3
+    "minApkVersionCode": 7
   },
   "type": "module",
   "scripts": {
