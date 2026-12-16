@@ -28,7 +28,7 @@ const ASSETS_TO_CACHE = [
   '/index.html',
   '/index.css',
   '/manifest.json',
-  '/favicon.ico',
+  '/favicon.png',
   '/apple-touch-icon.png',
   '/pwa-192x192.png',
   '/pwa-512x512.png',

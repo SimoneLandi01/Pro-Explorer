@@ -1,3 +1,4 @@
+import { exportTextFile } from './fileExport';
 // --- [MODULAR FEATURE 6] USER SETTINGS, CAI PACE CALIBRATION, SOS 112 & FULL BACKUP SERVICE ---
 // Questo modulo gestisce in modo indipendente e retrocompatibile:
 // 1. Profilo Escursionista e calibrazione Passo CAI / Munter (velocità orizzontale, salita, discesa, peso corporeo e zaino)
@@ -434,16 +435,7 @@ export const triggerFullBackupDownload = (payload: Partial<MountProFullBackupPay
     app: 'Pro Explorer',
     ...payload,
   };
-  const blob = new Blob([JSON.stringify(fullData, null, 2)], {
-    type: 'application/json;charset=utf-8',
-  });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
   const dateTag = new Date().toISOString().slice(0, 10);
-  a.href = url;
-  a.download = `mountpro-backup-${dateTag}.json`;
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Nell'APK apre il menu Condividi (vedi services/fileExport.ts)
+  return exportTextFile(`proexplorer-backup-${dateTag}.json`, JSON.stringify(fullData, null, 2), 'application/json');
 };

@@ -8,7 +8,6 @@ import { fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoi
 import { loadPoiBundle, getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
-import { usePWAInstall } from './usePWAInstall.ts';
 import {
   PREDEFINED_ALPINE_REGIONS,
   OfflineMapPackage,
@@ -140,6 +139,7 @@ import {
 } from 'lucide-react';
 import L from 'leaflet';
 import { Capacitor } from '@capacitor/core';
+import { exportTextFile, safeFileName } from './services/fileExport';
 import {
   createContourLayer,
   createSlopeAngleLayer,
@@ -939,8 +939,6 @@ export default function App() {
   };
 
   // PWA Install State
-  const { isInstallable, isInstalled, isIOS, install: installPwa } = usePWAInstall();
-  const [showIOSGuide, setShowIOSGuide] = useState(false);
 
   // Fullscreen State & Handler
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -1244,19 +1242,13 @@ export default function App() {
 ${wptsXml}
 </gpx>`;
 
-    const blob = new Blob([gpxContent], { type: 'application/gpx+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const dateStr = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = mode === 'single' && singlePoi
-      ? `mountpro_${singlePoi.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.gpx`
-      : `mountpro_waypoints_${mode}_${dateStr}.gpx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast(`Esportati ${listToExport.length} waypoint in formato .GPX`);
+    const fileName = mode === 'single' && singlePoi
+      ? `proexplorer_${safeFileName(singlePoi.name)}.gpx`
+      : `proexplorer_waypoints_${mode}_${dateStr}.gpx`;
+    exportTextFile(fileName, gpxContent, 'application/gpx+xml')
+      .then(r => { if (r !== 'cancelled') showToast(`Esportati ${listToExport.length} waypoint in formato .GPX`); })
+      .catch(() => showToast('Esportazione GPX non riuscita'));
   };
 
   // --- [MODULAR FEATURE 4] TARGET LOCK & COMPASS STATE ---
@@ -2902,17 +2894,10 @@ ${trkptsXml}
   </trk>
 </gpx>`;
 
-    const blob = new Blob([gpxContent], { type: 'application/gpx+xml;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
     const dateStr = new Date().toISOString().slice(0, 10);
-    a.href = url;
-    a.download = `mountpro_tour_${dateStr}.gpx`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
-    showToast("File .GPX del Tour scaricato con successo!");
+    exportTextFile(`proexplorer_tour_${dateStr}.gpx`, gpxContent, 'application/gpx+xml')
+      .then(r => { if (r !== 'cancelled') showToast('File .GPX del Tour esportato'); })
+      .catch(() => showToast('Esportazione GPX non riuscita'));
   }, [computedTourRoute, tourWaypoints, tourLoopBack]);
 
   // --- [MODULAR FEATURE 5] GESTORI DOWNLOAD PACCHETTI MAPPE OFFLINE & RIQUADRO PERSONALIZZATO ---
@@ -4538,12 +4523,14 @@ ${trkptsXml}
       style: feature => {
         const b = currentBulletinFor(avalancheSet, (feature as any)?.properties?.id);
         const level = (b?.maxDanger ?? 0) as DangerLevel;
+        // Il grado 1 (verde chiaro) si confonde con i prati: riempimento più deciso e bordo verde scuro
+        const isLow = level === 1;
         return {
-          color: '#27272a',
-          weight: 0.8,
-          opacity: 0.7,
+          color: isLow ? '#3f6212' : '#27272a',
+          weight: isLow ? 1.6 : 0.8,
+          opacity: isLow ? 0.9 : 0.7,
           fillColor: DANGER_COLORS[level],
-          fillOpacity: b && level > 0 ? 0.38 : 0,
+          fillOpacity: b && level > 0 ? (isLow ? 0.55 : 0.38) : 0,
         };
       },
     }).addTo(map);
@@ -5343,7 +5330,6 @@ ${trkptsXml}
   const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
   const anyOverlayOpen =
     isSosOpen ||
-    showIOSGuide ||
     isSettingsOpen ||
     isOfflineManagerOpen ||
     showSuggestions ||
@@ -5361,7 +5347,6 @@ ${trkptsXml}
   const closeTopOverlayRef = useRef<() => boolean>(() => false);
   closeTopOverlayRef.current = () => {
     if (isSosOpen) { setIsSosOpen(false); return true; }
-    if (showIOSGuide) { setShowIOSGuide(false); return true; }
     if (isSettingsOpen) { setIsSettingsOpen(false); return true; }
     if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
     if (showSuggestions) { setShowSuggestions(false); return true; }
@@ -6687,8 +6672,8 @@ ${trkptsXml}
                  </div>
              )}
 
-             {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800) */}
-             {viewMode === 'map' && inspectedLocation && !selectedPoi && !isTrackPanelOpen && !customAreaSelecting && (
+             {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
+             {viewMode === 'map' && inspectedLocation && !selectedPoi && !isTrackPanelOpen && !customAreaSelecting && !showSuggestions && (
                <div className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
                  {/* Intestazione compatta (tocca coordinate per copiarle negli appunti) */}
                  <div className="flex items-center justify-between gap-2">
@@ -8968,47 +8953,6 @@ ${trkptsXml}
         </div>
       )}
 
-      {/* iOS Safari Install Guide Modal */}
-      {showIOSGuide && (
-        <div className="fixed inset-0 z-[9500] flex items-center justify-center bg-black/75 backdrop-blur-sm p-4 animate-in fade-in duration-200">
-          <div className="w-full max-w-sm rounded-2xl bg-zinc-900 border border-zinc-700 p-6 shadow-2xl">
-            <div className="flex justify-between items-start mb-4">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-xl bg-orange-600 flex items-center justify-center text-white shadow-md">
-                  <Download size={20}/>
-                </div>
-                <div>
-                  <h3 className="font-bold text-base text-white">Installa su iPhone</h3>
-                  <p className="text-xs text-zinc-400">Usa Pro Explorer come vera app</p>
-                </div>
-              </div>
-              <button onClick={() => setShowIOSGuide(false)} className="p-1 rounded-lg text-zinc-400 hover:text-white">
-                <X size={18}/>
-              </button>
-            </div>
-            <div className="space-y-3 text-xs text-zinc-300 bg-zinc-950 p-4 rounded-xl border border-zinc-800">
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-orange-600/30 text-orange-400 font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
-                <span>In basso su Safari, tocca il pulsante <strong>Condividi</strong> (quadrato con freccia verso l'alto).</span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-orange-600/30 text-orange-400 font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
-                <span>Scorri l'elenco verso il basso e seleziona <strong>"Aggiungi alla schermata Home"</strong>.</span>
-              </div>
-              <div className="flex items-start gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-orange-600/30 text-orange-400 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
-                <span>Tocca <strong>"Aggiungi"</strong> in alto a destra: troverai l'icona Pro Explorer nella tua Home.</span>
-              </div>
-            </div>
-            <button
-              onClick={() => setShowIOSGuide(false)}
-              className="mt-4 w-full py-2.5 rounded-xl bg-orange-600 hover:bg-orange-500 text-white font-bold text-xs transition-colors cursor-pointer"
-            >
-              Ho capito
-            </button>
-          </div>
-        </div>
-      )}
 
       {/* --- [MODULAR FEATURE 5] MIRINO INTERATTIVO SELEZIONE RIQUADRO AREA PERSONALIZZATA (STILE OSMAND / KOMOOT) --- */}
       {customAreaSelecting && viewMode === 'map' && (
