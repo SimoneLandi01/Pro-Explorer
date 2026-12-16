@@ -5,7 +5,9 @@ bollettino valanghe e SOS. Funziona solo su Android e non è sul Play Store: si 
 
 ## 1. Installare l'app
 
-1. Apri il file `ProExplorer-1.0.0.apk` dal telefono (dalla chat, da Google Drive o da Download).
+1. Dal telefono apri questo link, che scarica sempre l'ultima versione:
+   <https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/ProExplorer.apk>
+   Poi apri il file scaricato. Va bene anche un APK ricevuto in chat o da Google Drive.
 2. Android chiede di consentire le installazioni da quell'app (per esempio WhatsApp, Drive o
    File). Tocca **Impostazioni**, attiva **Consenti da questa origine**, torna indietro e tocca
    **Installa**.
@@ -13,7 +15,7 @@ bollettino valanghe e SOS. Funziona solo su Android e non è sul Play Store: si 
    **Installa comunque**. L'avviso compare perché l'app non viene dal Play Store.
 4. Dopo l'installazione puoi togliere il permesso del punto 2.
 
-**Aggiornare:** installa il nuovo APK sopra quello vecchio, senza disinstallare. Mappa, preferiti
+**Aggiornare:** scarica di nuovo dallo stesso link e installa sopra la versione vecchia, senza disinstallare. Mappa, preferiti
 e note restano.
 
 ## 2. Primo avvio

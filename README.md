@@ -53,6 +53,11 @@ npm run data:poi
 3. Copia `android/app/build/outputs/apk/release/app-release.apk` in
    `release/ProExplorer-<versione>.apk` (cartella fuori dal repo) e mandalo con la guida
    `docs/guida-amici.md`.
+4. Pubblicalo come release GitHub con tag `app-v<versione>`, file chiamato sempre
+   `ProExplorer.apk` e segnata come "latest". Così il link fisso
+   <https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/ProExplorer.apk>
+   scarica sempre l'ultima versione. Le release delle mappe (`mappe-...`) non vanno segnate come
+   "latest".
 
 La firma usa `android/pro-explorer.keystore` e `android/keystore.properties`, che restano fuori dal
 repo. È la stessa chiave del debug di questo PC, così gli APK si installano sopra quelli di prova.
