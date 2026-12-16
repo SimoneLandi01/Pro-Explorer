@@ -7,7 +7,10 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "data:poi": "node scripts/build-poi-data.mjs"
+    "data:poi": "node scripts/build-poi-data.mjs",
+    "maps:build": "java -Xmx4g -jar maps-build/tools/planetiler.jar maps-build/montagna.yml --osm_path=maps-build/data/nord-est-latest.osm.pbf --output=maps-build/out/montagna-nordest.pmtiles --bounds=10.25,44.75,13.25,47.25 --maxzoom=14 --tmpdir=maps-build/out/tmp --force",
+    "maps:terrain": "node maps-build/build-terrain.mjs 12",
+    "maps:serve": "node maps-build/serve.mjs 8090"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -16,6 +19,8 @@
     "@types/supercluster": "^7.1.3",
     "leaflet": "^1.9.4",
     "lucide-react": "^0.562.0",
+    "pmtiles": "^4.5.0",
+    "protomaps-leaflet": "^5.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "supercluster": "^9.1.0"

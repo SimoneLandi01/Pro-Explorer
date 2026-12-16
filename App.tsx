@@ -143,7 +143,28 @@ import {
   createSlopeAngleLayer,
   createAspectLayer,
   createHillshadeLayer,
+  setLocalDemSource,
 } from './services/contourLayer.ts';
+import { createOutdoorVectorLayer } from './services/outdoorVectorLayer.ts';
+import {
+  openOfflineArchive,
+  getOfflineArchiveInfo,
+  downloadOfflineArchive,
+  importOfflineArchiveFile,
+  deleteOfflineArchive,
+  formatBytes,
+  isOpfsSupported,
+  OfflineArchiveInfo,
+  OfflineArchiveKind,
+} from './services/offlineVectorStore.ts';
+import type { PMTiles } from 'pmtiles';
+
+// Indirizzi da cui scaricare il pacchetto "OSM Montagna" (file generati con npm run maps:build).
+// Vuoti finché i file non sono pubblicati: resta disponibile "Importa file".
+const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
+  vector: '',
+  terrain: '',
+};
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
@@ -1482,7 +1503,7 @@ ${wptsXml}
   const [isSearchingArea, setIsSearchingArea] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [isGlobalSearching, setIsGlobalSearching] = useState(false);
-  const [mapStyle, setMapStyle] = useState<'standard' | 'winter' | 'topo' | 'satellite' | 'hybrid'>(() => {
+  const [mapStyle, setMapStyle] = useState<'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid'>(() => {
     const initSettings = loadUserSettings();
     // Lo stile separato "topo" (OpenTopoMap) è stato sostituito dalle Curve di Livello integrate in OSM Standard
     const normalize = (s: any) => (s === 'topo' || !s ? 'standard' : s);
@@ -1538,6 +1559,7 @@ ${wptsXml}
   const slopeLayerRef = useRef<L.GridLayer | null>(null);
   const aspectLayerRef = useRef<L.GridLayer | null>(null);
   const skiPistesLayerRef = useRef<L.TileLayer | null>(null);
+  const outdoorLayerRef = useRef<L.GridLayer | null>(null);
   const [isLayersMenuOpen, setIsLayersMenuOpen] = useState(false);
 
   // --- [MODULAR FEATURE 5] CENTRO MAPPE OFFLINE (STILE KOMOOT / MAPY.CZ / OSMAND) ---
@@ -1553,6 +1575,82 @@ ${wptsXml}
   const [regionSearchFilter, setRegionSearchFilter] = useState('');
   const [downloadedTypeFilter, setDownloadedTypeFilter] = useState<'all' | OfflineMapStyle>('all');
   const [showOfflineBoundsOnMap, setShowOfflineBoundsOnMap] = useState(true);
+
+  // --- Pacchetto offline "OSM Montagna" (mappa vettoriale + rilievo in file PMTiles) ---
+  const [outdoorArchive, setOutdoorArchive] = useState<PMTiles | null>(null);
+  const [outdoorInfo, setOutdoorInfo] = useState<Partial<Record<OfflineArchiveKind, OfflineArchiveInfo>>>({});
+  const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null } | null>(null);
+  const outdoorAbortRef = useRef<AbortController | null>(null);
+  const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
+
+  const refreshOutdoorArchives = useCallback(async () => {
+    const [vectorInfo, terrainInfo] = await Promise.all([
+      getOfflineArchiveInfo('vector'),
+      getOfflineArchiveInfo('terrain'),
+    ]);
+    setOutdoorInfo({ ...(vectorInfo ? { vector: vectorInfo } : {}), ...(terrainInfo ? { terrain: terrainInfo } : {}) });
+    setOutdoorArchive(vectorInfo ? await openOfflineArchive('vector') : null);
+    const terrain = terrainInfo ? await openOfflineArchive('terrain') : null;
+    setLocalDemSource(
+      terrain && terrainInfo
+        ? {
+            minZoom: terrainInfo.minZoom ?? 8,
+            maxZoom: terrainInfo.maxZoom ?? 12,
+            getTile: async (z, x, y) => (await terrain.getZxy(z, x, y))?.data ?? null,
+          }
+        : null,
+    );
+  }, []);
+
+  useEffect(() => {
+    refreshOutdoorArchives().catch(() => {});
+  }, [refreshOutdoorArchives]);
+
+  const runOutdoorTask = async (label: string, task: (onProgress: (l: number, t: number | null) => void) => Promise<unknown>) => {
+    setOutdoorBusy({ label, loaded: 0, total: null });
+    try {
+      await task((loaded, total) => setOutdoorBusy({ label, loaded, total }));
+      await refreshOutdoorArchives();
+      return true;
+    } catch (e: any) {
+      if (e?.name !== 'AbortError') showToast(e?.message || 'Operazione non riuscita');
+      return false;
+    } finally {
+      setOutdoorBusy(null);
+    }
+  };
+
+  const downloadOutdoorPackage = async () => {
+    const kinds = (Object.keys(OUTDOOR_DOWNLOAD_URLS) as OfflineArchiveKind[]).filter(k => OUTDOOR_DOWNLOAD_URLS[k]);
+    if (kinds.length === 0) {
+      showToast('Download non ancora disponibile: usa "Importa file"');
+      return;
+    }
+    const ctrl = new AbortController();
+    outdoorAbortRef.current = ctrl;
+    for (const kind of kinds) {
+      const ok = await runOutdoorTask(kind === 'vector' ? 'Mappa OSM Montagna' : 'Rilievo (curve e ombre)', onProgress =>
+        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], onProgress, ctrl.signal),
+      );
+      if (!ok) break;
+    }
+    outdoorAbortRef.current = null;
+  };
+
+  const importOutdoorFiles = async (files: FileList | null) => {
+    if (!files) return;
+    for (const file of Array.from(files)) {
+      const ok = await runOutdoorTask(`Importo ${file.name}`, onProgress => importOfflineArchiveFile(file, onProgress));
+      if (ok) showToast(`${file.name} salvato sul telefono`);
+    }
+  };
+
+  const deleteOutdoorPackage = async () => {
+    await deleteOfflineArchive('vector');
+    await deleteOfflineArchive('terrain');
+    await refreshOutdoorArchives();
+    showToast('Mappa OSM Montagna eliminata dal telefono');
+  };
   const [currentViewportBounds, setCurrentViewportBounds] = useState<{
     south: number;
     west: number;
@@ -3949,6 +4047,10 @@ ${trkptsXml}
       mapRef.current.removeLayer(skiPistesLayerRef.current);
       skiPistesLayerRef.current = null;
     }
+    if (outdoorLayerRef.current) {
+      mapRef.current.removeLayer(outdoorLayerRef.current);
+      outdoorLayerRef.current = null;
+    }
 
     // In modalità offline o con pacchetti scaricati, maxNativeZoom=16 con maxZoom=19 consente a Leaflet
     // di effettuare l'Overzooming continuo fino a zoom 19 usando i tasselli Z15/Z16 salvati in cache.
@@ -3986,7 +4088,15 @@ ${trkptsXml}
       return tl;
     };
 
-    if (mapStyle === 'standard') { 
+    if (mapStyle === 'outdoor' && outdoorArchive) {
+      // Mappa "OSM Montagna": vettoriale dal file salvato nel telefono, funziona senza rete
+      outdoorLayerRef.current = createOutdoorVectorLayer(outdoorArchive, { zIndex: 1 }).addTo(mapRef.current);
+      hillshadeLayerRef.current = createHillshadeLayer({ zIndex: 2, tone: 'warm' }).addTo(mapRef.current);
+      if (showContours) {
+        contourLayerRef.current = createContourLayer({ zIndex: 3, theme: 'topo' }).addTo(mapRef.current);
+      }
+    } else if (mapStyle === 'standard' || mapStyle === 'outdoor') { 
+      // 'outdoor' senza file scaricato: ripiego sulla mappa OSM online
       attachOfflineCacheFallback(
         L.tileLayer('https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', { 
           ...smoothTileOpts,
@@ -4115,7 +4225,7 @@ ${trkptsXml}
         })
       ).addTo(mapRef.current);
     }
-  }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes]);
+  }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive]);
   
   const updateMapClusters = useCallback(() => {
     if (!mapRef.current || !isMapReady || viewMode !== 'map') return;
@@ -6718,6 +6828,46 @@ ${trkptsXml}
 
                   <div className="space-y-1 mb-2.5">
                     <button
+                      onClick={() => {
+                        setMapStyle('outdoor');
+                        if (!outdoorArchive) {
+                          showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
+                          setOfflineManagerTab('downloaded');
+                          setIsOfflineManagerOpen(true);
+                        }
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                        mapStyle === 'outdoor'
+                          ? 'bg-emerald-500/10 text-emerald-300 border border-emerald-500/30 font-medium'
+                          : 'text-zinc-300 hover:bg-zinc-800/60 border border-transparent'
+                      }`}
+                      title="Mappa escursionistica dai dati OpenStreetMap, salvata sul telefono: funziona senza rete"
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <Mountain size={12} className="text-emerald-400" />
+                        OSM Montagna
+                        <span className={`text-[9px] font-bold uppercase px-1 rounded ${outdoorArchive ? 'bg-emerald-900/60 text-emerald-300' : 'bg-zinc-800 text-zinc-400'}`}>
+                          {outdoorArchive ? 'offline' : 'da scaricare'}
+                        </span>
+                      </span>
+                      {mapStyle === 'outdoor' && <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />}
+                    </button>
+                    {mapStyle === 'outdoor' && (
+                      <button
+                        onClick={() => setShowContours(prev => !prev)}
+                        className="w-full flex items-center justify-between pl-5 pr-2.5 py-1.5 rounded-lg text-[11px] text-zinc-300 hover:bg-zinc-800/60 transition-colors cursor-pointer"
+                        title="Mostra o nascondi le curve di livello"
+                      >
+                        <span className="flex items-center gap-2">
+                          <Mountain size={12} className={showContours ? 'text-amber-400' : 'text-zinc-500'} />
+                          Curve di livello
+                        </span>
+                        <span className={`w-7 h-3.5 rounded-full relative transition-colors ${showContours ? 'bg-amber-500' : 'bg-zinc-700'}`}>
+                          <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${showContours ? 'left-4' : 'left-0.5'}`} />
+                        </span>
+                      </button>
+                    )}
+                    <button
                       onClick={() => setMapStyle('standard')}
                       className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
                         mapStyle === 'standard'
@@ -8472,6 +8622,7 @@ ${trkptsXml}
                   />
                   <div className="grid grid-cols-4 gap-1 bg-zinc-950 p-1 rounded-xl border border-zinc-800 shrink-0">
                     {([
+                      { id: 'outdoor', label: 'Montagna' },
                       { id: 'standard', label: 'OSM' },
                       { id: 'winter', label: 'Neve' },
                       { id: 'satellite', label: 'Sat' },
@@ -8757,6 +8908,151 @@ ${trkptsXml}
           {/* Corpo Principale Scorrevole a Pagina Intera */}
           <div className="flex-1 overflow-y-auto touch-scroll">
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-24 space-y-5">
+              {/* --- Pacchetto consigliato: OSM Montagna (file unico, funziona in modalità aereo) --- */}
+              <section className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4 sm:p-5">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
+                      <Mountain size={16} className="text-emerald-400" />
+                      Mappa OSM Montagna · Nord-Est
+                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300">consigliata</span>
+                    </h2>
+                    <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
+                      Trentino, Alto Adige, Veneto e dintorni. Sentieri con difficoltà CAI, ferrate, impianti, cime,
+                      curve di livello e rilievo. Si scarica una volta e funziona anche in modalità aereo.
+                    </p>
+                  </div>
+                  {(outdoorInfo.vector || outdoorInfo.terrain) && (
+                    <div className="text-right text-xs font-mono tabular-nums text-zinc-300">
+                      Spazio usato:{' '}
+                      <strong className="text-emerald-400">
+                        {formatBytes((outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0))}
+                      </strong>
+                    </div>
+                  )}
+                </div>
+
+                <div className="grid sm:grid-cols-2 gap-2 mt-3">
+                  {(['vector', 'terrain'] as const).map(kind => {
+                    const info = outdoorInfo[kind];
+                    return (
+                      <div key={kind} className="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="text-xs font-bold text-zinc-100">
+                            {kind === 'vector' ? 'Mappa (sentieri, strade, boschi)' : 'Rilievo (curve di livello e ombre)'}
+                          </div>
+                          <div className="text-[11px] text-zinc-400">
+                            {info
+                              ? `${formatBytes(info.sizeBytes)}${info.dataDate ? ` · dati del ${formatDataDate(info.dataDate)}` : ''}`
+                              : 'Non presente sul telefono'}
+                          </div>
+                        </div>
+                        {info ? (
+                          <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
+                        ) : (
+                          <span className="w-4 h-4 rounded-full border-2 border-zinc-600 shrink-0" />
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {outdoorBusy && (
+                  <div className="mt-3">
+                    <div className="flex items-center justify-between text-xs text-zinc-200 mb-1">
+                      <span className="flex items-center gap-2 min-w-0 truncate">
+                        <Loader2 size={14} className="animate-spin text-emerald-400 shrink-0" />
+                        {outdoorBusy.label}
+                      </span>
+                      <span className="font-mono tabular-nums shrink-0">
+                        {formatBytes(outdoorBusy.loaded)}
+                        {outdoorBusy.total ? ` / ${formatBytes(outdoorBusy.total)}` : ''}
+                      </span>
+                    </div>
+                    <div className="w-full h-2 bg-zinc-900 rounded-full overflow-hidden">
+                      <div
+                        className="h-full bg-emerald-500 transition-all duration-150"
+                        style={{ width: `${outdoorBusy.total ? Math.min(100, (outdoorBusy.loaded / outdoorBusy.total) * 100) : 5}%` }}
+                      />
+                    </div>
+                  </div>
+                )}
+
+                {!isOpfsSupported() && (
+                  <p className="mt-3 text-xs text-orange-300">Questo dispositivo non permette di salvare la mappa offline.</p>
+                )}
+
+                <div className="flex flex-wrap gap-2 mt-3">
+                  {outdoorBusy ? (
+                    <button
+                      type="button"
+                      onClick={() => outdoorAbortRef.current?.abort()}
+                      disabled={!outdoorAbortRef.current}
+                      className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40"
+                    >
+                      Annulla
+                    </button>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        onClick={downloadOutdoorPackage}
+                        disabled={isOffline || !isOpfsSupported()}
+                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+                      >
+                        <Download size={14} />
+                        {outdoorInfo.vector ? 'Aggiorna' : 'Scarica'} (~500 MB, meglio in Wi-Fi)
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => outdoorFileInputRef.current?.click()}
+                        disabled={!isOpfsSupported()}
+                        className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40"
+                      >
+                        Importa file .pmtiles
+                      </button>
+                      {outdoorInfo.vector && mapStyle !== 'outdoor' && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setMapStyle('outdoor');
+                            setIsOfflineManagerOpen(false);
+                          }}
+                          className="px-4 py-2 rounded-xl bg-emerald-900/50 hover:bg-emerald-900 border border-emerald-600/50 text-xs font-bold text-emerald-200 cursor-pointer"
+                        >
+                          Usa questa mappa
+                        </button>
+                      )}
+                      {(outdoorInfo.vector || outdoorInfo.terrain) && (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (window.confirm('Eliminare la mappa OSM Montagna dal telefono? Per riaverla dovrai scaricarla di nuovo.')) {
+                              deleteOutdoorPackage();
+                            }
+                          }}
+                          className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800 text-xs font-bold text-zinc-300 hover:text-red-200 flex items-center gap-1.5 cursor-pointer"
+                        >
+                          <Trash2 size={14} />
+                          Elimina
+                        </button>
+                      )}
+                    </>
+                  )}
+                  <input
+                    ref={outdoorFileInputRef}
+                    type="file"
+                    accept=".pmtiles,application/octet-stream"
+                    multiple
+                    className="hidden"
+                    onChange={e => {
+                      importOutdoorFiles(e.target.files);
+                      e.target.value = '';
+                    }}
+                  />
+                </div>
+              </section>
+
               {offlineManagerTab === 'downloaded' && (
                 <>
                   {savedOfflinePackages.length === 0 ? (
@@ -9887,6 +10183,7 @@ ${trkptsXml}
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {(
                           [
+                            { id: 'outdoor', label: 'Montagna' },
                             { id: 'standard', label: 'OSM' },
                             { id: 'winter', label: 'Neve 3D' },
                             { id: 'satellite', label: 'Satellite' },

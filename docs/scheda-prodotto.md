@@ -72,6 +72,11 @@ vista lista.
    problemi.
 2. **Dati POI della zona dentro l'app** (funzione 1), con fonte e data.
 3. **Mappe offline** con un fornitore adatto e la gestione dei download (funzione 2).
+   *Fatto (16 dic 2026):* mappa "OSM Montagna" generata da noi dai dati OpenStreetMap
+   (Planetiler) più il rilievo, in due file PMTiles (~500 MB) salvati nella memoria dell'app.
+   Provata sul telefono in modalità aereo. Si mettono sul telefono con "Importa file".
+   Da decidere: dove pubblicare i file per il pulsante "Scarica". Istruzioni in
+   `maps-build/README.md`.
 4. **Meteo e sicurezza**: bollettino valanghe, controllo dei pannelli neve, pendenze e SOS
    (funzione 3).
 5. **Prova sul campo** con gli amici, poi correzioni.

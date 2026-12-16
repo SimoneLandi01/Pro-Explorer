@@ -28,3 +28,8 @@ dist-ssr
 .env*.local
 .aistudio
 .antigravity
+
+# Generazione mappe offline (file grandi, non nel repo)
+maps-build/tools/
+maps-build/data/
+maps-build/out/

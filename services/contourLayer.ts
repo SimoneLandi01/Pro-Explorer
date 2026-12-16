@@ -37,12 +37,36 @@ const decodeTerrarium = async (blob: Blob): Promise<Float32Array | null> => {
   return out;
 };
 
+// Rilievo offline (file PMTiles salvato nel telefono, vedi offlineVectorStore.ts).
+// Se presente viene letto per primo; la rete resta il ripiego (e dà più dettaglio oltre il suo zoom massimo).
+export interface LocalDemSource {
+  minZoom: number;
+  maxZoom: number;
+  getTile: (z: number, x: number, y: number) => Promise<ArrayBuffer | null>;
+}
+let localDem: LocalDemSource | null = null;
+
+export const setLocalDemSource = (src: LocalDemSource | null) => {
+  if (src === localDem) return;
+  localDem = src;
+  demCache.clear();
+};
+
+// Con il rilievo salvato si usa sempre quello: tutte le tessere hanno la stessa risoluzione
+// (niente cuciture tra tessere locali e di rete) e non serve la rete. Lo zoom 12 corrisponde
+// già alla risoluzione dei dati d'origine (~30 m); oltre si interpola.
+const maxSourceZoom = (): number => (localDem ? Math.min(MAX_SOURCE_ZOOM, localDem.maxZoom) : MAX_SOURCE_ZOOM);
+
 const loadDemTile = (z: number, x: number, y: number): Promise<Float32Array | null> => {
   const key = `${z}/${x}/${y}`;
   const hit = demCache.get(key);
   if (hit) return hit;
   const p = (async () => {
     try {
+      if (localDem && z >= localDem.minZoom && z <= localDem.maxZoom) {
+        const buf = await localDem.getTile(z, x, y).catch(() => null);
+        if (buf && buf.byteLength > 0) return await decodeTerrarium(new Blob([buf], { type: 'image/png' }));
+      }
       const res = await fetch(buildTerrariumUrl(z, x, y), { mode: 'cors' });
       if (!res.ok) return null;
       const type = res.headers.get('content-type') || '';
@@ -80,7 +104,7 @@ const buildElevationGrid = async (
   y: number,
   n: number
 ): Promise<Float32Array | null> => {
-  for (let sz = Math.min(z, MAX_SOURCE_ZOOM); sz >= MIN_SOURCE_ZOOM; sz--) {
+  for (let sz = Math.min(z, maxSourceZoom()); sz >= MIN_SOURCE_ZOOM; sz--) {
     const d = z - sz;
     const sx = x >> d;
     const sy = y >> d;
@@ -122,7 +146,7 @@ const drawContours = (
   n: number,
   step: number,
   index: number,
-  theme: 'dark' | 'winter' = 'dark'
+  theme: 'dark' | 'winter' | 'topo' = 'dark'
 ) => {
   const cell = TILE / n;
   const w = n + 1;
@@ -185,10 +209,11 @@ const drawContours = (
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   const isWinter = theme === 'winter';
-  ctx.strokeStyle = isWinter ? 'rgba(51, 92, 138, 0.44)' : 'rgba(214, 158, 96, 0.42)';
+  const isTopo = theme === 'topo'; // marrone su mappa chiara (stile OpenTopoMap / IGM)
+  ctx.strokeStyle = isWinter ? 'rgba(51, 92, 138, 0.44)' : isTopo ? 'rgba(160, 110, 60, 0.45)' : 'rgba(214, 158, 96, 0.42)';
   ctx.lineWidth = 0.7;
   ctx.stroke(minorPath);
-  ctx.strokeStyle = isWinter ? 'rgba(29, 78, 137, 0.82)' : 'rgba(232, 168, 98, 0.78)';
+  ctx.strokeStyle = isWinter ? 'rgba(29, 78, 137, 0.82)' : isTopo ? 'rgba(140, 90, 45, 0.8)' : 'rgba(232, 168, 98, 0.78)';
   ctx.lineWidth = 1.35;
   ctx.stroke(indexPath);
 
@@ -206,10 +231,19 @@ const drawContours = (
       if (placed.some(p => Math.abs(p.x - c.x) < 60 && Math.abs(p.y - c.y) < 26)) continue;
       const txt = `${c.level}`;
       const tw = ctx.measureText(txt).width + 6;
-      ctx.fillStyle = isWinter ? 'rgba(248, 250, 252, 0.86)' : 'rgba(20, 20, 24, 0.78)';
-      ctx.fillRect(c.x - tw / 2, c.y - 6, tw, 12);
-      ctx.fillStyle = isWinter ? 'rgba(30, 58, 110, 0.96)' : 'rgba(240, 186, 120, 0.95)';
-      ctx.fillText(txt, c.x, c.y + 0.5);
+      if (isTopo) {
+        // Mappa chiara: solo testo con alone, senza riquadro
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = 'rgba(250, 248, 242, 0.9)';
+        ctx.strokeText(txt, c.x, c.y + 0.5);
+        ctx.fillStyle = 'rgba(120, 75, 35, 0.95)';
+        ctx.fillText(txt, c.x, c.y + 0.5);
+      } else {
+        ctx.fillStyle = isWinter ? 'rgba(248, 250, 252, 0.86)' : 'rgba(20, 20, 24, 0.78)';
+        ctx.fillRect(c.x - tw / 2, c.y - 6, tw, 12);
+        ctx.fillStyle = isWinter ? 'rgba(30, 58, 110, 0.96)' : 'rgba(240, 186, 120, 0.95)';
+        ctx.fillText(txt, c.x, c.y + 0.5);
+      }
       placed.push({ x: c.x, y: c.y });
       perLevel.set(c.level, (perLevel.get(c.level) || 0) + 1);
     }
@@ -220,7 +254,7 @@ const drawContours = (
  * Crea il layer Leaflet "Curve di livello" da sovrapporre a OSM Standard (dark) o Invernale / Neve (winter).
  */
 export const createContourLayer = (
-  opts: { zIndex?: number; theme?: 'dark' | 'winter' } = {}
+  opts: { zIndex?: number; theme?: 'dark' | 'winter' | 'topo' } = {}
 ): L.GridLayer => {
   const theme = opts.theme || 'dark';
   const ContourLayer = L.GridLayer.extend({
@@ -451,7 +485,9 @@ export const createAspectLayer = (opts: { zIndex?: number } = {}): L.GridLayer =
 /**
  * Ombreggiatura Rilievi 3D (Hillshading) per la modalità Invernale / Neve ad alta leggibilità al sole.
  */
-export const createHillshadeLayer = (opts: { zIndex?: number } = {}): L.GridLayer => {
+export const createHillshadeLayer = (opts: { zIndex?: number; tone?: 'winter' | 'warm' } = {}): L.GridLayer => {
+  // Ombre bluastre per la mappa neve, brune per la mappa estiva "OSM Montagna"
+  const shadowRgb = opts.tone === 'warm' ? [70, 52, 36] : [30, 58, 95];
   const azRad = (315 * Math.PI) / 180;
   const altRad = (45 * Math.PI) / 180;
   const zenithRad = Math.PI / 2 - altRad;
@@ -499,7 +535,7 @@ export const createHillshadeLayer = (opts: { zIndex?: number } = {}): L.GridLaye
                   const p = (j * n + i) * 4;
                   if (shade < 0.72) {
                     const darkness = Math.min(1, (0.72 - shade) / 0.72);
-                    d[p] = 30; d[p + 1] = 58; d[p + 2] = 95; d[p + 3] = Math.round(darkness * 108);
+                    d[p] = shadowRgb[0]; d[p + 1] = shadowRgb[1]; d[p + 2] = shadowRgb[2]; d[p + 3] = Math.round(darkness * 108);
                   } else {
                     const lightness = Math.min(1, (shade - 0.72) / 0.28);
                     d[p] = 255; d[p + 1] = 255; d[p + 2] = 255; d[p + 3] = Math.round(lightness * 34);

@@ -315,6 +315,9 @@ body > #root {
   left: var(--safe-left);
   height: auto;
   contain: layout;
+  /* La mappa ruotabile è più grande dello schermo: "clip" impedisce anche gli scorrimenti
+     automatici (focus, scrollIntoView) che spostavano di lato tutta l'interfaccia */
+  overflow: clip;
 }
 
 /* Niente menu "salva immagine"/selezione testo con la pressione prolungata su mappa e pulsanti */

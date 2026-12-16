@@ -1,0 +1,38 @@
+# Mappa offline "OSM Montagna"
+
+Il pacchetto offline dell'app è fatto di due file [PMTiles](https://docs.protomaps.com/pmtiles/):
+
+| File | Contenuto | Dimensione | Fonte |
+|------|-----------|-----------|-------|
+| `montagna-nordest.pmtiles` | Mappa vettoriale: sentieri con difficoltà CAI/SAC, ferrate, strade, carrarecce, impianti, piste, boschi, rocce, ghiacciai, acque, cime, località | ~290 MB | OpenStreetMap (estratto Geofabrik "Nord-Est"), licenza ODbL |
+| `rilievo-nordest.pmtiles` | Quote del terreno (Terrarium, zoom 8-12) per curve di livello, ombreggiatura, pendenze ed esposizione | ~210 MB | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM e altre) |
+
+Riquadro: 10.25-13.25 E, 44.75-47.25 N (Trentino, Alto Adige, Veneto e dintorni), uguale a quello dei punti di interesse in `public/data/poi-nordest.json`.
+
+I server di OpenStreetMap, OpenTopoMap ed Esri vietano lo scaricamento in blocco delle loro immagini: per questo la mappa offline viene generata da noi dai dati grezzi.
+
+## Rigenerare i file
+
+Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/tools`, `data`, `out` sono in `.gitignore`).
+
+1. Scarica gli strumenti e i dati (una volta, o per aggiornare i dati OSM):
+   - `maps-build/tools/planetiler.jar`: Planetiler **v0.10.2** da <https://github.com/onthegomap/planetiler/releases>. Dalla v0.11 serve Java 25.
+   - `maps-build/data/nord-est-latest.osm.pbf` da <https://download.geofabrik.de/europe/italy.html> (~600 MB). Controlla il file `.md5`.
+2. Genera la mappa vettoriale (circa 2 minuti):
+   ```
+   npm run maps:build
+   ```
+3. Genera il rilievo. Le tessere scaricate restano in `maps-build/data/terrarium/`, quindi le volte successive è immediato:
+   ```
+   npm run maps:terrain
+   ```
+4. I file finiscono in `maps-build/out/`.
+
+Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I colori sono in `services/outdoorVectorLayer.ts`.
+
+## Mettere i file sul telefono
+
+- **Importa file**: copia i due `.pmtiles` nel telefono (Google Drive, USB…), poi Centro Mappe Offline, "Importa file .pmtiles", e selezionali entrambi.
+- **Scarica**: funziona quando i file sono pubblicati a un indirizzo `https` e l'indirizzo è scritto in `OUTDOOR_DOWNLOAD_URLS` (`App.tsx`).
+
+Per le prove dal PC: `npm run maps:serve` serve `out/` su <http://localhost:8090> con CORS. Va bene nel browser. Nell'APK no, perché Android blocca `http`.

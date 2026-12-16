@@ -1,0 +1,347 @@
+# Profilo Planetiler per la mappa offline di MountPro Explorer.
+# Genera tessere vettoriali (PMTiles) dai dati OpenStreetMap, con quello che serve
+# in montagna: sentieri con difficoltà CAI/SAC, ferrate, impianti, boschi, rocce,
+# ghiacciai, acque, cime e località.
+#
+# Uso: vedi maps-build/README.md (npm run maps:build).
+
+schema_name: MountPro montagna
+schema_description: Mappa escursionistica offline per il Nord-Est (Trentino, Alto Adige, Veneto)
+attribution: <a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>
+args:
+  osm_path:
+    description: File .osm.pbf da usare
+    default: data/nord-est-latest.osm.pbf
+sources:
+  osm:
+    type: osm
+    local_path: '${ args.osm_path }'
+
+definitions:
+  attributes:
+  - &name
+    key: name
+
+layers:
+
+##  Acque
+
+- id: water
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom:
+      default_value: 8
+      overrides:
+        11:
+          water: [ pond, basin ]
+    include_when:
+      natural: water
+      landuse: [ reservoir, basin ]
+      waterway: [ riverbank, dock ]
+    attributes:
+    - key: kind
+      value: water
+
+- id: waterway
+  features:
+  - source: osm
+    geometry: line
+    min_zoom:
+      default_value: 13
+      overrides:
+        9:
+          waterway: river
+        11:
+          waterway: [ canal ]
+        12:
+          waterway: [ stream ]
+    include_when:
+      waterway: [ river, canal, stream ]
+    exclude_when:
+      tunnel: [ yes, culvert ]
+    attributes:
+    - key: kind
+      type: match_value
+    - key: name
+      min_zoom: 13
+
+- id: coastline
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 6
+    include_when:
+      natural: coastline
+
+##  Copertura del suolo
+
+- id: landcover
+  features:
+  - source: osm
+    geometry: polygon
+    min_size: 2
+    min_zoom:
+      default_value: 11
+      overrides:
+        7:
+          natural: glacier
+        9:
+          natural: wood
+          landuse: forest
+        10:
+          landuse: [ residential, industrial, commercial, retail ]
+    include_when:
+      natural: [ wood, glacier, bare_rock, scree, shingle, grassland, heath, scrub, wetland ]
+      landuse: [ forest, meadow, grass, residential, industrial, commercial, retail, farmland, orchard, vineyard, quarry ]
+    attributes:
+    - key: kind
+      value:
+        default_value: '${ match_value }'
+        overrides:
+          wood:
+            landuse: forest
+          rock:
+            natural: [ bare_rock ]
+          scree:
+            natural: [ scree, shingle ]
+          grass:
+            natural: [ grassland, heath ]
+            landuse: [ meadow, grass ]
+          urban:
+            landuse: [ residential, commercial, retail ]
+          farm:
+            landuse: [ farmland, orchard, vineyard ]
+
+##  Rilievo puntuale e linee naturali
+
+- id: natural_lines
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 13
+    include_when:
+      natural: [ cliff, ridge, arete ]
+    attributes:
+    - key: kind
+      type: match_value
+
+##  Strade, sentieri, ferrate
+
+- id: roads
+  features:
+  - source: osm
+    geometry: line
+    min_size: 0
+    min_zoom:
+      default_value: 13
+      overrides:
+        6:
+          highway: motorway%
+        7:
+          highway: trunk%
+        8:
+          highway: primary%
+        9:
+          highway: secondary%
+        10:
+          highway: tertiary%
+        12:
+          highway: [ unclassified, residential, track, path, footway, bridleway, via_ferrata ]
+    include_when:
+      highway:
+      - motorway
+      - motorway_link
+      - trunk
+      - trunk_link
+      - primary
+      - primary_link
+      - secondary
+      - secondary_link
+      - tertiary
+      - tertiary_link
+      - unclassified
+      - residential
+      - living_street
+      - service
+      - pedestrian
+      - track
+      - footway
+      - steps
+      - path
+      - bridleway
+      - cycleway
+      - via_ferrata
+    exclude_when:
+      access: [ private, no ]
+      __all__:
+        highway: service
+        service: [ parking_aisle, driveway ]
+    attributes:
+    - key: kind
+      value:
+        default_value: minor
+        overrides:
+          highway:
+            highway: [ motorway, motorway_link, trunk, trunk_link ]
+          major:
+            highway: [ primary, primary_link, secondary, secondary_link ]
+          medium:
+            highway: [ tertiary, tertiary_link ]
+          track:
+            highway: track
+          path:
+            highway: [ path, footway, steps, bridleway, cycleway, pedestrian ]
+          ferrata:
+            __any__:
+              highway: via_ferrata
+              via_ferrata_scale: __any__
+    - key: sac
+      min_zoom: 12
+      value:
+        default_value: ''
+        overrides:
+          T1:
+            sac_scale: hiking
+          T2:
+            sac_scale: mountain_hiking
+          T3:
+            sac_scale: demanding_mountain_hiking
+          T4:
+            sac_scale: alpine_hiking
+          T5:
+            sac_scale: demanding_alpine_hiking
+          T6:
+            sac_scale: difficult_alpine_hiking
+    - key: tracktype
+      min_zoom: 12
+      tag_value: tracktype
+    - key: visibility
+      min_zoom: 13
+      tag_value: trail_visibility
+    - key: ref
+      min_zoom: 13
+      tag_value: ref
+    - key: name
+      min_zoom: 13
+    - key: tunnel
+      min_zoom: 12
+      value: true
+      include_when:
+        tunnel: [ yes, building_passage ]
+      else: false
+    - key: bridge
+      min_zoom: 12
+      value: true
+      include_when:
+        bridge: __any__
+      exclude_when:
+        bridge: no
+      else: false
+
+- id: rail
+  features:
+  - source: osm
+    geometry: line
+    min_zoom:
+      default_value: 10
+      overrides:
+        8:
+          railway: rail
+    include_when:
+      railway: [ rail, narrow_gauge, funicular, light_rail, tram ]
+    exclude_when:
+      service: __any__
+    attributes:
+    - key: kind
+      type: match_value
+
+- id: aerialway
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 11
+    include_when:
+      aerialway: [ cable_car, gondola, chair_lift, mixed_lift, drag_lift, t-bar, j-bar, platter, rope_tow, magic_carpet, zip_line, goods ]
+    attributes:
+    - key: kind
+      type: match_value
+    - key: name
+      min_zoom: 13
+
+- id: piste
+  features:
+  - source: osm
+    geometry: line
+    min_zoom: 12
+    include_when:
+      piste:type: [ downhill, nordic, skitour ]
+    attributes:
+    - key: kind
+      tag_value: piste:type
+    - key: difficulty
+      tag_value: piste:difficulty
+
+- id: buildings
+  features:
+  - source: osm
+    geometry: polygon
+    min_zoom: 14
+    min_size: 1
+    include_when:
+      building: __any__
+    exclude_when:
+      building: no
+
+##  Etichette
+
+- id: places
+  features:
+  - source: osm
+    geometry: point
+    include_when:
+      place: [ city, town, village, hamlet, locality, isolated_dwelling ]
+    exclude_when:
+      name: ''
+    min_zoom:
+      default_value: 14
+      overrides:
+        7:
+          place: city
+        9:
+          place: town
+        11:
+          place: village
+        13:
+          place: hamlet
+    attributes:
+    - key: kind
+      type: match_value
+    - *name
+
+- id: peaks
+  features:
+  - source: osm
+    geometry: point
+    include_when:
+      natural: [ peak, volcano, saddle ]
+      mountain_pass: yes
+    exclude_when:
+      name: ''
+    min_zoom:
+      default_value: 13
+      overrides:
+        11:
+          natural: [ peak, volcano ]
+    attributes:
+    - key: kind
+      value:
+        default_value: peak
+        overrides:
+          saddle:
+            natural: saddle
+            mountain_pass: yes
+    - *name
+    - key: ele
+      type: integer
+      tag_value: ele
