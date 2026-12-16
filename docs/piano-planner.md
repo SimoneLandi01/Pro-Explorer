@@ -48,6 +48,20 @@ semplificate, quindi i collegamenti tra sentieri non sono affidabili.
   "rifai sui sentieri" un tratto disegnato a mano.
 - Salvataggio nei tour dell'app ed esportazione GPX (menu Condividi).
 
+## Stato (17/12/2026)
+
+Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
+
+- Rete costruita da OSM: 1,9 milioni di tratti, 42 MB compressi.
+- Sul Galaxy S20: caricamento 2,4 s (nel worker, la mappa resta fluida), un percorso con due tratti
+  in 36 ms. Memoria dell'app circa 320 MB.
+- Tocco = tappa, tappe trascinabili, annulla, profilo escursionismo/alpinismo, totali, tipo, fondo,
+  grado massimo e numeri dei sentieri.
+- Il profilo escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa ragionevole.
+- Manca: scaricare la rete dal Centro Mappe Offline (oggi la pagina la cerca in `/data`, solo per la
+  prova), profilo altimetrico, scheda "Parti da qui / Aggiungi tappa / Arriva qui", modifica GPX.
+- Da verificare sul campo: i tempi della formula DIN risultano più lunghi dei cartelli in salita.
+
 ## Ordine
 
 1. Rete dei sentieri e calcolo nel worker, provati da soli (tempi sul telefono).

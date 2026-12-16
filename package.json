@@ -14,6 +14,7 @@
     "data:avalanche": "node scripts/build-avalanche-regions.mjs",
     "maps:build": "java -Xmx4g -jar maps-build/tools/planetiler.jar maps-build/montagna.yml --osm_path=maps-build/data/nord-est-latest.osm.pbf --output=maps-build/out/montagna-nordest.pmtiles --bounds=10.25,44.75,13.25,47.25 --maxzoom=14 --tmpdir=maps-build/out/tmp --force",
     "maps:terrain": "node maps-build/build-terrain.mjs 12",
+    "maps:trails": "node --max-old-space-size=16000 maps-build/build-trails.mjs",
     "maps:serve": "node maps-build/serve.mjs 8090"
   },
   "dependencies": {
@@ -41,6 +42,7 @@
     "@types/node": "^22.14.0",
     "@vitejs/plugin-react": "^5.0.0",
     "autoprefixer": "^10.7.1",
+    "osm-pbf-parser-node": "^1.1.4",
     "pngjs": "^7.0.0",
     "postcss": "^8.5.35",
     "tailwindcss": "^3.4.19",

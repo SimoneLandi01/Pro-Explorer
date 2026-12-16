@@ -39,3 +39,6 @@ release/
 
 # Chiavi di firma (aggiornamenti automatici): mai nel repo, tenerne una copia di sicurezza
 keys/
+
+# Rete dei sentieri: si scarica a parte, non va nel repository
+public/data/sentieri-*

@@ -8,6 +8,7 @@ import { registerLocalProtocols } from '../services/maplibreProtocols';
 import { buildOutdoorStyle, SATELLITE_LAYER, VECTOR_FILL_LAYERS } from '../services/maplibreStyle';
 import mlcontour from 'maplibre-contour';
 import { loadSavedMapStartupState } from '../services/settingsService';
+import PlannerSpike from './PlannerSpike';
 
 export default function MapLibreSpike() {
   const ref = useRef<HTMLDivElement>(null);
@@ -16,6 +17,7 @@ export default function MapLibreSpike() {
   const [isSat, setIsSat] = useState(false);
   const satRestore = useRef<Record<string, [unknown, unknown]>>({});
   const [status, setStatus] = useState('Apro i file della mappa…');
+  const [mapReady, setMapReady] = useState<maplibregl.Map | null>(null);
 
   useEffect(() => {
     let map: maplibregl.Map | null = null;
@@ -59,6 +61,7 @@ export default function MapLibreSpike() {
       mapRef.current = map;
       map.on('load', () => {
         setStatus('');
+        setMapReady(map);
         // Cielo e foschia all'orizzonte quando la mappa è inclinata
         map!.setSky({
           'sky-color': '#9cc3e6', 'horizon-color': '#e8eef3', 'fog-color': '#eef1f2',
@@ -126,6 +129,7 @@ export default function MapLibreSpike() {
       >
         Torna all'app
       </button>
+      {mapReady && <PlannerSpike map={mapReady} />}
       {status && (
         <div style={{ position: 'absolute', left: 12, right: 12, top: 64, zIndex: 5, padding: 12, borderRadius: 12, background: '#18181bee', color: '#fff' }}>{status}</div>
       )}

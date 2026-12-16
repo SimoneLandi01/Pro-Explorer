@@ -26,7 +26,14 @@ Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/
    ```
    npm run maps:terrain
    ```
-4. I file finiscono in `maps-build/out/`.
+4. Genera la rete dei sentieri per il planner senza rete (circa 3 minuti, usa il rilievo del punto 3
+   per il dislivello di ogni tratto):
+   ```
+   npm run maps:trails
+   ```
+   Esce `sentieri-nordest.bin.gz` (~42 MB): sentieri, carrarecce, ferrate e strade minori con grado SAC,
+   fondo e numero del sentiero. Il formato è descritto in cima a `build-trails.mjs`.
+5. I file finiscono in `maps-build/out/`.
 
 Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I colori sono in `services/outdoorVectorLayer.ts`.
 

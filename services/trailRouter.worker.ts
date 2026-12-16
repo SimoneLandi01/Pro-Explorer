@@ -1,0 +1,48 @@
+// Worker del calcolo dei percorsi senza rete: tiene in memoria la rete dei sentieri e risponde
+// alle richieste di percorso senza bloccare la mappa.
+import { findRoute, parseTrailGraph, snapToTrail, type RouteResult, type TrailGraph, type TrailProfile } from './trailGraph';
+
+export type TrailRouterRequest =
+  | { id: number; type: 'load'; url?: string; buffer?: ArrayBuffer; gzip: boolean }
+  | { id: number; type: 'route'; points: [number, number][]; profile: TrailProfile };
+
+export type TrailRouterResponse =
+  | { id: number; ok: true; type: 'load'; nodes: number; edges: number; ms: number }
+  | { id: number; ok: true; type: 'route'; legs: (RouteResult | null)[]; snapped: ([number, number] | null)[]; ms: number }
+  | { id: number; ok: false; error: string };
+
+let graph: TrailGraph | null = null;
+
+async function gunzip(buf: ArrayBuffer): Promise<ArrayBuffer> {
+  const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return new Response(stream).arrayBuffer();
+}
+
+self.onmessage = async (ev: MessageEvent<TrailRouterRequest>) => {
+  const req = ev.data;
+  const t0 = performance.now();
+  try {
+    if (req.type === 'load') {
+      let buf = req.buffer ?? await (await fetch(req.url!)).arrayBuffer();
+      if (req.gzip) buf = await gunzip(buf);
+      graph = parseTrailGraph(buf);
+      const res: TrailRouterResponse = { id: req.id, ok: true, type: 'load', nodes: graph.n, edges: graph.e, ms: performance.now() - t0 };
+      (self as any).postMessage(res);
+      return;
+    }
+    if (!graph) throw new Error('Rete dei sentieri non caricata');
+    const snaps = req.points.map(([la, lo]) => snapToTrail(graph!, la, lo));
+    const legs: (RouteResult | null)[] = [];
+    for (let i = 1; i < snaps.length; i++) {
+      const a = snaps[i - 1], b = snaps[i];
+      legs.push(a && b ? findRoute(graph, a, b, req.profile) : null);
+    }
+    const res: TrailRouterResponse = {
+      id: req.id, ok: true, type: 'route', legs,
+      snapped: snaps.map(s => (s ? [s.lat, s.lon] : null)), ms: performance.now() - t0,
+    };
+    (self as any).postMessage(res);
+  } catch (e: any) {
+    (self as any).postMessage({ id: req.id, ok: false, error: String(e?.message || e) } satisfies TrailRouterResponse);
+  }
+};
