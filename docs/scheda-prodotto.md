@@ -1,0 +1,82 @@
+# MountPro Explorer – Scheda prodotto
+
+_Versione 1 · 16 dicembre 2026_
+
+## Per chi è
+
+App Android privata per me e un piccolo gruppo di amici. Non va pubblicata sugli store: si
+installa da un file APK.
+
+Attività: escursionismo estivo, alpinismo e ferrate, scialpinismo e ciaspole.
+
+Zona curata: **Trentino, Alto Adige e Veneto**. Altrove l'app funziona con i dati generici di
+OpenStreetMap, senza garanzie.
+
+## Le 3 funzioni principali (quelle da rendere solide)
+
+1. **Rifugi, bivacchi e acqua affidabili**
+   - Tutti i rifugi, bivacchi, ricoveri, fontane e sorgenti della zona sono già dentro l'app,
+     consultabili anche senza segnale.
+   - Ogni punto mostra la fonte (OpenStreetMap) e la data dell'ultimo aggiornamento.
+   - Note e correzioni personali per segnalare un dato sbagliato.
+2. **Mappe offline**
+   - La mappa della zona si scarica una volta e funziona senza rete: sentieri, curve di livello e
+     punti.
+   - Il fornitore delle mappe deve permettere il download offline.
+   - Si vede sempre chiaramente cosa è già scaricato e quanto spazio occupa.
+3. **Meteo e sicurezza**
+   - Meteo in quota sul punto scelto.
+   - Neve, pendenze ed esposizione per lo scialpinismo.
+   - Link diretto al bollettino valanghe ufficiale della zona (Euregio per Trentino-Alto Adige,
+     ARPAV per il Veneto).
+   - SOS 112 e contatti di emergenza.
+
+## Funzioni secondarie: si tengono, ma senza nuovo lavoro
+
+Ricerca luoghi, preferiti, import e visualizzazione di tracce GPX, tour planner, bussola/punta,
+vista lista.
+
+## Rimandate
+
+- Registrazione della traccia con schermo spento: utile ma non essenziale. Si fa quando l'APK è
+  costruito con Capacitor (vedi sotto).
+- Calcolo percorsi.
+
+## Tolte
+
+- Guida di installazione per iPhone: l'app è solo per Android.
+- Catalogo regionale scritto a mano e non verificato: sostituito dai dati OpenStreetMap
+  (funzione 1).
+
+## Scelte tecniche
+
+- **APK con Capacitor**: impacchetta l'app nel telefono, quindi funziona offline senza server da
+  tenere acceso. In futuro permette il GPS a schermo spento.
+- **Dati POI preparati in anticipo**: un archivio della zona creato da OpenStreetMap e aggiornato
+  quando serve, invece di interrogare a ogni spostamento i server Overpass pubblici (lenti o
+  sovraccarichi).
+- **Attribuzione OpenStreetMap visibile**: è obbligatoria anche per uso privato.
+
+## Quando è "fatta bene" (criteri di riuscita)
+
+- Si apre in meno di 2 secondi anche in modalità aereo.
+- Tutti i rifugi, bivacchi e punti d'acqua della zona sono disponibili offline, senza attese di
+  rete.
+- La mappa della zona scaricata funziona con il telefono in modalità aereo.
+- Nessun blocco o errore durante una giornata di uso reale. Lo verificano almeno 3 amici su
+  uscite vere.
+
+## Piano di lavoro
+
+1. **APK installabile** (Capacitor): tu e gli amici iniziate a usarla subito e a segnalare
+   problemi.
+2. **Dati POI della zona dentro l'app** (funzione 1), con fonte e data.
+3. **Mappe offline** con un fornitore adatto e la gestione dei download (funzione 2).
+4. **Meteo e sicurezza**: bollettino valanghe, controllo dei pannelli neve, pendenze e SOS
+   (funzione 3).
+5. **Prova sul campo** con gli amici, poi correzioni.
+6. Più avanti: traccia GPS a schermo spento.
+
+**Base del codice.** Oggi tutto è in un unico file molto grande. Non si riscrive tutto in una
+volta, che sarebbe rischioso. A ogni passo si separa in moduli propri, con test, la parte su cui
+si lavora. Così la base diventa solida proprio dove conta.

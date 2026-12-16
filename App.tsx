@@ -1944,6 +1944,9 @@ ${wptsXml}
   const gpxLayerGroupRef = useRef<L.LayerGroup | null>(null);
   const rainLayerRef = useRef<L.TileLayer | null>(null);
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
+  // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
+  const attributionSlotRef = useRef<HTMLDivElement | null>(null);
+  const attributionElRef = useRef<HTMLElement | null>(null);
   const scaleControlElRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const layersMenuRef = useRef<HTMLDivElement>(null);
@@ -3274,6 +3277,14 @@ ${trkptsXml}
             }
           }
 
+          const attributionCtrl = L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
+          const attributionEl = attributionCtrl.getContainer();
+          if (attributionEl) {
+            attributionElRef.current = attributionEl;
+            attributionEl.classList.add('mountpro-attribution');
+            (attributionSlotRef.current || mapOuterWrapperRef.current)?.appendChild(attributionEl);
+          }
+
           // Adegua mouseEventToContainerPoint per compensare la rotazione della mappa
           map.mouseEventToContainerPoint = function (e: MouseEvent | Touch) {
             const container = map.getContainer();
@@ -3699,6 +3710,9 @@ ${trkptsXml}
             window.removeEventListener('resize', onWindowResize);
             if (scaleEl && scaleEl.parentNode) {
               scaleEl.parentNode.removeChild(scaleEl);
+            }
+            if (attributionEl && attributionEl.parentNode) {
+              attributionEl.parentNode.removeChild(attributionEl);
             }
             if (mapRef.current) {
               try {
@@ -6119,6 +6133,15 @@ ${trkptsXml}
                        className="flex items-center"
                      />
                    </div>
+                   <div
+                     ref={(el) => {
+                       attributionSlotRef.current = el;
+                       if (el && attributionElRef.current && attributionElRef.current.parentElement !== el) {
+                         el.appendChild(attributionElRef.current);
+                       }
+                     }}
+                     className="pointer-events-auto max-w-[60vw]"
+                   />
                  </div>
              )}
 

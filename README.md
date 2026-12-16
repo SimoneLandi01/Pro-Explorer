@@ -11,3 +11,23 @@ Dati da OpenStreetMap (Overpass, Photon, Nominatim), Open-Meteo, BRouter e RainV
 2. Avvia il server di sviluppo: `npm run dev`
 
 Nessuna chiave API è necessaria: tutti i servizi usati sono pubblici.
+
+## App Android (APK privato)
+
+L'app Android è costruita con [Capacitor](https://capacitorjs.com): la cartella `android/` contiene il
+progetto nativo che impacchetta la build web (`dist/`).
+
+Requisiti sul PC: Android SDK (es. da Android Studio) e un JDK 21.
+
+```powershell
+npm run build
+npx cap sync android
+cd android
+$env:JAVA_HOME = "C:\Program Files\Microsoft\jdk-21.0.13.103-hotspot"
+# Su Windows, se il percorso utente contiene spazi, Gradle ha bisogno di una cartella temporanea senza spazi
+$env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$PWD\.tmp -Djava.io.tmpdir=$PWD\.tmp"
+.\gradlew assembleDebug
+```
+
+L'APK si trova in `android/app/build/outputs/apk/debug/app-debug.apk`: si installa sul telefono
+(abilitando "Installa app sconosciute") oppure via USB con `adb install -r app-debug.apk`.

@@ -33,7 +33,20 @@ body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4
 .leaflet-container { background: #09090b !important; }
 
 /* Remove default Leaflet controls as we use custom ones */
-.leaflet-control-zoom, .leaflet-control-attribution { display: none !important; }
+.leaflet-control-zoom { display: none !important; }
+/* Crediti delle mappe: piccoli e discreti, ma sempre visibili (obbligatori per OpenStreetMap) */
+.mountpro-attribution.leaflet-control-attribution {
+  position: static !important;
+  margin: 0 !important;
+  float: none !important;
+  background: rgba(9, 9, 11, 0.7) !important;
+  color: #a1a1aa !important;
+  font-size: 9px !important;
+  line-height: 1.3 !important;
+  padding: 1px 6px !important;
+  border-radius: 6px;
+}
+.mountpro-attribution.leaflet-control-attribution a { color: #d4d4d8 !important; }
 
 /* Modern Dark Scale Control - Cleanly aligned inside bottom-left HUD pill */
 .leaflet-control-scale {
