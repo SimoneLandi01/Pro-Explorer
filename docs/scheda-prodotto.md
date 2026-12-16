@@ -40,7 +40,6 @@ vista lista.
 
 - Registrazione della traccia con schermo spento: utile ma non essenziale. Si fa quando l'APK è
   costruito con Capacitor (vedi sotto).
-- Mappe 3D (rilievo in prospettiva, inclinabile).
 - Calcolo percorsi.
 
 ## Tolte
@@ -86,8 +85,16 @@ vista lista.
    ai problemi del bollettino, compresa la neve ventata; pulsante SOS sulla mappa con GPS fresco,
    quota, rifugio più vicino, chiamata al 112 e SMS con la posizione.
 5. **Prova sul campo** con gli amici, poi correzioni.
-6. **Creazione tour e modifica GPX** rivista prendendo Komoot come riferimento (al posto della
-   traccia a schermo spento, rimandata).
+6. **Mappa con MapLibre GL e 3D**: più fluida, rotazione e inclinazione native, rilievo in
+   prospettiva. Viene prima del planner, che disegna molto sulla mappa.
+7. **Creazione tour e modifica GPX** prendendo Komoot come riferimento (al posto della traccia a
+   schermo spento, rimandata). Decisioni (16/12/2026):
+   - deve funzionare **anche offline**, per modificare un giro o crearne di semplici; online può
+     avere più funzioni;
+   - tocco sulla mappa per aggiungere tappe, tappe trascinabili;
+   - profilo altimetrico, tipo di fondo e sentiero, grado SAC, tempo stimato;
+   - modifica di un GPX: spostare o eliminare punti, tagliare, invertire, unire, ricalcolare
+     sui sentieri.
 
 **Base del codice.** Oggi tutto è in un unico file molto grande. Non si riscrive tutto in una
 volta, che sarebbe rischioso. A ogni passo si separa in moduli propri, con test, la parte su cui
