@@ -7,6 +7,7 @@
 //  - terrain: quote del terreno (Terrarium) per curve di livello, ombreggiatura, pendenze
 
 import { PMTiles, FileSource } from 'pmtiles';
+import { Capacitor } from '@capacitor/core';
 
 const DIR_NAME = 'offline-maps';
 
@@ -156,6 +157,45 @@ const saveStream = async (
   return info;
 };
 
+/**
+ * Nell'APK il download lo fa Android (plugin File Transfer): niente limiti CORS (le release di
+ * GitHub non li consentono) e niente file in memoria. Il file scaricato viene poi copiato,
+ * a flusso, nella memoria dell'app letta dalla mappa e infine cancellato.
+ */
+const downloadNative = async (
+  kind: OfflineArchiveKind,
+  url: string,
+  onProgress?: ProgressFn,
+  signal?: AbortSignal,
+): Promise<OfflineArchiveInfo> => {
+  const [{ FileTransfer }, { Filesystem, Directory }] = await Promise.all([
+    import('@capacitor/file-transfer'),
+    import('@capacitor/filesystem'),
+  ]);
+  const tmpPath = `download-${ARCHIVE_FILE_NAMES[kind]}`;
+  const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path: tmpPath });
+  const cleanup = () => Filesystem.deleteFile({ directory: Directory.Cache, path: tmpPath }).catch(() => {});
+  // La copia finale vale circa metà del tempo: il download riempie la prima metà della barra
+  let downloadTotal: number | null = null;
+  const listener = await FileTransfer.addListener('progress', p => {
+    if (p.url !== url) return;
+    downloadTotal = p.lengthComputable ? p.contentLength : null;
+    onProgress?.(p.bytes, downloadTotal);
+  });
+  try {
+    if (signal?.aborted) throw new DOMException('Download annullato', 'AbortError');
+    await FileTransfer.downloadFile({ url, path: uri, progress: true });
+    if (signal?.aborted) throw new DOMException('Download annullato', 'AbortError');
+    const res = await fetch(Capacitor.convertFileSrc(uri));
+    if (!res.ok || !res.body) throw new Error('File scaricato non leggibile.');
+    const len = Number(res.headers.get('content-length')) || downloadTotal;
+    return await saveStream(kind, res.body, len || null, onProgress, signal);
+  } finally {
+    await listener.remove();
+    await cleanup();
+  }
+};
+
 /** Scarica un archivio da un indirizzo web e lo salva sul telefono. */
 export const downloadOfflineArchive = async (
   kind: OfflineArchiveKind,
@@ -163,6 +203,7 @@ export const downloadOfflineArchive = async (
   onProgress?: ProgressFn,
   signal?: AbortSignal,
 ) => {
+  if (Capacitor.isNativePlatform()) return downloadNative(kind, url, onProgress, signal);
   const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error(`Download non riuscito (HTTP ${res.status}).`);
   const len = Number(res.headers.get('content-length'));

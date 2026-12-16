@@ -33,6 +33,6 @@ Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I col
 ## Mettere i file sul telefono
 
 - **Importa file**: copia i due `.pmtiles` nel telefono (Google Drive, USB…), poi Centro Mappe Offline, "Importa file .pmtiles", e selezionali entrambi.
-- **Scarica**: funziona quando i file sono pubblicati a un indirizzo `https` e l'indirizzo è scritto in `OUTDOOR_DOWNLOAD_URLS` (`App.tsx`).
+- **Scarica**: l'app scarica i file dalla release GitHub `mappe-2026-12-16`. Per aggiornarli: nuova release con i due file e nuovo indirizzo in `OUTDOOR_RELEASE` (`App.tsx`).
 
 Per le prove dal PC: `npm run maps:serve` serve `out/` su <http://localhost:8090> con CORS. Va bene nel browser. Nell'APK no, perché Android blocca `http`.

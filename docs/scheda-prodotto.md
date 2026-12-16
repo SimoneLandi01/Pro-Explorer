@@ -74,8 +74,8 @@ vista lista.
 3. **Mappe offline** con un fornitore adatto e la gestione dei download (funzione 2).
    *Fatto (16 dic 2026):* mappa "OSM Montagna" generata da noi dai dati OpenStreetMap
    (Planetiler) più il rilievo, in due file PMTiles (~500 MB) salvati nella memoria dell'app.
-   Provata sul telefono in modalità aereo. Si mettono sul telefono con "Importa file".
-   Da decidere: dove pubblicare i file per il pulsante "Scarica". Istruzioni in
+   Provata sul telefono in modalità aereo. Si scaricano dall'app (release GitHub
+   `mappe-2026-12-16`, circa 6 minuti in 4G) oppure con "Importa file". Istruzioni in
    `maps-build/README.md`.
 4. **Meteo e sicurezza**: bollettino valanghe, controllo dei pannelli neve, pendenze e SOS
    (funzione 3).

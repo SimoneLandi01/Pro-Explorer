@@ -160,10 +160,11 @@ import {
 import type { PMTiles } from 'pmtiles';
 
 // Indirizzi da cui scaricare il pacchetto "OSM Montagna" (file generati con npm run maps:build).
-// Vuoti finché i file non sono pubblicati: resta disponibile "Importa file".
+// Pubblicati come release GitHub del progetto; per aggiornarli: nuova release e nuovi indirizzi qui.
+const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
 const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
-  vector: '',
-  terrain: '',
+  vector: `${OUTDOOR_RELEASE}/montagna-nordest.pmtiles`,
+  terrain: `${OUTDOOR_RELEASE}/rilievo-nordest.pmtiles`,
 };
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 
