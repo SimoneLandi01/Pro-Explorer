@@ -40,6 +40,7 @@ vista lista.
 
 - Registrazione della traccia con schermo spento: utile ma non essenziale. Si fa quando l'APK è
   costruito con Capacitor (vedi sotto).
+- Mappe 3D (rilievo in prospettiva, inclinabile).
 - Calcolo percorsi.
 
 ## Tolte
@@ -85,7 +86,8 @@ vista lista.
    ai problemi del bollettino, compresa la neve ventata; pulsante SOS sulla mappa con GPS fresco,
    quota, rifugio più vicino, chiamata al 112 e SMS con la posizione.
 5. **Prova sul campo** con gli amici, poi correzioni.
-6. Più avanti: traccia GPS a schermo spento.
+6. **Creazione tour e modifica GPX** rivista prendendo Komoot come riferimento (al posto della
+   traccia a schermo spento, rimandata).
 
 **Base del codice.** Oggi tutto è in un unico file molto grande. Non si riscrive tutto in una
 volta, che sarebbe rischioso. A ogni passo si separa in moduli propri, con test, la parte su cui
