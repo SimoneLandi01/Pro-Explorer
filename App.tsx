@@ -1673,6 +1673,9 @@ ${wptsXml}
 
   // --- Pacchetto offline "OSM Montagna" (mappa vettoriale + rilievo in file PMTiles) ---
   const [outdoorArchive, setOutdoorArchive] = useState<PMTiles | null>(null);
+  // false finché all'avvio non si è controllato se il file "OSM Montagna" c'è: intanto non si mostra
+  // la mappa online di ripiego, che altrimenti compare per un attimo e poi viene sostituita
+  const [outdoorChecked, setOutdoorChecked] = useState(false);
   const [outdoorInfo, setOutdoorInfo] = useState<Partial<Record<OfflineArchiveKind, OfflineArchiveInfo>>>({});
   const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null } | null>(null);
   const outdoorAbortRef = useRef<AbortController | null>(null);
@@ -1683,9 +1686,11 @@ ${wptsXml}
       getOfflineArchiveInfo('vector'),
       getOfflineArchiveInfo('terrain'),
     ]);
-    setOutdoorInfo({ ...(vectorInfo ? { vector: vectorInfo } : {}), ...(terrainInfo ? { terrain: terrainInfo } : {}) });
-    setOutdoorArchive(vectorInfo ? await openOfflineArchive('vector') : null);
-    const terrain = terrainInfo ? await openOfflineArchive('terrain') : null;
+    const [vector, terrain] = await Promise.all([
+      vectorInfo ? openOfflineArchive('vector') : Promise.resolve(null),
+      terrainInfo ? openOfflineArchive('terrain') : Promise.resolve(null),
+    ]);
+    // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     setLocalDemSource(
       terrain && terrainInfo
         ? {
@@ -1695,10 +1700,13 @@ ${wptsXml}
           }
         : null,
     );
+    setOutdoorInfo({ ...(vectorInfo ? { vector: vectorInfo } : {}), ...(terrainInfo ? { terrain: terrainInfo } : {}) });
+    setOutdoorArchive(vector);
+    setOutdoorChecked(true);
   }, []);
 
   useEffect(() => {
-    refreshOutdoorArchives().catch(() => {});
+    refreshOutdoorArchives().catch(() => {}).finally(() => setOutdoorChecked(true));
   }, [refreshOutdoorArchives]);
 
   const runOutdoorTask = async (label: string, task: (onProgress: (l: number, t: number | null) => void) => Promise<unknown>) => {
@@ -3212,6 +3220,24 @@ ${trkptsXml}
     };
     mapRef.current.fitBounds(poly.getBounds(), options);
   };
+  // Lista a blocchi: si disegnano 60 schede, le altre arrivano scorrendo (con migliaia di punti
+  // disegnarle tutte insieme bloccava il passaggio alla lista)
+  const LIST_PAGE = 60;
+  const [listRenderLimit, setListRenderLimit] = useState(LIST_PAGE);
+  const listObserverRef = useRef<IntersectionObserver | null>(null);
+  const listSentinelRef = useCallback((el: HTMLDivElement | null) => {
+    listObserverRef.current?.disconnect();
+    listObserverRef.current = null;
+    if (!el) return;
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(e => e.isIntersecting)) setListRenderLimit(n => n + LIST_PAGE);
+    }, { rootMargin: '600px' });
+    observer.observe(el);
+    listObserverRef.current = observer;
+  }, []);
+
+  useEffect(() => { if (viewMode === 'map') setListRenderLimit(LIST_PAGE); }, [viewMode]);
+
   const filteredPois = useMemo(() => { 
     return allPois.filter(p => { 
       if (showFavoritesOnly && !favorites.has(p.id)) return false; 
@@ -3464,8 +3490,16 @@ ${trkptsXml}
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
   
+  // Tornando dalla lista la mappa era nascosta (dimensione 0): ricalcola le dimensioni
+  useEffect(() => {
+    if (viewMode !== 'map' || !mapRef.current) return;
+    const map = mapRef.current;
+    const frame = requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    return () => cancelAnimationFrame(frame);
+  }, [viewMode]);
+
   useEffect(() => { 
-      if (viewMode === 'map' && mapContainerRef.current) { 
+      if (mapContainerRef.current) { 
           if (mapRef.current) return; 
           const { center, zoom } = mapViewState.current; 
           // Configurazione Leaflet ad alta fluidità: zoom continuo senza scatti (zoomSnap 0.25), inerzia calibrata e rendering Canvas per le tracce
@@ -4145,7 +4179,7 @@ ${trkptsXml}
           };
       } 
       return () => {}; 
-  }, [viewMode]);
+  }, []);
 
   
   // Marker posizione utente: creato una volta e poi solo spostato (la direzione bussola è applicata via DOM)
@@ -4357,7 +4391,7 @@ ${trkptsXml}
       if (showContours) {
         contourLayerRef.current = createContourLayer({ zIndex: 3, theme: 'topo' }).addTo(mapRef.current);
       }
-    } else if (mapStyle === 'standard' || mapStyle === 'outdoor') { 
+    } else if (mapStyle === 'standard' || (mapStyle === 'outdoor' && outdoorChecked)) { 
       // 'outdoor' senza file scaricato: ripiego sulla mappa OSM online
       attachOfflineCacheFallback(
         L.tileLayer('https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', { 
@@ -4487,7 +4521,7 @@ ${trkptsXml}
         })
       ).addTo(mapRef.current);
     }
-  }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive]);
+  }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive, outdoorChecked]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
@@ -4691,9 +4725,9 @@ ${trkptsXml}
   }, [mapBearing]);
 
   // Indicizzazione spaziale dei POI con Supercluster
+  // L'indice si ricostruisce solo quando cambiano i punti (non a ogni passaggio lista/mappa:
+  // con decine di migliaia di punti costa centinaia di millisecondi)
   useEffect(() => {
-    if (viewMode !== 'map') return;
-
     // Se un POI è selezionato, lo escludiamo dall'indice così da mostrarlo singolarmente e aperto
     const pointsToIndex = selectedPoi
       ? filteredPois.filter(p => p.id !== selectedPoi.id)
@@ -4716,8 +4750,12 @@ ${trkptsXml}
     sc.load(features);
     superclusterRef.current = sc;
 
+    updateMapClustersRef.current();
+  }, [filteredPois, selectedPoi?.id]);
+
+  useEffect(() => {
     updateMapClusters();
-  }, [filteredPois, selectedPoi?.id, viewMode, updateMapClusters]);
+  }, [updateMapClusters]);
 
   const toggleExposure = (exp: Exposure) => { setSelectedExposures(prev => prev.includes(exp) ? prev.filter(e => e !== exp) : [...prev, exp]); };
   const handleZoomIn = () => { mapRef.current?.zoomIn(); };
@@ -4803,7 +4841,10 @@ ${trkptsXml}
     }
     setIsDetailPanelOpen(false); 
   };
-  const handleShowInList = () => { setViewMode('list'); setIsDetailPanelOpen(false); setTimeout(() => { const element = document.getElementById(`poi-card-${selectedPoi?.id}`); if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100); };
+  const handleShowInList = () => {
+    const idx = selectedPoi ? filteredPois.findIndex(p => p.id === selectedPoi.id) : -1;
+    setListRenderLimit(Math.max(LIST_PAGE, idx + LIST_PAGE));
+    setViewMode('list'); setIsDetailPanelOpen(false); setTimeout(() => { const element = document.getElementById(`poi-card-${selectedPoi?.id}`); if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100); };
   const openGoogleMapsReview = () => { if (!selectedPoi) return; const query = `${selectedPoi.name} ${selectedPoi.coordinates.lat},${selectedPoi.coordinates.lng}`; const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`; window.open(url, '_blank'); };
   const generateChartPath = (points: TrackPoint[], width: number, height: number, minEle: number, maxEle: number, totalDist: number) => { if (points.length < 2) return ''; const eleRange = maxEle - minEle || 1; const pts = points.map(p => { const x = (p.dist / totalDist) * width; const y = height - ((p.ele - minEle) / eleRange) * height; return `${x.toFixed(1)},${y.toFixed(1)}`; }); return pts.join(' '); };
 
@@ -6560,12 +6601,13 @@ ${trkptsXml}
           )}
         </header>
 
-        {viewMode === 'list' ? (
+        {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
+        {viewMode === 'list' && (
           <div className="h-full w-full bg-zinc-950 overflow-y-auto touch-scroll">
             <div className="pt-28 px-6 pb-32 min-h-full max-w-7xl mx-auto">
               {filteredPois.length > 0 ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredPois.map(p => (
+                  {filteredPois.slice(0, listRenderLimit).map(p => (
                     <div 
                       id={`poi-card-${p.id}`} 
                       key={p.id} 
@@ -6577,6 +6619,11 @@ ${trkptsXml}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>
                   ))}
+                  {filteredPois.length > listRenderLimit && (
+                    <div ref={listSentinelRef} className="col-span-full py-6 text-center text-xs text-zinc-500">
+                      Carico altri punti… ({listRenderLimit} di {filteredPois.length})
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="flex flex-col items-center justify-center py-24 text-zinc-500 text-center">
@@ -6593,8 +6640,9 @@ ${trkptsXml}
               )}
             </div>
           </div>
-        ) : (
-          <div ref={mapOuterWrapperRef} className="h-full w-full relative overflow-hidden bg-zinc-950">
+        )}
+        {(
+          <div ref={mapOuterWrapperRef} className={`h-full w-full relative overflow-hidden bg-zinc-950 ${viewMode === 'list' ? 'hidden' : ''}`}>
              {/* Canvas Mappa Quadrato Oversize (146vmax × 146vmax > diagonale √2·vmax): copre il 100% dello schermo a qualsiasi angolo 0°-360° senza bordi rettangolari né zoom-jump */}
              <div
                ref={mapContainerRef}

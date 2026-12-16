@@ -43,3 +43,5 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 11 | Mappa (rotazione) | Da 350° il tasto bussola tornava a 0° girando quasi un giro intero: ora fa la strada più corta | 2026-12-16 |
 | 14 | Mappa (gesti) | Scatti a fine gesto e dopo lo zoom: ora si caricano solo le tessere visibili (circa un terzo), il lavoro di fine movimento parte dopo il primo fotogramma e le tessere non hanno più la dissolvenza | 2026-12-16 |
 | 15 | Mappa (gesti) | Mancava lo zoom con un dito: ora doppio tocco tenendo giù il dito, poi trascina in giù per ingrandire e in su per ridurre | 2026-12-16 |
+| 16 | Lista / Mappa | Passare alla lista e tornare alla mappa era lentissimo: la mappa veniva distrutta e ricreata e la lista disegnava tutte le schede insieme (oltre 25.000). Ora la mappa resta caricata e la lista mostra 60 schede alla volta | 2026-12-16 |
+| 17 | Avvio | Riaprendo l'app compariva la mappa OSM online e poi quella offline: ora si aspetta il controllo del file offline prima di scegliere | 2026-12-16 |
