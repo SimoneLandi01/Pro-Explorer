@@ -1,7 +1,7 @@
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
 
-// Dataset offline ad alta precisione per Veneto e Trentino-Alto Adige
-// Include bivacchi, rifugi e punti d'appoggio alpini con quote altimetriche DEM verificate
+// Dataset offline per Veneto e Trentino-Alto Adige (NON VERIFICATO: dati compilati a mano/generati,
+// da controllare uno per uno con OSM/CAI. In app viene mostrato un avviso "dato non verificato".)
 export const REGIONAL_VENETO_TRENTINO_POIS: POI[] = [
   // --- VENETO - DOLOMITI BELLUNESI & AGORDINO ---
   {

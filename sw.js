@@ -1,5 +1,25 @@
-const APP_CACHE_NAME = 'mountpro-app-v20-phone-proportions';
+const APP_CACHE_NAME = 'mountpro-app-v21-cache-first-tiles';
+// Tasselli dei pacchetti offline scaricati dall'utente: mai rimossi automaticamente
 const TILE_CACHE_NAME = 'mountpro-tiles-v1-offline';
+// Tasselli visti navigando online: cache limitata, i più vecchi vengono rimossi oltre il limite
+const BROWSE_TILE_CACHE_NAME = 'mountpro-tiles-browse-v1';
+const BROWSE_TILE_CACHE_MAX_ENTRIES = 3000;
+const BROWSE_TILE_TRIM_EVERY = 50;
+let browseTilePutsSinceTrim = 0;
+
+// Rimuove le voci più vecchie (ordine di inserimento) quando la cache di navigazione supera il limite
+async function trimBrowseTileCache() {
+  try {
+    const cache = await caches.open(BROWSE_TILE_CACHE_NAME);
+    const keys = await cache.keys();
+    const excess = keys.length - BROWSE_TILE_CACHE_MAX_ENTRIES;
+    for (let i = 0; i < excess; i++) {
+      await cache.delete(keys[i]);
+    }
+  } catch (err) {
+    console.warn('[SW] Trim cache tasselli fallito:', err);
+  }
+}
 
 const ASSETS_TO_CACHE = [
   '/',
@@ -66,7 +86,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME]);
+  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME]);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -87,7 +107,7 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
 
   // Strategy 1: Map Tiles (OpenStreetMap, OpenTopoMap Curve di Livello, Esri Satellite/Hybrid, Waymarked Trails, RainViewer)
-  // Cache-First con normalizzazione sottodominio OSM/OpenTopoMap (a/b/c -> a), aggiornamento in background e fallback SVG sicuro se offline
+  // Cache-First con normalizzazione sottodominio OSM/OpenTopoMap (a/b/c -> a) e fallback SVG sicuro se offline
   if (
     (url.hostname.includes('openstreetmap.org') && url.pathname.endsWith('.png')) ||
     (url.hostname.includes('opentopomap.org') && url.pathname.endsWith('.png')) ||
@@ -95,7 +115,8 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('arcgisonline.com') ||
     url.hostname.includes('waymarkedtrails.org') ||
     url.hostname.includes('opensnowmap.org') ||
-    url.hostname.includes('rainviewer.com')
+    // Solo i tasselli radar: l'elenco JSON dei fotogrammi (api.rainviewer.com) deve restare sempre aggiornato
+    url.hostname.includes('tilecache.rainviewer.com')
   ) {
     const canonicalTileUrl = url.hostname.endsWith('.tile.openstreetmap.org')
       ? `https://a.tile.openstreetmap.org${url.pathname}`
@@ -103,27 +124,36 @@ self.addEventListener('fetch', (event) => {
       ? `https://a.tile.opentopomap.org${url.pathname}`
       : event.request.url;
 
+    // Cache-first vero: se il tassello è in cache (pacchetti offline o navigazione) NON si va in rete
     event.respondWith(
-      caches.open(TILE_CACHE_NAME).then(async (tileCache) => {
+      (async () => {
+        const offlineCache = await caches.open(TILE_CACHE_NAME);
+        const browseCache = await caches.open(BROWSE_TILE_CACHE_NAME);
         const cached =
-          (await tileCache.match(canonicalTileUrl)) ||
-          (await tileCache.match(event.request));
+          (await offlineCache.match(canonicalTileUrl)) ||
+          (await offlineCache.match(event.request)) ||
+          (await browseCache.match(canonicalTileUrl));
+        if (cached) return cached;
 
-        const networkPromise = fetch(event.request)
-          .then((networkResponse) => {
-            if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
-              tileCache.put(canonicalTileUrl, networkResponse.clone());
-            }
-            return networkResponse;
-          })
-          .catch(() => null);
-
-        if (cached) {
-          return cached;
+        try {
+          const networkResponse = await fetch(event.request);
+          if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+            const toStore = networkResponse.clone();
+            event.waitUntil(
+              browseCache.put(canonicalTileUrl, toStore).then(() => {
+                browseTilePutsSinceTrim++;
+                if (browseTilePutsSinceTrim >= BROWSE_TILE_TRIM_EVERY) {
+                  browseTilePutsSinceTrim = 0;
+                  return trimBrowseTileCache();
+                }
+              }).catch(() => {})
+            );
+          }
+          return networkResponse;
+        } catch {
+          return createFallbackTileResponse(event.request.url);
         }
-        const netRes = await networkPromise;
-        return netRes || createFallbackTileResponse(event.request.url);
-      })
+      })()
     );
     return;
   }

@@ -5,7 +5,6 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
-import { MOCK_POIS } from './constants.tsx';
 import { REGIONAL_VENETO_TRENTINO_POIS } from './services/regionalData.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
@@ -335,6 +334,50 @@ function useOnClickOutside(ref: React.RefObject<HTMLElement>, handler: (event: M
   }, [ref, handler]);
 }
 
+// Escaping per i template HTML dei marker Leaflet: nomi e testi arrivano da OSM, ricerca o backup importati
+const escapeHtml = (value: unknown): string =>
+  String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Stringa sicura da usare come argomento JS dentro un attributo onclick="..."
+const jsArgAttr = (value: unknown): string => escapeHtml(JSON.stringify(String(value ?? '')));
+
+// Accetta solo colori esadecimali (es. colori traccia da backup importati)
+const safeCssColor = (value: unknown, fallback = '#ea580c'): string =>
+  typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value) ? value : fallback;
+
+// Cache delle zone già interrogate su Overpass (celle di griglia x tipo POI -> timestamp)
+const OVERPASS_MIN_ZOOM = 10;
+const OVERPASS_CELL_DEG = 0.25;
+const OVERPASS_CELL_TTL_MS = 24 * 60 * 60 * 1000;
+const OVERPASS_CELL_CACHE_KEY = 'mountpro_overpass_cells_v1';
+const loadOverpassCellCache = (): Record<string, number> => {
+  try {
+    const raw = localStorage.getItem(OVERPASS_CELL_CACHE_KEY);
+    const parsed = raw ? JSON.parse(raw) : {};
+    const now = Date.now();
+    const fresh: Record<string, number> = {};
+    Object.entries(parsed || {}).forEach(([k, v]) => {
+      if (typeof v === 'number' && now - v < OVERPASS_CELL_TTL_MS) fresh[k] = v;
+    });
+    return fresh;
+  } catch {
+    return {};
+  }
+};
+const persistOverpassCellCache = (cache: Record<string, number>) => {
+  try {
+    localStorage.setItem(OVERPASS_CELL_CACHE_KEY, JSON.stringify(cache));
+  } catch {}
+};
+
+// ID dei vecchi POI dimostrativi (inventati) inclusi nelle prime versioni: vengono rimossi da DB, preferiti e note
+const LEGACY_MOCK_POI_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8']);
+
 const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, analysis?: GeoAnalysis | null) => {
   const rawType = (poi.type || '').toString().toLowerCase();
   const rawName = (poi.name || '').toString().toLowerCase();
@@ -410,40 +453,40 @@ const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, an
                    <div class="flex justify-between items-center gap-1 mb-1">
                       <div class="text-xs font-bold ${typeTextColor} uppercase tracking-wide truncate max-w-[115px] flex items-center gap-1">
                          ${typeIconSvg}
-                         <span class="truncate">${poi.categoryLabel || poi.type}</span>
+                         <span class="truncate">${escapeHtml(poi.categoryLabel || poi.type)}</span>
                       </div>
                       <div class="flex items-center gap-1 shrink-0">
-                         <div class="text-[11px] font-mono text-zinc-300 bg-zinc-800 border border-orange-500/30 px-1.5 py-0.5 rounded">${altText}</div>
+                         <div class="text-[11px] font-mono text-zinc-300 bg-zinc-800 border border-orange-500/30 px-1.5 py-0.5 rounded">${escapeHtml(altText)}</div>
                          <button onclick="window.closeMountProPopup(event)" class="w-5 h-5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center border border-zinc-700 cursor-pointer" title="Chiudi">
                             <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
                          </button>
                       </div>
                    </div>
-                   <h3 class="font-bold text-sm text-white leading-tight mb-2 pr-1 line-clamp-2">${poi.name}</h3>
+                   <h3 class="font-bold text-sm text-white leading-tight mb-2 pr-1 line-clamp-2">${escapeHtml(poi.name)}</h3>
                    
                    <div class="flex items-center gap-1.5 mb-2 flex-wrap">
                       <div class="flex items-center gap-1.5 bg-zinc-800/80 rounded-md px-2 py-1 border border-zinc-700/50">
                          <svg viewBox="0 0 24 24" fill="none" stroke="${signalIconColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3">
                             <path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 20V4"/>
                          </svg>
-                         <span class="text-[10px] font-bold ${signalColor}">${signalText}</span>
+                         <span class="text-[10px] font-bold ${signalColor}">${escapeHtml(signalText)}</span>
                       </div>
                       ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : analysis ? `<span class="text-[9px] text-zinc-400 italic truncate max-w-[70px]">Meteo OK</span>` : ''}
                    </div>
                 </div>
                 <div class="flex gap-1.5 mt-auto pt-1">
-                    <button onclick="window.openMountProDetails(event, '${poi.id}')" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer shadow">
+                    <button onclick="window.openMountProDetails(event, ${jsArgAttr(poi.id)})" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer shadow">
                        Dettagli
                     </button>
-                    <button onclick="window.toggleMountProTourWaypoint(event, '${poi.id}')" class="px-1.5 h-7 flex items-center justify-center gap-0.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-900/50 text-[9px] font-bold transition-all cursor-pointer" title="Aggiungi / Rimuovi Tappa dal Tour">
+                    <button onclick="window.toggleMountProTourWaypoint(event, ${jsArgAttr(poi.id)})" class="px-1.5 h-7 flex items-center justify-center gap-0.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-900/50 text-[9px] font-bold transition-all cursor-pointer" title="Aggiungi / Rimuovi Tappa dal Tour">
                        +Tour
                     </button>
-                    <button onclick="window.toggleMountProTargetLock(event, '${poi.id}')" class="w-7 h-7 flex items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-400 hover:bg-cyan-900/50 transition-all cursor-pointer" title="Punta con Bussola (Target Lock)">
+                    <button onclick="window.toggleMountProTargetLock(event, ${jsArgAttr(poi.id)})" class="w-7 h-7 flex items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-400 hover:bg-cyan-900/50 transition-all cursor-pointer" title="Punta con Bussola (Target Lock)">
                        <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                           <circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
                        </svg>
                     </button>
-                    <button onclick="window.toggleMountProFavorite(event, '${poi.id}')" class="w-7 h-7 flex items-center justify-center rounded-lg border transition-all cursor-pointer ${favBtnClass}" title="Preferito">
+                    <button onclick="window.toggleMountProFavorite(event, ${jsArgAttr(poi.id)})" class="w-7 h-7 flex items-center justify-center rounded-lg border transition-all cursor-pointer ${favBtnClass}" title="Preferito">
                        <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="${favIconFill}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                           <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
                        </svg>
@@ -727,6 +770,11 @@ export default function App() {
   const [isLocating, setIsLocating] = useState(false);
   const [userLocation, setUserLocation] = useState<{lat: number, lng: number} | null>(null);
   const [userHeading, setUserHeading] = useState<number>(0);
+  const userHeadingRef = useRef<number>(0);
+  // La bussola ascolta sempre gli eventi; dove il browser richiede un permesso (iOS) lo si chiede al tap su
+  // "La mia posizione" e, se concesso, l'ascolto viene riagganciato (vedi ensureCompassPermission)
+  const [compassListenerKey, setCompassListenerKey] = useState(0);
+  const compassPermissionAskedRef = useRef(false);
   const locationWatchId = useRef<number | null>(null);
   const shouldCenterRef = useRef<boolean>(false);
 
@@ -755,7 +803,10 @@ export default function App() {
   const [favorites, setFavorites] = useState<Set<string>>(() => {
      try {
        const saved = localStorage.getItem('mountpro_favorites');
-       return new Set(saved ? JSON.parse(saved) : []);
+       const ids: string[] = saved ? JSON.parse(saved) : [];
+       const cleaned = ids.filter(id => !LEGACY_MOCK_POI_IDS.has(id));
+       if (cleaned.length !== ids.length) localStorage.setItem('mountpro_favorites', JSON.stringify(cleaned));
+       return new Set(cleaned);
      } catch (e) {
        return new Set();
      }
@@ -876,11 +927,16 @@ export default function App() {
   useEffect(() => {
     const loadData = async () => {
       try {
-        const storedPois = await dbService.getAllPois();
+        const rawStoredPois = await dbService.getAllPois();
+        // Rimuove dal DB i vecchi POI dimostrativi inventati (non esistono nella realtà)
+        const legacyMockIds = rawStoredPois.filter(p => LEGACY_MOCK_POI_IDS.has(p.id)).map(p => p.id);
+        if (legacyMockIds.length > 0) {
+          await dbService.deletePois(legacyMockIds).catch(() => {});
+        }
+        const storedPois = rawStoredPois.filter(p => !LEGACY_MOCK_POI_IDS.has(p.id));
         const baseMap = new Map<string, POI>();
         
-        // Inserisci i POI alpini di base e il catalogo completo di Veneto e Trentino
-        MOCK_POIS.forEach(p => baseMap.set(p.id, p));
+        // Inserisci il catalogo regionale di Veneto e Trentino
         REGIONAL_VENETO_TRENTINO_POIS.forEach(p => baseMap.set(p.id, p));
         
         // Se l'utente ha già salvato POI nel DB locale (note, preferiti, scaricati), uniscili
@@ -900,6 +956,10 @@ export default function App() {
           const notesBackupRaw = localStorage.getItem('mountpro_notes_backup');
           if (notesBackupRaw) {
             const notesMap: Record<string, string> = JSON.parse(notesBackupRaw);
+            if (Object.keys(notesMap).some(id => LEGACY_MOCK_POI_IDS.has(id))) {
+              LEGACY_MOCK_POI_IDS.forEach(id => delete notesMap[id]);
+              localStorage.setItem('mountpro_notes_backup', JSON.stringify(notesMap));
+            }
             Object.entries(notesMap).forEach(([poiId, noteText]) => {
               const ex = baseMap.get(poiId);
               if (ex && noteText) {
@@ -952,7 +1012,7 @@ export default function App() {
         }
       } catch (e) {
         console.error("Failed to load from DB", e);
-        const fallbackPois = [...MOCK_POIS, ...REGIONAL_VENETO_TRENTINO_POIS];
+        const fallbackPois = [...REGIONAL_VENETO_TRENTINO_POIS];
         setAllPois(fallbackPois);
         seedElevationCacheFromPois(fallbackPois);
       }
@@ -981,24 +1041,53 @@ export default function App() {
       }
   }, [selectedPoi, isDetailPanelOpen]);
   
+  // --- BUSSOLA: la direzione aggiorna direttamente il DOM del marker (nessun re-render a 60 Hz);
+  // lo stato React viene aggiornato al massimo ~4 volte al secondo e solo per variazioni >= 3°.
   useEffect(() => {
+      if (typeof window === 'undefined' || !window.DeviceOrientationEvent) return;
+      const hasAbsoluteEvent = 'ondeviceorientationabsolute' in window;
+      const eventName = hasAbsoluteEvent ? 'deviceorientationabsolute' : 'deviceorientation';
+      let lastStateUpdate = 0;
+      let lastStateHeading = userHeadingRef.current;
+
       const handleOrientation = (event: DeviceOrientationEvent) => {
-          let heading = 0;
-          if ((event as any).webkitCompassHeading) {
-              heading = (event as any).webkitCompassHeading;
-          } else if (event.alpha !== null) {
-              heading = 360 - event.alpha;
+          let heading: number | null = null;
+          const webkitHeading = (event as any).webkitCompassHeading;
+          if (typeof webkitHeading === 'number' && !Number.isNaN(webkitHeading)) {
+              heading = webkitHeading; // iOS: già riferito al nord magnetico
+          } else if (event.alpha !== null && (hasAbsoluteEvent || event.absolute)) {
+              heading = (360 - event.alpha) % 360; // Android: solo se l'orientamento è assoluto (riferito al nord)
           }
-          setUserHeading(heading);
+          if (heading === null) return;
+
+          userHeadingRef.current = heading;
+          const arrow = userLocationMarkerRef.current?.getElement()?.querySelector<HTMLElement>('.user-heading-arrow');
+          if (arrow) arrow.style.transform = `rotate(${heading}deg)`;
+
+          const now = performance.now();
+          const delta = Math.abs(((heading - lastStateHeading + 540) % 360) - 180);
+          if (now - lastStateUpdate >= 250 && delta >= 3) {
+              lastStateUpdate = now;
+              lastStateHeading = heading;
+              setUserHeading(Math.round(heading));
+          }
       };
-      if (window.DeviceOrientationEvent) {
-          window.addEventListener('deviceorientation', handleOrientation);
+      window.addEventListener(eventName, handleOrientation as EventListener);
+      return () => window.removeEventListener(eventName, handleOrientation as EventListener);
+  }, [compassListenerKey]);
+
+  // iOS 13+ richiede un permesso esplicito, concedibile solo da un gesto dell'utente (es. tasto Localizzami)
+  const ensureCompassPermission = useCallback(async () => {
+      const DOE = (window as any).DeviceOrientationEvent;
+      if (compassPermissionAskedRef.current || !DOE || typeof DOE.requestPermission !== 'function') return;
+      compassPermissionAskedRef.current = true;
+      try {
+          const result = await DOE.requestPermission();
+          if (result === 'granted') setCompassListenerKey(k => k + 1);
+          else compassPermissionAskedRef.current = false; // permetti un nuovo tentativo al prossimo tap
+      } catch {
+          compassPermissionAskedRef.current = false;
       }
-      return () => {
-          if (window.DeviceOrientationEvent) {
-            window.removeEventListener('deviceorientation', handleOrientation);
-          }
-      };
   }, []);
 
   // La ricerca si apre ora come vista dedicata a tutto schermo stile OsmAnd (si chiude con freccia Indietro, ESC o selezione risultato)
@@ -1865,6 +1954,10 @@ ${wptsXml}
   const fetchDebounceRef = useRef<any>(null);
   const isOfflineRef = useRef(isOffline);
   const selectedTypesRef = useRef(selectedTypes);
+  const overpassAbortRef = useRef<AbortController | null>(null);
+  const overpassCellCacheRef = useRef<Record<string, number>>(loadOverpassCellCache());
+  const allPoisRef = useRef<POI[]>([]);
+  useEffect(() => { allPoisRef.current = allPois; }, [allPois]);
   const weatherAbortController = useRef<AbortController | null>(null);
 
   useEffect(() => { isOfflineRef.current = isOffline; }, [isOffline]);
@@ -2248,7 +2341,7 @@ ${wptsXml}
             });
             polyline.addTo(gpxLayerGroupRef.current);
             const startPoint = track.latlngs[0];
-            const startIcon = L.divIcon({ className: '', html: `<div class="w-8 h-8 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2" style="background-color: ${track.color}"><svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`, iconSize: [0, 0] });
+            const startIcon = L.divIcon({ className: '', html: `<div class="w-8 h-8 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2" style="background-color: ${safeCssColor(track.color)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`, iconSize: [0, 0] });
             L.marker(startPoint, { icon: startIcon, interactive: false }).addTo(gpxLayerGroupRef.current);
 
             const endPoint = track.latlngs[track.latlngs.length - 1];
@@ -2465,7 +2558,7 @@ ${wptsXml}
               ${idx + 1}
             </div>
             <div class="mt-0.5 px-1.5 py-0.2 rounded bg-zinc-950/90 border border-zinc-700 text-[9px] font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">
-              ${wp.name}
+              ${escapeHtml(wp.name)}
             </div>
           </div>
         `,
@@ -2916,26 +3009,81 @@ ${trkptsXml}
     }); 
   }, [allPois, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer]);
 
-  const executeFetch = async () => { 
-    if (!mapRef.current || isOfflineRef.current) return; 
-    if (selectedTypesRef.current.length === 0) return;
-    setIsSearchingArea(true); 
-    const b = mapRef.current.getBounds(); 
-    try { 
-      const newPois = await fetchOsmPois({ south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }, selectedTypesRef.current); 
-      if (newPois.length > 0) {
-        setAllPois(prev => { 
-          const ids = new Set(prev.map(p => p.id)); 
-          const added = newPois.filter(p => !ids.has(p.id));
-          if (added.length === 0) return prev; // Evita re-render e ricalcolo Supercluster se non ci sono nuovi POI
-          const merged = [...prev, ...added]; 
-          saveToDb(merged); 
-          return merged; 
-        }); 
+  // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
+  // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
+  // - la richiesta precedente ancora in corso viene annullata
+  // - cache per celle di griglia (0.25°) e per tipo: le zone già scaricate nelle ultime 24h non vengono richieste di nuovo
+  const executeFetch = async () => {
+    const map = mapRef.current;
+    if (!map || isOfflineRef.current) return;
+    const types = selectedTypesRef.current;
+    if (types.length === 0) return;
+    if (map.getZoom() < OVERPASS_MIN_ZOOM) return;
+
+    const b = map.getBounds();
+    const now = Date.now();
+    const fetchedCells = overpassCellCacheRef.current;
+    const cellKeys: { key: string; latIdx: number; lngIdx: number }[] = [];
+    const latStart = Math.floor(b.getSouth() / OVERPASS_CELL_DEG);
+    const latEnd = Math.floor(b.getNorth() / OVERPASS_CELL_DEG);
+    const lngStart = Math.floor(b.getWest() / OVERPASS_CELL_DEG);
+    const lngEnd = Math.floor(b.getEast() / OVERPASS_CELL_DEG);
+    for (let la = latStart; la <= latEnd; la++) {
+      for (let ln = lngStart; ln <= lngEnd; ln++) {
+        cellKeys.push({ key: `${la}:${ln}`, latIdx: la, lngIdx: ln });
       }
-    } finally { 
-      setIsSearchingArea(false); 
-    } 
+    }
+
+    const isFresh = (cellKey: string, t: POIType) => {
+      const ts = fetchedCells[`${cellKey}|${t}`];
+      return typeof ts === 'number' && now - ts < OVERPASS_CELL_TTL_MS;
+    };
+    const missingTypes = types.filter(t => cellKeys.some(c => !isFresh(c.key, t)));
+    if (missingTypes.length === 0) return;
+    const missingCells = cellKeys.filter(c => missingTypes.some(t => !isFresh(c.key, t)));
+
+    // Riquadro allineato alla griglia che copre solo le celle mancanti
+    const queryBounds = {
+      south: Math.min(...missingCells.map(c => c.latIdx)) * OVERPASS_CELL_DEG,
+      north: (Math.max(...missingCells.map(c => c.latIdx)) + 1) * OVERPASS_CELL_DEG,
+      west: Math.min(...missingCells.map(c => c.lngIdx)) * OVERPASS_CELL_DEG,
+      east: (Math.max(...missingCells.map(c => c.lngIdx)) + 1) * OVERPASS_CELL_DEG,
+    };
+
+    overpassAbortRef.current?.abort();
+    const controller = new AbortController();
+    overpassAbortRef.current = controller;
+    setIsSearchingArea(true);
+    try {
+      const newPois = await fetchOsmPois(queryBounds, missingTypes, controller.signal, { throwOnError: true });
+      if (controller.signal.aborted) return;
+
+      // Segna le celle come scaricate (solo a richiesta riuscita)
+      const stamp = Date.now();
+      missingCells.forEach(c => missingTypes.forEach(t => { fetchedCells[`${c.key}|${t}`] = stamp; }));
+      persistOverpassCellCache(fetchedCells);
+
+      if (newPois.length > 0) {
+        const knownIds = new Set(allPoisRef.current.map(p => p.id));
+        const added = newPois.filter(p => !knownIds.has(p.id));
+        if (added.length > 0) {
+          setAllPois(prev => {
+            const ids = new Set(prev.map(p => p.id));
+            const reallyNew = added.filter(p => !ids.has(p.id));
+            return reallyNew.length > 0 ? [...prev, ...reallyNew] : prev;
+          });
+          // Salva solo i POI nuovi (non sovrascrive note/preferiti dei POI già presenti)
+          dbService.savePois(added).catch(err => console.warn('Salvataggio POI fallito:', err));
+        }
+      }
+    } catch (err: any) {
+      if (err?.name !== 'AbortError') console.warn('Caricamento POI Overpass fallito:', err);
+    } finally {
+      if (overpassAbortRef.current === controller) {
+        overpassAbortRef.current = null;
+        setIsSearchingArea(false);
+      }
+    }
   };
   const updateCenterWeather = async () => { if (!mapRef.current || isOfflineRef.current) return; if (weatherAbortController.current) { weatherAbortController.current.abort(); } const controller = new AbortController(); weatherAbortController.current = controller; const center = mapRef.current.getCenter(); try { const res = await fetch( `https://api.open-meteo.com/v1/forecast?latitude=${center.lat.toFixed(4)}&longitude=${center.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code`, { signal: controller.signal } ); if (!res.ok) { return; } const data = await res.json(); if (data.current) { const cw = { temp: data.current.temperature_2m, code: data.current.weather_code, humidity: data.current.relative_humidity_2m }; setCenterWeather(cw); try { localStorage.setItem('mountpro_center_weather_v1', JSON.stringify(cw)); } catch {} } } catch (e: any) { if (e.name === 'AbortError') return; } finally { if (weatherAbortController.current === controller) { weatherAbortController.current = null; } } };
   
@@ -3575,7 +3723,28 @@ ${trkptsXml}
   }, [viewMode]);
 
   
-  useEffect(() => { if (!mapRef.current || !isMapReady) return; if (userLocationMarkerRef.current) { mapRef.current.removeLayer(userLocationMarkerRef.current); userLocationMarkerRef.current = null; } if (userLocation) { const userIcon = L.divIcon({ className: 'user-location-icon', html: `<div class="relative flex items-center justify-center w-6 h-6"><div style="transform: rotate(${userHeading}deg); transform-origin: center;" class="absolute w-12 h-12 flex items-start justify-center -top-3 transition-transform duration-200 ease-linear pointer-events-none"><div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[8px] border-b-blue-500/80 filter drop-shadow-sm"></div></div><div class="relative w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md z-10"></div></div>`, iconSize: [24, 24], iconAnchor: [12, 12] }); const marker = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon, zIndexOffset: 1000, interactive: false }).addTo(mapRef.current); userLocationMarkerRef.current = marker; } }, [userLocation, userHeading, viewMode, isMapReady]);
+  // Marker posizione utente: creato una volta e poi solo spostato (la direzione bussola è applicata via DOM)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    const existing = userLocationMarkerRef.current;
+    if (!userLocation) {
+      if (existing) { existing.remove(); userLocationMarkerRef.current = null; }
+      return;
+    }
+    if (existing && map.hasLayer(existing)) {
+      existing.setLatLng([userLocation.lat, userLocation.lng]);
+      return;
+    }
+    if (existing) existing.remove();
+    const userIcon = L.divIcon({
+      className: 'user-location-icon',
+      html: `<div class="relative flex items-center justify-center w-6 h-6"><div style="transform: rotate(${userHeadingRef.current}deg); transform-origin: center;" class="user-heading-arrow absolute w-12 h-12 flex items-start justify-center -top-3 transition-transform duration-200 ease-linear pointer-events-none"><div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[8px] border-b-blue-500/80 filter drop-shadow-sm"></div></div><div class="relative w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md z-10"></div></div>`,
+      iconSize: [24, 24],
+      iconAnchor: [12, 12],
+    });
+    userLocationMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+  }, [userLocation, viewMode, isMapReady]);
   useEffect(() => { 
     if (weatherOverlayActive && radarFrames.length === 0) { 
       setIsRadarLoading(true);
@@ -4067,7 +4236,76 @@ ${trkptsXml}
   const toggleExposure = (exp: Exposure) => { setSelectedExposures(prev => prev.includes(exp) ? prev.filter(e => e !== exp) : [...prev, exp]); };
   const handleZoomIn = () => { mapRef.current?.zoomIn(); };
   const handleZoomOut = () => { mapRef.current?.zoomOut(); };
-  const handleLocateUser = () => { if (!navigator.geolocation) { showToast("Geolocalizzazione non supportata."); return; } shouldCenterRef.current = true; setIsLocating(true); if (userLocation && mapRef.current) { mapRef.current.flyTo([userLocation.lat, userLocation.lng], 16, { animate: true, duration: 1 }); setIsLocating(false); shouldCenterRef.current = false; } if (locationWatchId.current === null) { locationWatchId.current = navigator.geolocation.watchPosition( (position) => { const { latitude, longitude } = position.coords; const newLoc = { lat: latitude, lng: longitude }; setUserLocation(newLoc); if (shouldCenterRef.current && mapRef.current) { mapRef.current.flyTo([latitude, longitude], 16, { animate: true, duration: 1 }); setIsLocating(false); shouldCenterRef.current = false; } else { if (shouldCenterRef.current === false) setIsLocating(false); } }, (error) => { console.error(`Geolocation error: ${error.message} (Code: ${error.code})`); setUserLocation(null); if (shouldCenterRef.current) { let msg = "Impossibile recuperare la posizione."; if (error.code === 1) msg = "Permesso di localizzazione negato."; else if (error.code === 2) msg = "Posizione non disponibile. Verifica il GPS."; else if (error.code === 3) msg = "Timeout: segnale GPS debole."; showToast(msg); setIsLocating(false); shouldCenterRef.current = false; } }, { enableHighAccuracy: true, maximumAge: 10000, timeout: 10000 } ); } };
+  // --- GPS: watch unico; gli errori temporanei (timeout / segnale assente) non cancellano l'ultima posizione nota.
+  // Il watch viene sospeso quando l'app va in background e ripreso al ritorno, per risparmiare batteria.
+  const wantsLocationRef = useRef(false);
+  const startLocationWatch = useCallback(() => {
+    if (!navigator.geolocation || locationWatchId.current !== null) return;
+    locationWatchId.current = navigator.geolocation.watchPosition(
+      position => {
+        const { latitude, longitude } = position.coords;
+        setUserLocation({ lat: latitude, lng: longitude });
+        if (shouldCenterRef.current && mapRef.current) {
+          mapRef.current.flyTo([latitude, longitude], 16, { animate: true, duration: 1 });
+          shouldCenterRef.current = false;
+        }
+        setIsLocating(false);
+      },
+      error => {
+        console.warn(`Geolocation error: ${error.message} (Code: ${error.code})`);
+        if (error.code === 1) {
+          // Permesso negato: posizione non più valida, si ferma il watch
+          setUserLocation(null);
+          wantsLocationRef.current = false;
+          if (locationWatchId.current !== null) {
+            navigator.geolocation.clearWatch(locationWatchId.current);
+            locationWatchId.current = null;
+          }
+        }
+        if (shouldCenterRef.current) {
+          let msg = "Impossibile recuperare la posizione.";
+          if (error.code === 1) msg = "Permesso di localizzazione negato.";
+          else if (error.code === 2) msg = "Posizione non disponibile. Verifica il GPS.";
+          else if (error.code === 3) msg = "Timeout: segnale GPS debole.";
+          showToast(msg);
+          shouldCenterRef.current = false;
+        }
+        setIsLocating(false);
+      },
+      { enableHighAccuracy: true, maximumAge: 10000, timeout: 20000 }
+    );
+  }, []);
+  const stopLocationWatch = useCallback(() => {
+    if (locationWatchId.current !== null) {
+      navigator.geolocation.clearWatch(locationWatchId.current);
+      locationWatchId.current = null;
+    }
+  }, []);
+  useEffect(() => {
+    const onVisibilityChange = () => {
+      if (document.hidden) stopLocationWatch();
+      else if (wantsLocationRef.current) startLocationWatch();
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibilityChange);
+      stopLocationWatch();
+    };
+  }, [startLocationWatch, stopLocationWatch]);
+  const handleLocateUser = () => {
+    if (!navigator.geolocation) { showToast("Geolocalizzazione non supportata."); return; }
+    ensureCompassPermission();
+    wantsLocationRef.current = true;
+    if (userLocation && mapRef.current) {
+      mapRef.current.flyTo([userLocation.lat, userLocation.lng], 16, { animate: true, duration: 1 });
+      shouldCenterRef.current = false;
+      setIsLocating(false);
+    } else {
+      shouldCenterRef.current = true;
+      setIsLocating(true);
+    }
+    startLocationWatch();
+  };
   const handleShowOnMap = () => { 
     if (!selectedPoi) return; 
     mapViewState.current = { center: { lat: selectedPoi.coordinates.lat, lng: selectedPoi.coordinates.lng }, zoom: 14 }; 
@@ -4816,7 +5054,9 @@ ${trkptsXml}
                   }
                   setConfirmClearDb(false);
                   await dbService.clearAll(); 
-                  setAllPois([...MOCK_POIS, ...REGIONAL_VENETO_TRENTINO_POIS]); 
+                  overpassCellCacheRef.current = {};
+                  persistOverpassCellCache({});
+                  setAllPois([...REGIONAL_VENETO_TRENTINO_POIS]); 
                   showToast("Database locale svuotato e ripristinato"); 
                 }} 
                 className={`w-full py-2 border rounded-xl text-xs font-bold transition-colors cursor-pointer ${
@@ -7348,6 +7588,12 @@ ${trkptsXml}
                     {/* Header Info - Reorganized without Image */}
                     <div>
                         <h2 className="text-3xl font-bold text-white mb-3 leading-tight pt-2">{selectedPoi.name}</h2>
+                        {selectedPoi.id.startsWith('reg-') && (
+                            <div className="flex items-start gap-2 mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs leading-snug">
+                                <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-400" />
+                                <span>Dato dal catalogo regionale dell'app, non verificato: posizione, quota, acqua e posti letto potrebbero essere errati. Controlla su fonti ufficiali (CAI, gestore) prima di partire.</span>
+                            </div>
+                        )}
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
                             <span className={`font-bold uppercase tracking-wider px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
                             <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude}m s.l.m.` : 'Rilevamento altitudine...'}</span>

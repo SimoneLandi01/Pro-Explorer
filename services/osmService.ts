@@ -1234,7 +1234,8 @@ export const searchOsmPoisByName = async (
 export const fetchOsmPois = async (
   bounds: { south: number; west: number; north: number; east: number }, 
   filterType: POIType[] | POIType | 'All',
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  options?: { throwOnError?: boolean }
 ): Promise<POI[]> => {
   let queryFilters = '';
   const typesArray = Array.isArray(filterType) 
@@ -1312,6 +1313,8 @@ export const fetchOsmPois = async (
     return pois;
 
   } catch (error: any) {
+    // Con throwOnError il chiamante distingue "nessun risultato" da "richiesta fallita/annullata"
+    if (options?.throwOnError) throw error;
     if (error.name === 'AbortError') return []; 
     console.warn("Error fetching OSM data:", error);
     return [];

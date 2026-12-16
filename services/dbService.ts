@@ -40,6 +40,18 @@ export const dbService = {
     });
   },
 
+  deletePois: async (ids: string[]): Promise<void> => {
+    if (ids.length === 0) return;
+    const db = await dbService.openDB();
+    return new Promise((resolve, reject) => {
+      const transaction = db.transaction([STORE_NAME], 'readwrite');
+      const store = transaction.objectStore(STORE_NAME);
+      ids.forEach(id => store.delete(id));
+      transaction.oncomplete = () => resolve();
+      transaction.onerror = () => reject(transaction.error);
+    });
+  },
+
   getAllPois: async (): Promise<POI[]> => {
     const db = await dbService.openDB();
     return new Promise((resolve, reject) => {

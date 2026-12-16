@@ -1,19 +1,13 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
-</div>
+# MountPro Explorer
 
-# Run and deploy your AI Studio app
+PWA per escursionisti e alpinisti: bivacchi, rifugi, fontane, tracce GPX, meteo e mappe offline.
+Dati da OpenStreetMap (Overpass, Photon, Nominatim), Open-Meteo, BRouter e RainViewer.
 
-This contains everything you need to run your app locally.
-https://ai.studio/apps/f81c3896-571c-48ab-8e83-010c7231c9fa
+## Avvio in locale
 
-## Run Locally
+**Prerequisiti:** Node.js 20+
 
-**Prerequisites:**  Node.js
+1. Installa le dipendenze: `npm install`
+2. Avvia il server di sviluppo: `npm run dev`
 
-
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+Nessuna chiave API è necessaria: tutti i servizi usati sono pubblici.
