@@ -1,6 +1,20 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
+import { Capacitor } from '@capacitor/core';
+import { App as NativeApp } from '@capacitor/app';
+
+// APK Android: il tasto Indietro chiude prima i pannelli aperti (voci nella cronologia, vedi App.tsx);
+// senza pannelli manda l'app in background, come le altre app Android
+if (Capacitor.isNativePlatform()) {
+  NativeApp.addListener('backButton', ({ canGoBack }) => {
+    if (canGoBack) {
+      window.history.back();
+    } else {
+      NativeApp.minimizeApp();
+    }
+  });
+}
 
 const rootElement = document.getElementById('root');
 if (!rootElement) {

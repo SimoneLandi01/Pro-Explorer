@@ -3714,6 +3714,9 @@ ${trkptsXml}
             if (attributionEl && attributionEl.parentNode) {
               attributionEl.parentNode.removeChild(attributionEl);
             }
+            // Dimentica gli elementi della mappa smontata: altrimenti l'HUD li riaggancia e scala/crediti compaiono doppi
+            if (scaleControlElRef.current === scaleEl) scaleControlElRef.current = null;
+            if (attributionElRef.current === attributionEl) attributionElRef.current = null;
             if (mapRef.current) {
               try {
                 const c = mapRef.current.getCenter();
