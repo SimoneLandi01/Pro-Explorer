@@ -33,3 +33,6 @@ dist-ssr
 maps-build/tools/
 maps-build/data/
 maps-build/out/
+
+# APK da condividere (si pubblicano a parte, non nel repo)
+release/

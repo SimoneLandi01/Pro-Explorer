@@ -44,3 +44,18 @@ Per aggiornare i dati (ad esempio a inizio stagione), poi ricompilare l'APK:
 ```powershell
 npm run data:poi
 ```
+
+## APK da condividere
+
+1. Aumenta `versionCode` (e `versionName`) in `android/app/build.gradle`: Android aggiorna solo
+   se il numero cresce.
+2. Compila: `npm run build`, `npx cap sync android`, poi in `android/` `./gradlew assembleRelease`.
+3. Copia `android/app/build/outputs/apk/release/app-release.apk` in
+   `release/ProExplorer-<versione>.apk` (cartella fuori dal repo) e mandalo con la guida
+   `docs/guida-amici.md`.
+
+La firma usa `android/pro-explorer.keystore` e `android/keystore.properties`, che restano fuori dal
+repo. È la stessa chiave del debug di questo PC, così gli APK si installano sopra quelli di prova.
+**Tieni una copia di sicurezza del file `pro-explorer.keystore`**: senza, i nuovi APK non si
+installano sopra quelli già sul telefono degli amici, che dovrebbero disinstallare e perdere dati
+e mappa.

@@ -100,3 +100,8 @@ app/src/main/assets/capacitor.config.json
 app/src/main/assets/capacitor.plugins.json
 app/src/main/res/xml/config.xml
 .tmp/
+
+# Firma degli APK (chiave privata: tenerne una copia di sicurezza fuori dal repo)
+*.keystore
+*.jks
+keystore.properties
