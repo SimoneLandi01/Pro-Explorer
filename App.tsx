@@ -1899,8 +1899,9 @@ ${wptsXml}
         : 'none';
       mapContainerRef.current.style.transform = `translate(-50%, -50%) rotate(${normalized.toFixed(2)}deg)`;
     }
-    if (appRootRef.current) {
-      appRootRef.current.style.setProperty('--map-counter-rotation', `${(-normalized).toFixed(2)}deg`);
+    // La variabile vale solo dentro la mappa: cambiarla non ricalcola gli stili del resto dell'app
+    if (mapContainerRef.current) {
+      mapContainerRef.current.style.setProperty('--map-counter-rotation', `${(-normalized).toFixed(2)}deg`);
     }
     if (compassNeedleRef.current) {
       compassNeedleRef.current.style.transition = animateTransition
@@ -3357,7 +3358,6 @@ ${trkptsXml}
           let prevTouchAngle: number | null = null;
           let startTouchDist: number | null = null;
           let prevTouchDist: number | null = null;
-          let smoothedAngleDelta = 0;
           let touchGestureMode: 'none' | 'pending' | 'zoomOnly' | 'rotating' = 'none';
           let isMouseRotating = false;
           let mouseRotateMoved = false;
@@ -3366,9 +3366,51 @@ ${trkptsXml}
           let lastLongPressAt = 0;
 
           const MIN_FINGER_DIST_FOR_ROTATION = 85; // Sotto 85px tra le dita atan2 è instabile: blocca rotazione
-          const ROTATION_ACTIVATION_DEG = 15; // Richiede almeno 15° di torsione volontaria per iniziare a ruotare
+          const ROTATION_ACTIVATION_DEG = 12; // Richiede almeno 12° di torsione volontaria per iniziare a ruotare
           const ZOOM_LOCK_DIST_PX = 20; // Se le dita si avvicinano/allontanano di >20px prima di ruotare, blocca come solo zoom
-          const MAX_DEG_PER_FRAME = 3.8; // Limita la velocità angolare massima per evitare scatti/rotazioni rapide
+          // Rotazione in corso: la mappa segue esattamente l'angolo delle dita, applicato una volta per fotogramma
+          let rotationStartBearing = 0;
+          let accumulatedTwist = 0;
+          let pendingBearing: number | null = null;
+          let bearingFrame: number | null = null;
+          let rotatingClassTimer: number | null = null;
+
+          const flushBearing = () => {
+            bearingFrame = null;
+            if (pendingBearing !== null) {
+              applyMapBearingLive(pendingBearing, false, false);
+              pendingBearing = null;
+            }
+          };
+          const scheduleBearing = (deg: number) => {
+            pendingBearing = deg;
+            if (bearingFrame === null) bearingFrame = requestAnimationFrame(flushBearing);
+          };
+          const setRotatingClass = (on: boolean) => {
+            if (rotatingClassTimer !== null) {
+              clearTimeout(rotatingClassTimer);
+              rotatingClassTimer = null;
+            }
+            const el = mapContainerRef.current;
+            if (!el) return;
+            if (on) {
+              el.classList.add('map-rotating');
+            } else {
+              // Dopo l'eventuale scatto finale verso Nord (280 ms) tornano le ombre
+              rotatingClassTimer = window.setTimeout(() => el.classList.remove('map-rotating'), 320);
+            }
+          };
+          const finishRotation = () => {
+            if (bearingFrame !== null) {
+              cancelAnimationFrame(bearingFrame);
+              bearingFrame = null;
+            }
+            if (pendingBearing !== null) {
+              applyMapBearingLive(pendingBearing, false, false);
+              pendingBearing = null;
+            }
+            setRotatingClass(false);
+          };
 
           const normalizeDeltaDeg = (d: number) => ((d + 540) % 360) - 180;
 
@@ -3395,14 +3437,12 @@ ${trkptsXml}
               prevTouchDist = dist;
               startTouchAngle = angle;
               prevTouchAngle = angle;
-              smoothedAngleDelta = 0;
               touchGestureMode = 'pending';
             } else {
               startTouchAngle = null;
               prevTouchAngle = null;
               startTouchDist = null;
               prevTouchDist = null;
-              smoothedAngleDelta = 0;
               touchGestureMode = 'none';
             }
           };
@@ -3424,7 +3464,6 @@ ${trkptsXml}
 
             const distDeltaFromStart = Math.abs(currentDist - startTouchDist);
             const angleDeltaFromStart = Math.abs(normalizeDeltaDeg(currentAngle - startTouchAngle));
-            const frameDistDelta = Math.abs(currentDist - prevTouchDist);
 
             if (touchGestureMode === 'pending') {
               // Se l'utente sta allontanando o avvicinando le dita per zoomare, blocca il gesto come solo Pinch-Zoom
@@ -3432,13 +3471,15 @@ ${trkptsXml}
                 touchGestureMode = 'zoomOnly';
                 return;
               }
-              // Attiva la rotazione solo se la torsione supera 15° e il movimento tangenziale prevale sul pinch radiale
+              // Attiva la rotazione solo se la torsione supera la soglia e il movimento tangenziale prevale sul pinch radiale
               const arcLengthPx = currentDist * ((angleDeltaFromStart * Math.PI) / 180);
               if (angleDeltaFromStart >= ROTATION_ACTIVATION_DEG && arcLengthPx > distDeltaFromStart * 1.2) {
                 touchGestureMode = 'rotating';
                 prevTouchAngle = currentAngle;
                 prevTouchDist = currentDist;
-                smoothedAngleDelta = 0;
+                rotationStartBearing = mapBearingRef.current;
+                accumulatedTwist = 0;
+                setRotatingClass(true);
                 return;
               }
               return;
@@ -3453,24 +3494,20 @@ ${trkptsXml}
               prevTouchAngle = currentAngle;
               prevTouchDist = currentDist;
 
-              // Se durante la rotazione c'è uno zoom rapido o uno spike anomalo, attenua il passo
-              if (frameDistDelta > 16 || Math.abs(rawStep) > 25) {
+
+              // Salto anomalo dell'angolo (es. un dito che scivola): si ignora quel solo passo
+              if (Math.abs(rawStep) > 45) {
                 return;
               }
-
-              const clampedStep = Math.max(-MAX_DEG_PER_FRAME, Math.min(MAX_DEG_PER_FRAME, rawStep));
-              smoothedAngleDelta = smoothedAngleDelta * 0.35 + clampedStep * 0.65;
-
-              if (Math.abs(smoothedAngleDelta) > 0.08) {
-                const nextBearing = ((mapBearingRef.current + smoothedAngleDelta) % 360 + 360) % 360;
-                applyMapBearingLive(nextBearing, false, false);
-              }
+              accumulatedTwist += rawStep;
+              scheduleBearing(rotationStartBearing + accumulatedTwist);
             }
           };
 
           const onTouchEndRot = (ev: TouchEvent) => {
             if (ev.touches.length < 2) {
               if (touchGestureMode === 'rotating') {
+                finishRotation();
                 const cur = mapBearingRef.current;
                 if (cur < 3.5 || cur > 356.5) {
                   applyMapBearingLive(0, true, true);
@@ -3482,7 +3519,6 @@ ${trkptsXml}
               prevTouchAngle = null;
               startTouchDist = null;
               prevTouchDist = null;
-              smoothedAngleDelta = 0;
               touchGestureMode = 'none';
             }
           };
@@ -3491,6 +3527,7 @@ ${trkptsXml}
             if (ev.button === 2 || (ev.button === 0 && ev.altKey)) {
               isMouseRotating = true;
               mouseRotateMoved = false;
+              setRotatingClass(true);
               prevMouseAngle = getMouseAngleFromCenter(ev.clientX, ev.clientY);
               map.dragging.disable();
             }
@@ -3504,9 +3541,7 @@ ${trkptsXml}
               mouseRotateMoved = true;
               prevMouseAngle = curAngle;
               cancelLongPress();
-              const clamped = Math.max(-6, Math.min(6, stepDelta));
-              const nextBearing = ((mapBearingRef.current + clamped) % 360 + 360) % 360;
-              applyMapBearingLive(nextBearing, false, false);
+              scheduleBearing((pendingBearing ?? mapBearingRef.current) + stepDelta);
             }
           };
 
@@ -3514,6 +3549,7 @@ ${trkptsXml}
             if (isMouseRotating) {
               isMouseRotating = false;
               map.dragging.enable();
+              finishRotation();
               const cur = mapBearingRef.current;
               if (mouseRotateMoved && (cur < 2.5 || cur > 357.5)) {
                 applyMapBearingLive(0, true, true);
@@ -4972,6 +5008,21 @@ ${trkptsXml}
         }
         .custom-poi-marker-expanded > div {
             transition-property: opacity, box-shadow !important;
+        }
+        /* Durante il gesto di rotazione: ogni icona su un proprio livello grafico e senza ombre.
+           Le ombre (filtri) andrebbero ridisegnate a ogni fotogramma: con esse la rotazione scendeva a ~4 fps. */
+        .map-rotating .custom-poi-marker > div,
+        .map-rotating .custom-poi-cluster > div,
+        .map-rotating .inspected-point-pin > div,
+        .map-rotating .tour-waypoint-marker > div,
+        .map-rotating .custom-poi-marker-expanded > div {
+            will-change: transform;
+            filter: none !important;
+            box-shadow: none !important;
+            transition: none !important;
+        }
+        .map-rotating .custom-poi-marker-expanded > div > div {
+            box-shadow: none !important;
         }
         .leaflet-zoom-anim .custom-poi-marker > div,
         .leaflet-zoom-anim .custom-poi-cluster > div,
