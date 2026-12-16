@@ -26,8 +26,9 @@ Misure sul Galaxy S20 (`gest.mjs`, fotogrammi oltre 50 ms, a tessere già carica
 ## Passi
 
 1. Prova fluidità e 3D. **Fatto.**
-2. Stile: curve di livello (maplibre-contour), etichette dei rifugi e dei picchi senza
-   sovrapposizioni, rilievo più leggero a zoom bassi, mappe online di ripiego (OSM, satellite).
+2. Stile. **Fatto in 1.1.7:** curve di livello offline, satellite 3D (con rete), cielo, rilievo più
+   leggero, cime ordinate per quota. Restano: nomi bilingui troppo lunghi, rilievo sfocato oltre
+   lo zoom 13 (il file del rilievo arriva al 12), rifugi e punti dell'app.
 3. Mappa nuova dentro l'app al posto di Leaflet: posizione, bussola, marker e raggruppamenti dei
    punti, scheda del punto, pressione prolungata, zoom con un dito.
 4. Livelli: tracce GPX, tour, pericolo valanghe, pendenze, esposizione, piste.
