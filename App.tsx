@@ -10557,6 +10557,15 @@ ${trkptsXml}
                     </button>
                   </div>
 
+                  {/* Prova della nuova mappa MapLibre (GPU, 3D): pagina separata, non tocca la mappa attuale */}
+                  <button
+                    onClick={() => { window.location.href = `${window.location.pathname}?maplibre=1`; }}
+                    className="w-full py-2.5 px-3 bg-zinc-950 border border-emerald-700/60 hover:bg-zinc-900 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span>Prova la nuova mappa (più fluida, con 3D)</span>
+                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">PROVA</span>
+                  </button>
+
                   {/* Stile Mappa Predefinito & Formato Coordinate */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">

@@ -1,6 +1,11 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.tsx';
+import { lazy, Suspense } from 'react';
+
+// ?maplibre=1 apre la pagina di prova della nuova mappa (MapLibre GL)
+const MapLibreSpike = lazy(() => import('./components/MapLibreSpike.tsx'));
+const isMapLibreSpike = new URLSearchParams(location.search).has('maplibre');
 import { Capacitor } from '@capacitor/core';
 import { App as NativeApp } from '@capacitor/app';
 import { confirmAppStarted } from './services/appUpdater.ts';
@@ -28,6 +33,10 @@ if (!rootElement) {
 const root = ReactDOM.createRoot(rootElement);
 root.render(
   <React.StrictMode>
-    <App />
+    {isMapLibreSpike ? (
+      <Suspense fallback={null}><MapLibreSpike /></Suspense>
+    ) : (
+      <App />
+    )}
   </React.StrictMode>
 );

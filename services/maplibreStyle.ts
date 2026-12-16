@@ -1,0 +1,227 @@
+// Stile MapLibre della mappa "OSM Montagna": stessi dati (maps-build/montagna.yml) e stessi colori
+// di services/outdoorVectorLayer.ts, ma disegnato dalla scheda grafica.
+// Sorgenti: "outdoor" (vettoriale, protocollo pmtiles-local://) e "dem" (rilievo Terrarium,
+// protocollo dem-local://), entrambe lette dai file salvati nel telefono: vedi maplibreProtocols.ts.
+import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
+
+const REG = ['Noto Sans Regular'];
+const MED = ['Noto Sans Medium'];
+const ITA = ['Noto Sans Italic'];
+
+const kind = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
+// "T1".."T6" -> 1..6, assente -> 0
+const sac: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'sac'], 'T0'], 1], 0];
+const isPath: ExpressionSpecification = ['==', ['get', 'kind'], 'path'];
+const lin = (stops: [number, number][]): ExpressionSpecification =>
+  ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as ExpressionSpecification;
+
+const roadBase: ExpressionSpecification = [
+  'match', ['get', 'kind'], 'highway', 1.6, 'major', 1.3, 'medium', 1.1, 0.9,
+];
+// Come in outdoorVectorLayer: max(1, base * (z - 7) * 0.75)
+const roadWidth = (extra: number): ExpressionSpecification => [
+  'interpolate', ['linear'], ['zoom'],
+  8, ['+', ['max', 1, ['*', roadBase, 0.75]], extra],
+  18, ['+', ['max', 1, ['*', roadBase, 8.25]], extra],
+];
+
+const halo = { 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
+
+export interface OutdoorStyleOptions {
+  /** Origine dei caratteri, ad esempio location.origin */
+  origin: string;
+  demMaxZoom: number;
+  hillshade?: boolean;
+}
+
+export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification {
+  const src = 'outdoor';
+  return {
+    version: 8,
+    glyphs: `${opts.origin}/fonts/{fontstack}/{range}.pbf`,
+    sources: {
+      outdoor: {
+        type: 'vector',
+        tiles: ['pmtiles-local://outdoor/{z}/{x}/{y}'],
+        minzoom: 0,
+        maxzoom: 14,
+        attribution: '© OpenStreetMap contributors (ODbL)',
+      },
+      dem: {
+        type: 'raster-dem',
+        tiles: ['dem-local://terrain/{z}/{x}/{y}'],
+        encoding: 'terrarium',
+        tileSize: 256,
+        maxzoom: opts.demMaxZoom,
+      },
+    },
+    layers: [
+      { id: 'background', type: 'background', paint: { 'background-color': '#f2efe9' } },
+
+      // --- Copertura del suolo ---
+      {
+        id: 'landcover', type: 'fill', source: src, 'source-layer': 'landcover',
+        paint: {
+          'fill-color': [
+            'match', ['get', 'kind'],
+            'farm', '#eef0d5', 'urban', '#e3e0dc', 'industrial', '#e5d9de', 'quarry', '#e5d9de',
+            'grass', '#dcefc4', 'scrub', '#cde3b2', 'wetland', '#d6ebe6', 'wood', '#b9d8a0',
+            'scree', '#ebe6de', 'rock', '#e2ddd5', 'glacier', '#e4f2f7', 'rgba(0,0,0,0)',
+          ],
+        },
+      },
+      {
+        id: 'glacier-outline', type: 'line', source: src, 'source-layer': 'landcover', filter: kind('glacier'),
+        paint: { 'line-color': '#8fb8d0', 'line-width': 1 },
+      },
+
+      // --- Rilievo ombreggiato ---
+      ...(opts.hillshade === false ? [] : [{
+        id: 'hillshade', type: 'hillshade' as const, source: 'dem',
+        paint: {
+          'hillshade-exaggeration': 0.45,
+          'hillshade-shadow-color': '#5a4a3a',
+          'hillshade-highlight-color': '#fffaf0',
+          'hillshade-accent-color': '#6b5a48',
+        },
+      }]),
+
+      // --- Acque ---
+      { id: 'water', type: 'fill', source: src, 'source-layer': 'water', paint: { 'fill-color': '#aad3df' } },
+      {
+        id: 'river', type: 'line', source: src, 'source-layer': 'waterway', filter: kind('river', 'canal'),
+        paint: { 'line-color': '#7fb6d4', 'line-width': lin([[9, 0.8], [13, 2], [16, 5]]) },
+      },
+      {
+        id: 'stream', type: 'line', source: src, 'source-layer': 'waterway', filter: kind('stream'),
+        paint: { 'line-color': '#8cc0dc', 'line-width': lin([[12, 0.5], [15, 1.4], [17, 2.4]]) },
+      },
+      { id: 'coastline', type: 'line', source: src, 'source-layer': 'coastline', paint: { 'line-color': '#7fb6d4', 'line-width': 1 } },
+
+      // --- Rocce, creste ---
+      {
+        id: 'cliff', type: 'line', source: src, 'source-layer': 'natural_lines', filter: kind('cliff'),
+        paint: { 'line-color': '#8f8577', 'line-width': lin([[13, 0.8], [16, 1.6]]) },
+      },
+      {
+        id: 'ridge', type: 'line', source: src, 'source-layer': 'natural_lines', filter: kind('ridge', 'arete'),
+        paint: { 'line-color': '#a89c8a', 'line-width': 0.8, 'line-dasharray': [4, 3] },
+      },
+
+      // --- Edifici ---
+      {
+        id: 'buildings', type: 'fill', source: src, 'source-layer': 'buildings',
+        paint: { 'fill-color': '#d9d0c9', 'fill-outline-color': '#c4b6ab' },
+      },
+
+      // --- Piste da sci ---
+      {
+        id: 'piste', type: 'line', source: src, 'source-layer': 'piste', filter: kind('downhill'),
+        paint: {
+          'line-color': ['match', ['get', 'difficulty'], ['novice', 'easy'], '#4a90d9', 'intermediate', '#d0021b', '#222222'],
+          'line-width': lin([[12, 1], [16, 3]]),
+          'line-opacity': 0.45,
+        },
+      },
+
+      // --- Strade ---
+      {
+        id: 'road-casing', type: 'line', source: src, 'source-layer': 'roads', filter: kind('highway', 'major', 'medium', 'minor'),
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#b5aca2', 'line-width': roadWidth(1.4) },
+      },
+      {
+        id: 'road', type: 'line', source: src, 'source-layer': 'roads', filter: kind('highway', 'major', 'medium', 'minor'),
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': ['match', ['get', 'kind'], 'highway', '#e892a2', 'major', '#fcd6a4', 'medium', '#f7fabf', '#ffffff'],
+          'line-width': roadWidth(0),
+        },
+      },
+      {
+        id: 'track', type: 'line', source: src, 'source-layer': 'roads', filter: kind('track'),
+        paint: { 'line-color': '#9b6f3c', 'line-width': lin([[12, 0.8], [15, 1.6], [17, 2.4]]), 'line-dasharray': [5, 2.5] },
+      },
+
+      // --- Sentieri per difficoltà ---
+      {
+        id: 'path-unknown', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['==', sac, 0]],
+        paint: { 'line-color': '#c4473a', 'line-width': lin([[12, 0.7], [15, 1.3], [17, 2]]), 'line-dasharray': [3, 2.5] },
+      },
+      {
+        id: 'path-t1', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['==', sac, 1]],
+        paint: { 'line-color': '#d0021b', 'line-width': lin([[12, 0.9], [15, 1.6], [17, 2.4]]), 'line-dasharray': [7, 3] },
+      },
+      {
+        id: 'path-t2-3', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['in', sac, ['literal', [2, 3]]]],
+        paint: { 'line-color': '#d0021b', 'line-width': lin([[12, 0.9], [15, 1.6], [17, 2.4]]), 'line-dasharray': [4, 3] },
+      },
+      {
+        id: 'path-t4', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['>=', sac, 4]],
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#8b0010', 'line-width': lin([[12, 1], [15, 1.8], [17, 2.6]]), 'line-dasharray': [0.6, 1.8] },
+      },
+      {
+        id: 'ferrata', type: 'line', source: src, 'source-layer': 'roads', filter: kind('ferrata'),
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#111111', 'line-width': lin([[12, 1.2], [15, 2], [17, 2.8]]), 'line-dasharray': [0.6, 1.4] },
+      },
+
+      // --- Ferrovie, impianti ---
+      { id: 'rail', type: 'line', source: src, 'source-layer': 'rail', paint: { 'line-color': '#707070', 'line-width': lin([[8, 0.6], [14, 1.6]]) } },
+      { id: 'aerialway', type: 'line', source: src, 'source-layer': 'aerialway', paint: { 'line-color': '#444444', 'line-width': lin([[11, 0.6], [15, 1.2]]) } },
+
+      // --- Etichette ---
+      {
+        id: 'label-waterway', type: 'symbol', source: src, 'source-layer': 'waterway', minzoom: 13,
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 10 },
+        paint: { 'text-color': '#3f7aa0', ...halo },
+      },
+      {
+        id: 'label-road', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 14,
+        filter: kind('highway', 'major', 'medium', 'minor'),
+        layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': REG, 'text-size': 10.5 },
+        paint: { 'text-color': '#3a3a3a', ...halo },
+      },
+      {
+        id: 'label-path-ref', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 14,
+        filter: ['any', isPath, ['==', ['get', 'kind'], 'ferrata']],
+        layout: {
+          'symbol-placement': 'line', 'symbol-spacing': 220,
+          'text-field': ['coalesce', ['get', 'ref'], ''], 'text-font': MED, 'text-size': 10,
+        },
+        paint: { 'text-color': '#b0001a', ...halo },
+      },
+      {
+        id: 'label-peak', type: 'symbol', source: src, 'source-layer': 'peaks',
+        layout: {
+          'text-field': ['case', ['has', 'ele'], ['concat', ['get', 'name'], ' ', ['to-string', ['get', 'ele']]], ['get', 'name']],
+          'text-font': MED,
+          'text-size': lin([[12, 10], [13, 11.5]]),
+          'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
+          'text-radial-offset': 0.6,
+        },
+        paint: { 'text-color': '#5b3e22', ...halo },
+      },
+      {
+        id: 'peak-dot', type: 'circle', source: src, 'source-layer': 'peaks',
+        paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 },
+      },
+      {
+        id: 'label-hamlet', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('hamlet', 'locality', 'isolated_dwelling'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 11 },
+        paint: { 'text-color': '#4a4a4a', ...halo },
+      },
+      {
+        id: 'label-village', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('village'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': MED, 'text-size': lin([[12, 11], [13, 13]]) },
+        paint: { 'text-color': '#333333', ...halo },
+      },
+      {
+        id: 'label-town', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('city', 'town'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': MED, 'text-size': lin([[9, 12], [10, 15]]) },
+        paint: { 'text-color': '#2b2b2b', 'text-halo-color': '#ffffff', 'text-halo-width': 2 },
+      },
+    ],
+  } as StyleSpecification;
+}

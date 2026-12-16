@@ -1,0 +1,35 @@
+# Passaggio a MapLibre GL
+
+## Prova (dicembre 2026, versione 1.1.6)
+
+Pagina separata (Impostazioni → "Prova la nuova mappa", oppure `?maplibre=1`):
+mappa OSM Montagna dai file offline, rilievo ombreggiato e 3D, tutto senza rete.
+
+Misure sul Galaxy S20 (`gest.mjs`, fotogrammi oltre 50 ms, a tessere già caricate):
+
+| Gesto | Leaflet (1.1.4) | MapLibre 2D | MapLibre 3D |
+|---|---|---|---|
+| Spostamento | 0–9 | 0 | 1 |
+| Zoom con due dita | 2–4 | 1 | 0 |
+| Rotazione | 0 | 0 | 0 |
+| Blocchi del processore (longtask) | 1–4 per prova | 0 | 0 |
+
+## File
+
+- `services/maplibreStyle.ts`: stile (stessi colori di `outdoorVectorLayer.ts`).
+- `services/maplibreProtocols.ts`: protocolli `pmtiles-local://` e `dem-local://` che leggono i
+  file PMTiles salvati nel telefono; imposta il worker di MapLibre.
+- `public/fonts/`: caratteri Noto Sans per le etichette offline (Latino, Latino esteso,
+  punteggiatura).
+- `components/MapLibreSpike.tsx`: pagina di prova.
+
+## Passi
+
+1. Prova fluidità e 3D. **Fatto.**
+2. Stile: curve di livello (maplibre-contour), etichette dei rifugi e dei picchi senza
+   sovrapposizioni, rilievo più leggero a zoom bassi, mappe online di ripiego (OSM, satellite).
+3. Mappa nuova dentro l'app al posto di Leaflet: posizione, bussola, marker e raggruppamenti dei
+   punti, scheda del punto, pressione prolungata, zoom con un dito.
+4. Livelli: tracce GPX, tour, pericolo valanghe, pendenze, esposizione, piste.
+5. Togliere Leaflet e protomaps-leaflet.
+6. Poi il nuovo planner dei tour (vedi `scheda-prodotto.md`).
