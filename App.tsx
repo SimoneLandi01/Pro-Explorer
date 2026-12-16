@@ -2,7 +2,7 @@
 // This file contains the core logic for Map, List, GPX, Weather, and UI.
 // Modifications should be minimal to preserve established functionality.
 
-import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { loadPoiBundle, getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
@@ -176,6 +176,31 @@ import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
 // DO NOT MODIFY GEOMETRY FUNCTIONS WITHOUT PERMISSION
+// La mappa sta in un quadrato più grande dello schermo (serve per ruotarla). Leaflet caricherebbe
+// le tessere di tutto il quadrato: circa 3 volte quelle visibili. Se la mappa espone _proVisibleView,
+// si caricano solo le tessere che coprono lo schermo ruotato (più un piccolo margine).
+const TILE_BOUNDS_PATCHED = '__proTileBoundsPatched';
+if (!(L.GridLayer.prototype as any)[TILE_BOUNDS_PATCHED]) {
+  const original = (L.GridLayer.prototype as any)._getTiledPixelBounds;
+  (L.GridLayer.prototype as any)._getTiledPixelBounds = function (this: any, center: L.LatLng) {
+    const map = this._map;
+    const view: { w: number; h: number; bearing: number } | null = map?._proVisibleView?.() ?? null;
+    if (!view || !view.w || !view.h) return original.call(this, center);
+    const mapZoom = map._animatingZoom ? Math.max(map._animateToZoom, map.getZoom()) : map.getZoom();
+    const scale = map.getZoomScale(mapZoom, this._tileZoom);
+    const pixelCenter = map.project(center, this._tileZoom).floor();
+    const rad = (view.bearing * Math.PI) / 180;
+    const c = Math.abs(Math.cos(rad));
+    const sn = Math.abs(Math.sin(rad));
+    const margin = 48;
+    const full = map.getSize();
+    const hw = Math.min(full.x, (view.w * c + view.h * sn) / 2 + margin) / scale;
+    const hh = Math.min(full.y, (view.w * sn + view.h * c) / 2 + margin) / scale;
+    return new L.Bounds(pixelCenter.subtract([hw, hh]), pixelCenter.add([hw, hh]));
+  };
+  (L.GridLayer.prototype as any)[TILE_BOUNDS_PATCHED] = true;
+}
+
 const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
   const R = 6371; 
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -2056,30 +2081,55 @@ ${wptsXml}
   const bearingRafRef = useRef<number | null>(null);
 
   // Aggiorna la rotazione direttamente sul DOM a 60fps evitando re-render React durante il gesto
+  // Le tessere caricate dipendono dall'angolo (vedi _getTiledPixelBounds): durante la rotazione si
+  // aggiornano al massimo ogni 120 ms, a fine gesto subito.
+  const tileRefreshTimerRef = useRef<number | null>(null);
+  const visualBearingRef = useRef(0);
+  const refreshTilesForBearing = useCallback((immediate: boolean) => {
+    if (tileRefreshTimerRef.current !== null) {
+      if (!immediate) return;
+      clearTimeout(tileRefreshTimerRef.current);
+    }
+    tileRefreshTimerRef.current = window.setTimeout(() => {
+      tileRefreshTimerRef.current = null;
+      const map = mapRef.current;
+      if (!map) return;
+      map.eachLayer(layer => {
+        if (layer instanceof L.GridLayer && (layer as any)._map && !(map as any)._animatingZoom) (layer as any)._update();
+      });
+    }, immediate ? 0 : 120);
+  }, []);
+
   const applyMapBearingLive = useCallback((rawDeg: number, animateTransition = false, syncReactState = false) => {
     const normalized = ((rawDeg % 360) + 360) % 360;
     const prevNormalized = mapBearingRef.current;
     mapBearingRef.current = normalized;
+    // Angolo "visivo" senza salti a 0/360: l'animazione CSS fa sempre la strada più corta
+    // (da 350° a 0° gira di 10° in senso orario, non di 350° all'indietro)
+    const step = ((normalized - prevNormalized + 540) % 360) - 180;
+    const visual = visualBearingRef.current + step;
+    visualBearingRef.current = visual;
 
     if (mapContainerRef.current) {
       mapContainerRef.current.style.transition = animateTransition
         ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
         : 'none';
-      mapContainerRef.current.style.transform = `translate(-50%, -50%) rotate(${normalized.toFixed(2)}deg)`;
+      mapContainerRef.current.style.transform = `translate(-50%, -50%) rotate(${visual.toFixed(2)}deg)`;
     }
     // La variabile vale solo dentro la mappa: cambiarla non ricalcola gli stili del resto dell'app
     if (mapContainerRef.current) {
-      mapContainerRef.current.style.setProperty('--map-counter-rotation', `${(-normalized).toFixed(2)}deg`);
+      mapContainerRef.current.style.setProperty('--map-counter-rotation', `${(-visual).toFixed(2)}deg`);
     }
     if (compassNeedleRef.current) {
       compassNeedleRef.current.style.transition = animateTransition
         ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
         : 'none';
-      compassNeedleRef.current.style.transform = `rotate(${normalized.toFixed(2)}deg)`;
+      compassNeedleRef.current.style.transform = `rotate(${visual.toFixed(2)}deg)`;
     }
     if (compassDegTextRef.current) {
       compassDegTextRef.current.textContent = `${Math.round(normalized)}°`;
     }
+    refreshTilesForBearing(syncReactState || animateTransition);
 
     // Evita di invocare setMapBearing ad ogni frame (60fps): aggiorna lo stato React solo a fine gesto
     // oppure quando si attraversa la soglia di visibilità del pulsante bussola (0.5°)
@@ -3425,7 +3475,8 @@ ${trkptsXml}
             preferCanvas: true,
             zoomAnimation: true,
             markerZoomAnimation: true,
-            fadeAnimation: true,
+            // Senza dissolvenza delle tessere: evita un aggiornamento di stile per tessera a ogni fotogramma
+            fadeAnimation: false,
             inertia: true,
             inertiaDeceleration: 3200,
             inertiaMaxSpeed: 1800,
@@ -3437,6 +3488,10 @@ ${trkptsXml}
             bounceAtZoomLimits: false,
           }).setView([center.lat, center.lng], zoom); 
           mapRef.current = map; 
+          (map as any)._proVisibleView = () => {
+            const el = mapOuterWrapperRef.current;
+            return el ? { w: el.clientWidth, h: el.clientHeight, bearing: mapBearingRef.current } : null;
+          };
           const scaleCtrl = L.control.scale({ position: 'bottomleft', imperial: false, metric: true }).addTo(map); 
           // Sposta il controllo scala nel contenitore HUD dedicato sotto il meteo (non ruotato, zero sovrapposizioni)
           const scaleEl = scaleCtrl.getContainer();
@@ -3738,6 +3793,123 @@ ${trkptsXml}
             }
           };
 
+          // --- ZOOM CON UN DITO (come Google Maps): doppio tocco tenendo giù il dito, poi trascina ---
+          // in giù per ingrandire, in su per ridurre. Doppio tocco senza trascinare: ingrandisce di 1.
+          // Ascoltatori in fase di cattura sul contenitore: quando il gesto parte, Leaflet non lo vede
+          // (niente trascinamento, niente pressione prolungata).
+          const DOUBLE_TAP_MS = 320;
+          const DOUBLE_TAP_DIST_PX = 45;
+          const TAP_MAX_MS = 260;
+          const TAP_MOVE_TOLERANCE_PX = 10;
+          const PX_PER_ZOOM_LEVEL = 150;
+          let lastTap: { t: number; x: number; y: number } | null = null;
+          let tapStart: { t: number; x: number; y: number } | null = null;
+          let oneFingerZoom: {
+            startY: number;
+            startZoom: number;
+            anchorLatLng: L.LatLng;
+            delta: L.Point;
+            zoom: number;
+            moved: boolean;
+            frame: number | null;
+          } | null = null;
+          const mapEl = map.getContainer();
+
+          const centerForAnchor = (z: number) => {
+            const g = oneFingerZoom!;
+            return map.unproject(map.project(g.anchorLatLng, z).subtract(g.delta), z);
+          };
+          const finishOneFingerZoom = (allowTapZoom: boolean) => {
+            const g = oneFingerZoom;
+            oneFingerZoom = null;
+            if (!g) return;
+            if (g.frame !== null) cancelAnimationFrame(g.frame);
+            if (g.moved) {
+              const z = (map as any)._limitZoom(g.zoom);
+              const center = map.unproject(map.project(g.anchorLatLng, z).subtract(g.delta), z);
+              (map as any)._animateZoom(center, z, true, map.options.zoomSnap);
+            } else if (allowTapZoom) {
+              map.setZoomAround(g.anchorLatLng, Math.min(map.getMaxZoom(), map.getZoom() + 1));
+            }
+          };
+          const onOneFingerStart = (ev: TouchEvent) => {
+            if (ev.touches.length !== 1) {
+              lastTap = null;
+              tapStart = null;
+              if (oneFingerZoom) finishOneFingerZoom(false);
+              return;
+            }
+            const t = ev.touches[0];
+            const now = performance.now();
+            if (
+              lastTap &&
+              now - lastTap.t < DOUBLE_TAP_MS &&
+              Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < DOUBLE_TAP_DIST_PX &&
+              !(map as any)._animatingZoom
+            ) {
+              ev.stopPropagation();
+              ev.preventDefault();
+              map.stop();
+              cancelLongPress();
+              const cp = map.mouseEventToContainerPoint(t as any);
+              oneFingerZoom = {
+                startY: t.clientY,
+                startZoom: map.getZoom(),
+                anchorLatLng: map.containerPointToLatLng(cp),
+                delta: cp.subtract(map.getSize().divideBy(2)),
+                zoom: map.getZoom(),
+                moved: false,
+                frame: null,
+              };
+              lastTap = null;
+              tapStart = null;
+              return;
+            }
+            tapStart = { t: now, x: t.clientX, y: t.clientY };
+          };
+          const onOneFingerMove = (ev: TouchEvent) => {
+            const g = oneFingerZoom;
+            const t = ev.touches[0];
+            if (!g) {
+              if (tapStart && t && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) > TAP_MOVE_TOLERANCE_PX) tapStart = null;
+              return;
+            }
+            ev.stopPropagation();
+            ev.preventDefault();
+            if (!t) return;
+            const dy = t.clientY - g.startY;
+            if (!g.moved && Math.abs(dy) < TAP_MOVE_TOLERANCE_PX) return;
+            if (!g.moved) {
+              g.moved = true;
+              (map as any)._moveStart(true, false);
+            }
+            g.zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), g.startZoom + dy / PX_PER_ZOOM_LEVEL));
+            if (g.frame !== null) return; // un aggiornamento per fotogramma
+            g.frame = requestAnimationFrame(() => {
+              g.frame = null;
+              if (oneFingerZoom !== g) return;
+              (map as any)._move(centerForAnchor(g.zoom), g.zoom, { pinch: true, round: false });
+            });
+          };
+          const onOneFingerEnd = (ev: TouchEvent) => {
+            if (oneFingerZoom) {
+              ev.stopPropagation();
+              ev.preventDefault();
+              if (ev.touches.length === 0) finishOneFingerZoom(true);
+              return;
+            }
+            const now = performance.now();
+            lastTap =
+              tapStart && ev.touches.length === 0 && now - tapStart.t < TAP_MAX_MS
+                ? { t: now, x: tapStart.x, y: tapStart.y }
+                : null;
+            tapStart = null;
+          };
+          mapEl.addEventListener('touchstart', onOneFingerStart, { capture: true, passive: false });
+          mapEl.addEventListener('touchmove', onOneFingerMove, { capture: true, passive: false });
+          mapEl.addEventListener('touchend', onOneFingerEnd, { capture: true, passive: false });
+          mapEl.addEventListener('touchcancel', onOneFingerEnd, { capture: true, passive: false });
+
           wrapperEl.addEventListener('touchstart', onTouchStartRot, { passive: true });
           wrapperEl.addEventListener('touchmove', onTouchMoveRot, { passive: true });
           wrapperEl.addEventListener('touchend', onTouchEndRot, { passive: true });
@@ -3870,28 +4042,44 @@ ${trkptsXml}
               clearInspectedLocation();
             }
           }); 
+          // Fine movimento: il lavoro pesante (punti, interfaccia, rete) parte dopo il primo fotogramma,
+          // non dentro l'evento del dito che si alza, così la mappa non si blocca a fine gesto
+          let moveEndFrame: number | null = null;
           map.on('moveend', () => { 
             const c = map.getCenter(); 
             const z = map.getZoom();
             mapViewState.current = { center: { lat: c.lat, lng: c.lng }, zoom: z }; 
+            if (moveEndFrame !== null) cancelAnimationFrame(moveEndFrame);
+            moveEndFrame = requestAnimationFrame(() => {
+              moveEndFrame = null;
+              setTimeout(onMoveEndDeferred, 0);
+            });
+          });
+          const onMoveEndDeferred = () => {
+            if (mapRef.current !== map) return;
+            const c = map.getCenter();
+            const z = map.getZoom();
             if (userSettingsRef.current.autoSaveMapPosition) {
               saveMapStartupState({ lat: c.lat, lng: c.lng, zoom: z });
             }
-            const b = map.getBounds();
-            setCurrentViewportBounds({
-              south: Number(b.getSouth().toFixed(4)),
-              west: Number(b.getWest().toFixed(4)),
-              north: Number(b.getNorth().toFixed(4)),
-              east: Number(b.getEast().toFixed(4)),
-            });
             updateMapClustersRef.current();
+            const b = map.getBounds();
+            // Usato solo dal Centro Mappe Offline: aggiornamento a bassa priorità, interrompibile dai gesti
+            startTransition(() => {
+              setCurrentViewportBounds({
+                south: Number(b.getSouth().toFixed(4)),
+                west: Number(b.getWest().toFixed(4)),
+                north: Number(b.getNorth().toFixed(4)),
+                east: Number(b.getEast().toFixed(4)),
+              });
+            });
             if (!isOfflineRef.current) { 
               if (fetchDebounceRef.current) clearTimeout(fetchDebounceRef.current);
               fetchDebounceRef.current = setTimeout(executeFetch, 400);
               if (debounceRef.current) clearTimeout(debounceRef.current); 
               debounceRef.current = setTimeout(updateCenterWeather, 1000); 
             } 
-          }); 
+          };
           const initB = map.getBounds();
           setCurrentViewportBounds({
             south: Number(initB.getSouth().toFixed(4)),
@@ -3910,6 +4098,10 @@ ${trkptsXml}
           if (!isOfflineRef.current) { executeFetch(); updateCenterWeather(); } 
 
           return () => {
+            mapEl.removeEventListener('touchstart', onOneFingerStart, { capture: true });
+            mapEl.removeEventListener('touchmove', onOneFingerMove, { capture: true });
+            mapEl.removeEventListener('touchend', onOneFingerEnd, { capture: true });
+            mapEl.removeEventListener('touchcancel', onOneFingerEnd, { capture: true });
             wrapperEl.removeEventListener('touchstart', onTouchStartRot);
             wrapperEl.removeEventListener('touchmove', onTouchMoveRot);
             wrapperEl.removeEventListener('touchend', onTouchEndRot);
@@ -6410,7 +6602,8 @@ ${trkptsXml}
                style={{
                  width: '146vmax',
                  height: '146vmax',
-                 transform: `translate(-50%, -50%) rotate(${mapBearing}deg)`,
+                 // Stesso angolo scritto da applyMapBearingLive (senza salti 0/360), così React non lo riscrive
+                 transform: `translate(-50%, -50%) rotate(${visualBearingRef.current}deg)`,
                  transformOrigin: 'center center',
                }}
              />
@@ -6826,7 +7019,7 @@ ${trkptsXml}
                >
                  <div
                    ref={compassNeedleRef}
-                   style={{ transform: `rotate(${mapBearing}deg)` }}
+                   style={{ transform: `rotate(${visualBearingRef.current}deg)` }}
                    className="w-7 h-7 flex items-center justify-center will-change-transform"
                  >
                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
