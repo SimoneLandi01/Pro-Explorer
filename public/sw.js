@@ -1,4 +1,6 @@
-const APP_CACHE_NAME = 'mountpro-app-v21-cache-first-tiles';
+const APP_CACHE_NAME = 'mountpro-app-v22-mobile';
+// Con segnale debole in montagna la pagina non deve restare appesa: oltre questo tempo si usa la copia in cache
+const NAVIGATION_TIMEOUT_MS = 3500;
 // Tasselli dei pacchetti offline scaricati dall'utente: mai rimossi automaticamente
 const TILE_CACHE_NAME = 'mountpro-tiles-v1-offline';
 // Tasselli visti navigando online: cache limitata, i più vecchi vengono rimossi oltre il limite
@@ -31,8 +33,6 @@ const ASSETS_TO_CACHE = [
   '/pwa-192x192.png',
   '/pwa-512x512.png',
   '/pwa-maskable-512x512.png',
-  'https://cdn.tailwindcss.com',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css',
   'https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap'
 ];
 
@@ -171,30 +171,87 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Strategy 2: Navigation & HTML requests -> Network First with Cache Fallback
+  // Strategy 2: Navigation & HTML -> rete con timeout, poi copia in cache (avvio rapido anche con segnale debole)
   if (event.request.mode === 'navigate' || event.request.destination === 'document') {
     event.respondWith(
-      fetch(event.request)
-        .then((networkResponse) => {
+      (async () => {
+        const cache = await caches.open(APP_CACHE_NAME);
+        const fromCache = async () =>
+          (await cache.match(event.request)) ||
+          (await cache.match('/index.html')) ||
+          (await cache.match('/'));
+        const network = fetch(event.request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();
-            caches.open(APP_CACHE_NAME).then((cache) => cache.put(event.request, clone));
+            event.waitUntil(cache.put(event.request, clone).catch(() => {}));
           }
           return networkResponse;
-        })
-        .catch(async () => {
-          const cache = await caches.open(APP_CACHE_NAME);
-          return (
-            (await cache.match(event.request)) ||
-            (await cache.match('/index.html')) ||
-            (await cache.match('/'))
-          );
-        })
+        });
+        let timer;
+        const timeout = new Promise((resolve) => {
+          timer = setTimeout(resolve, NAVIGATION_TIMEOUT_MS, null);
+        });
+        try {
+          const first = await Promise.race([network, timeout]);
+          if (first) return first;
+          // Rete troppo lenta: usa la cache se c'è, altrimenti continua ad aspettare la rete
+          const cached = await fromCache();
+          return cached || (await network);
+        } catch {
+          return (await fromCache()) || Response.error();
+        } finally {
+          clearTimeout(timer);
+        }
+      })()
     );
     return;
   }
 
-  // Strategy 3: App Shell, JS/TS bundles, CSS, Fonts, Icons -> Network-First con Fallback Cache completo per Offline
+  // Strategy 3a: file con hash di Vite (/assets/...) e librerie/font da CDN con versione fissa -> Cache-First
+  // (non cambiano mai: se sono in cache non serve aspettare la rete)
+  const isImmutableAsset =
+    (url.origin === self.location.origin && url.pathname.startsWith('/assets/')) ||
+    url.hostname === 'fonts.gstatic.com' ||
+    (url.hostname === 'unpkg.com' && /@\d/.test(url.pathname));
+  if (isImmutableAsset) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(APP_CACHE_NAME);
+        const cached = (await cache.match(event.request)) || (await cache.match(event.request.url));
+        if (cached && !(cached.type === 'opaque' && event.request.mode === 'cors')) return cached;
+        const networkResponse = await fetch(event.request);
+        if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+          event.waitUntil(cache.put(event.request, networkResponse.clone()).catch(() => {}));
+        }
+        return networkResponse;
+      })()
+    );
+    return;
+  }
+
+  // Strategy 3b: CSS dei font Google -> copia in cache subito, aggiornata in background
+  if (url.hostname === 'fonts.googleapis.com') {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(APP_CACHE_NAME);
+        const cached = (await cache.match(event.request)) || (await cache.match(event.request.url));
+        const network = fetch(event.request).then((networkResponse) => {
+          if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
+            return cache.put(event.request, networkResponse.clone()).then(() => networkResponse);
+          }
+          return networkResponse;
+        });
+        if (cached && !(cached.type === 'opaque' && event.request.mode === 'cors')) {
+          event.waitUntil(network.catch(() => {}));
+          return cached;
+        }
+        return network;
+      })()
+    );
+    return;
+  }
+
+  // Strategy 3c: tutto il resto (manifest, icone, API non elencate sopra) -> Network-First con fallback in cache per l'offline
   event.respondWith(
     caches.open(APP_CACHE_NAME).then(async (cache) => {
       try {

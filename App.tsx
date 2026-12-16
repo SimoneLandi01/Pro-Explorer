@@ -3345,6 +3345,8 @@ ${trkptsXml}
           let isMouseRotating = false;
           let mouseRotateMoved = false;
           let prevMouseAngle = 0;
+          // Ora dell'ultimo long-press gestito dal timer: il "contextmenu" nativo che segue sul touch va ignorato
+          let lastLongPressAt = 0;
 
           const MIN_FINGER_DIST_FOR_ROTATION = 85; // Sotto 85px tra le dita atan2 è instabile: blocca rotazione
           const ROTATION_ACTIVATION_DEG = 15; // Richiede almeno 15° di torsione volontaria per iniziare a ruotare
@@ -3541,6 +3543,7 @@ ${trkptsXml}
             touchStartPosRef.current = containerPoint;
             longPressTimerRef.current = setTimeout(() => {
               isLongPressTriggeredRef.current = true;
+              lastLongPressAt = Date.now();
               if (navigator.vibrate) {
                 try { navigator.vibrate(40); } catch (err) {}
               }
@@ -3583,6 +3586,9 @@ ${trkptsXml}
             cancelLongPress();
             if (mouseRotateMoved) {
               mouseRotateMoved = false;
+              return;
+            }
+            if (Date.now() - lastLongPressAt < 1500) {
               return;
             }
             isLongPressTriggeredRef.current = true;
@@ -4855,14 +4861,14 @@ ${trkptsXml}
                 <div className="flex items-center gap-2">
                   <button 
                     onClick={() => setSelectedTypes([POIType.BIVOUAC, POIType.REFUGE, POIType.FOUNTAIN, POIType.PICNIC, POIType.VIEWPOINT])}
-                    className="text-[10px] text-orange-400 hover:text-orange-300 transition-colors font-medium cursor-pointer"
+                    className="px-2 py-2 -my-2 text-[11px] text-orange-400 hover:text-orange-300 transition-colors font-medium cursor-pointer"
                   >
                     Tutti
                   </button>
                   <span className="text-zinc-600 text-[10px]">/</span>
                   <button 
                     onClick={() => setSelectedTypes([])}
-                    className="text-[10px] text-zinc-400 hover:text-zinc-300 transition-colors font-medium cursor-pointer"
+                    className="px-2 py-2 -my-2 text-[11px] text-zinc-400 hover:text-zinc-300 transition-colors font-medium cursor-pointer"
                   >
                     Nessuno
                   </button>
@@ -5102,7 +5108,7 @@ ${trkptsXml}
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
            <div className="relative z-[2900] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto">
-             <button onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 backdrop-blur border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
+             <button onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
              <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
                <form onSubmit={handleGlobalSearch} className="w-full relative">
                  <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none"/>
@@ -5118,7 +5124,7 @@ ${trkptsXml}
                      setTimeout(() => fullScreenSearchInputRef.current?.focus(), 40);
                    }}
                    placeholder={isOffline ? "Cerca offline o GPS..." : "Cerca luogo, cima, GPS..."}
-                   className="w-full h-10 sm:h-11 bg-zinc-900/95 backdrop-blur border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
+                   className="w-full h-10 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
                  />
                  {isGlobalSearching || isRemoteAutocompleteLoading ? (
                    <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500 animate-spin"/>
@@ -5523,7 +5529,7 @@ ${trkptsXml}
                        setCustomAreaSelecting(false);
                        setIsOfflineManagerOpen(true);
                      }}
-                     className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 backdrop-blur border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${
+                     className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${
                        isDownloading
                          ? 'border-orange-500 text-orange-400'
                          : savedOfflinePackages.length > 0
@@ -5543,7 +5549,7 @@ ${trkptsXml}
                        </span>
                      )}
                    </button>
-                   <button onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 backdrop-blur border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
+                   <button onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
                      <Filter size={17}/>
                      {activeCount > 0 && (
                        <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-[9px] font-bold flex items-center justify-center border border-zinc-950 shadow">
@@ -6018,13 +6024,13 @@ ${trkptsXml}
              {viewMode === 'map' && !isTrackPanelOpen && (
                  <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
                    {centerWeather && !isOffline && !inspectedLocation && (
-                     <div onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 backdrop-blur border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
+                     <div onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code)} </div>
                          <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{centerWeather.temp}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
                    {/* Indicatore Scala Metrica allineato a sinistra sotto il meteo */}
-                   <div className={`bg-zinc-900/90 backdrop-blur border border-zinc-700/50 rounded-xl px-2.5 py-1.5 shadow-xl flex items-center ${inspectedLocation ? 'hidden' : ''}`}>
+                   <div className={`bg-zinc-900/90 border border-zinc-700/50 rounded-xl px-2.5 py-1.5 shadow-xl flex items-center ${inspectedLocation ? 'hidden' : ''}`}>
                      <div
                        ref={(el) => {
                          scaleSlotRef.current = el;
@@ -6074,7 +6080,7 @@ ${trkptsXml}
                                <button
                                  type="button"
                                  onClick={() => handleOpenWeatherPanel({ lat: inspectedLocation.lat, lng: inspectedLocation.lng })}
-                                 className="text-sky-300 hover:text-sky-200 underline decoration-sky-500/40 underline-offset-2 cursor-pointer"
+                                 className="px-1 py-2 -mx-1 -my-2 text-sky-300 hover:text-sky-200 underline decoration-sky-500/40 underline-offset-2 cursor-pointer"
                                  title="Apri meteo completo del punto"
                                >
                                  {inspectedLocation.weather.temp}°C
@@ -6085,11 +6091,11 @@ ${trkptsXml}
                        )}
                      </div>
                    </div>
-                   <div className="flex items-center gap-1 shrink-0">
+                   <div className="flex items-center gap-2 shrink-0">
                      <button
                        type="button"
                        onClick={() => setIsInspectedExpanded(prev => !prev)}
-                       className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+                       className="p-2 -m-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
                        title={isInspectedExpanded ? 'Riduci scheda' : 'Espandi dettagli'}
                      >
                        {isInspectedExpanded ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
@@ -6099,7 +6105,7 @@ ${trkptsXml}
                          setPickingTargetOrigin(null);
                          clearInspectedLocation();
                        }}
-                       className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
+                       className="p-2 -m-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
                        title="Deseleziona punto"
                      >
                        <X size={15} />
@@ -6397,12 +6403,12 @@ ${trkptsXml}
         )}
 
         {viewMode === 'map' && (
-          <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40vh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+          <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
              {/* Pulsante Bussola Dinamico: appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
              {Math.abs(mapBearing % 360) > 0.5 && (
                <button
                  onClick={resetMapNorth}
-                 className="w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 backdrop-blur border border-orange-500/70 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
+                 className="w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 border border-orange-500/70 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
                  title="Riporta la mappa con il Nord in alto (0°)"
                >
                  <div
@@ -6837,7 +6843,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-[100dvh]' : 'h-[40vh]') : 'h-0 translate-y-full'}`}>
+      <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
          
          {/* DRAG HANDLE & HEADER */}
          <div 
@@ -8385,7 +8391,7 @@ ${trkptsXml}
 
       {/* --- [MODULAR FEATURE 5] PAGINA INTERA DEDICATA: GESTIONE MAPPE OFFLINE & AREE ALPINE --- */}
       {isOfflineManagerOpen && (
-        <div className="fixed inset-0 z-[7500] w-screen h-[100dvh] bg-zinc-950 flex flex-col overflow-hidden animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[7500] w-full h-full bg-zinc-950 flex flex-col overflow-hidden animate-in fade-in duration-150">
           {/* Top Navigation Bar a Pagina Intera */}
           <header className="border-b border-zinc-800 bg-zinc-900/90 backdrop-blur-md shrink-0">
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">

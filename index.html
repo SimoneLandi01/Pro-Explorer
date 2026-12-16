@@ -2,7 +2,7 @@
 <html lang="it" class="h-full">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
     <title>MountPro - Outdoor Explorer</title>
     <meta name="description" content="The professional tool for hikers and mountaineers. Find bivouacs, fountains, and trails with deep filters and AI-powered weather conditions.">
     <meta property="og:title" content="MountPro - Outdoor Explorer">
@@ -15,180 +15,10 @@
     <link rel="apple-touch-icon" href="/apple-touch-icon.png">
     <link rel="icon" type="image/x-icon" href="/favicon.ico">
     <link rel="manifest" href="/manifest.json">
-    <script src="https://cdn.tailwindcss.com"></script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <!-- CSS di Leaflet dal pacchetto npm: incluso nel bundle, disponibile offline senza CDN -->
+    <link rel="stylesheet" href="/node_modules/leaflet/dist/leaflet.css"/>
 
-    <style>
-        html, body, #root { height: 100%; height: 100dvh; margin: 0; padding: 0; overflow: hidden; -webkit-tap-highlight-color: transparent; }
-        body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4f5; overscroll-behavior: none; }
-        
-        /* Modern Dark Mountain Scrollbar */
-        * {
-            scrollbar-width: thin;
-            scrollbar-color: #3f3f46 #18181b;
-        }
-        ::-webkit-scrollbar {
-            width: 6px;
-            height: 6px;
-        }
-        ::-webkit-scrollbar-track {
-            background: #18181b;
-            border-radius: 9999px;
-        }
-        ::-webkit-scrollbar-thumb {
-            background: #3f3f46;
-            border-radius: 9999px;
-            border: 1px solid #27272a;
-        }
-        ::-webkit-scrollbar-thumb:hover {
-            background: #ea580c;
-        }
-        ::-webkit-scrollbar-corner {
-            background: #18181b;
-        }
-
-        .hide-scrollbar::-webkit-scrollbar { display: none; }
-        .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-        .leaflet-container { background: #09090b !important; }
-        
-        /* Remove default Leaflet controls as we use custom ones */
-        .leaflet-control-zoom, .leaflet-control-attribution { display: none !important; }
-
-        /* Modern Dark Scale Control - Cleanly aligned inside bottom-left HUD pill */
-        .leaflet-control-scale {
-            margin: 0 !important;
-            padding: 0 !important;
-            float: none !important;
-        }
-        .leaflet-control-scale-line {
-            position: relative !important;
-            background: transparent !important;
-            border: none !important;
-            border-bottom: 2px solid #ffffff !important;
-            color: #ffffff !important;
-            border-radius: 0 !important;
-            padding: 0 6px 4px 6px !important;
-            font-family: 'Inter', sans-serif;
-            font-size: 11px;
-            font-weight: 700;
-            line-height: 1.15;
-            text-align: center;
-            text-shadow: none !important;
-            box-shadow: none !important;
-            margin: 0 !important;
-        }
-        .leaflet-control-scale-line::before,
-        .leaflet-control-scale-line::after {
-            content: '';
-            position: absolute;
-            bottom: 0;
-            width: 2px;
-            height: 5px;
-            background: #ffffff;
-        }
-        .leaflet-control-scale-line::before { left: 0; }
-        .leaflet-control-scale-line::after { right: 0; }
-
-        /* Dark Mode Tile Filters - Balanced for Visibility */
-        .dark-tiles { 
-            /* Invert colors, rotate hue to fix colors, increased brightness to 120% for better visibility */
-            filter: invert(100%) hue-rotate(180deg) brightness(120%) contrast(90%) grayscale(10%); 
-        }
-
-        /* Winter / Snow High-Legibility Tile Filter (ottimizzato per sole pieno su neve e scialpinismo) */
-        .winter-tiles {
-            filter: grayscale(28%) brightness(106%) contrast(103%) saturate(72%) hue-rotate(-6deg);
-        }
-
-        /* Status Animations */
-        @keyframes status-pulse {
-            0% { transform: scale(0.95); opacity: 0.5; }
-            50% { transform: scale(1.05); opacity: 1; }
-            100% { transform: scale(0.95); opacity: 0.5; }
-        }
-        .status-dot-pulse {
-            animation: status-pulse 2s infinite ease-in-out;
-        }
-
-        /* Base Range Slider Styling */
-        input[type=range] {
-            -webkit-appearance: none; 
-            width: 100%; 
-            background: transparent; 
-        }
-        input[type=range]::-webkit-slider-thumb {
-            -webkit-appearance: none;
-            height: 16px;
-            width: 16px;
-            border-radius: 50%;
-            background: #ea580c;
-            cursor: pointer;
-            margin-top: -6px; 
-            box-shadow: 0 0 0 2px #18181b;
-        }
-        input[type=range]::-webkit-slider-runnable-track {
-            width: 100%;
-            height: 4px;
-            cursor: pointer;
-            background: #3f3f46;
-            border-radius: 2px;
-        }
-
-        /* DUAL RANGE SLIDER OVERRIDES */
-        .range-input {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
-            pointer-events: none; /* Let clicks pass through */
-            z-index: 20;
-        }
-        .range-input::-webkit-slider-thumb {
-            pointer-events: auto; /* Re-enable clicks for thumb */
-            position: relative;
-            z-index: 30;
-            margin-top: -6px; /* Align thumb vertically */
-        }
-        .range-input::-webkit-slider-runnable-track {
-            background: transparent !important; /* Hide default track */
-            border: none;
-        }
-
-        /* Leaflet Popup Dark Mode & Orange Accents */
-        .leaflet-popup-content-wrapper {
-            background-color: #18181b !important; /* Zinc-900 */
-            color: #e4e4e7 !important; /* Zinc-200 */
-            border: 1px solid #ea580c !important; /* Orange thin border */
-            border-radius: 12px !important;
-            padding: 0 !important;
-            overflow: hidden;
-            box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.4) !important;
-        }
-        .leaflet-popup-tip {
-            background-color: #ea580c !important; /* Orange tip */
-            border: 1px solid #ea580c !important;
-            box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.4) !important;
-        }
-        .leaflet-popup-content {
-            margin: 0 !important;
-            line-height: 1.4;
-        }
-        .leaflet-popup-close-button {
-            display: none;
-        }
-        /* Custom Marker Popup - Ensure crisp positioning */
-        .custom-poi-marker-expanded {
-            overflow: visible !important;
-            background: transparent !important;
-            border: none !important;
-        }
-        .custom-poi-marker, .custom-poi-cluster {
-            background: transparent !important;
-            border: none !important;
-        }
-    </style>
 <link rel="stylesheet" href="/index.css">
 </head>
 <body class="bg-zinc-950 text-zinc-100">
@@ -197,7 +27,7 @@
       if ('caches' in window) {
         caches.keys().then(keys => {
           keys.forEach(k => {
-            if (k.startsWith('mountpro-app-v') && k !== 'mountpro-app-v21-cache-first-tiles') {
+            if (k.startsWith('mountpro-app-v') && k !== 'mountpro-app-v22-mobile') {
               console.log('Purging old app cache:', k);
               caches.delete(k);
             }
