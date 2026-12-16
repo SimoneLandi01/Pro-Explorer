@@ -31,3 +31,16 @@ $env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$PWD\.tmp -Djava.io.tmpdir
 
 L'APK si trova in `android/app/build/outputs/apk/debug/app-debug.apk`: si installa sul telefono
 (abilitando "Installa app sconosciute") oppure via USB con `adb install -r app-debug.apk`.
+
+## Dati di rifugi, bivacchi e acqua
+
+L'app include l'archivio `public/data/poi-nordest.json` con rifugi, bivacchi, ricoveri, fontane,
+sorgenti, aree picnic e punti panoramici di Trentino, Alto Adige e Veneto (© OpenStreetMap
+contributors, licenza ODbL). Dentro questa zona i punti sono disponibili subito e senza rete;
+fuori zona l'app li chiede ai server Overpass.
+
+Per aggiornare i dati (ad esempio a inizio stagione), poi ricompilare l'APK:
+
+```powershell
+npm run data:poi
+```

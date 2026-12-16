@@ -56,6 +56,7 @@ export interface POI {
   isFree?: boolean;
   isOpen?: boolean;
   source?: string;
+  dataDate?: string;       // data dei dati della fonte (ISO), mostrata nel dettaglio del punto
 
   // OsmAnd-style Search Metadata (opzionali, non alterano la logica POI pre-esistente)
   categoryLabel?: string;  // es. "Picco montuoso", "Ruscello", "Riserva naturale", "Valle", "Pensilina o ricovero", "Strada"

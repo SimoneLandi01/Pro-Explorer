@@ -5,7 +5,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
-import { REGIONAL_VENETO_TRENTINO_POIS } from './services/regionalData.ts';
+import { loadPoiBundle, getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
 import { usePWAInstall } from './usePWAInstall.ts';
@@ -577,7 +577,7 @@ const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, an
   return L.divIcon({
     className: 'custom-poi-marker',
     html: `
-      <div class="w-full h-full drop-shadow-lg transition-all duration-300 origin-bottom hover:scale-110 cursor-pointer">
+      <div class="w-full h-full drop-shadow-lg transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
           ${innerSvg}
           ${isFavorite ? `<circle cx="${isPin ? 18 : 19}" cy="${isPin ? 6 : 5}" r="3" fill="#ef4444" stroke="white" stroke-width="1"/>` : ''}
@@ -923,33 +923,34 @@ export default function App() {
     }
   };
 
-  // Load from DB on start and seed Veneto & Trentino offline regional database
+  // All'avvio: archivio POI della zona (OpenStreetMap, incluso nell'app) + POI salvati nel DB locale
   useEffect(() => {
     const loadData = async () => {
       try {
-        const rawStoredPois = await dbService.getAllPois();
-        // Rimuove dal DB i vecchi POI dimostrativi inventati (non esistono nella realtà)
-        const legacyMockIds = rawStoredPois.filter(p => LEGACY_MOCK_POI_IDS.has(p.id)).map(p => p.id);
-        if (legacyMockIds.length > 0) {
-          await dbService.deletePois(legacyMockIds).catch(() => {});
+        const [rawStoredPois, bundle] = await Promise.all([dbService.getAllPois(), loadPoiBundle()]);
+        if (bundle) poiBundleMetaRef.current = bundle.meta;
+        // Rimuove dal DB i vecchi POI dimostrativi inventati e il vecchio catalogo regionale scritto a mano
+        // (sostituito dall'archivio OpenStreetMap); si tengono solo i punti del catalogo con una nota personale.
+        const isObsolete = (p: POI) => LEGACY_MOCK_POI_IDS.has(p.id) || (p.id.startsWith('reg-') && !p.userNote);
+        const obsoleteIds = rawStoredPois.filter(isObsolete).map(p => p.id);
+        if (obsoleteIds.length > 0) {
+          await dbService.deletePois(obsoleteIds).catch(() => {});
         }
-        const storedPois = rawStoredPois.filter(p => !LEGACY_MOCK_POI_IDS.has(p.id));
+        const storedPois = rawStoredPois.filter(p => !isObsolete(p));
         const baseMap = new Map<string, POI>();
-        
-        // Inserisci il catalogo regionale di Veneto e Trentino
-        REGIONAL_VENETO_TRENTINO_POIS.forEach(p => baseMap.set(p.id, p));
-        
-        // Se l'utente ha già salvato POI nel DB locale (note, preferiti, scaricati), uniscili
-        if (storedPois.length > 0) {
-          storedPois.forEach(p => {
-            const existing = baseMap.get(p.id);
-            if (existing) {
-              baseMap.set(p.id, { ...existing, ...p, altitude: existing.altitude || p.altitude });
-            } else {
-              baseMap.set(p.id, p);
-            }
-          });
-        }
+
+        bundle?.pois.forEach(p => baseMap.set(p.id, p));
+
+        // POI salvati nel DB locale (scaricati fuori zona, creati dall'utente, con note):
+        // per i punti presenti nell'archivio vale il dato dell'archivio, più la nota personale
+        storedPois.forEach(p => {
+          const existing = baseMap.get(p.id);
+          if (existing) {
+            if (p.userNote) baseMap.set(p.id, { ...existing, userNote: p.userNote });
+          } else {
+            baseMap.set(p.id, p);
+          }
+        });
         
         // Ripristina anche il backup locale delle note personali da localStorage
         try {
@@ -972,7 +973,6 @@ export default function App() {
         const combined = Array.from(baseMap.values());
         setAllPois(combined);
         seedElevationCacheFromPois(combined);
-        await dbService.savePois(combined);
 
         // --- [MODULAR OFFLINE PERSISTENCE] Ripristino sessione offline (Tracce GPX, Analisi, Meteo, Tour) ---
         try {
@@ -1012,7 +1012,9 @@ export default function App() {
         }
       } catch (e) {
         console.error("Failed to load from DB", e);
-        const fallbackPois = [...REGIONAL_VENETO_TRENTINO_POIS];
+        const bundle = await loadPoiBundle();
+        if (bundle) poiBundleMetaRef.current = bundle.meta;
+        const fallbackPois = bundle ? [...bundle.pois] : [];
         setAllPois(fallbackPois);
         seedElevationCacheFromPois(fallbackPois);
       }
@@ -1960,6 +1962,8 @@ ${wptsXml}
   const overpassAbortRef = useRef<AbortController | null>(null);
   const overpassCellCacheRef = useRef<Record<string, number>>(loadOverpassCellCache());
   const allPoisRef = useRef<POI[]>([]);
+  // Zona coperta dall'archivio POI incluso nell'app: lì non si interroga Overpass
+  const poiBundleMetaRef = useRef<PoiBundleMeta | null>(null);
   useEffect(() => { allPoisRef.current = allPois; }, [allPois]);
   const weatherAbortController = useRef<AbortController | null>(null);
 
@@ -3038,6 +3042,8 @@ ${trkptsXml}
     }
 
     const isFresh = (cellKey: string, t: POIType) => {
+      const [laIdx, lnIdx] = cellKey.split(':').map(Number);
+      if (isGridCellInBundle(poiBundleMetaRef.current, laIdx, lnIdx, OVERPASS_CELL_DEG)) return true;
       const ts = fetchedCells[`${cellKey}|${t}`];
       return typeof ts === 'number' && now - ts < OVERPASS_CELL_TTL_MS;
     };
@@ -4083,13 +4089,31 @@ ${trkptsXml}
 
     if (!sc) return;
 
-    const bounds = map.getBounds();
-    const bbox: [number, number, number, number] = [
-      bounds.getWest(),
-      bounds.getSouth(),
-      bounds.getEast(),
-      bounds.getNorth(),
-    ];
+    // La mappa è un quadrato molto più grande dello schermo (serve per ruotarla): si disegnano solo i punti
+    // nella parte davvero visibile, più un margine, tenendo conto della rotazione. Molte meno icone = mappa fluida.
+    let bbox: [number, number, number, number];
+    const outer = mapOuterWrapperRef.current;
+    const mapSize = map.getSize();
+    if (outer && outer.clientWidth > 0 && outer.clientHeight > 0) {
+      const margin = 1.25;
+      const halfW = (outer.clientWidth / 2) * margin;
+      const halfH = (outer.clientHeight / 2) * margin;
+      const rad = (-mapBearingRef.current * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const corners = [[-halfW, -halfH], [halfW, -halfH], [halfW, halfH], [-halfW, halfH]].map(([dx, dy]) =>
+        map.containerPointToLatLng(L.point(mapSize.x / 2 + dx * cos - dy * sin, mapSize.y / 2 + dx * sin + dy * cos))
+      );
+      bbox = [
+        Math.min(...corners.map(c => c.lng)),
+        Math.min(...corners.map(c => c.lat)),
+        Math.max(...corners.map(c => c.lng)),
+        Math.max(...corners.map(c => c.lat)),
+      ];
+    } else {
+      const bounds = map.getBounds();
+      bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
+    }
     const zoom = Math.floor(map.getZoom());
 
     const clustersAndPoints = sc.getClusters(bbox, zoom);
@@ -4227,6 +4251,11 @@ ${trkptsXml}
     updateMapClustersRef.current = updateMapClusters;
   }, [updateMapClusters]);
 
+  // Dopo una rotazione cambia la parte di mappa visibile: ricalcola le icone da mostrare
+  useEffect(() => {
+    updateMapClustersRef.current();
+  }, [mapBearing]);
+
   // Indicizzazione spaziale dei POI con Supercluster
   useEffect(() => {
     if (viewMode !== 'map') return;
@@ -4246,7 +4275,7 @@ ${trkptsXml}
     }));
 
     const sc = new Supercluster<{ poi: POI }>({
-      radius: 55, // Raggio raggruppamento in pixel
+      radius: 72, // Raggio raggruppamento in pixel (con l'archivio della zona ci sono migliaia di punti: meno icone = mappa fluida)
       maxZoom: 15, // A zoom >= 16 tutti i punti sono sempre visibili singolarmente
       minPoints: 2, // Almeno 2 punti per formare un cluster
     });
@@ -4927,13 +4956,22 @@ ${trkptsXml}
                 box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
             }
         }
+        /* Contro-rotazione delle icone quando la mappa ruota: restano dritte e ferme sul loro punto.
+           Si usa la proprietà 'rotate' (non 'transform') per non cancellare gli spostamenti delle icone,
+           e la rotazione non ha transizione, così segue il gesto senza ritardo.
+           L'icona della posizione utente non va contro-ruotata: la freccia indica la direzione reale sulla mappa. */
         .custom-poi-marker > div,
         .custom-poi-cluster > div,
         .inspected-point-pin > div,
-        .user-location-icon > div,
         .tour-waypoint-marker > div {
-            transform: rotate(var(--map-counter-rotation, 0deg));
-            will-change: transform;
+            rotate: var(--map-counter-rotation, 0deg);
+            transition-property: transform, opacity, box-shadow, filter !important;
+        }
+        .tour-waypoint-marker > div {
+            transform-origin: 0 0;
+        }
+        .custom-poi-marker-expanded > div {
+            transition-property: opacity, box-shadow !important;
         }
         .leaflet-zoom-anim .custom-poi-marker > div,
         .leaflet-zoom-anim .custom-poi-cluster > div,
@@ -5157,7 +5195,7 @@ ${trkptsXml}
                   await dbService.clearAll(); 
                   overpassCellCacheRef.current = {};
                   persistOverpassCellCache({});
-                  setAllPois([...REGIONAL_VENETO_TRENTINO_POIS]); 
+                  setAllPois([...getLoadedBundlePois()]); 
                   showToast("Database locale svuotato e ripristinato"); 
                 }} 
                 className={`w-full py-2 border rounded-xl text-xs font-bold transition-colors cursor-pointer ${
@@ -7702,6 +7740,11 @@ ${trkptsXml}
                             <div className="flex items-start gap-2 mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs leading-snug">
                                 <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-400" />
                                 <span>Dato dal catalogo regionale dell'app, non verificato: posizione, quota, acqua e posti letto potrebbero essere errati. Controlla su fonti ufficiali (CAI, gestore) prima di partire.</span>
+                            </div>
+                        )}
+                        {selectedPoi.source === 'OpenStreetMap' && (
+                            <div className="text-[11px] text-zinc-500 mb-3">
+                                Fonte: © OpenStreetMap{formatDataDate(selectedPoi.dataDate) ? ` · dati del ${formatDataDate(selectedPoi.dataDate)}` : ''}
                             </div>
                         )}
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">

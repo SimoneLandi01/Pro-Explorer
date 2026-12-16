@@ -1,6 +1,5 @@
 
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
-import { REGIONAL_VENETO_TRENTINO_POIS } from './regionalData.ts';
 import { dbService } from './dbService.ts';
 
 // Overpass instances for area downloads (Failover support)
@@ -18,13 +17,6 @@ const DEM_STORAGE_KEY = 'mountpro_dem_cache_v1';
 
 // Elevation Cache to prevent duplicate queries and optimize DEM resolution
 const elevationCache = new Map<string, number>();
-
-// Pre-semina cache altimetrica con i dati verificati di Veneto e Trentino-Alto Adige
-REGIONAL_VENETO_TRENTINO_POIS.forEach(p => {
-  if (p.altitude > 0) {
-    elevationCache.set(`${p.coordinates.lat.toFixed(4)},${p.coordinates.lng.toFixed(4)}`, p.altitude);
-  }
-});
 
 // Ripristina punti DEM precedentemente risolti da localStorage
 try {
@@ -175,6 +167,8 @@ const mapOsmTypeToPoiType = (tags: any): POIType | null => {
   
   // Shelters/Generic
   if (tags.amenity === 'shelter') {
+    // Ricovero non custodito dove si può passare la notte
+    if (tags.shelter_type === 'basic_hut') return POIType.BIVOUAC;
     if (nameLower.includes('bivacco') || nameLower.includes('capanna')) return POIType.BIVOUAC;
   }
 
@@ -321,7 +315,7 @@ export const enrichPoisWithAltitude = async (pois: POI[]): Promise<POI[]> => {
 };
 
 // --- HELPER: Process OSM Elements (Overpass) ---
-const processOsmElements = (elements: any[], filterType: POIType[] | POIType | 'All'): POI[] => {
+export const processOsmElements = (elements: any[], filterType: POIType[] | POIType | 'All'): POI[] => {
   const allowedTypes = Array.isArray(filterType) 
     ? filterType 
     : filterType === 'All' 
@@ -329,13 +323,16 @@ const processOsmElements = (elements: any[], filterType: POIType[] | POIType | '
       : [filterType];
 
   return elements
-      .filter((el: any) => (el.type === 'node' || el.type === 'way') && el.tags)
+      .filter((el: any) => (el.type === 'node' || el.type === 'way' || el.type === 'relation') && el.tags)
       .map((el: any) => {
         const type = mapOsmTypeToPoiType(el.tags);
         if (!type) return null;
         if (allowedTypes && !allowedTypes.includes(type)) return null;
 
-        const osmAltitude = el.tags.ele ? parseInt(el.tags.ele) : 0;
+        // Quota dal tag OSM "ele"; altrimenti quella del modello del terreno calcolata per l'archivio della zona
+        const parsedEle = el.tags.ele ? parseInt(el.tags.ele) : NaN;
+        const osmAltitude = Number.isFinite(parsedEle) && parsedEle > 0 ? parsedEle : (typeof el.demEle === 'number' ? el.demEle : 0);
+        const isBasicHut = el.tags.amenity === 'shelter' && el.tags.shelter_type === 'basic_hut' && type === POIType.BIVOUAC;
         const lat = el.lat || el.center?.lat;
         const lng = el.lon || el.center?.lon;
 
@@ -369,7 +366,9 @@ const processOsmElements = (elements: any[], filterType: POIType[] | POIType | '
         }
         
         return {
-          id: `osm-${el.id}`,
+          id: el.type === 'relation' ? `osm-r${el.id}` : `osm-${el.id}`,
+          source: 'OpenStreetMap',
+          ...(isBasicHut ? { categoryLabel: 'Ricovero' } : {}),
           name: el.tags.name || `${type} Senza Nome`,
           type: type,
           altitude: osmAltitude, 
@@ -1266,6 +1265,7 @@ export const fetchOsmPois = async (
       node["tourism"="wilderness_hut"]${bbox};
       way["tourism"="wilderness_hut"]${bbox};
       node["amenity"="shelter"]["name"~"Bivacco",i]${bbox};
+      nwr["amenity"="shelter"]["shelter_type"="basic_hut"]${bbox};
     `;
   }
 
@@ -1303,7 +1303,8 @@ export const fetchOsmPois = async (
     const data = await fetchOverpassData(query, signal);
     if (!data.elements) return [];
 
-    let pois = processOsmElements(data.elements, filterType);
+    const fetchedAt = new Date().toISOString();
+    let pois: POI[] = processOsmElements(data.elements, filterType).map(p => ({ ...p, dataDate: fetchedAt }));
     
     // Enrich POIs with DEM altitude
     if (pois.length > 0) {

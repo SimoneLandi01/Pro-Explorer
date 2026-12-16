@@ -12,7 +12,7 @@ import {
   seedElevationCacheFromPois,
 } from './osmService.ts';
 import { analyzeLocationPhysics } from './analysisService.ts';
-import { REGIONAL_VENETO_TRENTINO_POIS } from './regionalData.ts';
+import { getLoadedBundlePois } from './poiBundle.ts';
 import { buildTerrariumUrl, TERRARIUM_HOST } from './contourLayer.ts';
 
 export const TILE_CACHE_NAME = 'mountpro-tiles-v1-offline';
@@ -546,7 +546,7 @@ export const downloadCompleteOfflinePackage = async (params: {
 
   // Pre-raccolta istantanea (0ms) dei POI verificati e già presenti nel DB locale nell'area
   const existingDbPois = await dbService.getAllPois().catch(() => [] as POI[]);
-  const localAndRegionalInBounds = [...REGIONAL_VENETO_TRENTINO_POIS, ...existingDbPois].filter(
+  const localAndRegionalInBounds = [...getLoadedBundlePois(), ...existingDbPois].filter(
     p =>
       p.coordinates.lat >= bounds.south &&
       p.coordinates.lat <= bounds.north &&
