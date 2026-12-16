@@ -1,4 +1,4 @@
-# MountPro Explorer – Scheda prodotto
+# Pro Explorer – Scheda prodotto
 
 _Versione 1 · 16 dicembre 2026_
 
@@ -79,6 +79,11 @@ vista lista.
    `maps-build/README.md`.
 4. **Meteo e sicurezza**: bollettino valanghe, controllo dei pannelli neve, pendenze e SOS
    (funzione 3).
+   *Fatto (16 dic 2026):* bollettino valanghe ufficiale in italiano dentro l'app (EAWS: Euregio,
+   AINEVA Veneto, Lombardia, Friuli), salvato per l'uso senza rete; mappa del pericolo per
+   microzona; controllo del pendio (pendenza ed esposizione dal rilievo, anche offline) rispetto
+   ai problemi del bollettino, compresa la neve ventata; pulsante SOS sulla mappa con GPS fresco,
+   quota, rifugio più vicino, chiamata al 112 e SMS con la posizione.
 5. **Prova sul campo** con gli amici, poi correzioni.
 6. Più avanti: traccia GPS a schermo spento.
 

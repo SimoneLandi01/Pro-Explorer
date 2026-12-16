@@ -55,7 +55,7 @@ export interface SavedStartupFiltersState {
 export interface MountProFullBackupPayload {
   version: number | string;
   exportedAt: string;
-  app: 'MountPro Explorer';
+  app: 'Pro Explorer' | 'MountPro Explorer'; // i backup vecchi hanno il nome precedente
   settings?: UserAppSettings;
   userSettings?: UserAppSettings;
   favorites: string[];
@@ -431,7 +431,7 @@ export const triggerFullBackupDownload = (payload: Partial<MountProFullBackupPay
   const fullData: MountProFullBackupPayload = {
     version: payload.version ?? '1.0',
     exportedAt: payload.exportedAt ?? new Date().toISOString(),
-    app: 'MountPro Explorer',
+    app: 'Pro Explorer',
     ...payload,
   };
   const blob = new Blob([JSON.stringify(fullData, null, 2)], {

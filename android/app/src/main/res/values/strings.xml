@@ -1,7 +1,7 @@
 <?xml version='1.0' encoding='utf-8'?>
 <resources>
-    <string name="app_name">MountPro</string>
-    <string name="title_activity_main">MountPro</string>
+    <string name="app_name">Pro Explorer</string>
+    <string name="title_activity_main">Pro Explorer</string>
     <string name="package_name">it.mountpro.explorer</string>
     <string name="custom_url_scheme">it.mountpro.explorer</string>
 </resources>

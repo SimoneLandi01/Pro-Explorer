@@ -130,6 +130,7 @@ import {
   CloudSun,
   Settings,
   ShieldAlert,
+  AlertTriangle,
   User,
   Sliders,
   Upload,
@@ -146,6 +147,9 @@ import {
   setLocalDemSource,
 } from './services/contourLayer.ts';
 import { createOutdoorVectorLayer } from './services/outdoorVectorLayer.ts';
+import AvalancheCard from './components/AvalancheCard.tsx';
+import SosSheet from './components/SosSheet.tsx';
+import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   openOfflineArchive,
   getOfflineArchiveInfo,
@@ -1205,9 +1209,9 @@ export default function App() {
       .join('\n');
 
     const gpxContent = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MountPro Explorer" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Pro Explorer" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
-    <name>MountPro Waypoints (${mode === 'saved' ? 'Preferiti e Note' : mode === 'single' ? singlePoi?.name : 'Punti Filtrati'})</name>
+    <name>Pro Explorer Waypoints (${mode === 'saved' ? 'Preferiti e Note' : mode === 'single' ? singlePoi?.name : 'Punti Filtrati'})</name>
     <time>${new Date().toISOString()}</time>
   </metadata>
 ${wptsXml}
@@ -1555,6 +1559,44 @@ ${wptsXml}
   useEffect(() => {
     try { localStorage.setItem('mountpro_skipistes_v1', showSkiPistes ? '1' : '0'); } catch {}
   }, [showSkiPistes]);
+
+  // --- BOLLETTINI VALANGHE (EAWS) E MICROZONE: vedi services/avalancheService.ts ---
+  const [showAvalancheLayer, setShowAvalancheLayer] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mountpro_avalanche_layer_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try { localStorage.setItem('mountpro_avalanche_layer_v1', showAvalancheLayer ? '1' : '0'); } catch {}
+  }, [showAvalancheLayer]);
+  const [avalancheSet, setAvalancheSet] = useState<BulletinSet | null>(() => loadCachedBulletins());
+  const [avalancheLoading, setAvalancheLoading] = useState(false);
+  const [avalancheError, setAvalancheError] = useState<string | null>(null);
+  const [microRegions, setMicroRegions] = useState<MicroRegionFeature[] | null>(null);
+  const avalancheLayerRef = useRef<L.GeoJSON | null>(null);
+  const [isSosOpen, setIsSosOpen] = useState(false);
+
+  const refreshAvalanche = useCallback(async () => {
+    setAvalancheLoading(true);
+    setAvalancheError(null);
+    try {
+      setAvalancheSet(await fetchAvalancheBulletins());
+    } catch (err) {
+      setAvalancheError(err instanceof Error ? err.message : 'errore di rete');
+    } finally {
+      setAvalancheLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadMicroRegions().then(setMicroRegions).catch(err => console.warn('Microzone valanghe:', err));
+    // Si riscarica se manca o ha più di 3 ore (i bollettini escono alle 17 e a volte si aggiornano al mattino)
+    const age = avalancheSet ? Date.now() - new Date(avalancheSet.fetchedAt).getTime() : Infinity;
+    if (age > 3 * 3600_000 && navigator.onLine) refreshAvalanche();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const contourLayerRef = useRef<L.GridLayer | null>(null);
   const hillshadeLayerRef = useRef<L.GridLayer | null>(null);
   const slopeLayerRef = useRef<L.GridLayer | null>(null);
@@ -1785,7 +1827,7 @@ ${wptsXml}
     const payload: MountProFullBackupPayload = {
       version: '1.0',
       exportedAt: new Date().toISOString(),
-      app: 'MountPro Explorer',
+      app: 'Pro Explorer',
       userSettings,
       favorites: Array.from(favorites),
       userNotes: userNotesMap,
@@ -2758,10 +2800,10 @@ ${wptsXml}
 
     const firstWp = tourWaypoints[0];
     const lastWp = tourLoopBack ? tourWaypoints[0] : tourWaypoints[tourWaypoints.length - 1];
-    const tourTitle = `MountPro Tour: ${firstWp.name} - ${lastWp.name}`;
+    const tourTitle = `Pro Explorer Tour: ${firstWp.name} - ${lastWp.name}`;
 
     const gpxContent = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="MountPro Explorer - Tour Planner" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Pro Explorer - Tour Planner" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeXml(tourTitle)}</name>
     <time>${new Date().toISOString()}</time>
@@ -4227,6 +4269,32 @@ ${trkptsXml}
       ).addTo(mapRef.current);
     }
   }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive]);
+
+  // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
+  // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    if (avalancheLayerRef.current) {
+      map.removeLayer(avalancheLayerRef.current);
+      avalancheLayerRef.current = null;
+    }
+    if (!showAvalancheLayer || !microRegions) return;
+    avalancheLayerRef.current = L.geoJSON(microRegions as any, {
+      interactive: false,
+      style: feature => {
+        const b = currentBulletinFor(avalancheSet, (feature as any)?.properties?.id);
+        const level = (b?.maxDanger ?? 0) as DangerLevel;
+        return {
+          color: '#27272a',
+          weight: 0.8,
+          opacity: 0.7,
+          fillColor: DANGER_COLORS[level],
+          fillOpacity: b && level > 0 ? 0.38 : 0,
+        };
+      },
+    }).addTo(map);
+  }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet]);
   
   const updateMapClusters = useCallback(() => {
     if (!mapRef.current || !isMapReady || viewMode !== 'map') return;
@@ -5014,6 +5082,7 @@ ${trkptsXml}
   // Quando si apre un pannello si aggiunge una voce; "Indietro" chiude il pannello più in alto.
   const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
   const anyOverlayOpen =
+    isSosOpen ||
     showIOSGuide ||
     isSettingsOpen ||
     isOfflineManagerOpen ||
@@ -5031,6 +5100,7 @@ ${trkptsXml}
   const [backGuardTick, setBackGuardTick] = useState(0);
   const closeTopOverlayRef = useRef<() => boolean>(() => false);
   closeTopOverlayRef.current = () => {
+    if (isSosOpen) { setIsSosOpen(false); return true; }
     if (showIOSGuide) { setShowIOSGuide(false); return true; }
     if (isSettingsOpen) { setIsSettingsOpen(false); return true; }
     if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
@@ -6350,7 +6420,7 @@ ${trkptsXml}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800) */}
              {viewMode === 'map' && inspectedLocation && !selectedPoi && !isTrackPanelOpen && !customAreaSelecting && (
-               <div className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+               <div className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
                  {/* Intestazione compatta (tocca coordinate per copiarle negli appunti) */}
                  <div className="flex items-center justify-between gap-2">
                    <div className="flex items-center gap-2 min-w-0">
@@ -6469,6 +6539,17 @@ ${trkptsXml}
                          </div>
                        </button>
                      </div>
+
+                     {/* Bollettino valanghe della microzona e controllo del pendio nel punto */}
+                     <AvalancheCard
+                       lat={inspectedLocation.lat}
+                       lng={inspectedLocation.lng}
+                       bulletins={avalancheSet}
+                       regions={microRegions}
+                       loading={avalancheLoading}
+                       error={avalancheError}
+                       onRefresh={refreshAvalanche}
+                     />
 
                      {/* Rete Cellulare stimata & Effemeridi Solari */}
                      {(() => {
@@ -7079,29 +7160,58 @@ ${trkptsXml}
                       </span>
                     </button>
 
-                    {/* Link rapidi Bollettino Valanghe */}
-                    <div className="grid grid-cols-2 gap-1.5 pt-1">
-                      <a
-                        href="https://avalanche.report/bulletin/latest"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-1.5 px-2 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/70 text-[10px] font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors"
-                        title="Bollettino Valanghe Euregio / Alpi (Avalanche.report)"
-                      >
-                        <ArrowUpRight size={11} className="text-amber-400 shrink-0" />
-                        <span className="truncate">Euregio Val.</span>
-                      </a>
-                      <a
-                        href="https://bollettini.aineva.it/"
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="py-1.5 px-2 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/70 text-[10px] font-semibold text-zinc-200 flex items-center justify-center gap-1 transition-colors"
-                        title="Bollettino Valanghe AINEVA Italia"
-                      >
-                        <ArrowUpRight size={11} className="text-cyan-400 shrink-0" />
-                        <span className="truncate">AINEVA</span>
-                      </a>
-                    </div>
+                    {/* Pericolo valanghe dal bollettino ufficiale (EAWS) */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowAvalancheLayer(prev => !prev);
+                        if (!avalancheSet && !avalancheLoading) refreshAvalanche();
+                      }}
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                        showAvalancheLayer
+                          ? 'bg-orange-500/15 text-orange-200 border border-orange-500/35'
+                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent'
+                      }`}
+                    >
+                      <span className="flex items-center gap-1.5">
+                        <AlertTriangle size={13} className={showAvalancheLayer ? 'text-orange-400' : 'text-zinc-500'} />
+                        Pericolo valanghe (bollettino)
+                      </span>
+                      <span className={`w-7 h-3.5 rounded-full relative transition-colors ${showAvalancheLayer ? 'bg-orange-500' : 'bg-zinc-700'}`}>
+                        <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${showAvalancheLayer ? 'left-4' : 'left-0.5'}`} />
+                      </span>
+                    </button>
+                    {showAvalancheLayer && (
+                      <div className="px-1 space-y-1">
+                        <div className="flex gap-0.5">
+                          {([1, 2, 3, 4, 5] as DangerLevel[]).map(l => (
+                            <span key={l} title={DANGER_LABELS[l]} className={`flex-1 h-3.5 rounded-sm text-[9px] font-black flex items-center justify-center ${l === 5 ? 'text-white' : 'text-black'}`} style={{ background: DANGER_COLORS[l] }}>
+                              {l}
+                            </span>
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-zinc-500 leading-snug">
+                          {avalancheLoading
+                            ? 'Scarico il bollettino...'
+                            : avalancheError && !avalancheSet
+                            ? `Bollettino non disponibile: ${avalancheError}`
+                            : 'Tieni premuto su un punto per bollettino e controllo del pendio.'}
+                        </p>
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const c = mapRef.current?.getCenter();
+                        if (!c) return;
+                        handleSelectMapPoint(c.lat, c.lng);
+                        setIsInspectedExpanded(true);
+                      }}
+                      className="w-full py-1.5 px-2 rounded-lg bg-zinc-800/80 hover:bg-zinc-800 border border-zinc-700/70 text-[11px] font-semibold text-zinc-200 flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                    >
+                      <Snowflake size={12} className="text-sky-400 shrink-0" />
+                      Bollettino e pendio al centro mappa
+                    </button>
                   </div>
 
                   <div className="pt-2 border-t border-zinc-800/80 mb-2.5 space-y-2">
@@ -7171,6 +7281,16 @@ ${trkptsXml}
                <button onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             
+            <button
+              type="button"
+              onClick={() => setIsSosOpen(true)}
+              className="w-11 h-11 sm:w-12 sm:h-12 bg-red-600 border border-red-400/70 rounded-2xl flex items-center justify-center shadow-lg active:bg-red-700 text-white text-[11px] font-black tracking-wide cursor-pointer"
+              title="Emergenza: chiama 112 e invia la posizione"
+              aria-label="Emergenza SOS"
+            >
+              SOS
+            </button>
+
             <button onClick={handleLocateUser} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
                 {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
@@ -7183,6 +7303,19 @@ ${trkptsXml}
         )}
       </main>
       
+      {isSosOpen && (
+        <SosSheet
+          onClose={() => setIsSosOpen(false)}
+          settings={userSettings}
+          shelters={allPois
+            .filter(p => p.type === POIType.BIVOUAC || p.type === POIType.REFUGE)
+            .map(p => ({ name: p.name, type: p.type, lat: p.coordinates.lat, lng: p.coordinates.lng }))}
+          lastKnown={userLocation ? { lat: userLocation.lat, lng: userLocation.lng } : null}
+          mapCenter={mapRef.current ? { lat: mapRef.current.getCenter().lat, lng: mapRef.current.getCenter().lng } : mapViewState.current.center}
+          showToast={showToast}
+        />
+      )}
+
       {/* Hidden File Input for GPX Upload */}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
@@ -8541,7 +8674,7 @@ ${trkptsXml}
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-white">Installa su iPhone</h3>
-                  <p className="text-xs text-zinc-400">Usa MountPro come vera app</p>
+                  <p className="text-xs text-zinc-400">Usa Pro Explorer come vera app</p>
                 </div>
               </div>
               <button onClick={() => setShowIOSGuide(false)} className="p-1 rounded-lg text-zinc-400 hover:text-white">
@@ -8559,7 +8692,7 @@ ${trkptsXml}
               </div>
               <div className="flex items-start gap-2.5">
                 <span className="w-5 h-5 rounded-full bg-orange-600/30 text-orange-400 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
-                <span>Tocca <strong>"Aggiungi"</strong> in alto a destra: troverai l'icona MountPro nella tua Home.</span>
+                <span>Tocca <strong>"Aggiungi"</strong> in alto a destra: troverai l'icona Pro Explorer nella tua Home.</span>
               </div>
             </div>
             <button

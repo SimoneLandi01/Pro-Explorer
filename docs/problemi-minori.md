@@ -31,6 +31,9 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 10 | Centro Mappe Offline | "Annulla" non ferma il download già partito: si ferma solo alla fine del file in corso | Tocca Annulla durante "Scarica" | bassa | 2026-12-16 |
 | 8 | Centro Mappe Offline | Android non garantisce che la memoria dell'app sia "persistente": in casi rari (memoria piena) potrebbe cancellare la mappa. Valutare di salvarla con il plugin Filesystem | – | media | 2026-12-16 |
 | 9 | Centro Mappe Offline | I vecchi pacchetti a tessere (OSM, OpenTopoMap, satellite) scaricano in blocco da server che lo vietano: da togliere o limitare ora che c'è OSM Montagna | Scheda "Regioni & Zone Alpine" | media | 2026-12-16 |
+| 11 | Mappa (rotazione) | Con la mappa ruotata in senso negativo (es. 350°), il tasto per raddrizzarla torna a 0° girando in senso antiorario quasi per un giro intero, e troppo in fretta. Dovrebbe fare la strada più corta (10° in senso orario) | Ruota la mappa di poco verso sinistra, poi tocca la bussola | media | 2026-12-16 |
+| 12 | Ricerca | La scheda del punto selezionato resta sopra l'elenco dei risultati di ricerca e ne copre una parte | Seleziona un punto, poi cerca qualcosa | bassa | 2026-12-16 |
+| 13 | Mappa pericolo valanghe | Il grado 1 (verde chiaro) si distingue poco dal colore dei prati della mappa OSM Montagna | Attiva "Pericolo valanghe" con grado 1 | bassa | 2026-12-16 |
 |   |      |              |                 |          |      |
 
 ## Risolti

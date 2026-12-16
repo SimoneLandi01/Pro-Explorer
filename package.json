@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "data:poi": "node scripts/build-poi-data.mjs",
+    "data:avalanche": "node scripts/build-avalanche-regions.mjs",
     "maps:build": "java -Xmx4g -jar maps-build/tools/planetiler.jar maps-build/montagna.yml --osm_path=maps-build/data/nord-est-latest.osm.pbf --output=maps-build/out/montagna-nordest.pmtiles --bounds=10.25,44.75,13.25,47.25 --maxzoom=14 --tmpdir=maps-build/out/tmp --force",
     "maps:terrain": "node maps-build/build-terrain.mjs 12",
     "maps:serve": "node maps-build/serve.mjs 8090"

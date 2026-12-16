@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli';
 
 const config: CapacitorConfig = {
   appId: 'it.mountpro.explorer',
-  appName: 'MountPro',
+  appName: 'Pro Explorer',
   webDir: 'dist'
 };
 

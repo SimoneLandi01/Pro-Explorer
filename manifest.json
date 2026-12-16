@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "MountPro Explorer",
-  "short_name": "MountPro",
+  "name": "Pro Explorer",
+  "short_name": "Pro Explorer",
   "description": "Strumento professionale per escursionisti e alpinisti: bivacchi, fontane, percorsi GPX e meteo in tempo reale.",
   "start_url": "/",
   "scope": "/",

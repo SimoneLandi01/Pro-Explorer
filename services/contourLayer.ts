@@ -566,3 +566,72 @@ export const createHillshadeLayer = (opts: { zIndex?: number; tone?: 'winter' | 
     pane: 'tilePane',
   }) as L.GridLayer;
 };
+
+// --- ANALISI DI UN PUNTO: quota, pendenza ed esposizione dal DEM (offline se c'è il rilievo salvato) ---
+
+export interface TerrainSample {
+  elevation: number;
+  slopeDeg: number;
+  /** Direzione verso cui guarda il pendio, in gradi (0 = Nord, 90 = Est). null se quasi piano. */
+  aspectDeg: number | null;
+  /** Settore EAWS: N, NE, E, SE, S, SW, W, NW (null se quasi piano). */
+  aspect: string | null;
+  /** Zoom del DEM usato: 12 ≈ 30 m per pixel. */
+  sourceZoom: number;
+}
+
+const ASPECT_SECTORS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+
+export const aspectSectorOf = (deg: number): string => ASPECT_SECTORS[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
+
+/**
+ * Quota, pendenza (metodo di Horn su 3×3 pixel) ed esposizione nel punto.
+ * Legge le stesse tessere usate da curve di livello e pendenze, quindi funziona offline con il
+ * rilievo salvato. La pendenza è media su ~30 m (zoom 12): i salti di roccia più piccoli non si vedono.
+ */
+export const sampleTerrainAt = async (lat: number, lng: number): Promise<TerrainSample | null> => {
+  const z = Math.min(maxSourceZoom(), 13);
+  const n = Math.pow(2, z);
+  const latRad = (lat * Math.PI) / 180;
+  const fx = ((lng + 180) / 360) * n * TILE;
+  const fy = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n * TILE;
+  const px = Math.floor(fx);
+  const py = Math.floor(fy);
+  const tiles = new Map<string, Float32Array | null>();
+  const at = async (gx: number, gy: number): Promise<number | null> => {
+    const tx = Math.floor(gx / TILE);
+    const ty = Math.floor(gy / TILE);
+    const key = `${tx}/${ty}`;
+    if (!tiles.has(key)) tiles.set(key, await loadDemTile(z, tx, ty));
+    const t = tiles.get(key);
+    if (!t) return null;
+    return t[(gy - ty * TILE) * TILE + (gx - tx * TILE)];
+  };
+  const g: number[] = [];
+  for (let dy = -1; dy <= 1; dy++) {
+    for (let dx = -1; dx <= 1; dx++) {
+      const v = await at(px + dx, py + dy);
+      if (v === null || !Number.isFinite(v)) return null;
+      g.push(v);
+    }
+  }
+  const [a, b, c, d, e, f, gg, h, i] = g;
+  const cell = (156543.03392 * Math.cos(latRad)) / n; // metri per pixel
+  const dzdx = ((c + 2 * f + i) - (a + 2 * d + gg)) / (8 * cell); // verso Est
+  const dzdy = ((gg + 2 * h + i) - (a + 2 * b + c)) / (8 * cell); // verso Sud (righe crescenti)
+  const slopeDeg = (Math.atan(Math.hypot(dzdx, dzdy)) * 180) / Math.PI;
+  let aspectDeg: number | null = null;
+  if (slopeDeg >= 2) {
+    // Il pendio guarda in discesa: direzione opposta al gradiente
+    const east = -dzdx;
+    const north = dzdy;
+    aspectDeg = ((Math.atan2(east, north) * 180) / Math.PI + 360) % 360;
+  }
+  return {
+    elevation: Math.round(e),
+    slopeDeg: Math.round(slopeDeg),
+    aspectDeg: aspectDeg === null ? null : Math.round(aspectDeg),
+    aspect: aspectDeg === null ? null : aspectSectorOf(aspectDeg),
+    sourceZoom: z,
+  };
+};
