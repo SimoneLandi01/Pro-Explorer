@@ -19,6 +19,23 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-cave': { icon: Mountain, color: '#5d4037' },
 };
 
+// Rifugi e bivacchi: quadrato arrotondato (gli altri punti sono tondi), simbolo bianco come nei filtri
+const HUT_GLYPHS: Record<string, { color: string; paths: string }> = {
+  'poi-hut-rifugio': {
+    color: '#d32f2f',
+    paths: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
+  },
+  'poi-hut-bivacco': {
+    color: '#ea580c',
+    paths: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
+  },
+};
+
+const hutIcon = (color: string, paths: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">`
+  + `<rect x="3" y="3" width="42" height="42" rx="10" fill="${color}" stroke="#ffffff" stroke-width="3"/>`
+  + `<g transform="translate(11 10) scale(1.1)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;
+
 const cache = new Map<string, ImageSource>();
 let ready: Promise<void> | null = null;
 
@@ -77,6 +94,9 @@ export const prepareMapImages = (): Promise<void> => {
       makeTextures();
       await Promise.all(Object.entries(POI_ICONS).map(async ([id, { icon, color }]) => {
         cache.set(id, await loadSvg(svgIcon(icon, color)));
+      }));
+      await Promise.all(Object.entries(HUT_GLYPHS).map(async ([id, { color, paths }]) => {
+        cache.set(id, await loadSvg(hutIcon(color, paths)));
       }));
     })();
   }

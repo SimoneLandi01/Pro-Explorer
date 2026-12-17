@@ -111,4 +111,4 @@ Causa trovata il 17/12/2026 nel codice:
 - Rifugi e bivacchi arrivano solo dall'archivio dei punti (`services/poiBundle.ts`) come segnaposto HTML (`createCustomIcon` in `services/mapIcons.ts`, raggruppati da `updateMapClusters` in `App.tsx`). Questi passano per `filteredPois`, che tiene solo i tipi scelti nel filtro: con il filtro vuoto non si vede nessun rifugio né bivacco.
 - Effetto secondario: con il filtro «Fontana» acceso le fontane compaiono due volte (icona dello stile + segnaposto HTML).
 
-Proposta e anteprime: `docs/anteprime-icone.html`. In attesa della scelta del proprietario, nessun cambio al codice.
+Proposta e anteprime: `docs/anteprime-icone.html`. Il proprietario ha scelto la mappa con rifugi e bivacchi sempre visibili e le icone B (quadrate). Fatto nel codice il 17/12/2026 (vedi `docs/stato-lavori.md`), non ancora pubblicato.

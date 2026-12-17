@@ -156,6 +156,7 @@ import {
   ensureOverlayLayers,
   featureAt,
   TAPPABLE_LAYERS,
+  HUT_LAYERS,
   markerTappedRecently,
   buildMainStyle,
   applyBaseVisibility,
@@ -1569,6 +1570,7 @@ ${wptsXml}
   const gpxLayerGroupRef = useRef<MarkerGroup | null>(null);
   // Tocco su una traccia o sul percorso del planner (impostato a ogni render, usa lo stato corrente)
   const overlayTapRef = useRef<(f: maplibregl.MapGeoJSONFeature) => void>(() => {});
+  const hutTapRef = useRef<(id: string) => void>(() => {});
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
@@ -1941,6 +1943,17 @@ ${wptsXml}
              }
           } catch(e) { console.error("Enrichment failed", e); }
       }
+  };
+
+  // Tocco su un rifugio o bivacco disegnato nella mappa: si apre come il segnaposto
+  hutTapRef.current = (id) => {
+    const map = mapRef.current;
+    const poi = allPoisRef.current.find(p => p.id === id);
+    if (!map || !poi) return;
+    clearInspectedLocation();
+    setSelectedPoi(poi);
+    setIsDetailPanelOpen(false);
+    ensureMarkerVisible(poi, map);
   };
 
   // --- [LOCKED FEATURE] MAP LAYERS & GPX ---
@@ -2948,6 +2961,14 @@ ${trkptsXml}
               isLongPressTriggeredRef.current = false;
               if (Date.now() - lastLongPressAt < 800) return;
             }
+            // Tocco su un rifugio o bivacco della mappa (non mentre si sceglie una destinazione)
+            if (!pickingTargetOriginRef.current) {
+              const hut = featureAt(map, e.point, HUT_LAYERS, 14);
+              if (hut?.properties?.id) {
+                hutTapRef.current(String(hut.properties.id));
+                return;
+              }
+            }
             // Tocco su una traccia o sul percorso del planner
             const hit = featureAt(map, e.point, [TAPPABLE_LAYERS.gpx, ...TAPPABLE_LAYERS.tour]);
             if (hit) {
@@ -3273,6 +3294,28 @@ ${trkptsXml}
     setOverlayData(map, OVERLAY.avalanche, featureCollection(features));
   }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet, styleEpoch]);
   
+  // Rifugi e bivacchi sempre visibili nella mappa. Quelli già mostrati come segnaposto (filtro attivo)
+  // o il punto scelto non si ripetono.
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    const shown = new Set(filteredPois.map(p => p.id));
+    if (selectedPoi) shown.add(selectedPoi.id);
+    const features = allPois
+      .filter(p => (p.type === POIType.REFUGE || p.type === POIType.BIVOUAC) && !shown.has(p.id))
+      .map(p => ({
+        type: 'Feature' as const,
+        geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
+        properties: {
+          id: p.id,
+          kind: p.type === POIType.REFUGE ? 'rifugio' : 'bivacco',
+          name: p.name || '',
+          ele: Math.round(p.altitude || 0),
+        },
+      }));
+    setOverlayData(map, OVERLAY.huts, featureCollection(features));
+  }, [isMapReady, allPois, filteredPois, selectedPoi?.id, styleEpoch]);
+
   const updateMapClusters = useCallback(() => {
     if (!mapRef.current || !isMapReady || viewMode !== 'map') return;
     const map = mapRef.current;
