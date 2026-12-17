@@ -7,6 +7,7 @@ import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
 const REG = ['Noto Sans Regular'];
 const MED = ['Noto Sans Medium'];
 const ITA = ['Noto Sans Italic'];
+const SMALL_LIFTS = ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'];
 
 const kind = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 // "T1".."T6" -> 1..6, assente -> 0
@@ -182,8 +183,19 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         },
       },
       {
-        id: 'track', type: 'line', source: src, 'source-layer': 'roads', filter: kind('track'),
-        paint: { 'line-color': '#9b6f3c', 'line-width': lin([[12, 0.8], [15, 1.6], [17, 2.4]]), 'line-dasharray': [5, 2.5] },
+        // Strade forestali per fondo (tracktype, come OsmAnd): grade1 asfaltata o compatta = linea
+        // continua più spessa, grade2 tratteggio lungo, dal grade3 (sterrato, erba) tratteggio corto
+        id: 'track', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', kind('track'), ['!', ['in', ['get', 'tracktype'], ['literal', ['grade1', 'grade2']]]]],
+        paint: { 'line-color': '#9b6f3c', 'line-width': lin([[12, 0.8], [15, 1.6], [17, 2.4]]), 'line-dasharray': [3, 2.5] },
+      },
+      {
+        id: 'track-grade2', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', kind('track'), ['==', ['get', 'tracktype'], 'grade2']],
+        paint: { 'line-color': '#9b6f3c', 'line-width': lin([[12, 0.9], [15, 1.8], [17, 2.6]]), 'line-dasharray': [7, 2] },
+      },
+      {
+        id: 'track-grade1', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', kind('track'), ['==', ['get', 'tracktype'], 'grade1']],
+        layout: { 'line-cap': 'round' },
+        paint: { 'line-color': '#9b6f3c', 'line-width': lin([[12, 1], [15, 2], [17, 3]]) },
       },
 
       // --- Sentieri per difficoltà ---
@@ -212,7 +224,20 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
 
       // --- Ferrovie, impianti ---
       { id: 'rail', type: 'line', source: src, 'source-layer': 'rail', paint: { 'line-color': '#707070', 'line-width': lin([[8, 0.6], [14, 1.6]]) } },
-      { id: 'aerialway', type: 'line', source: src, 'source-layer': 'aerialway', paint: { 'line-color': '#444444', 'line-width': lin([[11, 0.6], [15, 1.2]]) } },
+      // Impianti: linea scura con trattini bianchi (come Mapy), più sottile per skilift e tapis roulant
+      {
+        id: 'aerialway', type: 'line', source: src, 'source-layer': 'aerialway',
+        paint: {
+          'line-color': '#333333',
+          'line-width': ['interpolate', ['linear'], ['zoom'],
+            ...[[11, 1], [14, 2.2], [16, 3.2]].flatMap(([z, w]) => [z, ['match', ['get', 'kind'], SMALL_LIFTS, w * 0.6, w]])] as ExpressionSpecification,
+        },
+      },
+      {
+        id: 'aerialway-dash', type: 'line', source: src, 'source-layer': 'aerialway', minzoom: 13,
+        filter: ['!', ['in', ['get', 'kind'], ['literal', SMALL_LIFTS]]],
+        paint: { 'line-color': '#ffffff', 'line-width': lin([[13, 0.8], [16, 1.6]]), 'line-dasharray': [3, 3] },
+      },
 
       // --- Etichette ---
       {
@@ -225,6 +250,21 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         filter: kind('highway', 'major', 'medium', 'minor'),
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': REG, 'text-size': 10.5 },
         paint: { 'text-color': '#3a3a3a', ...halo },
+      },
+      {
+        // Numero della strada su targhetta blu (SS48, SP...), come nelle mappe stradali
+        id: 'label-road-ref', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 13,
+        filter: ['all', kind('highway', 'major', 'medium'), ['has', 'ref']],
+        layout: {
+          'symbol-placement': 'line', 'symbol-spacing': 320, 'text-rotation-alignment': 'viewport',
+          'text-field': ['get', 'ref'], 'text-font': MED, 'text-size': 10, 'text-padding': 4,
+        },
+        paint: { 'text-color': '#ffffff', 'text-halo-color': '#2f5fb3', 'text-halo-width': 3 },
+      },
+      {
+        id: 'label-aerialway', type: 'symbol', source: src, 'source-layer': 'aerialway', minzoom: 14,
+        layout: { 'symbol-placement': 'line', 'symbol-spacing': 300, 'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': ITA, 'text-size': 10, 'text-offset': [0, -0.8] },
+        paint: { 'text-color': '#333333', ...halo },
       },
       {
         id: 'label-path-ref', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 14,
@@ -243,7 +283,8 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         id: 'label-peak', type: 'symbol', source: src, 'source-layer': 'peaks',
         layout: {
           'text-field': ['case', ['has', 'ele'], ['concat', ['get', 'name'], ' ', ['to-string', ['get', 'ele']]], ['get', 'name']],
-          'text-font': MED,
+          // Passi e forcelle in corsivo, cime in grassetto
+          'text-font': ['match', ['get', 'kind'], 'saddle', ['literal', ITA], ['literal', MED]] as ExpressionSpecification,
           'text-size': lin([[12, 10], [13, 11.5]]),
           'text-variable-anchor': ['top', 'bottom', 'left', 'right'],
           'text-radial-offset': 0.6,

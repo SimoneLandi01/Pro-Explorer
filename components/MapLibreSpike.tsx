@@ -60,7 +60,7 @@ export default function MapLibreSpike() {
         dem.setupMaplibre(maplibregl as any);
         contourUrl = dem.contourProtocolUrl({
           multiplier: 1,
-          thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [20, 100], 15: [10, 50] },
+          thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [10, 50], 15: [10, 50] },
           elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
         });
       }
