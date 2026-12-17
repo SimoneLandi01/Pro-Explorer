@@ -112,3 +112,59 @@ Causa trovata il 17/12/2026 nel codice:
 - Effetto secondario: con il filtro «Fontana» acceso le fontane compaiono due volte (icona dello stile + segnaposto HTML).
 
 Proposta e anteprime: `docs/anteprime-icone.html`. Il proprietario ha scelto la mappa con rifugi e bivacchi sempre visibili e le icone B (quadrate). Pubblicato nella versione 1.2.1 il 17/12/2026 (vedi `docs/stato-lavori.md`).
+
+## Cosa si può toccare sulla mappa: Mapy contro Pro Explorer (17/12/2026)
+
+Prova fatta in Mapy nella zona di prova (Col Rodella, Val di Fassa), toccando ogni tipo di elemento.
+
+### Mapy
+
+| Elemento toccato | Cosa succede | Cosa mostra la scheda |
+|---|---|---|
+| Via ferrata (simbolo scaletta o tratto) | Il tratto si colora di rosso per tutta la lunghezza, segnaposto all'attacco | Foto, tipo «Via ferrata», voto e recensioni con foto, meteo, località, coordinate. Non mostra grado né lunghezza |
+| Funivia / cabinovia (la linea) | Tutta la linea evidenziata in rosso, segnaposto alla stazione | Stato «Chiuso – apertura 1.6.2027» con orari, tipo di impianto, posti per cabina, trasporto bici, foto, recensioni |
+| Cima | Lista di scelta se c'è altro vicino (cima + rifugio) | Nome con quota nel titolo, «Montagna, vetta», descrizione breve, foto, meteo |
+| Falesia / formazione rocciosa | Segnaposto | Tipo, quota, meteo con previsione a 5 giorni e ore, coordinate |
+| Cartello dei sentieri | Segnaposto | Foto del cartello (si leggono le direzioni), quota, meteo |
+| Decollo parapendio | Segnaposto | Nome, foto, località |
+| Rifugio, ristoro | Segnaposto | Come gli altri, più orari quando ci sono |
+| Sentiero numerato o percorso MTB (la linea) | Niente: il tocco nasconde o mostra i pulsanti | — |
+| Punto vuoto, pressione lunga | Segnaposto «Posizione nella mappa» | Coordinate in due formati, meteo, «Aggiungi un posto mancante», «Errore nella mappa» |
+
+Ogni scheda ha sempre gli stessi pulsanti in alto: Percorso (porta lì), Salva, Condividi, Escursioni nelle vicinanze. Il pannello si apre basso e si allarga trascinando verso l'alto. Molte icone piccole e discrete in mappa (antenna, cartelli, falesie, parapendio): quasi tutto quello che si vede si può toccare.
+
+### Pro Explorer oggi
+
+| Elemento | Si può toccare? | Dati che abbiamo già |
+|---|---|---|
+| Rifugi e bivacchi (livello `ov-huts`) | Sì, scheda completa | Nome, quota, tipo, posti, contatti (dal nostro pacchetto punti) |
+| Acqua, sorgenti, panorami, campeggi, stazioni impianti, grotte, bus, picnic (`poi-main`, `poi-minor`) | Sì da oggi, scheda del punto con nome e tipo | Solo nome e tipo |
+| Cime e selle (`peaks`) | No: solo pressione lunga sul punto | Nome, quota, tipo cima/sella |
+| Vie ferrate (`roads`, kind `ferrata`) | No | Nome, numero, linea. Il grado (`via_ferrata_scale`) non è salvato nelle tessere |
+| Sentieri (`roads`, kind `path`) | No | Numero (`ref`), nome, grado CAI/SAC (T1–T6), visibilità |
+| Impianti (linea `aerialway`) | No | Tipo e nome. Mancano posti, bici, orari |
+| Piste da sci (`piste`) | No | Tipo |
+| Cartelli, falesie, parapendio, parcheggi, ristori, fontane non segnate | Non sono nelle tessere | — |
+| Tracce GPX e tour | Sì | — |
+
+### Cosa manca a noi, in breve
+
+1. Toccare le **linee**: ferrate, sentieri, impianti, piste, con il tratto evidenziato come in Mapy.
+2. Toccare le **cime**: oggi si vede il nome ma il tocco non fa nulla.
+3. Più **tipi di punti** nelle tessere: cartelli, falesie, decolli parapendio, parcheggi, ristori, rifugi non gestiti, ripari.
+4. Più **dati per ogni elemento**: grado della ferrata, posti e bici degli impianti, orari, sito web, telefono.
+5. **Schede uguali per tutto**: stessa forma e stessi pulsanti (Percorso, Salva, +Tour, Meteo) per ogni cosa toccata.
+
+Le foto e le recensioni di Mapy sono contenuti loro: non si possono copiare. Noi possiamo usare solo i dati OpenStreetMap, più meteo e quota che abbiamo già.
+
+### Proposte, in ordine di valore e fatica
+
+| # | Proposta | Valore | Fatica | Note |
+|---|---|---|---|---|
+| A | Tocco sulle cime: scheda con nome, quota, meteo, +Tour | Alto | Bassa | Dati già nelle tessere, basta aggiungere `label-peak`/`peak-dot` ai livelli toccabili |
+| B | Tocco su sentieri e ferrate: tratto evidenziato, scheda con numero, nome, grado CAI (T1–T6), lunghezza del tratto toccato | Alto | Media | Dati già nelle tessere (tranne il grado ferrata). Il tratto arriva spezzato in più pezzi di tessera: va ricucito per nome/numero |
+| C | Tocco sugli impianti: linea evidenziata, tipo (cabinovia, seggiovia...), nome, lunghezza e dislivello dalla quota | Medio | Bassa-media | Tipo e nome già presenti; lunghezza e dislivello si calcolano |
+| D | Più dati nelle tessere: grado ferrata, posti e bici degli impianti, orari, telefono, sito | Medio | Media | Va rifatta la mappa Montagna (`maps-build/montagna.yml`) e ripubblicato il file mappa: è grande |
+| E | Nuovi punti nelle tessere: cartelli, falesie, decolli parapendio, parcheggi, ristori, ripari | Medio-alto | Media | Stesso lavoro di D, più icone nuove discrete |
+| F | Una sola scheda per ogni cosa toccata, che si allarga trascinando, con i pulsanti sempre uguali | Medio | Media | Oggi abbiamo due schede diverse (punto e POI) |
+| G | «Segnala errore» / «Aggiungi posto mancante» che apre OpenStreetMap | Basso | Bassa | Link esterno |
