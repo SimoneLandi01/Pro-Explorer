@@ -2,11 +2,10 @@
 // trascinano, il percorso segue i sentieri anche senza rete (rete dei sentieri nel worker).
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import * as maplibregl from 'maplibre-gl';
+import { readTrailGraphFile } from '../services/offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from '../services/trailRouter.worker';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES, type RouteResult, type TrailProfile } from '../services/trailGraph';
 
-// solo per la prova: Android toglie l'estensione .gz ai file dentro l'APK
-const GRAPH_URL = '/data/sentieri-nordest.pxrn';
 
 type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
 type Stats = { lengthM: number; upM: number; downM: number; seconds: number; ms: number; parts: RouteResult['parts']; missing: number };
@@ -48,7 +47,11 @@ export default function PlannerSpike({ map }: { map: maplibregl.Map }) {
   useEffect(() => {
     if (!active || ready) return;
     setReady('Carico la rete dei sentieri…');
-    call({ type: 'load', url: GRAPH_URL, gzip: true }).then(r => {
+    readTrailGraphFile().then(buffer => {
+      if (!buffer) { setReady('Manca la rete dei sentieri: scaricala dal Centro Mappe Offline.'); return null; }
+      return call({ type: 'load', buffer, gzip: true });
+    }).then(r => {
+      if (!r) return;
       setReady(r.ok && r.type === 'load' ? `Rete pronta: ${r.edges.toLocaleString('it')} tratti in ${Math.round(r.ms)} ms` : `Errore: ${(r as any).error}`);
     });
   }, [active]);

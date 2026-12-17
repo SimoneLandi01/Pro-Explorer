@@ -167,10 +167,16 @@ import type { PMTiles } from 'pmtiles';
 
 // Indirizzi da cui scaricare il pacchetto "OSM Montagna" (file generati con npm run maps:build).
 // Pubblicati come release GitHub del progetto; per aggiornarli: nuova release e nuovi indirizzi qui.
+const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
+  vector: 'Mappa (sentieri, strade, boschi)',
+  terrain: 'Rilievo (curve di livello e ombre)',
+  trails: 'Rete sentieri (percorsi senza rete)',
+};
 const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
 const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
   vector: `${OUTDOOR_RELEASE}/montagna-nordest.pmtiles`,
   terrain: `${OUTDOOR_RELEASE}/rilievo-nordest.pmtiles`,
+  trails: `${OUTDOOR_RELEASE}/sentieri-nordest.bin.gz`,
 };
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 
@@ -1674,9 +1680,10 @@ ${wptsXml}
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
 
   const refreshOutdoorArchives = useCallback(async () => {
-    const [vectorInfo, terrainInfo] = await Promise.all([
+    const [vectorInfo, terrainInfo, trailsInfo] = await Promise.all([
       getOfflineArchiveInfo('vector'),
       getOfflineArchiveInfo('terrain'),
+      getOfflineArchiveInfo('trails'),
     ]);
     const [vector, terrain] = await Promise.all([
       vectorInfo ? openOfflineArchive('vector') : Promise.resolve(null),
@@ -1692,7 +1699,11 @@ ${wptsXml}
           }
         : null,
     );
-    setOutdoorInfo({ ...(vectorInfo ? { vector: vectorInfo } : {}), ...(terrainInfo ? { terrain: terrainInfo } : {}) });
+    setOutdoorInfo({
+      ...(vectorInfo ? { vector: vectorInfo } : {}),
+      ...(terrainInfo ? { terrain: terrainInfo } : {}),
+      ...(trailsInfo ? { trails: trailsInfo } : {}),
+    });
     setOutdoorArchive(vector);
     setOutdoorChecked(true);
   }, []);
@@ -1724,7 +1735,9 @@ ${wptsXml}
     const ctrl = new AbortController();
     outdoorAbortRef.current = ctrl;
     for (const kind of kinds) {
-      const ok = await runOutdoorTask(kind === 'vector' ? 'Mappa OSM Montagna' : 'Rilievo (curve e ombre)', onProgress =>
+      // Si scarica solo quello che manca (per aggiornare: Elimina, poi Scarica)
+      if (outdoorInfo[kind]) continue;
+      const ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
         downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], onProgress, ctrl.signal),
       );
       if (!ok) break;
@@ -1743,6 +1756,7 @@ ${wptsXml}
   const deleteOutdoorPackage = async () => {
     await deleteOfflineArchive('vector');
     await deleteOfflineArchive('terrain');
+    await deleteOfflineArchive('trails');
     await refreshOutdoorArchives();
     showToast('Mappa OSM Montagna eliminata dal telefono');
   };
@@ -9309,20 +9323,20 @@ ${trkptsXml}
                     <div className="text-right text-xs font-mono tabular-nums text-zinc-300">
                       Spazio usato:{' '}
                       <strong className="text-emerald-400">
-                        {formatBytes((outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0))}
+                        {formatBytes((outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0))}
                       </strong>
                     </div>
                   )}
                 </div>
 
                 <div className="grid sm:grid-cols-2 gap-2 mt-3">
-                  {(['vector', 'terrain'] as const).map(kind => {
+                  {(['vector', 'terrain', 'trails'] as const).map(kind => {
                     const info = outdoorInfo[kind];
                     return (
                       <div key={kind} className="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 flex items-center justify-between gap-2">
                         <div className="min-w-0">
                           <div className="text-xs font-bold text-zinc-100">
-                            {kind === 'vector' ? 'Mappa (sentieri, strade, boschi)' : 'Rilievo (curve di livello e ombre)'}
+                            {OUTDOOR_KIND_LABELS[kind]}
                           </div>
                           <div className="text-[11px] text-zinc-400">
                             {info
@@ -9380,11 +9394,11 @@ ${trkptsXml}
                       <button
                         type="button"
                         onClick={downloadOutdoorPackage}
-                        disabled={isOffline || !isOpfsSupported()}
+                        disabled={isOffline || !isOpfsSupported() || !!(outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails)}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                       >
                         <Download size={14} />
-                        {outdoorInfo.vector ? 'Aggiorna' : 'Scarica'} (~500 MB, meglio in Wi-Fi)
+                        {outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails ? 'Tutto scaricato' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica (~540 MB, meglio in Wi-Fi)'}
                       </button>
                       <button
                         type="button"

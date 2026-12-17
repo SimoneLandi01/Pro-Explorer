@@ -2,19 +2,21 @@
 // Usa l'Origin Private File System del browser/WebView: i file restano sul telefono, non serve
 // rete per leggerli e Android non li cancella se la memoria è marcata come persistente.
 //
-// Il pacchetto è fatto di due file:
+// Il pacchetto è fatto di tre file:
 //  - vector:  mappa vettoriale generata dai dati OpenStreetMap (maps-build/montagna.yml)
 //  - terrain: quote del terreno (Terrarium) per curve di livello, ombreggiatura, pendenze
+//  - trails:  rete dei sentieri per il planner senza rete (maps-build/build-trails.mjs, gzip)
 
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
 
 const DIR_NAME = 'offline-maps';
 
-export type OfflineArchiveKind = 'vector' | 'terrain';
+export type OfflineArchiveKind = 'vector' | 'terrain' | 'trails';
 export const ARCHIVE_FILE_NAMES: Record<OfflineArchiveKind, string> = {
   vector: 'montagna-nordest.pmtiles',
   terrain: 'rilievo-nordest.pmtiles',
+  trails: 'sentieri-nordest.bin.gz',
 };
 
 export interface OfflineArchiveInfo {
@@ -67,6 +69,7 @@ export const getOfflineArchiveInfo = async (kind: OfflineArchiveKind): Promise<O
   const file = await getExistingFile(kind);
   if (!file) return null;
   const info: OfflineArchiveInfo = { kind, sizeBytes: file.size, savedAt: file.lastModified };
+  if (kind === 'trails') return info;
   try {
     const archive = await openOfflineArchive(kind);
     if (archive) {
@@ -90,10 +93,17 @@ const requestPersistence = async () => {
   } catch {}
 };
 
-/** Controlla che i primi byte siano un archivio PMTiles v3. */
-const checkMagic = async (file: Blob): Promise<boolean> => {
+/** Controlla che i primi byte siano un archivio PMTiles v3 (o, per la rete sentieri, un file gzip). */
+const checkMagic = async (file: Blob, kind?: OfflineArchiveKind): Promise<boolean> => {
   const head = new Uint8Array(await file.slice(0, 8).arrayBuffer());
+  if (kind === 'trails') return head[0] === 0x1f && head[1] === 0x8b;
   return String.fromCharCode(...head.slice(0, 7)) === 'PMTiles' && head[7] === 3;
+};
+
+/** Il file della rete dei sentieri (compresso), da passare al worker del planner. */
+export const readTrailGraphFile = async (): Promise<ArrayBuffer | null> => {
+  const file = await getExistingFile('trails');
+  return file ? file.arrayBuffer() : null;
 };
 
 export type ProgressFn = (loadedBytes: number, totalBytes: number | null) => void;
@@ -137,9 +147,9 @@ const saveStream = async (
     await dir.removeEntry(tempName).catch(() => {});
     throw new Error('Download incompleto: riprova con una connessione stabile.');
   }
-  if (!(await checkMagic(tmpFile))) {
+  if (!(await checkMagic(tmpFile, kind))) {
     await dir.removeEntry(tempName).catch(() => {});
-    throw new Error('Il file non è una mappa valida (PMTiles).');
+    throw new Error(kind === 'trails' ? 'Il file della rete dei sentieri non è valido.' : 'Il file non è una mappa valida (PMTiles).');
   }
 
   delete cached[kind];
@@ -212,6 +222,7 @@ export const downloadOfflineArchive = async (
 
 /** Riconosce il tipo di archivio dal contenuto (vettoriale MVT o rilievo PNG). */
 export const detectArchiveKind = async (file: File): Promise<OfflineArchiveKind | null> => {
+  if (await checkMagic(file, 'trails')) return 'trails';
   if (!(await checkMagic(file))) return null;
   const head = new Uint8Array(await file.slice(99, 100).arrayBuffer());
   if (head[0] === 1) return 'vector';
