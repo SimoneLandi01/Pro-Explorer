@@ -69,7 +69,12 @@ Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 3. Barra, profilo, dettagli.
 4. Modifica GPX.
 
-## Domande per Simone
+## Domande per Simone (risposte del 16–17/12/2026)
 
-- Il file della rete dei sentieri (circa 20–40 MB in più) va bene da scaricare a parte?
-- Andatura: va bene la formula CAI (salita 300 m/h, 4 km/h in piano), regolabile?
+- Il file della rete dei sentieri va bene da scaricare a parte? **Sì.** Oggi si scarica dal Centro Mappe Offline (40 MB).
+- Andatura: va bene la formula CAI (salita 300 m/h, 4 km/h in piano), regolabile? **Sì.**
+
+## Stato nella mappa principale (17/12/2026, versione 1.2.0)
+
+- Il planner della mappa principale funziona: tappe da «+Tour», percorso calcolato, linea sulla mappa, «Analizza Profilo & Meteo» con profilo e pendenze.
+- Il nuovo planner offline della pagina di prova non è ancora portato nella mappa principale.

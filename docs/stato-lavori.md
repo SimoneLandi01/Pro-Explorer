@@ -28,6 +28,40 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
    - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
    - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
 
+## Come vuole lavorare il proprietario
+
+- Ha poca esperienza di sviluppo: spiegare in parole semplici e proporre un piano, non solo il codice.
+- Fare domande mentre si ragiona, se servono per un risultato migliore. Le decisioni importanti le prende lui.
+- A fine risposta dire a che punto siamo e qual è il prossimo passo.
+- Usa l'app da smartphone: ogni modifica va provata sul telefono (fluidità, tocco, gesti).
+- Vuole finire l'app prima di condividerla con gli amici.
+- Le chat costano: usare pochi token, schermate ridotte, e aprire chat nuove partendo da questo file.
+- Salvare nei file del progetto tutto ciò che serve (decisioni, richieste, proposte, stato) dopo ogni passo, non solo alla fine.
+- Si possono aprire e usare sul telefono Mapy, OsmAnd, Komoot e PeakVisor per confronti, senza cambiare i suoi dati.
+
+## Decisioni prese (in ordine di tempo)
+
+- **15–16/12/2026, avvio.**
+  - Solo Android, APK privato, niente store.
+  - Funzioni principali: trovare rifugi, bivacchi e acqua; mappe offline; meteo e sicurezza.
+  - Registrare la traccia a schermo spento è «utile, non essenziale»: rimandato.
+- **Mappe offline.** Basate su OpenStreetMap: il proprietario le preferisce. Le genera Planetiler e si scaricano dalla release GitHub `mappe-2026-12-16`.
+- **Aggiornamenti.** Arrivano da soli tramite `publish-update.mjs`. Serve un APK nuovo solo per modifiche native.
+- **Planner (16/12/2026).**
+  - Deve funzionare anche offline; online può avere più funzioni.
+  - Funzioni: tocco sulla mappa, profilo e tipo di fondo, modifica GPX.
+  - Ordine: prima MapLibre e 3D, poi il planner.
+  - Rete dei sentieri come file a parte (circa 42 MB): approvato.
+  - Formula dei tempi CAI/DIN: approvata.
+- **Stile mappa (17/12/2026).**
+  - Scelto lo stile «classica».
+  - Più dettagli come in Mapy: stradine di paese, valli e località, fontane, sorgenti, picnic, campeggi, fermate, stazioni degli impianti, trame di rocce e ghiaioni. Fatto e caricato.
+  - Pericolo valanghe: riempimento verde tenuto, ma più chiaro.
+- **Mappa principale.** MapLibre al posto di Leaflet, per la fluidità del tocco vista nella mappa 3D di prova. Pubblicata nella versione 1.2.0 del 17/12/2026. Il branch `fix/sicurezza-dati-prestazioni` è unito su `main`, e ora si lavora su `main`.
+- **3D.** Desiderato come in PeakVisor, anche con il satellite 3D. Oggi c'è solo nella pagina di prova.
+- **Icone e punti (17/12/2026).** Vedi «Prossimi lavori» punti 1 e 2.
+- **Plugin (17/12/2026).** Disinstallati quelli non usati per consumare meno. Il proprietario può spegnere su claude.ai i connettori che non usa (Vercel, engineering, design e altri).
+
 ## Dove sono le cose
 
 | File | A cosa serve |
@@ -82,6 +116,11 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 
 - Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
 - Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
+
+## Stato di git
+
+- Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
+- Il 17/12/2026 alcuni commit su `main` non erano ancora su GitHub, ed era in corso il lavoro sulle icone (`App.tsx`, `services/mainMap.ts`, `services/mapImages.ts`).
 
 ## Prossimi lavori
 

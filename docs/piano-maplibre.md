@@ -34,3 +34,8 @@ Misure sul Galaxy S20 (`gest.mjs`, fotogrammi oltre 50 ms, a tessere già carica
 4. Livelli: tracce GPX, tour, pericolo valanghe, pendenze, esposizione, piste.
 5. Togliere Leaflet e protomaps-leaflet.
 6. Poi il nuovo planner dei tour (vedi `scheda-prodotto.md`).
+
+Passi 3, 4 e 5: **fatti il 17/12/2026**, pubblicati nella versione 1.2.0.
+- Provati sul telefono: punti e gruppi, scheda, pressione prolungata, rotazione, «Punta», scialpinismo, valanghe, planner, GPX, satellite e radar.
+- Il codice è in `services/mainMap.ts`.
+- Manca il pulsante 3D nella mappa principale.
