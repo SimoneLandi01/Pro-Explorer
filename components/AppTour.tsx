@@ -1,9 +1,12 @@
-// Guida dell'app (tour): alla prima apertura mostra le funzioni principali una alla volta,
-// evidenziando il pulsante giusto. Ogni passo ha un id e la versione in cui è stato aggiunto:
-// chi ha già visto la guida, dopo un aggiornamento, vede solo i passi nuovi («Novità»).
+// Guida dell'app (tour).
+// - Guida principale: alla prima apertura, una funzione alla volta con il pulsante evidenziato.
+// - Guide di sezione: la prima volta che si apre un menu (filtri, livelli, Centro Mappe...) parte
+//   la guida di quel menu.
+// - Novità: ogni passo ha un id; chi ha già visto una guida, dopo un aggiornamento, vede solo i passi nuovi.
 //
-// QUANDO AGGIUNGI UNA FUNZIONE VISIBILE: aggiungi qui un passo con un id nuovo e `since` uguale
-// alla versione che la pubblica, e metti data-tour="..." sull'elemento da evidenziare.
+// QUANDO AGGIUNGI UNA FUNZIONE VISIBILE: aggiungi un passo (id nuovo, `since` = versione che la
+// pubblica) nella guida della sezione giusta. Il bersaglio è `data-tour="..."` sull'elemento, oppure
+// `text:Etichetta` = il più piccolo pulsante/titolo visibile il cui testo comincia così.
 import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 
@@ -11,69 +14,143 @@ export interface TourStep {
   id: string;
   /** Versione dell'app che ha introdotto il passo */
   since: string;
-  /** Valore di data-tour dell'elemento da evidenziare; senza, la scheda sta al centro */
+  /** `data-tour` dell'elemento, oppure `text:Inizio del testo`; senza, la scheda sta al centro */
   target?: string;
   title: string;
   text: string;
 }
 
-export const TOUR_STEPS: TourStep[] = [
-  {
-    id: 'welcome', since: '1.2.5',
-    title: 'Benvenuto in Pro Explorer',
-    text: 'In un minuto ti mostro le cose principali. Puoi saltare quando vuoi e riaprire la guida dalle Impostazioni.',
-  },
-  {
-    id: 'search', since: '1.2.5', target: 'search',
-    title: 'Cerca',
-    text: 'Scrivi un luogo, una cima, un rifugio o delle coordinate GPS.',
-  },
-  {
-    id: 'list', since: '1.2.5', target: 'list',
-    title: 'Mappa o lista',
-    text: 'Passa dalla mappa alla lista dei punti, e ritorno.',
-  },
-  {
-    id: 'offline', since: '1.2.5', target: 'offline',
-    title: 'Mappe offline',
-    text: 'Scarica una volta la mappa Montagna: sentieri, ferrate, rilievo e percorsi funzionano anche senza rete.',
-  },
-  {
-    id: 'filters', since: '1.2.5', target: 'filters',
-    title: 'Filtri',
-    text: 'Scegli quali punti mettere in evidenza (rifugi, bivacchi, fontane...), la quota e i servizi. Da qui si aprono anche le Impostazioni.',
-  },
-  {
-    id: 'map-tap', since: '1.2.5',
-    title: 'Tocca la mappa',
-    text: 'Tocca un\'icona, una cima, un sentiero, una ferrata o un impianto: si evidenzia e si apre la scheda con i dati. Trascina la scheda in su per vedere tutto. Tieni premuto su un punto vuoto per quota, meteo e valanghe.',
-  },
-  {
-    id: 'trails', since: '1.2.5', target: 'trails',
-    title: 'Percorsi e tracce',
-    text: 'Carica le tue tracce GPX e gestisci i percorsi.',
-  },
-  {
-    id: 'layers', since: '1.2.5', target: 'layers',
-    title: 'Livelli',
-    text: 'Cambia il tipo di mappa e aggiungi curve di livello, pendenze, piste da sci e radar della pioggia.',
-  },
-  {
-    id: 'sos', since: '1.2.5', target: 'sos',
-    title: 'SOS',
-    text: 'In emergenza chiama il 112 e prepara il messaggio con la tua posizione.',
-  },
-  {
-    id: 'locate', since: '1.2.5', target: 'locate',
-    title: 'La tua posizione',
-    text: 'Centra la mappa su di te.',
-  },
-  {
-    id: 'end', since: '1.2.5',
-    title: 'Pronto!',
-    text: 'Quando arrivano funzioni nuove te le mostro qui, la prima volta che apri l\'app. La guida completa è nelle Impostazioni.',
-  },
-];
+export type TourSection =
+  | 'main' | 'filters' | 'list' | 'layers' | 'trails' | 'offline' | 'planner'
+  | 'card' | 'detail' | 'weather' | 'settings';
+
+const V = '1.2.5';
+
+export const TOURS: Record<TourSection, TourStep[]> = {
+  main: [
+    { id: 'welcome', since: V, title: 'Benvenuto in Pro Explorer',
+      text: 'Ti mostro le cose principali. Ogni menu ha poi la sua guida, che parte la prima volta che lo apri. Puoi saltare quando vuoi e rivedere tutto dalle Impostazioni.' },
+    { id: 'search', since: V, target: 'search', title: 'Cerca',
+      text: 'Luoghi, cime, rifugi e bivacchi. Puoi anche incollare coordinate GPS (gradi decimali o gradi-minuti-secondi). Senza rete cerca nei dati già scaricati.' },
+    { id: 'list', since: V, target: 'list', title: 'Mappa o lista',
+      text: 'La lista mostra i punti dell\'area con stato (aperto, gestito), acqua e quota. Tocca di nuovo per tornare alla mappa.' },
+    { id: 'offline', since: V, target: 'offline', title: 'Mappe offline',
+      text: 'Scarica una volta la mappa Montagna: sentieri con difficoltà CAI, ferrate, impianti, rilievo e calcolo dei percorsi funzionano anche in modalità aereo.' },
+    { id: 'filters', since: V, target: 'filters', title: 'Filtri',
+      text: 'Scegli che punti mettere in evidenza (rifugi, bivacchi, fontane...), la fascia di quota e i servizi: acqua, stufa, accesso libero, posti letto.' },
+    { id: 'map-tap', since: V, title: 'Tocca la mappa',
+      text: 'Tocca un\'icona, una cima, un sentiero, una ferrata o un impianto: si colora di rosso e si apre la scheda con difficoltà, lunghezza, dislivello, orari. Se il tocco prende più cose vicine, scegli dalla lista.' },
+    { id: 'long-press', since: V, title: 'Tieni premuto',
+      text: 'Tieni premuto su un punto qualsiasi: quota, coordinate, meteo e, d\'inverno, pericolo valanghe e pendenza di quel pendio.' },
+    { id: 'weather-chip', since: V, target: 'weather-chip', title: 'Meteo dell\'area',
+      text: 'Temperatura e umidità al centro della mappa. Tocca per la previsione ora per ora, vento, zero termico e alba/tramonto.' },
+    { id: 'trails', since: V, target: 'trails', title: 'Tracce GPX',
+      text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
+    { id: 'layers', since: V, target: 'layers', title: 'Livelli',
+      text: 'Tipo di mappa (Montagna, satellite, inverno) e strati extra: pendenze sopra 30°, esposizione dei versanti, bollettino valanghe, radar della pioggia.' },
+    { id: 'sos', since: V, target: 'sos', title: 'SOS',
+      text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
+    { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
+      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita compare la bussola: toccala per rimettere il nord in alto.' },
+    { id: 'end', since: V, title: 'Pronto!',
+      text: 'Quando arrivano funzioni nuove te le mostro qui, con l\'etichetta «Novità». Le guide si rivedono dalle Impostazioni.' },
+  ],
+  filters: [
+    { id: 'filters.types', since: V, target: 'text:Tipologia', title: 'Tipi di punto',
+      text: 'Scegli una o più categorie da mettere in evidenza sulla mappa. Senza scelta, i punti restano visibili ma discreti.' },
+    { id: 'filters.alt', since: V, target: 'text:Altitudine', title: 'Quota',
+      text: 'Tieni solo i punti in una fascia di quota, per esempio i bivacchi sopra i 2500 m.' },
+    { id: 'filters.equip', since: V, target: 'text:Dotazioni', title: 'Dotazioni',
+      text: 'Acqua vicina, tetto, stufa, accesso senza chiavi, gratuito, posti letto minimi, esposizione del versante. Utile per scegliere dove dormire.' },
+    { id: 'filters.export', since: V, target: 'text:Esportazione GPX', title: 'Esporta sull\'orologio',
+      text: 'Salva preferiti, waypoint e note in un file GPX da caricare su Garmin o Suunto.' },
+    { id: 'filters.settings', since: V, target: 'text:Impostazioni Utente', title: 'Impostazioni',
+      text: 'Profilo di passo, contatto di emergenza, modalità offline forzata e backup dei dati.' },
+  ],
+  list: [
+    { id: 'list.items', since: V, title: 'Lista dei punti',
+      text: 'Ci sono i punti dell\'area inquadrata che passano i filtri. Ogni riga mostra stato, acqua e quota: toccala per la scheda completa.' },
+  ],
+  layers: [
+    { id: 'layers.base', since: V, target: 'text:OSM Montagna', title: 'Tipo di mappa',
+      text: 'Montagna (la più ricca, anche offline), Standard, Invernale, Satellite o Ibrida con i sentieri sopra la foto.' },
+    { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
+      text: 'Accendi o spegni le linee di quota.' },
+    { id: 'layers.skimode', since: V, target: 'text:Modalità Scialpinismo', title: 'Modalità scialpinismo',
+      text: 'Con un tocco: mappa invernale, curve di livello, pendenze e itinerari di scialpinismo insieme. Ritocca per spegnerla.' },
+    { id: 'layers.slope', since: V, target: 'text:Pendenze', title: 'Pendenze sopra 30°',
+      text: 'Colora i pendii ripidi, dove il rischio valanghe cresce. Calcolato dal rilievo, anche offline.' },
+    { id: 'layers.aspect', since: V, target: 'text:Esposizione Versanti', title: 'Esposizione',
+      text: 'Colora i versanti per direzione (nord, sud...): serve a leggere il bollettino, che indica le esposizioni critiche.' },
+    { id: 'layers.ski', since: V, target: 'text:Skitour', title: 'Piste e scialpinismo',
+      text: 'Itinerari di scialpinismo, ciaspole e piste da sci.' },
+    { id: 'layers.avalanche', since: V, target: 'text:Pericolo valanghe', title: 'Bollettino valanghe',
+      text: 'Colora le zone con il grado di pericolo del bollettino in vigore. Tieni premuto su un pendio per il dettaglio.' },
+    { id: 'layers.bulletin', since: V, target: 'text:Bollettino e pendio', title: 'Bollettino qui',
+      text: 'Apre per il punto al centro della mappa grado di pericolo, problemi valanghivi, pendenza ed esposizione del pendio.' },
+    { id: 'layers.radar', since: V, target: 'text:Radar', title: 'Radar pioggia',
+      text: 'Le precipitazioni in arrivo, aggiornate di continuo (serve la rete).' },
+    { id: 'layers.offline', since: V, target: 'text:Scarica rapido', title: 'Scarica la vista',
+      text: 'Salva al volo l\'area inquadrata per usarla senza rete.' },
+  ],
+  trails: [
+    { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
+      text: 'Apri un file GPX: vedi percorso, distanza, dislivello, tempo stimato e quota massima.' },
+    { id: 'trails.near', since: V, target: 'text:Filtra vicino', title: 'Punti lungo il percorso',
+      text: 'Mostra solo rifugi, bivacchi e fontane entro il raggio che scegli dalla traccia.' },
+  ],
+  offline: [
+    { id: 'offline.main', since: V, target: 'text:Mappa OSM Montagna', title: 'Mappa Montagna',
+      text: 'Il pacchetto consigliato: mappa, rilievo e rete sentieri. Si scarica una volta (meglio in Wi-Fi). Quando esce una versione nuova compare «Aggiorna».' },
+    { id: 'offline.import', since: V, target: 'text:Importa file', title: 'Importa un file',
+      text: 'Se hai già il file .pmtiles (per esempio copiato dal computer) lo carichi da qui senza scaricarlo.' },
+    { id: 'offline.box', since: V, target: 'text:Riquadro Manuale', title: 'Area su misura',
+      text: 'Disegna un riquadro sulla mappa e scarica solo quella zona, con i livelli di zoom che vuoi.' },
+  ],
+  planner: [
+    { id: 'planner.add', since: V, title: 'Pianificatore',
+      text: 'Aggiungi le tappe dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+    { id: 'planner.order', since: V, title: 'Ordina le tappe',
+      text: 'Sposta su e giù, togli tappe, inverti il giro o chiudilo ad anello tornando alla prima tappa.' },
+    { id: 'planner.analyze', since: V, target: 'text:Analizza', title: 'Profilo e meteo',
+      text: 'Dislivello, profilo altimetrico, tempi con il tuo passo e meteo lungo il percorso. Poi esporta il GPX.' },
+  ],
+  card: [
+    { id: 'card.drag', since: V, title: 'Scheda del punto',
+      text: 'Trascina la scheda in su per vedere tutti i dati, in giù per ridurla. La X la chiude.' },
+    { id: 'card.maps', since: V, target: 'text:Maps', title: 'Maps',
+      text: 'Apre il punto in Google Maps, per arrivarci in auto.' },
+    { id: 'card.tour', since: V, target: 'text:+Tour', title: '+Tour',
+      text: 'Aggiunge il punto come tappa del pianificatore.' },
+    { id: 'card.aim', since: V, target: 'text:Punta', title: 'Punta',
+      text: 'Poi tocca un altro punto: vedi direzione, distanza, dislivello e tempo CAI da qui a lì. Utile per riconoscere cime e valli.' },
+    { id: 'card.save', since: V, target: 'text:Salva', title: 'Salva',
+      text: 'Lo aggiunge ai tuoi punti. Resta salvato offline.' },
+  ],
+  detail: [
+    { id: 'detail.info', since: V, title: 'Scheda completa',
+      text: 'Posti letto, gestione, acqua, stufa, fonti d\'acqua vicine, alba e tramonto alla quota del punto, meteo delle prossime 24 ore e segnale del telefono.' },
+    { id: 'detail.notes', since: V, target: 'text:Le tue note', title: 'Le tue note',
+      text: 'Scrivi cosa hai trovato (acqua, stato, chiavi). Restano sul telefono e finiscono nel backup e nel GPX.' },
+  ],
+  weather: [
+    { id: 'weather.hourly', since: V, target: 'text:Previsione Oraria', title: 'Ora per ora',
+      text: 'Temperatura, vento e raffiche, neve, visibilità e zero termico per l\'area al centro della mappa.' },
+    { id: 'weather.more', since: V, target: 'text:Apri Meteogramma', title: 'Meteogramma',
+      text: 'Per un secondo parere apri il meteogramma Meteoblue della stessa area.' },
+  ],
+  settings: [
+    { id: 'settings.sos', since: V, target: 'text:Strumento Rapido', title: 'Scheda SOS',
+      text: 'Coordinate in due formati (quello in gradi-minuti-secondi è per l\'elicottero), quota e rifugio più vicino. Copia tutto o chiama il 112.' },
+    { id: 'settings.pace', since: V, target: 'text:Profilo Passo', title: 'Il tuo passo',
+      text: 'Velocità in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
+    { id: 'settings.backup', since: V, target: 'text:Modalità Offline', title: 'Offline e backup',
+      text: 'Forza l\'uso dei soli dati scaricati e salva o ripristina tutti i tuoi dati in un file.' },
+  ],
+};
+
+/** La guida principale */
+export const TOUR_STEPS = TOURS.main;
 
 const SEEN_KEY = 'proexplorer_tour_seen_v1';
 
@@ -91,12 +168,19 @@ const saveSeen = (ids: string[]) => {
   localStorage.setItem(SEEN_KEY, JSON.stringify([...all]));
 };
 
-/** Passi da mostrare all'avvio: tutti la prima volta, poi solo quelli nuovi (senza benvenuto e saluto). */
-export const pendingTourSteps = (): { steps: TourStep[]; isNews: boolean } => {
+/** Passi da mostrare: tutti la prima volta, poi solo quelli nuovi (senza benvenuto e saluto). */
+export const pendingTourSteps = (section: TourSection = 'main'): { steps: TourStep[]; isNews: boolean } => {
   const seen = new Set(loadSeenTourSteps());
-  if (seen.size === 0) return { steps: TOUR_STEPS, isNews: false };
-  const fresh = TOUR_STEPS.filter(s => !seen.has(s.id) && s.id !== 'welcome' && s.id !== 'end');
-  return { steps: fresh, isNews: true };
+  const all = TOURS[section];
+  const fresh = all.filter(s => !seen.has(s.id));
+  if (fresh.length === all.length) return { steps: all, isNews: false };
+  return { steps: fresh.filter(s => s.id !== 'welcome' && s.id !== 'end'), isNews: true };
+};
+
+/** «Apri la guida» nelle Impostazioni: le guide dei menu ripartono alla prossima apertura di ciascuno. */
+export const resetSectionTours = () => {
+  const mainIds = new Set(TOURS.main.map(s => s.id));
+  localStorage.setItem(SEEN_KEY, JSON.stringify(loadSeenTourSteps().filter(id => mainIds.has(id))));
 };
 
 interface Props {
@@ -106,13 +190,36 @@ interface Props {
   onClose: () => void;
 }
 
-/** Rettangolo dell'elemento da evidenziare, se c'è ed è visibile. */
-const findRect = (target?: string) => {
+const visibleRect = (el: Element) => {
+  const r = el.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return null;
+  if (r.bottom < 0 || r.top > window.innerHeight || r.right < 0 || r.left > window.innerWidth) return null;
+  return r;
+};
+
+/** Elemento da evidenziare, se c'è. */
+const findElement = (target?: string): HTMLElement | null => {
   if (!target) return null;
-  const els = Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`));
-  for (const el of els) {
+  if (target.startsWith('text:')) {
+    const want = target.slice(5).toLowerCase();
+    const els = Array.from(document.querySelectorAll<HTMLElement>('button, h2, h3, h4, label, summary'));
+    // Il più piccolo che corrisponde: evita di prendere un contenitore intero
+    let best: HTMLElement | null = null;
+    let bestArea = Infinity;
+    for (const el of els) {
+      if (el.closest('[data-app-tour]')) continue;
+      const t = (el.innerText || '').trim().toLowerCase();
+      if (!t.startsWith(want)) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      const area = r.width * r.height;
+      if (area < bestArea) { best = el; bestArea = area; }
+    }
+    return best;
+  }
+  for (const el of Array.from(document.querySelectorAll<HTMLElement>(`[data-tour="${target}"]`))) {
     const r = el.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0) return r;
+    if (r.width > 0 && r.height > 0) return el;
   }
   return null;
 };
@@ -122,11 +229,23 @@ export default function AppTour({ steps, isNews, onClose }: Props) {
   const [rect, setRect] = useState<DOMRect | null>(null);
   const step = steps[i];
 
-  const measure = useCallback(() => setRect(findRect(step?.target)), [step?.target]);
-  useLayoutEffect(() => { measure(); }, [measure]);
+  const measure = useCallback(() => {
+    const el = findElement(step?.target);
+    setRect(el ? visibleRect(el) : null);
+  }, [step?.target]);
+
+  // A ogni passo: porta l'elemento in vista (dentro i menu che scorrono), poi misura
+  useLayoutEffect(() => {
+    const el = findElement(step?.target);
+    if (el) {
+      const r = el.getBoundingClientRect();
+      if (r.top < 60 || r.bottom > window.innerHeight - 220) el.scrollIntoView({ block: 'center' });
+    }
+    measure();
+  }, [measure, step?.target]);
   useEffect(() => {
     window.addEventListener('resize', measure);
-    const t = window.setInterval(measure, 500); // i pulsanti possono spostarsi (pannelli che si aprono)
+    const t = window.setInterval(measure, 400); // i pulsanti possono spostarsi (pannelli che si aprono, scorrimento)
     return () => { window.removeEventListener('resize', measure); window.clearInterval(t); };
   }, [measure]);
 
@@ -139,17 +258,17 @@ export default function AppTour({ steps, isNews, onClose }: Props) {
   const last = i === steps.length - 1;
   const pad = 6;
   const vh = window.innerHeight;
-  // Scheda sotto l'elemento se sta in alto, sopra se sta in basso
-  const below = rect ? rect.top + rect.height / 2 < vh / 2 : false;
+  // Scheda sul lato opposto dello schermo: lascia vedere l'elemento e quello che gli sta sotto o sopra
+  const targetHigh = rect ? rect.top + rect.height / 2 < vh / 2 : false;
   const cardStyle: React.CSSProperties = rect
-    ? below
-      ? { top: Math.min(rect.bottom + pad + 12, vh - 220) }
-      : { bottom: Math.max(vh - rect.top + pad + 12, 16) }
+    ? targetHigh
+      ? { bottom: 24 }
+      : { top: 56 }
     : { top: '50%', transform: 'translateY(-50%)' };
 
   // Direttamente nel body: dentro l'app un contenitore spostato (margini di sicurezza) sfaserebbe il riquadro
   return createPortal(
-    <div className="fixed inset-0 z-[9000]" role="dialog" aria-label="Guida dell'app">
+    <div data-app-tour className="fixed inset-0 z-[9000]" role="dialog" aria-label="Guida dell'app">
       {/* Velo scuro con il buco sull'elemento (ombra enorme attorno al riquadro) */}
       {rect ? (
         <div

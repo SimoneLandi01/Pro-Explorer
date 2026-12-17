@@ -165,7 +165,7 @@ import {
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
-import AppTour, { TOUR_STEPS, pendingTourSteps, TourStep } from './components/AppTour.tsx';
+import AppTour, { TOUR_STEPS, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
@@ -2023,6 +2023,34 @@ ${wptsXml}
     const t = window.setTimeout(() => setTour(pending), 1500);
     return () => window.clearTimeout(t);
   }, [isMapReady]);
+
+  // Guide dei menu: la prima volta che si apre un menu parte la sua guida (dopo la guida principale)
+  const tourOpenRef = useRef(false);
+  tourOpenRef.current = !!tour;
+  const sectionOpen: Partial<Record<TourSection, boolean>> = {
+    filters: isSidebarOpen,
+    list: viewMode === 'list',
+    layers: isLayersMenuOpen,
+    trails: isTrailsMenuOpen,
+    offline: isOfflineManagerOpen,
+    planner: isTourPlannerOpen,
+    card: !!inspectedLocation,
+    detail: isDetailPanelOpen,
+    weather: isWeatherPanelOpen,
+    settings: isSettingsOpen,
+  };
+  const sectionKey = (Object.keys(sectionOpen) as TourSection[]).filter(k => sectionOpen[k]).join(',');
+  useEffect(() => {
+    if (!sectionKey || isSosOpen) return;
+    const t = window.setTimeout(() => {
+      if (tourOpenRef.current || !pendingTourSteps('main').isNews) return; // prima la guida principale
+      for (const sec of sectionKey.split(',') as TourSection[]) {
+        const pending = pendingTourSteps(sec);
+        if (pending.steps.length) { setTour(pending); return; }
+      }
+    }, 700); // il menu deve aver finito di aprirsi
+    return () => window.clearTimeout(t);
+  }, [sectionKey, isSosOpen]);
 
   // Tocco su punti e linee della mappa (come Mapy): uno solo si apre subito, più di uno mostra la lista
   mapPoiTapRef.current = (hits, tap) => {
@@ -5523,7 +5551,7 @@ ${trkptsXml}
              {viewMode === 'map' && !isTrackPanelOpen && (
                  <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
                    {centerWeather && !isOffline && !inspectedLocation && (
-                     <div onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
+                     <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code)} </div>
                          <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{centerWeather.temp}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
@@ -9068,11 +9096,11 @@ ${trkptsXml}
                 <section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xl">
                   <div className="min-w-0">
                     <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
-                    <p className="text-xs text-zinc-400">Rivedi in un minuto come si usano le funzioni principali.</p>
+                    <p className="text-xs text-zinc-400">Rivedi le funzioni principali. Le guide dei singoli menu ripartono quando li riapri.</p>
                   </div>
                   <button
                     type="button"
-                    onClick={() => { setIsSettingsOpen(false); setViewMode('map'); setTour({ steps: TOUR_STEPS, isNews: false }); }}
+                    onClick={() => { setIsSettingsOpen(false); setViewMode('map'); resetSectionTours(); setTour({ steps: TOUR_STEPS, isNews: false }); }}
                     className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white active:bg-orange-500"
                   >
                     Apri la guida
