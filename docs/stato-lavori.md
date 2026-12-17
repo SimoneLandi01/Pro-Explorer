@@ -87,7 +87,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
 - Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
-- Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, oggi 1.2.0, id `ocuRGYhG1A`), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
+- Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.1), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
 - Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
 - Il filtro dei punti salvato sul telefono contiene solo il tipo «Bivacco» (17/12/2026). Se lo si cambia per una prova, va rimesso com'era.
 - Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
@@ -113,6 +113,10 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
 - Pubblicare (release, file su GitHub) richiede il via libera del proprietario. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulla release `mappe-2026-12-16`.
 
+## Problemi da controllare
+
+- 17/12/2026, dopo la pubblicazione della 1.2.1: il controllo automatico all'avvio (`checkForUpdates` in `services/appUpdater.ts`) ha letto il manifesto ma il telefono non ha scaricato il pacchetto. Lo stesso `CapacitorUpdater.download` lanciato a mano via CDP ha funzionato. Causa non trovata: verificare con il prossimo aggiornamento (log `Aggiornamento contenuti:` nella console).
+
 ## Cose che deve fare il proprietario
 
 - Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
@@ -126,7 +130,7 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 ## Prossimi lavori
 
 1. Studio di Mapy, OsmAnd e Komoot: fatto il 17/12/2026, note e 14 proposte ordinate in `docs/studio-app.md`. Scelte del proprietario (17/12/2026): per primi «tocco e nomi» (lista di scelta quando il dito prende più punti, nome con quota), il pianificatore e la ricerca migliore. Il profilo interattivo non è tra i primi.
-2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Scelte del proprietario (17/12/2026): rifugi e bivacchi sempre visibili come livello MapLibre costruito dai dati già nell'app (`poiBundle`), senza nuovo file mappa; icone stile B (quadrato arrotondato per rifugi e bivacchi, tondo per acqua e panorami); regole per zoom come nella tabella dell'anteprima. I filtri restano per evidenziare e per la lista. **Fatto nel codice il 17/12/2026, non ancora pubblicato**: livello `ov-huts` in `services/mainMap.ts` (`addHutLayers`, `HUT_LAYERS`), icone `poi-hut-rifugio` e `poi-hut-bivacco` in `services/mapImages.ts`, dati e tocco in `App.tsx` (effetto prima di `updateMapClusters`, `hutTapRef`). I punti già mostrati come segnaposto (tipi del filtro) e il punto scelto non si ripetono nel livello. Provato sul telefono. Ancora da fare: lista di scelta quando il tocco prende più punti.
+2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Scelte del proprietario (17/12/2026): rifugi e bivacchi sempre visibili come livello MapLibre costruito dai dati già nell'app (`poiBundle`), senza nuovo file mappa; icone stile B (quadrato arrotondato per rifugi e bivacchi, tondo per acqua e panorami); regole per zoom come nella tabella dell'anteprima. I filtri restano per evidenziare e per la lista. **Fatto e pubblicato come versione 1.2.1 il 17/12/2026**: livello `ov-huts` in `services/mainMap.ts` (`addHutLayers`, `HUT_LAYERS`), icone `poi-hut-rifugio` e `poi-hut-bivacco` in `services/mapImages.ts`, dati e tocco in `App.tsx` (effetto prima di `updateMapClusters`, `hutTapRef`). I punti già mostrati come segnaposto (tipi del filtro) e il punto scelto non si ripetono nel livello. Provato sul telefono. Ancora da fare: lista di scelta quando il tocco prende più punti.
 3. Pulsante 3D nella mappa principale (`setTerrain` e inclinazione con due dita).
 4. Planner (passo 7): profilo, scheda della tappa, modifica GPX.
 5. Il telefono non scarica di nuovo un file mappa già presente: serve un avviso «aggiornamento mappa disponibile».
