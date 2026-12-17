@@ -1505,6 +1505,9 @@ ${wptsXml}
   const [inspectedLocation, setInspectedLocation] = useState<{
     lat: number;
     lng: number;
+    /** Nome e tipo del punto della mappa toccato (acqua, panorama...), se c'è */
+    title?: string;
+    kindLabel?: string;
     altitude: number | null;
     isLoadingAltitude: boolean;
     weather: {
@@ -1525,7 +1528,7 @@ ${wptsXml}
   useEffect(() => {
     inspectedLocationRef.current = inspectedLocation;
   }, [inspectedLocation]);
-  const handleSelectMapPointRef = useRef<(lat: number, lng: number) => void>(() => {});
+  const handleSelectMapPointRef = useRef<(lat: number, lng: number, info?: { title?: string; kindLabel?: string }) => void>(() => {});
   const longPressTimerRef = useRef<any>(null);
   const isLongPressTriggeredRef = useRef<boolean>(false);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -2002,7 +2005,10 @@ ${wptsXml}
         const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
         choices.push({
           key, kind, label: props.name ? String(props.name) : kindLabel, sub: kindLabel,
-          pick: () => handleSelectMapPointRef.current(lat, lng),
+          pick: () => handleSelectMapPointRef.current(lat, lng, {
+            title: props.name ? String(props.name) : kindLabel,
+            kindLabel: props.name ? kindLabel : undefined,
+          }),
         });
       }
     }
@@ -2742,7 +2748,7 @@ ${trkptsXml}
     } 
   };
 
-  const handleSelectMapPoint = useCallback((lat: number, lng: number) => {
+  const handleSelectMapPoint = useCallback((lat: number, lng: number, info?: { title?: string; kindLabel?: string }) => {
     setSelectedPoi(null);
     setIsDetailPanelOpen(false);
     setIsTrackPanelOpen(false);
@@ -2754,6 +2760,8 @@ ${trkptsXml}
     setInspectedLocation({
       lat,
       lng,
+      title: info?.title,
+      kindLabel: info?.kindLabel,
       altitude: null,
       isLoadingAltitude: true,
       weather: null,
@@ -5456,6 +5464,14 @@ ${trkptsXml}
                    <div className="flex items-center gap-2 min-w-0">
                      <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
                      <div className="min-w-0">
+                       {inspectedLocation.title && (
+                         <div className="text-[13px] font-bold text-zinc-100 truncate leading-tight">
+                           {inspectedLocation.title}
+                           {inspectedLocation.kindLabel && (
+                             <span className="ml-1.5 text-[11px] font-medium text-orange-300">{inspectedLocation.kindLabel}</span>
+                           )}
+                         </div>
+                       )}
                        <button
                          type="button"
                          onClick={() => {
@@ -5648,7 +5664,7 @@ ${trkptsXml}
                        const wpId = `map-pt-${inspectedLocation.lat.toFixed(4)}-${inspectedLocation.lng.toFixed(4)}`;
                        toggleWaypointInTour({
                          id: wpId,
-                         name: `Punto ${inspectedLocation.altitude ? `${inspectedLocation.altitude}m` : 'Mappa'}`,
+                         name: inspectedLocation.title || `Punto ${inspectedLocation.altitude ? `${inspectedLocation.altitude}m` : 'Mappa'}`,
                          lat: inspectedLocation.lat,
                          lng: inspectedLocation.lng,
                          altitude: inspectedLocation.altitude,
