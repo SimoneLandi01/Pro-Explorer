@@ -1,0 +1,88 @@
+# Stato dei lavori (per ripartire in una chat nuova)
+
+Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare.
+
+## L'app
+
+- Pro Explorer: app Android privata per il proprietario e pochi amici. Non va sugli store.
+- Attività: escursionismo, alpinismo e ferrate, scialpinismo e ciaspole.
+- Zone: Trentino, Alto Adige, Veneto.
+- Tecnologia: React 19, Vite 6, TypeScript, Capacitor 9.2, appId `it.mountpro.explorer`.
+- Mappa: MapLibre GL 6 (Leaflet è stato tolto il 17/12/2026), pmtiles, maplibre-contour, supercluster.
+- Rispondere in italiano. Messaggi di commit in italiano, che finiscono con la riga `Co-Authored-By` indicata dal sistema.
+
+## Piano del prodotto (`docs/scheda-prodotto.md`)
+
+1. APK: fatto.
+2. Punti di interesse (POI): fatto.
+3. Mappe offline: fatto.
+4. Meteo e sicurezza: fatto.
+5. Prova sul campo: la fa il proprietario, più avanti.
+6. MapLibre e 3D: mappa principale fatta. Il 3D è solo nella pagina di prova `?maplibre=1`.
+7. Planner e modifica GPX, stile Komoot: da fare (`docs/piano-planner.md`).
+   - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
+   - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
+   - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
+
+## Dove sono le cose
+
+| File | A cosa serve |
+|---|---|
+| `App.tsx` | Quasi tutta l'app (molto grande: dividerlo resta da fare) |
+| `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
+| `services/maplibreStyle.ts` | Stile vettoriale «classica» (OSM Montagna) |
+| `services/maplibreProtocols.ts` | Lettura offline di mappe e rilievo, pendenze ed esposizione disegnate nel telefono |
+| `services/contourLayer.ts` | Rilievo: quota, pendenza, esposizione |
+| `services/mapIcons.ts`, `services/mapImages.ts` | Icone dei punti e immagini dello stile |
+| `services/poiBundle.ts`, `scripts/build-poi-data.mjs` | Dati dei punti di interesse |
+| `maps-build/` | Come si rigenera il file della mappa (`montagna.yml`, Planetiler) |
+| `scripts/publish-update.mjs` | Pubblica un aggiornamento (release GitHub «latest») |
+| `docs/problemi-minori.md` | Problemi trovati dal proprietario, ancora aperti |
+| `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
+
+Zoom: MapLibre usa tessere da 512 px, quindi zoom MapLibre = zoom app − 1.
+L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoom`, `toAppZoom` e `getAppZoom`.
+
+## Come si prova sul telefono
+
+- Telefono collegato via cavo, adb seriale `RFCN504YLCN`.
+- adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
+- Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
+- Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
+- Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
+- Il filtro dei punti salvato sul telefono ha `selectedTypes: []`, quindi «0 punti» è normale. Se lo si cambia per una prova, va rimesso com'era.
+
+## Pubblicare un aggiornamento
+
+1. Aumentare `version` in `package.json`.
+2. `npm run build`.
+3. `node scripts/publish-update.mjs "Cosa cambia"`.
+
+Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`.
+Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
+
+## Regole da rispettare sempre
+
+- Non scrivere mai il PIN o le password del telefono: chiedere al proprietario di sbloccarlo.
+- Non descrivere la posizione del proprietario da schermate o log: niente coordinate né nomi di luoghi visti sulla mappa del telefono o nelle altre app.
+  - Canazei e Pordoi si possono usare: è l'area scelta per le prove.
+- Non citare nomi di cartelle, app personali o contatti visti sul telefono.
+- Non toccare i dati del proprietario nelle altre app. Non cambiare le impostazioni di sistema del telefono.
+- Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
+- Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
+- Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
+- Pubblicare (release, file su GitHub) richiede il via libera del proprietario. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulla release `mappe-2026-12-16`.
+
+## Cose che deve fare il proprietario
+
+- Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
+- Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
+
+## Prossimi lavori
+
+1. Studiare Mapy, OsmAnd e Komoot sul telefono e annotare cosa fanno bene. Le note vanno in `docs/studio-app.md`, poi si decide cosa portare in Pro Explorer.
+2. Rivedere le icone dei punti e quando si vedono. Problema noto: i bivacchi compaiono con i filtri ma non sulla mappa di base.
+3. Pulsante 3D nella mappa principale (`setTerrain` e inclinazione con due dita).
+4. Planner (passo 7): profilo, scheda della tappa, modifica GPX.
+5. Il telefono non scarica di nuovo un file mappa già presente: serve un avviso «aggiornamento mappa disponibile».
+6. Dividere `App.tsx`.

@@ -160,7 +160,7 @@ import {
   buildMainStyle,
   applyBaseVisibility,
   replaceBaseStyle,
-  setRadarFrames,
+  setRadarFrames as setMapRadarFrames,
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
@@ -282,11 +282,12 @@ export default function App() {
   const [isTrackPanelExpanded, setIsTrackPanelExpanded] = useState(false);
   const touchStartRef = useRef<number | null>(null);
   const hoveredTrackPoint = useMemo(() => {
-    if (hoveredTrackIndex === null || !focusedTrackId) return null;
+    // A pannello chiuso il pallino del profilo non deve restare sulla mappa
+    if (hoveredTrackIndex === null || !focusedTrackId || !isTrackPanelOpen) return null;
     const track = tracks.find(t => t.id === focusedTrackId) || tracks[0];
     if (!track || !track.points) return null;
     return track.points[hoveredTrackIndex];
-  }, [hoveredTrackIndex, focusedTrackId, tracks]);
+  }, [hoveredTrackIndex, focusedTrackId, tracks, isTrackPanelOpen]);
   const [filterByTrack, setFilterByTrack] = useState(false);
   const [trackBuffer, setTrackBuffer] = useState(2);
   
@@ -3157,17 +3158,20 @@ ${trkptsXml}
             setRadarFrames(frames); 
 
             const map = mapRef.current;
-            if (map && map.isStyleLoaded()) {
+            if (map) {
               const urls = frames.map(frame => {
                 const cleanPath = frame.path.startsWith('/') ? frame.path : `/${frame.path}`;
                 return `${cleanHost}${cleanPath}/256/{z}/{x}/{y}/2/1_1.png`;
               });
-              setRadarFrames(map, urls);
-              radarLayersRef.current = urls;
-
               const lastIdx = Math.max(0, frames.length - 1);
+              // Lo stile può essere ancora in caricamento (es. cambio di mappa): si aspetta che sia pronto
+              const apply = () => {
+                setMapRadarFrames(map, urls);
+                radarLayersRef.current = urls;
+                showRadarFrame(map, lastIdx);
+              };
+              if (map.isStyleLoaded()) apply(); else map.once('idle', apply);
               setCurrentFrameIndex(lastIdx);
-              showRadarFrame(map, lastIdx);
               setIsRadarPlaying(true);
             }
           } 
@@ -5310,8 +5314,10 @@ ${trkptsXml}
         {(
           <div ref={mapOuterWrapperRef} className={`h-full w-full relative overflow-hidden bg-zinc-950 ${viewMode === 'list' ? 'hidden' : ''}`}>
              {/* Mappa MapLibre: ruota e si inclina da sola, le icone restano dritte. Posizione nello stile in linea:
-                 la classe maplibregl-map imposterebbe position: relative e altezza zero */}
-             <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0 }} />
+                 la classe maplibregl-map imposterebbe position: relative e altezza zero.
+                 zIndex 0 chiude le icone della mappa dentro la mappa: senza, quelle con z-index alto
+                 finirebbero sopra i pannelli dell'app */}
+             <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && !isTrackPanelOpen && (
                  <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
                    {centerWeather && !isOffline && !inspectedLocation && (
