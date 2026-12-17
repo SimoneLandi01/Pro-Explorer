@@ -94,6 +94,10 @@ layers:
     include_when:
       natural: [ wood, glacier, bare_rock, scree, shingle, grassland, heath, scrub, wetland ]
       landuse: [ forest, meadow, grass, residential, industrial, commercial, retail, farmland, orchard, vineyard, quarry ]
+      # Dettagli dei paesi, come in Mapy e OsmAnd: parcheggi, piazze pedonali, parchi e campi sportivi
+      amenity: [ parking ]
+      highway: [ pedestrian ]
+      leisure: [ park, pitch, playground ]
     attributes:
     - key: kind
       value:
@@ -112,6 +116,12 @@ layers:
             landuse: [ residential, commercial, retail ]
           farm:
             landuse: [ farmland, orchard, vineyard ]
+          parking:
+            amenity: parking
+          pedestrian:
+            highway: pedestrian
+          park:
+            leisure: [ park, pitch, playground ]
 
 ##  Rilievo puntuale e linee naturali
 
@@ -136,6 +146,8 @@ layers:
     min_zoom:
       default_value: 13
       overrides:
+        14:
+          service: [ parking_aisle, driveway ]
         6:
           highway: motorway%
         7:
@@ -174,10 +186,30 @@ layers:
       - via_ferrata
     exclude_when:
       access: [ private, no ]
-      __all__:
-        highway: service
-        service: [ parking_aisle, driveway ]
     attributes:
+    # Tipo preciso dentro kind (minor, path): serve a disegnare marciapiedi, scale, corsie dei
+    # parcheggi e accessi come stradine di paese e non come sentieri di montagna
+    - key: detail
+      min_zoom: 13
+      value:
+        default_value: ''
+        overrides:
+          parking_aisle:
+            service: parking_aisle
+          driveway:
+            service: driveway
+          service:
+            highway: service
+          living_street:
+            highway: living_street
+          footway:
+            highway: footway
+          steps:
+            highway: steps
+          pedestrian:
+            highway: pedestrian
+          cycleway:
+            highway: cycleway
     - key: kind
       value:
         default_value: minor

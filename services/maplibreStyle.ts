@@ -17,8 +17,13 @@ const lin = (stops: [number, number][]): ExpressionSpecification =>
   ['interpolate', ['linear'], ['zoom'], ...stops.flat()] as ExpressionSpecification;
 
 const roadBase: ExpressionSpecification = [
-  'match', ['get', 'kind'], 'highway', 1.6, 'major', 1.3, 'medium', 1.1, 0.9,
+  'match', ['get', 'kind'], 'highway', 1.6, 'major', 1.3, 'medium', 1.1,
+  // Corsie dei parcheggi e accessi alle case più sottili delle vie
+  ['match', ['coalesce', ['get', 'detail'], ''], ['parking_aisle', 'driveway'], 0.4, 'service', 0.6, 0.9],
 ];
+// Marciapiedi, scale e zone pedonali senza grado SAC: stradine di paese, non sentieri
+const TOWN_PATHS = ['footway', 'steps', 'pedestrian', 'cycleway'];
+const isTownPath: ExpressionSpecification = ['all', isPath, ['==', sac, 0], ['in', ['coalesce', ['get', 'detail'], ''], ['literal', TOWN_PATHS]]];
 // Come in outdoorVectorLayer: max(1, base * (z - 7) * 0.75)
 const roadWidth = (extra: number): ExpressionSpecification => [
   'interpolate', ['linear'], ['zoom'],
@@ -88,7 +93,8 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
             'match', ['get', 'kind'],
             'farm', '#eef0d5', 'urban', '#e3e0dc', 'industrial', '#e5d9de', 'quarry', '#e5d9de',
             'grass', '#dcefc4', 'scrub', '#cde3b2', 'wetland', '#d6ebe6', 'wood', '#b9d8a0',
-            'scree', '#ebe6de', 'rock', '#e2ddd5', 'glacier', '#e4f2f7', 'rgba(0,0,0,0)',
+            'scree', '#ebe6de', 'rock', '#e2ddd5', 'glacier', '#e4f2f7',
+            'parking', '#eceae6', 'pedestrian', '#f6f4f1', 'park', '#cfeac0', 'rgba(0,0,0,0)',
           ],
         },
       },
@@ -200,7 +206,25 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
 
       // --- Sentieri per difficoltà ---
       {
-        id: 'path-unknown', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['==', sac, 0]],
+        id: 'path-town-casing', type: 'line', source: src, 'source-layer': 'roads', filter: isTownPath, minzoom: 14,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#c2b9ae', 'line-width': lin([[14, 1.8], [16, 3.2], [18, 6]]) },
+      },
+      {
+        id: 'path-town', type: 'line', source: src, 'source-layer': 'roads', filter: isTownPath, minzoom: 14,
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: {
+          'line-color': '#fbfaf8',
+          'line-width': lin([[14, 0.8], [16, 1.8], [18, 4]]),
+        },
+      },
+      {
+        id: 'path-town-steps', type: 'line', source: src, 'source-layer': 'roads', minzoom: 15,
+        filter: ['all', isTownPath, ['==', ['get', 'detail'], 'steps']],
+        paint: { 'line-color': '#a39686', 'line-width': lin([[15, 1.4], [18, 4]]), 'line-dasharray': [0.4, 0.4] },
+      },
+      {
+        id: 'path-unknown', type: 'line', source: src, 'source-layer': 'roads', filter: ['all', isPath, ['==', sac, 0], ['!', isTownPath]],
         paint: { 'line-color': '#c4473a', 'line-width': lin([[12, 0.7], [15, 1.3], [17, 2]]), 'line-dasharray': [3, 2.5] },
       },
       {
