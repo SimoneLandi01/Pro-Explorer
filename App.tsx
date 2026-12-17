@@ -4537,14 +4537,15 @@ ${trkptsXml}
       style: feature => {
         const b = currentBulletinFor(avalancheSet, (feature as any)?.properties?.id);
         const level = (b?.maxDanger ?? 0) as DangerLevel;
-        // Il grado 1 (verde chiaro) si confonde con i prati: riempimento più deciso e bordo verde scuro
+        // Il grado 1 copriva di verde intere valli (sembrava un filtro sulla mappa): solo bordo verde.
+        // Dal grado 2 riempimento leggero del colore del grado e bordo dello stesso colore.
         const isLow = level === 1;
         return {
-          color: isLow ? '#3f6212' : '#27272a',
-          weight: isLow ? 1.6 : 0.8,
-          opacity: isLow ? 0.9 : 0.7,
+          color: isLow ? '#4d7c0f' : DANGER_COLORS[level],
+          weight: isLow ? 1.4 : 2,
+          opacity: b && level > 0 ? 0.85 : 0,
           fillColor: DANGER_COLORS[level],
-          fillOpacity: b && level > 0 ? (isLow ? 0.55 : 0.38) : 0,
+          fillOpacity: b && level > 1 ? 0.22 : 0,
         };
       },
     }).addTo(map);
