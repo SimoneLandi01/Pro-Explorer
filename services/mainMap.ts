@@ -259,6 +259,28 @@ export function featureAt(map: maplibregl.Map, point: maplibregl.Point, layers: 
   return map.queryRenderedFeatures(box, { layers: present })[0] ?? null;
 }
 
+/** Punti della mappa Montagna che si possono toccare (acqua, sorgenti, campeggi, panorami, impianti...). */
+export const BASE_POI_LAYERS = ['poi-main', 'poi-minor'];
+
+/** Tutti gli elementi sotto il dito tra i livelli indicati, dal più vicino al punto toccato. */
+export function featuresAt(map: maplibregl.Map, point: maplibregl.Point, layers: string[], tolerance = 16) {
+  const present = layers.filter(id => map.getLayer(id));
+  if (!present.length) return [];
+  const box: [maplibregl.PointLike, maplibregl.PointLike] = [
+    [point.x - tolerance, point.y - tolerance],
+    [point.x + tolerance, point.y + tolerance],
+  ];
+  const dist = (f: maplibregl.MapGeoJSONFeature) => {
+    if (f.geometry.type !== 'Point') return Infinity;
+    const p = map.project(f.geometry.coordinates as [number, number]);
+    return Math.hypot(p.x - point.x, p.y - point.y);
+  };
+  return map.queryRenderedFeatures(box, { layers: present })
+    .map(f => ({ f, d: dist(f) }))
+    .sort((a, b) => a.d - b.d)
+    .map(x => x.f);
+}
+
 // --- Radar pioggia: un livello per fotogramma, si mostra solo quello corrente ---
 export function setRadarFrames(map: maplibregl.Map, urls: string[]) {
   clearRadar(map);

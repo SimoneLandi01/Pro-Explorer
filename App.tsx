@@ -155,8 +155,10 @@ import {
   boxFeature,
   ensureOverlayLayers,
   featureAt,
+  featuresAt,
   TAPPABLE_LAYERS,
   HUT_LAYERS,
+  BASE_POI_LAYERS,
   markerTappedRecently,
   buildMainStyle,
   applyBaseVisibility,
@@ -217,6 +219,21 @@ const LEGACY_MOCK_POI_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8']);
 
 
 
+
+/** Una riga della lista di scelta che compare quando il tocco prende più punti vicini. */
+interface TapChoice {
+  key: string;
+  kind: string;
+  label: string;
+  sub: string;
+  pick: () => void;
+}
+
+/** Nomi dei tipi di punto della mappa Montagna (campo kind del livello pois). */
+const MAP_POI_LABELS: Record<string, string> = {
+  water: 'Acqua potabile', spring: 'Sorgente', camp: 'Campeggio', viewpoint: 'Punto panoramico',
+  lift: 'Stazione impianto', cave: 'Grotta', bus: 'Fermata bus', picnic: 'Area picnic',
+};
 
 export default function App() {
   // --- [MODULAR FEATURE 6] STATO IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP ---
@@ -1571,6 +1588,9 @@ ${wptsXml}
   // Tocco su una traccia o sul percorso del planner (impostato a ogni render, usa lo stato corrente)
   const overlayTapRef = useRef<(f: maplibregl.MapGeoJSONFeature) => void>(() => {});
   const hutTapRef = useRef<(id: string) => void>(() => {});
+  const mapPoiTapRef = useRef<(hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
+  // Lista di scelta quando il tocco prende più punti vicini (come Mapy)
+  const [tapChoices, setTapChoices] = useState<TapChoice[] | null>(null);
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
@@ -1954,6 +1974,41 @@ ${wptsXml}
     setSelectedPoi(poi);
     setIsDetailPanelOpen(false);
     ensureMarkerVisible(poi, map);
+  };
+
+  // Tocco sui punti disegnati nella mappa: uno solo si apre subito, più di uno mostra la lista
+  mapPoiTapRef.current = (hits) => {
+    const seen = new Set<string>();
+    const choices: TapChoice[] = [];
+    for (const f of hits) {
+      if (f.geometry.type !== 'Point') continue;
+      const [lng, lat] = f.geometry.coordinates as [number, number];
+      const props = f.properties || {};
+      if (f.layer.id === 'ov-huts') {
+        const poi = allPoisRef.current.find(p => p.id === props.id);
+        if (!poi || seen.has(poi.id)) continue;
+        seen.add(poi.id);
+        choices.push({
+          key: poi.id, kind: props.kind === 'rifugio' ? 'rifugio' : 'bivacco',
+          label: poi.name || poi.type,
+          sub: `${poi.type}${poi.altitude > 0 ? ` · ${Math.round(poi.altitude)} m` : ''}`,
+          pick: () => hutTapRef.current(poi.id),
+        });
+      } else {
+        const kind = String(props.kind || '');
+        const key = `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
+        choices.push({
+          key, kind, label: props.name ? String(props.name) : kindLabel, sub: kindLabel,
+          pick: () => handleSelectMapPointRef.current(lat, lng),
+        });
+      }
+    }
+    if (choices.length === 0) return;
+    if (choices.length === 1) choices[0].pick();
+    else setTapChoices(choices.slice(0, 6));
   };
 
   // --- [LOCKED FEATURE] MAP LAYERS & GPX ---
@@ -2963,9 +3018,9 @@ ${trkptsXml}
             }
             // Tocco su un rifugio o bivacco della mappa (non mentre si sceglie una destinazione)
             if (!pickingTargetOriginRef.current) {
-              const hut = featureAt(map, e.point, HUT_LAYERS, 14);
-              if (hut?.properties?.id) {
-                hutTapRef.current(String(hut.properties.id));
+              const hits = featuresAt(map, e.point, [...HUT_LAYERS, ...BASE_POI_LAYERS], 16);
+              if (hits.length) {
+                mapPoiTapRef.current(hits);
                 return;
               }
             }
@@ -6277,7 +6332,33 @@ ${trkptsXml}
           </div>
         )}
       </main>
-      
+
+      {tapChoices && (
+        <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
+          <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
+            {tapChoices.map(c => {
+              const Icon = c.kind === 'rifugio' ? Home : c.kind === 'bivacco' || c.kind === 'camp' ? Tent
+                : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye : MapPin;
+              const color = c.kind === 'rifugio' ? 'text-red-400' : c.kind === 'bivacco' ? 'text-orange-400'
+                : c.kind === 'water' || c.kind === 'spring' ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400' : 'text-zinc-400';
+              return (
+                <button
+                  key={c.key}
+                  className="flex w-full items-center gap-3 border-b border-zinc-800 px-4 py-3 text-left last:border-b-0 active:bg-zinc-800"
+                  onClick={() => { setTapChoices(null); c.pick(); }}
+                >
+                  <Icon size={20} className={`shrink-0 ${color}`} />
+                  <span className="min-w-0">
+                    <span className="block truncate text-sm font-semibold text-zinc-100">{c.label}</span>
+                    <span className="block truncate text-xs text-zinc-400">{c.sub}</span>
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {isSosOpen && (
         <SosSheet
           onClose={() => setIsSosOpen(false)}
