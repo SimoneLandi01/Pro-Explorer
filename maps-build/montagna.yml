@@ -98,6 +98,7 @@ layers:
       amenity: [ parking ]
       highway: [ pedestrian ]
       leisure: [ park, pitch, playground ]
+      tourism: [ camp_site, caravan_site ]
     attributes:
     - key: kind
       value:
@@ -122,6 +123,8 @@ layers:
             highway: pedestrian
           park:
             leisure: [ park, pitch, playground ]
+          camp:
+            tourism: [ camp_site, caravan_site ]
 
 ##  Rilievo puntuale e linee naturali
 
@@ -129,12 +132,19 @@ layers:
   features:
   - source: osm
     geometry: line
-    min_zoom: 13
+    min_zoom:
+      default_value: 13
+      overrides:
+        11:
+          natural: valley
     include_when:
-      natural: [ cliff, ridge, arete ]
+      natural: [ cliff, ridge, arete, valley ]
     attributes:
     - key: kind
       type: match_value
+    # Nomi di valli e creste, scritti lungo la linea (come Mapy)
+    - key: name
+      min_zoom: 11
 
 ##  Strade, sentieri, ferrate
 
@@ -377,3 +387,67 @@ layers:
     - key: ele
       type: integer
       tag_value: ele
+
+##  Punti utili (come Mapy e OsmAnd): acqua, picnic, campeggi, bus, stazioni degli impianti, valli
+
+- id: pois
+  features:
+  - source: osm
+    geometry: point
+    # Le tessere arrivano allo zoom 14: quello che si vede da più vicino va comunque messo al 14
+    min_zoom:
+      default_value: 14
+      overrides:
+        12:
+          natural: valley
+        13:
+          aerialway: station
+        14:
+          amenity: [ drinking_water, fountain ]
+          natural: spring
+          tourism: [ camp_site, caravan_site, viewpoint ]
+    include_when:
+      amenity: [ drinking_water, fountain ]
+      natural: [ spring, valley, cave_entrance ]
+      tourism: [ picnic_site, camp_site, caravan_site, viewpoint ]
+      leisure: [ picnic_table ]
+      highway: [ bus_stop ]
+      aerialway: [ station ]
+    exclude_when:
+      access: [ private, no ]
+    attributes:
+    - &poikind
+      key: kind
+      value:
+        default_value: ''
+        overrides:
+          water:
+            amenity: [ drinking_water, fountain ]
+          spring:
+            natural: spring
+          valley:
+            natural: valley
+          cave:
+            natural: cave_entrance
+          picnic:
+            tourism: picnic_site
+            leisure: picnic_table
+          camp:
+            tourism: [ camp_site, caravan_site ]
+          viewpoint:
+            tourism: viewpoint
+          bus:
+            highway: bus_stop
+          lift:
+            aerialway: station
+    - *name
+  # Campeggi e aree picnic disegnati come area: un punto dentro l'area per l'icona
+  - source: osm
+    geometry: polygon_point_on_surface
+    min_zoom: 14
+    include_when:
+      tourism: [ picnic_site, camp_site, caravan_site ]
+      aerialway: [ station ]
+    attributes:
+    - *poikind
+    - *name

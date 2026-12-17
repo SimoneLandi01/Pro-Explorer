@@ -94,9 +94,18 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
             'farm', '#eef0d5', 'urban', '#e3e0dc', 'industrial', '#e5d9de', 'quarry', '#e5d9de',
             'grass', '#dcefc4', 'scrub', '#cde3b2', 'wetland', '#d6ebe6', 'wood', '#b9d8a0',
             'scree', '#ebe6de', 'rock', '#e2ddd5', 'glacier', '#e4f2f7',
-            'parking', '#eceae6', 'pedestrian', '#f6f4f1', 'park', '#cfeac0', 'rgba(0,0,0,0)',
+            'parking', '#eceae6', 'pedestrian', '#f6f4f1', 'park', '#cfeac0', 'camp', '#def5c6', 'rgba(0,0,0,0)',
           ],
         },
+      },
+      // Trama sopra il colore di rocce e ghiaioni (immagini da services/mapImages.ts)
+      {
+        id: 'landcover-rock-tex', type: 'fill', source: src, 'source-layer': 'landcover', minzoom: 12,
+        filter: kind('rock'), paint: { 'fill-pattern': 'tex-rock' },
+      },
+      {
+        id: 'landcover-scree-tex', type: 'fill', source: src, 'source-layer': 'landcover', minzoom: 12,
+        filter: kind('scree'), paint: { 'fill-pattern': 'tex-scree' },
       },
       {
         id: 'glacier-outline', type: 'line', source: src, 'source-layer': 'landcover', filter: kind('glacier'),
@@ -263,7 +272,43 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         paint: { 'line-color': '#ffffff', 'line-width': lin([[13, 0.8], [16, 1.6]]), 'line-dasharray': [3, 3] },
       },
 
+      // --- Punti utili: acqua, sorgenti, campeggi, panorami, stazioni degli impianti, bus, picnic ---
+      {
+        id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
+        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave'),
+        layout: {
+          'icon-image': ['concat', 'poi-', ['get', 'kind']],
+          'icon-size': lin([[14, 0.75], [17, 1]]),
+          'icon-padding': 1,
+          'text-field': ['step', ['zoom'], '', 16, ['coalesce', ['get', 'name'], '']],
+          'text-font': REG, 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
+          'text-max-width': 8,
+        },
+        paint: { 'text-color': '#4a4a4a', ...halo },
+      },
+      {
+        id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
+        filter: kind('bus', 'picnic'),
+        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
+      },
+
       // --- Etichette ---
+      {
+        // Nomi delle valli lungo la valle, spaziati (come Mapy); i punti "valle" senza linea a parte
+        id: 'label-valley-line', type: 'symbol', source: src, 'source-layer': 'natural_lines', minzoom: 11,
+        filter: kind('valley'),
+        layout: {
+          'symbol-placement': 'line', 'symbol-spacing': 400, 'text-field': ['get', 'name'], 'text-font': ITA,
+          'text-size': lin([[11, 11], [14, 14]]), 'text-letter-spacing': 0.25, 'text-max-angle': 30,
+        },
+        paint: { 'text-color': '#6b5a47', ...halo },
+      },
+      {
+        id: 'label-valley-point', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 12,
+        filter: kind('valley'),
+        layout: { 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 12, 'text-letter-spacing': 0.2, 'text-max-width': 8 },
+        paint: { 'text-color': '#6b5a47', ...halo },
+      },
       {
         id: 'label-waterway', type: 'symbol', source: src, 'source-layer': 'waterway', minzoom: 13,
         layout: { 'symbol-placement': 'line', 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 10 },

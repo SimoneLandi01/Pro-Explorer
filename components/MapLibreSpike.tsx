@@ -10,6 +10,7 @@ import { buildOutdoorStyle, SATELLITE_LAYER, VECTOR_FILL_LAYERS } from '../servi
 import mlcontour from 'maplibre-contour';
 import { loadSavedMapStartupState } from '../services/settingsService';
 import PlannerSpike from './PlannerSpike';
+import { attachMapImages, prepareMapImages } from '../services/mapImages';
 
 export default function MapLibreSpike() {
   const ref = useRef<HTMLDivElement>(null);
@@ -64,6 +65,7 @@ export default function MapLibreSpike() {
           elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
         });
       }
+      await prepareMapImages();
       const saved = loadSavedMapStartupState();
       map = new maplibregl.Map({
         container: ref.current!,
@@ -75,6 +77,7 @@ export default function MapLibreSpike() {
       });
       map.addControl(new maplibregl.NavigationControl({ visualizePitch: true }), 'top-right');
       map.addControl(new maplibregl.ScaleControl({ unit: 'metric' }), 'bottom-left');
+      attachMapImages(map);
       (window as any).__mlMap = map;
       mapRef.current = map;
       map.on('load', () => {
