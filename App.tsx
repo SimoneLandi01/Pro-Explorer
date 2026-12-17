@@ -2932,6 +2932,7 @@ ${trkptsXml}
             cancelLongPress();
             if (Date.now() - lastLongPressAt < 1500 || Date.now() - lastRotateEnd < 400) return;
             isLongPressTriggeredRef.current = true;
+            lastLongPressAt = Date.now();
             if (navigator.vibrate) {
               try { navigator.vibrate(40); } catch (err) {}
             }
@@ -2940,9 +2941,11 @@ ${trkptsXml}
 
           map.on('click', e => {
             if (markerTappedRecently()) return;
+            // Il click che arriva subito dopo una pressione prolungata è lo stesso gesto: si ignora.
+            // Su touch spesso non arriva affatto, quindi il segnale vale solo per poco tempo.
             if (isLongPressTriggeredRef.current) {
               isLongPressTriggeredRef.current = false;
-              return;
+              if (Date.now() - lastLongPressAt < 800) return;
             }
             // Tocco su una traccia o sul percorso del planner
             const hit = featureAt(map, e.point, [TAPPABLE_LAYERS.gpx, ...TAPPABLE_LAYERS.tour]);
