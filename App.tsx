@@ -165,6 +165,7 @@ import {
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
+import AppTour, { TOUR_STEPS, pendingTourSteps, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
@@ -1625,6 +1626,8 @@ ${wptsXml}
   const lineIdleRef = useRef<(() => void) | null>(null);
   // Lista di scelta quando il tocco prende più punti vicini (come Mapy)
   const [tapChoices, setTapChoices] = useState<TapChoice[] | null>(null);
+  // Guida dell'app: tutta alla prima apertura, poi solo i passi nuovi dopo un aggiornamento
+  const [tour, setTour] = useState<{ steps: TourStep[]; isNews: boolean } | null>(null);
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
@@ -2009,6 +2012,17 @@ ${wptsXml}
     setIsDetailPanelOpen(false);
     ensureMarkerVisible(poi, map);
   };
+
+  // Avvio della guida: a mappa pronta, una volta per apertura, se ci sono passi da vedere
+  const tourCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!isMapReady || tourCheckedRef.current) return;
+    tourCheckedRef.current = true;
+    const pending = pendingTourSteps();
+    if (!pending.steps.length) return;
+    const t = window.setTimeout(() => setTour(pending), 1500);
+    return () => window.clearTimeout(t);
+  }, [isMapReady]);
 
   // Tocco su punti e linee della mappa (come Mapy): uno solo si apre subito, più di uno mostra la lista
   mapPoiTapRef.current = (hits, tap) => {
@@ -4590,7 +4604,7 @@ ${trkptsXml}
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
            <div className="relative z-[2900] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto">
-             <button onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
+             <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
              <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
                <form onSubmit={handleGlobalSearch} className="w-full relative">
                  <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none"/>
@@ -4605,6 +4619,7 @@ ${trkptsXml}
                      setShowSuggestions(true);
                      setTimeout(() => fullScreenSearchInputRef.current?.focus(), 40);
                    }}
+                   data-tour="search"
                    placeholder={isOffline ? "Cerca offline o GPS..." : "Cerca luogo, cima, GPS..."}
                    className="w-full h-10 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
                  />
@@ -5019,6 +5034,7 @@ ${trkptsXml}
                          : 'border-zinc-800 text-zinc-300 hover:text-white'
                      }`}
                      title="Apri Pagina Mappe Offline"
+                     data-tour="offline"
                    >
                      {isDownloading ? (
                        <Loader2 size={17} className="animate-spin text-orange-400" />
@@ -5031,7 +5047,7 @@ ${trkptsXml}
                        </span>
                      )}
                    </button>
-                   <button onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
+                   <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
                      <Filter size={17}/>
                      {activeCount > 0 && (
                        <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-[9px] font-bold flex items-center justify-center border border-zinc-950 shadow">
@@ -6041,7 +6057,7 @@ ${trkptsXml}
                     </div>
                   </div>
                )}
-               <button onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) { setIsLayersMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Tracce GPX"> <Footprints size={20}/> </button>
+               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) { setIsLayersMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Tracce GPX"> <Footprints size={20}/> </button>
              </div>
              
              <div ref={layersMenuRef} className="relative">
@@ -6431,12 +6447,13 @@ ${trkptsXml}
                   </div>
                 </div>
                )}
-               <button onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
+               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             
             <button
               type="button"
               onClick={() => setIsSosOpen(true)}
+              data-tour="sos"
               className="w-11 h-11 sm:w-12 sm:h-12 bg-red-600 border border-red-400/70 rounded-2xl flex items-center justify-center shadow-lg active:bg-red-700 text-white text-[11px] font-black tracking-wide cursor-pointer"
               title="Emergenza: chiama 112 e invia la posizione"
               aria-label="Emergenza SOS"
@@ -6444,7 +6461,7 @@ ${trkptsXml}
               SOS
             </button>
 
-            <button onClick={handleLocateUser} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
+            <button data-tour="locate" onClick={handleLocateUser} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
                 {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
 
@@ -6481,6 +6498,8 @@ ${trkptsXml}
           </div>
         </div>
       )}
+
+      {tour && <AppTour steps={tour.steps} isNews={tour.isNews} onClose={() => setTour(null)} />}
 
       {tapChoices && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
@@ -9045,6 +9064,21 @@ ${trkptsXml}
             {/* Body Scrollable a Pagina Intera */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-5 pb-12">
+                {/* Guida dell'app: riapre il tour completo */}
+                <section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xl">
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
+                    <p className="text-xs text-zinc-400">Rivedi in un minuto come si usano le funzioni principali.</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => { setIsSettingsOpen(false); setViewMode('map'); setTour({ steps: TOUR_STEPS, isNews: false }); }}
+                    className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white active:bg-orange-500"
+                  >
+                    Apri la guida
+                  </button>
+                </section>
+
                 {/* 1. MODULO EMERGENZA SOS 112 CON QUOTA E POSIZIONE ESATTA */}
                 <section className="bg-zinc-900 border border-red-500/40 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-start justify-between gap-3">
