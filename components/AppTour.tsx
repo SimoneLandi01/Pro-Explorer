@@ -149,6 +149,13 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
 };
 
+/** Nomi dei menu per i pulsanti delle Impostazioni */
+export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
+  filters: 'Filtri', layers: 'Livelli', trails: 'Tracce GPX', offline: 'Mappe offline',
+  list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
+  planner: 'Pianificatore', settings: 'Impostazioni',
+};
+
 /** La guida principale */
 export const TOUR_STEPS = TOURS.main;
 
@@ -175,6 +182,12 @@ export const pendingTourSteps = (section: TourSection = 'main'): { steps: TourSt
   const fresh = all.filter(s => !seen.has(s.id));
   if (fresh.length === all.length) return { steps: all, isNews: false };
   return { steps: fresh.filter(s => s.id !== 'welcome' && s.id !== 'end'), isNews: true };
+};
+
+/** Dimentica i passi visti di un menu: la sua guida riparte alla prossima apertura. */
+export const forgetTourSection = (section: TourSection) => {
+  const ids = new Set(TOURS[section].map(s => s.id));
+  localStorage.setItem(SEEN_KEY, JSON.stringify(loadSeenTourSteps().filter(id => !ids.has(id))));
 };
 
 /** «Apri la guida» nelle Impostazioni: le guide dei menu ripartono alla prossima apertura di ciascuno. */

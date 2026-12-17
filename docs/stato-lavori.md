@@ -140,12 +140,12 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 6. Dividere `App.tsx`.
 
 
-## Guida dell'app (tour) — 17/12/2026, non ancora pubblicata (versione 1.2.5)
+## Guida dell'app (tour) — pubblicata come 1.2.5 il 17/12/2026
 - File: `components/AppTour.tsx`, oggetto `TOURS` con una guida per sezione: main, filters, list, layers, trails, offline, planner, card (scheda del punto), detail (scheda completa), weather, settings.
 - La guida principale (13 passi) si apre da sola alla prima apertura, a mappa pronta. La guida di un menu parte la prima volta che lo apri, dopo la guida principale (effetto `sectionOpen` / `sectionKey` in `App.tsx`). Non parte mai mentre è aperto l'SOS.
 - Bersaglio di un passo: `data-tour="..."` sull'elemento (search, list, offline, filters, trails, layers, sos, locate, weather-chip) oppure `text:Etichetta`, cioè il più piccolo pulsante o titolo visibile il cui testo comincia così. Il menu scorre da solo fino all'elemento. La scheda della guida sta sul lato opposto dello schermo rispetto all'elemento.
 - Passi visti: localStorage `proexplorer_tour_seen_v1`. Chi ha già visto una guida, dopo un aggiornamento, vede solo i passi nuovi con l'etichetta «Novità».
-- Impostazioni → «Apri la guida»: rivede la principale e fa ripartire le guide dei menu (`resetSectionTours`).
+- Impostazioni → «Guida completa»: rivede la principale e fa ripartire le guide dei menu (`resetSectionTours`). Sotto, un pulsante per ogni menu (`TOUR_SECTION_LABELS`, `openSectionGuide` in `App.tsx`): apre il menu e la sua guida; per scheda del punto, scheda completa e pianificatore la guida riparte alla prossima apertura (`forgetTourSection`).
 - **REGOLA:** ogni nuova funzione visibile riceve un passo nella guida della sua sezione, con un id nuovo e `since` uguale alla versione che la pubblica.
 - La guida è montata con `createPortal` su `document.body`: dentro l'app il riquadro risultava spostato.
 - **Telefono:** dopo le prove lasciare installata l'ultima versione di prova, senza rimettere quella pubblicata (richiesta del proprietario del 17/12/2026). Si pubblica col via libera, anche più versioni insieme.

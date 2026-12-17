@@ -165,7 +165,7 @@ import {
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
-import AppTour, { TOUR_STEPS, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
+import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
@@ -2051,6 +2051,26 @@ ${wptsXml}
     }, 700); // il menu deve aver finito di aprirsi
     return () => window.clearTimeout(t);
   }, [sectionKey, isSosOpen]);
+
+  /** Dalle Impostazioni: apre il menu e la sua guida. Le schede (punto, pianificatore...) servono un punto:
+   *  la loro guida riparte la prossima volta che si aprono. */
+  const openSectionGuide = (sec: TourSection) => {
+    setIsSettingsOpen(false);
+    forgetTourSection(sec);
+    const show = () => window.setTimeout(() => setTour({ steps: TOURS[sec], isNews: false }), 700);
+    switch (sec) {
+      case 'filters': setViewMode('map'); setIsSidebarOpen(true); show(); break;
+      case 'layers': setViewMode('map'); setIsTrailsMenuOpen(false); setIsLayersMenuOpen(true); show(); break;
+      case 'trails': setViewMode('map'); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(true); show(); break;
+      case 'offline': setIsOfflineManagerOpen(true); show(); break;
+      case 'list': setViewMode('list'); show(); break;
+      case 'weather': setViewMode('map'); handleOpenWeatherPanel(); show(); break;
+      case 'settings': setIsSettingsOpen(true); show(); break;
+      default:
+        setViewMode('map');
+        showToast('La guida partirà quando apri ' + TOUR_SECTION_LABELS[sec].toLowerCase());
+    }
+  };
 
   // Tocco su punti e linee della mappa (come Mapy): uno solo si apre subito, più di uno mostra la lista
   mapPoiTapRef.current = (hits, tap) => {
@@ -9092,19 +9112,36 @@ ${trkptsXml}
             {/* Body Scrollable a Pagina Intera */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-5 pb-12">
-                {/* Guida dell'app: riapre il tour completo */}
-                <section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 flex items-center justify-between gap-3 shadow-xl">
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
-                    <p className="text-xs text-zinc-400">Rivedi le funzioni principali. Le guide dei singoli menu ripartono quando li riapri.</p>
+                {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
+                <section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
+                  <div className="flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                      <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
+                      <p className="text-xs text-zinc-400">Hai dimenticato come funziona qualcosa? Riapri la guida.</p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => { setIsSettingsOpen(false); setViewMode('map'); resetSectionTours(); setTour({ steps: TOUR_STEPS, isNews: false }); }}
+                      className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white active:bg-orange-500"
+                    >
+                      Guida completa
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => { setIsSettingsOpen(false); setViewMode('map'); resetSectionTours(); setTour({ steps: TOUR_STEPS, isNews: false }); }}
-                    className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white active:bg-orange-500"
-                  >
-                    Apri la guida
-                  </button>
+                  <div>
+                    <p className="text-[11px] text-zinc-500 mb-1.5">Solo un menu:</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(Object.keys(TOUR_SECTION_LABELS) as TourSection[]).map(sec => (
+                        <button
+                          key={sec}
+                          type="button"
+                          onClick={() => openSectionGuide(sec)}
+                          className="rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 active:bg-zinc-700"
+                        >
+                          {TOUR_SECTION_LABELS[sec]}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </section>
 
                 {/* 1. MODULO EMERGENZA SOS 112 CON QUOTA E POSIZIONE ESATTA */}
