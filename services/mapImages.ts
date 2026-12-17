@@ -19,36 +19,37 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-cave': { icon: Mountain, color: '#5d4037' },
 };
 
-// Rifugi e bivacchi: quadrato arrotondato (gli altri punti sono tondi), simbolo bianco come nei filtri
+// Rifugi e bivacchi: stesso simbolo dei filtri
 const HUT_GLYPHS: Record<string, { color: string; paths: string }> = {
   'poi-hut-rifugio': {
-    color: '#d32f2f',
+    color: '#c62828',
     paths: '<path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/>',
   },
   'poi-hut-bivacco': {
-    color: '#ea580c',
+    color: '#d35400',
     paths: '<path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/>',
   },
 };
 
-const hutIcon = (color: string, paths: string) =>
-  `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">`
-  + `<rect x="3" y="3" width="42" height="42" rx="10" fill="${color}" stroke="#ffffff" stroke-width="3"/>`
-  + `<g transform="translate(11 10) scale(1.1)" fill="none" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;
-
 const cache = new Map<string, ImageSource>();
 let ready: Promise<void> | null = null;
 
-const svgIcon = (icon: typeof Droplet, color: string) => {
-  const glyph = renderToStaticMarkup(createElement(icon, { size: 26, color: '#ffffff', strokeWidth: 2.4 }))
-    .replace('<svg ', '<svg x="11" y="11" ');
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="0 0 48 48">`
-    + `<circle cx="24" cy="24" r="21" fill="${color}" stroke="#ffffff" stroke-width="3"/>${glyph}</svg>`;
-};
+// Icone discrete, come Mapy: solo il simbolo colorato con un bordo bianco, senza tondo pieno.
+// 40x40 con pixelRatio 2 = 20 px sulla mappa a icon-size 1.
+const glyphIcon = (inner: string, color: string) =>
+  `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">`
+  + `<g transform="translate(5.6 5.6) scale(1.2)" fill="none" stroke-linecap="round" stroke-linejoin="round">`
+  + `<g stroke="#ffffff" stroke-width="5" stroke-opacity="0.95">${inner}</g>`
+  + `<g stroke="${color}" stroke-width="2.5">${inner}</g></g></svg>`;
+
+const lucideInner = (icon: typeof Droplet) =>
+  renderToStaticMarkup(createElement(icon, { size: 24 })).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+
+const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 
 const loadSvg = (svg: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image(48, 48);
+    const img = new Image(40, 40);
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -96,7 +97,7 @@ export const prepareMapImages = (): Promise<void> => {
         cache.set(id, await loadSvg(svgIcon(icon, color)));
       }));
       await Promise.all(Object.entries(HUT_GLYPHS).map(async ([id, { color, paths }]) => {
-        cache.set(id, await loadSvg(hutIcon(color, paths)));
+        cache.set(id, await loadSvg(glyphIcon(paths, color)));
       }));
     })();
   }

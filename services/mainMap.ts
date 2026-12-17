@@ -209,49 +209,41 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
     id: 'ov-target-line', type: 'line', source: OVERLAY.target, layout: { 'line-cap': 'round' },
     paint: { 'line-color': '#06b6d4', 'line-width': 2.5, 'line-opacity': 0.9, 'line-dasharray': [3.2, 3.2] },
   });
-  addHutLayers(add);
+  addHutLayers(add, hutsBelow(map));
+  // Dopo un cambio di stile i livelli dell'app finiscono in cima: i rifugi tornano sotto i nomi
+  const below = hutsBelow(map);
+  if (below && map.getLayer('ov-huts')) map.moveLayer('ov-huts', below);
 }
 
 // --- Rifugi e bivacchi sempre sulla mappa (dai dati dei punti dell'app, anche offline) ---
-// Zoom MapLibre = zoom app - 1. Rifugi: icona da app 11, nome da 13, quota da 14.
-// Bivacchi: pallino a app 12, icona da 13, nome e quota da 14. Se non c'è spazio vincono i rifugi.
-const hutLabel = (fromZoom: number, eleZoom: number): ExpressionSpecification => {
-  const name: unknown = ['coalesce', ['get', 'name'], ''];
-  const withEle: unknown = ['case', ['>', ['get', 'ele'], 0], ['concat', name, ' ', ['to-string', ['get', 'ele']]], name];
-  return ['step', ['zoom'], '', fromZoom, name, eleZoom, withEle] as unknown as ExpressionSpecification;
-};
-const hutText: { 'text-font': string[]; 'text-size': number; 'text-anchor': 'top'; 'text-offset': [number, number]; 'text-optional': boolean; 'text-max-width': number } = {
-  'text-font': ['Noto Sans Medium'], 'text-size': 10.5, 'text-anchor': 'top', 'text-offset': [0, 1.2],
-  'text-optional': true, 'text-max-width': 9,
-};
-const hutPaint = { 'text-color': '#3a2e22', 'text-halo-color': '#ffffff', 'text-halo-width': 1.6 };
-const isKind = (k: string): ExpressionSpecification => ['==', ['get', 'kind'], k];
+// Discreti come in Mapy: solo il simbolo, piccolo, senza nome finché non si è vicini. Diventano
+// segnaposto grandi solo se il loro tipo è scelto nei filtri (marker HTML in App.tsx).
+// Zoom MapLibre = zoom app - 1: icona da app 13, nome e quota da app 15.
+// Stanno sotto i nomi di cime, paesi e valli: se si sovrappongono, vincono i nomi.
+const hutLabel: ExpressionSpecification = ['case', ['>', ['get', 'ele'], 0],
+  ['concat', ['coalesce', ['get', 'name'], ''], ' ', ['to-string', ['get', 'ele']]],
+  ['coalesce', ['get', 'name'], '']] as unknown as ExpressionSpecification;
 
-export const HUT_LAYERS = ['ov-huts-rifugio', 'ov-huts-bivacco', 'ov-huts-bivacco-dot'];
+export const HUT_LAYERS = ['ov-huts'];
 
-function addHutLayers(add: (layer: LayerSpecification, below?: string) => void) {
+function addHutLayers(add: (layer: LayerSpecification, below?: string) => void, below?: string) {
   add({
-    id: 'ov-huts-bivacco-dot', type: 'circle', source: OVERLAY.huts, minzoom: 11, maxzoom: 12,
-    filter: isKind('bivacco'),
-    paint: { 'circle-radius': 3.5, 'circle-color': '#ea580c', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1.3 },
-  });
-  add({
-    id: 'ov-huts-bivacco', type: 'symbol', source: OVERLAY.huts, minzoom: 12, filter: isKind('bivacco'),
+    id: 'ov-huts', type: 'symbol', source: OVERLAY.huts, minzoom: 12,
     layout: {
-      'icon-image': 'poi-hut-bivacco', 'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.75, 15, 0.95],
-      'icon-padding': 1, 'symbol-sort-key': 2, 'text-field': hutLabel(13, 13), ...hutText,
+      'icon-image': ['match', ['get', 'kind'], 'rifugio', 'poi-hut-rifugio', 'poi-hut-bivacco'],
+      'icon-size': ['interpolate', ['linear'], ['zoom'], 12, 0.7, 14, 0.8, 16, 0.95],
+      'icon-padding': 0,
+      'symbol-sort-key': ['match', ['get', 'kind'], 'rifugio', 1, 2],
+      'text-field': ['step', ['zoom'], '', 14, hutLabel] as ExpressionSpecification,
+      'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 0.8],
+      'text-optional': true, 'text-max-width': 8,
     },
-    paint: hutPaint,
-  });
-  add({
-    id: 'ov-huts-rifugio', type: 'symbol', source: OVERLAY.huts, minzoom: 10, filter: isKind('rifugio'),
-    layout: {
-      'icon-image': 'poi-hut-rifugio', 'icon-size': ['interpolate', ['linear'], ['zoom'], 10, 0.7, 13, 0.9, 15, 1],
-      'icon-padding': 1, 'symbol-sort-key': 1, 'text-field': hutLabel(12, 13), ...hutText,
-    },
-    paint: hutPaint,
-  });
+    paint: { 'text-color': '#5a4632', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
+  }, below);
 }
+
+/** Primo livello dei nomi della mappa Montagna: i rifugi vanno sotto (dopo le icone dei punti). */
+const hutsBelow = (map: maplibregl.Map) => (map.getLayer('label-valley-line') ? 'label-valley-line' : undefined);
 
 /** Livelli che rispondono al tocco: si controllano prima del tocco generico sulla mappa. */
 export const TAPPABLE_LAYERS = { gpx: 'ov-gpx-line', tour: ['ov-tour-line', 'ov-tour-line-dash'] } as const;
