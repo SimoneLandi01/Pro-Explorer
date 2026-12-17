@@ -195,6 +195,15 @@ const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
 const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
 // Mappa Montagna aggiornata il 17/12/2026 (ferrate, impianti, cartelli, falesie...): release a parte
 const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-17';
+// Dimensione dei file pubblicati: se il file sul telefono è diverso, c'è una versione nuova da scaricare.
+// Va aggiornata insieme agli indirizzi quando si pubblica una mappa nuova.
+const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
+  vector: 317069256,
+  terrain: 220109033,
+  trails: 41657914,
+};
+const OUTDOOR_UPDATE_DISMISSED_KEY = 'proexplorer_map_update_dismissed_v1';
+const outdoorStale = (kind: OfflineArchiveKind, info?: OfflineArchiveInfo) => !!info && info.sizeBytes !== OUTDOOR_LATEST_SIZES[kind];
 const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
   vector: `${OUTDOOR_VECTOR_RELEASE}/montagna-nordest.pmtiles`,
   terrain: `${OUTDOOR_RELEASE}/rilievo-nordest.pmtiles`,
@@ -226,6 +235,8 @@ interface MapPointInfo {
   title?: string;
   kindLabel?: string;
   facts?: InspectFact[];
+  /** true se l'elemento è già evidenziato sulla mappa (icona cerchiata, tratto rosso) */
+  highlighted?: boolean;
 }
 
 /** Una riga della lista di scelta che compare quando il tocco prende più punti vicini. */
@@ -1126,6 +1137,15 @@ ${wptsXml}
   const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null } | null>(null);
   const outdoorAbortRef = useRef<AbortController | null>(null);
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
+  // File mappa sul telefono più vecchi di quelli pubblicati (avviso «mappa aggiornata disponibile»)
+  const outdoorStaleKinds = (['vector', 'terrain', 'trails'] as const).filter(k => outdoorStale(k, outdoorInfo[k]));
+  const outdoorUpdateSignature = outdoorStaleKinds.map(k => `${k}:${OUTDOOR_LATEST_SIZES[k]}`).join(',');
+  const [outdoorUpdateDismissed, setOutdoorUpdateDismissed] = useState(() => localStorage.getItem(OUTDOOR_UPDATE_DISMISSED_KEY) || '');
+  const showOutdoorUpdateBanner = outdoorStaleKinds.length > 0 && outdoorUpdateDismissed !== outdoorUpdateSignature;
+  const dismissOutdoorUpdate = () => {
+    localStorage.setItem(OUTDOOR_UPDATE_DISMISSED_KEY, outdoorUpdateSignature);
+    setOutdoorUpdateDismissed(outdoorUpdateSignature);
+  };
 
   // Zoom massimo del rilievo: quello del file salvato, altrimenti 13 dalla rete
   const demMaxZoomRef = useRef(13);
@@ -1188,8 +1208,8 @@ ${wptsXml}
     const ctrl = new AbortController();
     outdoorAbortRef.current = ctrl;
     for (const kind of kinds) {
-      // Si scarica solo quello che manca (per aggiornare: Elimina, poi Scarica)
-      if (outdoorInfo[kind]) continue;
+      // Si scarica quello che manca o che è più vecchio di quello pubblicato (il file nuovo sostituisce il vecchio)
+      if (outdoorInfo[kind] && !outdoorStale(kind, outdoorInfo[kind])) continue;
       const ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
         downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], onProgress, ctrl.signal),
       );
@@ -2028,9 +2048,14 @@ ${wptsXml}
     const map = mapRef.current;
     if (lineIdleRef.current && map) { map.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
     if (!item.line || !map) {
-      if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
+      // Icona scelta: cerchio sotto l'icona, al posto del mirino
+      if (map?.getSource(OVERLAY.highlight)) {
+        setOverlayData(map, OVERLAY.highlight, featureCollection([
+          { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [item.lng, item.lat] } },
+        ]));
+      }
       handleSelectMapPointRef.current(item.lat, item.lng, {
-        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts,
+        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true,
       });
       return;
     }
@@ -2048,7 +2073,7 @@ ${wptsXml}
     };
     const first = trace();
     handleSelectMapPointRef.current(item.lat, item.lng, {
-      title: first.title, kindLabel: first.title === item.kindLabel ? undefined : item.kindLabel, facts: first.facts,
+      title: first.title, kindLabel: first.title === item.kindLabel ? undefined : item.kindLabel, facts: first.facts, highlighted: true,
     });
     // Impianti: dislivello tra le due stazioni dalla quota del rilievo
     let liftDone = false;
@@ -2835,27 +2860,15 @@ ${trkptsXml}
       isLoadingSignal: true,
     });
 
+    // Niente mirino: l'elemento toccato (icona, sentiero, impianto...) è già evidenziato da chi chiama;
+    // per un punto vuoto della mappa basta un piccolo cerchio (livello ov-highlight-point)
     if (mapRef.current) {
-      // Mirino arancio con puntino centrale e contorno nero centrato sulle coordinate
-      const pinIcon = divIcon({
-        className: 'custom-poi-marker',
-        html: `
-          <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-linecap="round" style="display:block;pointer-events:none;">
-            <path d="M12 2.5v4.5M12 17v4.5M2.5 12H7M17 12h4.5" stroke="#000000" stroke-width="4.5" />
-            <circle cx="12" cy="12" r="3" fill="#000000" />
-            <path d="M12 2.5v4.5M12 17v4.5M2.5 12H7M17 12h4.5" stroke="#f97316" stroke-width="2.3" />
-            <circle cx="12" cy="12" r="1.8" fill="#f97316" />
-          </svg>
-        `,
-        iconSize: [28, 28],
-        iconAnchor: [14, 14],
-      });
-
-      if (!inspectedMarkerRef.current) {
-        inspectedMarkerRef.current = new ProMarker(mapRef.current, [lat, lng], pinIcon, { zIndex: 15000, interactive: false });
-      } else {
-        inspectedMarkerRef.current.setIcon(pinIcon);
-        inspectedMarkerRef.current.setLatLng([lat, lng]);
+      inspectedMarkerRef.current?.remove();
+      inspectedMarkerRef.current = null;
+      if (!info?.highlighted && mapRef.current.getSource(OVERLAY.highlight)) {
+        setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([
+          { type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [lng, lat] } },
+        ]));
       }
     }
 
@@ -6443,6 +6456,32 @@ ${trkptsXml}
         )}
       </main>
 
+      {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && (
+        <div className="fixed left-3 right-3 top-[76px] z-[3500] mx-auto max-w-sm rounded-2xl border border-orange-500/60 bg-zinc-900/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
+          <div className="flex items-start gap-2.5">
+            <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-300" />
+            <div className="min-w-0 flex-1">
+              <div className="text-[13px] font-bold text-zinc-100">Mappa aggiornata disponibile</div>
+              <div className="text-[11.5px] text-zinc-400">
+                Nuovi punti e dati per {outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi.
+              </div>
+              <div className="mt-2 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => { setIsOfflineManagerOpen(true); }}
+                  className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white active:bg-orange-500"
+                >
+                  Aggiorna
+                </button>
+                <button type="button" onClick={dismissOutdoorUpdate} className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700">
+                  Più tardi
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {tapChoices && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
           <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
@@ -8245,8 +8284,13 @@ ${trkptsXml}
                               ? `${formatBytes(info.sizeBytes)}${info.dataDate ? ` · dati del ${formatDataDate(info.dataDate)}` : ''}`
                               : 'Non presente sul telefono'}
                           </div>
+                          {outdoorStale(kind, info) && (
+                            <div className="text-[11px] font-bold text-orange-300">Aggiornamento disponibile ({formatBytes(OUTDOOR_LATEST_SIZES[kind])})</div>
+                          )}
                         </div>
-                        {info ? (
+                        {outdoorStale(kind, info) ? (
+                          <RefreshCw size={18} className="text-orange-300 shrink-0" />
+                        ) : info ? (
                           <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
                         ) : (
                           <span className="w-4 h-4 rounded-full border-2 border-zinc-600 shrink-0" />
@@ -8296,11 +8340,13 @@ ${trkptsXml}
                       <button
                         type="button"
                         onClick={downloadOutdoorPackage}
-                        disabled={isOffline || !isOpfsSupported() || !!(outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails)}
+                        disabled={isOffline || !isOpfsSupported() || (!!(outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails) && outdoorStaleKinds.length === 0)}
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                       >
                         <Download size={14} />
-                        {outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails ? 'Tutto scaricato' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica (~540 MB, meglio in Wi-Fi)'}
+                        {outdoorStaleKinds.length > 0
+                          ? `Aggiorna (${formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi)`
+                          : outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails ? 'Tutto scaricato' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica (~580 MB, meglio in Wi-Fi)'}
                       </button>
                       <button
                         type="button"

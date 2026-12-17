@@ -158,7 +158,11 @@ export function setOverlayData(map: maplibregl.Map, id: string, data: GeoJSON.Fe
   else map.addSource(id, { type: 'geojson', data });
 }
 
-const firstLabelLayer = (map: maplibregl.Map) => map.getStyle().layers.find(l => l.type === 'symbol' && !isAppLayer(l.id))?.id;
+/** Livelli e sorgenti dello stile; vuoti durante un cambio di stile (getStyle() non c'è ancora). */
+const styleLayers = (map: maplibregl.Map) => map.getStyle()?.layers ?? [];
+const styleSources = (map: maplibregl.Map) => map.getStyle()?.sources ?? {};
+
+const firstLabelLayer = (map: maplibregl.Map) => styleLayers(map).find(l => l.type === 'symbol' && !isAppLayer(l.id))?.id;
 
 /** Crea (una volta) le sorgenti vuote e i livelli dell'app, sopra la mappa di base. */
 export function ensureOverlayLayers(map: maplibregl.Map) {
@@ -186,7 +190,20 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   // Tratto toccato (sentiero, ferrata, impianto...): rosso sotto le scritte, come in Mapy
   add({
     id: 'ov-highlight-line', type: 'line', source: OVERLAY.highlight, layout: round,
+    filter: ['==', ['geometry-type'], 'LineString'],
     paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6, 17, 9], 'line-opacity': 0.55 },
+  }, labels);
+  // Icona scelta: alone rosso sotto l'icona; punto vuoto della mappa: piccolo cerchio pieno
+  add({
+    id: 'ov-highlight-point', type: 'circle', source: OVERLAY.highlight,
+    filter: ['==', ['geometry-type'], 'Point'],
+    paint: {
+      'circle-radius': ['case', ['boolean', ['get', 'spot'], false], 6, 15],
+      'circle-color': '#e11d48',
+      'circle-opacity': ['case', ['boolean', ['get', 'spot'], false], 0.95, 0.2],
+      'circle-stroke-color': ['case', ['boolean', ['get', 'spot'], false], '#ffffff', '#e11d48'],
+      'circle-stroke-width': ['case', ['boolean', ['get', 'spot'], false], 2.5, 2],
+    },
   }, labels);
   // Sopra tutto: tracce, percorso del planner, linea verso la destinazione
   add({
@@ -219,6 +236,8 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   // Dopo un cambio di stile i livelli dell'app finiscono in cima: i rifugi tornano sotto i nomi
   const below = hutsBelow(map);
   if (below && map.getLayer('ov-huts')) map.moveLayer('ov-huts', below);
+  // L'alone dell'icona scelta va subito sotto le icone dei punti, sopra strade e sentieri
+  if (map.getLayer('ov-highlight-point') && map.getLayer('poi-minor')) map.moveLayer('ov-highlight-point', 'poi-minor');
 }
 
 // --- Rifugi e bivacchi sempre sulla mappa (dai dati dei punti dell'app, anche offline) ---
@@ -248,8 +267,8 @@ function addHutLayers(add: (layer: LayerSpecification, below?: string) => void, 
   }, below);
 }
 
-/** Primo livello dei nomi della mappa Montagna: i rifugi vanno sotto (dopo le icone dei punti). */
-const hutsBelow = (map: maplibregl.Map) => (map.getLayer('label-valley-line') ? 'label-valley-line' : undefined);
+/** I rifugi stanno sopra le icone dei punti e i nomi di strade, sotto cime e paesi. */
+const hutsBelow = (map: maplibregl.Map) => (map.getLayer('peak-dot') ? 'peak-dot' : map.getLayer('label-valley-line') ? 'label-valley-line' : undefined);
 
 /** Livelli che rispondono al tocco: si controllano prima del tocco generico sulla mappa. */
 export const TAPPABLE_LAYERS = { gpx: 'ov-gpx-line', tour: ['ov-tour-line', 'ov-tour-line-dash'] } as const;
@@ -300,14 +319,14 @@ export function setRadarFrames(map: maplibregl.Map, urls: string[]) {
   });
 }
 export function showRadarFrame(map: maplibregl.Map, index: number) {
-  for (const l of map.getStyle().layers) {
+  for (const l of styleLayers(map)) {
     if (!l.id.startsWith('radar-')) continue;
     map.setPaintProperty(l.id, 'raster-opacity', l.id === `radar-${index}` ? 0.85 : 0);
   }
 }
 export function clearRadar(map: maplibregl.Map) {
-  for (const l of [...map.getStyle().layers]) if (l.id.startsWith('radar-')) map.removeLayer(l.id);
-  for (const id of Object.keys(map.getStyle().sources)) if (id.startsWith('radar-')) map.removeSource(id);
+  for (const l of [...styleLayers(map)]) if (l.id.startsWith('radar-')) map.removeLayer(l.id);
+  for (const id of Object.keys(styleSources(map))) if (id.startsWith('radar-')) map.removeSource(id);
 }
 
 // --- Curve di livello calcolate dal rilievo (file salvato o rete) ---
@@ -411,7 +430,7 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   const show = (id: string, on: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
-  for (const l of map.getStyle().layers) {
+  for (const l of styleLayers(map)) {
     if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector);
   }
   show('satellite', sat);

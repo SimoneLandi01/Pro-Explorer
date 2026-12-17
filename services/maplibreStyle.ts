@@ -272,25 +272,6 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       },
 
       // --- Punti utili: acqua, sorgenti, campeggi, panorami, stazioni degli impianti, bus, picnic ---
-      {
-        id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
-        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter'),
-        layout: {
-          'icon-image': ['concat', 'poi-', ['get', 'kind']],
-          'icon-size': lin([[14, 0.75], [17, 1]]),
-          'icon-padding': 1,
-          'text-field': ['step', ['zoom'], '', 16, ['coalesce', ['get', 'name'], '']],
-          'text-font': REG, 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
-          'text-max-width': 8,
-        },
-        paint: { 'text-color': '#4a4a4a', ...halo },
-      },
-      {
-        id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
-        filter: kind('bus', 'picnic', 'parking', 'food', 'info'),
-        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
-      },
-
       // --- Etichette ---
       {
         // Nomi delle valli lungo la valle, spaziati (come Mapy); i punti "valle" senza linea a parte
@@ -343,6 +324,31 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         },
         paint: { 'text-color': '#b0001a', ...halo },
       },
+      // --- Punti utili: sopra i nomi di strade, sentieri e impianti, sotto cime e paesi ---
+      // I punti minori stanno sotto i principali: nella gara per lo spazio vince il livello più in alto,
+      // così acqua, sorgenti e cartelli non spariscono dietro un parcheggio o una fermata del bus.
+      {
+        id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
+        filter: kind('bus', 'picnic', 'parking', 'food', 'info'),
+        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
+      },
+
+      {
+        id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
+        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter'),
+        layout: {
+          'icon-image': ['concat', 'poi-', ['get', 'kind']],
+          'icon-size': lin([[14, 0.75], [17, 1]]),
+          'icon-padding': 1,
+          // A parità di spazio: prima acqua e sorgenti, poi gli altri
+          'symbol-sort-key': ['match', ['get', 'kind'], ['water', 'spring'], 0, ['guidepost', 'shelter'], 1, 2],
+          'text-field': ['step', ['zoom'], '', 16, ['coalesce', ['get', 'name'], '']],
+          'text-font': REG, 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
+          'text-max-width': 8,
+        },
+        paint: { 'text-color': '#4a4a4a', ...halo },
+      },
+
       {
         id: 'peak-dot', type: 'circle', source: src, 'source-layer': 'peaks', minzoom: 12,
         paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 },
