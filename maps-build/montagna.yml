@@ -258,6 +258,10 @@ layers:
     - key: tracktype
       min_zoom: 12
       tag_value: tracktype
+    # Grado della via ferrata (0–6), per la scheda quando si tocca la ferrata
+    - key: ferrata_scale
+      min_zoom: 12
+      tag_value: via_ferrata_scale
     - key: visibility
       min_zoom: 13
       tag_value: trail_visibility
@@ -310,6 +314,22 @@ layers:
       type: match_value
     - key: name
       min_zoom: 13
+    # Dati per la scheda quando si tocca l'impianto
+    - key: occupancy
+      min_zoom: 13
+      tag_value: aerialway:occupancy
+    - key: capacity
+      min_zoom: 13
+      tag_value: aerialway:capacity
+    - key: duration
+      min_zoom: 13
+      tag_value: aerialway:duration
+    - key: bicycle
+      min_zoom: 13
+      tag_value: aerialway:bicycle
+    - key: hours
+      min_zoom: 13
+      tag_value: opening_hours
 
 - id: piste
   features:
@@ -323,6 +343,9 @@ layers:
       tag_value: piste:type
     - key: difficulty
       tag_value: piste:difficulty
+    - key: name
+      min_zoom: 13
+      tag_value: piste:name
 
 - id: buildings
   features:
@@ -407,14 +430,21 @@ layers:
           natural: spring
           tourism: [ camp_site, caravan_site, viewpoint ]
     include_when:
-      amenity: [ drinking_water, fountain ]
       natural: [ spring, valley, cave_entrance ]
       tourism: [ picnic_site, camp_site, caravan_site, viewpoint ]
       leisure: [ picnic_table ]
       highway: [ bus_stop ]
       aerialway: [ station ]
+      # Come Mapy: cartelli dei sentieri, uffici turistici, falesie, decolli parapendio, parcheggi, ristori, ripari
+      information: [ guidepost, office ]
+      sport: [ climbing ]
+      climbing: [ crag, area ]
+      free_flying:site: [ takeoff ]
+      amenity: [ drinking_water, fountain, parking, restaurant, cafe, bar, shelter ]
     exclude_when:
       access: [ private, no ]
+      # I rifugi arrivano già dai punti dell'app (livello ov-huts): niente doppioni come ristoro
+      tourism: [ alpine_hut, wilderness_hut, hotel, guest_house ]
     attributes:
     - &poikind
       key: kind
@@ -440,7 +470,35 @@ layers:
             highway: bus_stop
           lift:
             aerialway: station
+          guidepost:
+            information: guidepost
+          info:
+            information: office
+          climbing:
+            sport: climbing
+            climbing: [ crag, area ]
+          takeoff:
+            free_flying:site: takeoff
+          parking:
+            amenity: parking
+          food:
+            amenity: [ restaurant, cafe, bar ]
+          shelter:
+            amenity: shelter
     - *name
+    - &poidetails_ele
+      key: ele
+      type: integer
+      tag_value: ele
+    - &poidetails_hours
+      key: hours
+      tag_value: opening_hours
+    - &poidetails_phone
+      key: phone
+      tag_value: phone
+    - &poidetails_web
+      key: website
+      tag_value: website
   # Campeggi e aree picnic disegnati come area: un punto dentro l'area per l'icona
   - source: osm
     geometry: polygon_point_on_surface
@@ -448,6 +506,15 @@ layers:
     include_when:
       tourism: [ picnic_site, camp_site, caravan_site ]
       aerialway: [ station ]
+      amenity: [ parking, restaurant, cafe, bar, shelter ]
+    exclude_when:
+      access: [ private, no ]
+      tourism: [ alpine_hut, wilderness_hut, hotel, guest_house ]
+      parking: [ underground, multi-storey ]
     attributes:
     - *poikind
     - *name
+    - *poidetails_ele
+    - *poidetails_hours
+    - *poidetails_phone
+    - *poidetails_web

@@ -168,3 +168,19 @@ Le foto e le recensioni di Mapy sono contenuti loro: non si possono copiare. Noi
 | E | Nuovi punti nelle tessere: cartelli, falesie, decolli parapendio, parcheggi, ristori, ripari | Medio-alto | Media | Stesso lavoro di D, più icone nuove discrete |
 | F | Una sola scheda per ogni cosa toccata, che si allarga trascinando, con i pulsanti sempre uguali | Medio | Media | Oggi abbiamo due schede diverse (punto e POI) |
 | G | «Segnala errore» / «Aggiungi posto mancante» che apre OpenStreetMap | Basso | Bassa | Link esterno |
+
+### Fatto il 17/12/2026 (proposte A–F, non ancora pubblicate)
+
+- **A, B, C:** si toccano cime e passi, sentieri, strade forestali, ferrate, impianti e piste. Codice in `services/mapInspect.ts` (`pointsAt`, `linesAt`, `describeFeature`, `traceLine`). Prima i punti (raggio 16 px), poi le tracce GPX e il planner, poi le linee (raggio 12 px).
+- **Tratto colorato:** livello `ov-highlight-line` in `services/mainMap.ts`. `traceLine` unisce i pezzi delle tessere con lo stesso tipo, numero e nome che si toccano: conta la distanza punto-segmento, perché ai bordi delle tessere i pezzi si sovrappongono di circa 75 m. Le ferrate si uniscono tutte, perché spesso un pezzo ha il nome e l'altro no. Le linee senza nome né numero restano il solo pezzo toccato. La lunghezza si conta a tratti di 5 m senza doppioni. Se il tratto esce dallo schermo la scheda scrive «oltre X km»; spostando la mappa il tratto si allunga (ascolto su `idle`). Gli impianti hanno dislivello e pendenza tra le stazioni, presi dal rilievo.
+- **F:** la scheda del punto è una sola per ogni elemento: nome, tipo e righe di dati (4 da ridotta, tutte da allargata). Ha una maniglia e si allarga o si riduce trascinando. I rifugi tengono la loro scheda completa.
+- **D, E:** `maps-build/montagna.yml` aggiunge:
+  - nei sentieri il grado della ferrata (`ferrata_scale`);
+  - negli impianti posti, portata, durata, bici e orari;
+  - nelle piste il nome;
+  - nei punti quota, orari, telefono e sito;
+  - nuovi tipi di punto: `guidepost` (cartelli), `info`, `climbing` (falesie), `takeoff` (decollo parapendio), `parking`, `food` (ristoranti, bar, caffè; rifugi e alberghi esclusi perché già nel livello rifugi), `shelter`.
+
+  Le icone sono in `services/mapImages.ts`. Gli orari OSM sono tradotti in italiano (`italianHours`).
+- **Mappa nuova:** `maps-build/out/v2/montagna-nordest.pmtiles` (317 MB). Provata sul telefono importandola. Per gli utenti serve una nuova release GitHub dei file mappa e il nuovo indirizzo in `OUTDOOR_RELEASE` (`App.tsx`). Senza la mappa nuova, A, B, C e F funzionano lo stesso: mancano solo i dati e i punti nuovi.
+- Nella zona di prova le ferrate non hanno il grado in OSM: la scheda mostra il grado solo quando c'è.

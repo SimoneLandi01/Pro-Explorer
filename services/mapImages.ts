@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Utensils, Mountain } from 'lucide-react';
+import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Utensils, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
@@ -17,6 +17,14 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-bus': { icon: Bus, color: '#2f5fb3' },
   'poi-lift': { icon: CableCar, color: '#333333' },
   'poi-cave': { icon: Mountain, color: '#5d4037' },
+  // Come Mapy: cartelli, falesie, decolli parapendio, parcheggi, ristori, ripari, uffici turistici
+  'poi-guidepost': { icon: Signpost, color: '#b45309' },
+  'poi-climbing': { icon: Pickaxe, color: '#6d4c41' },
+  'poi-takeoff': { icon: Wind, color: '#00897b' },
+  'poi-parking': { icon: CircleParking, color: '#2f5fb3' },
+  'poi-food': { icon: UtensilsCrossed, color: '#c0392b' },
+  'poi-shelter': { icon: Umbrella, color: '#795548' },
+  'poi-info': { icon: Info, color: '#2f5fb3' },
 };
 
 // Rifugi e bivacchi: stesso simbolo dei filtri

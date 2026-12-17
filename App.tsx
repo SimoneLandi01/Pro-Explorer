@@ -155,10 +155,8 @@ import {
   boxFeature,
   ensureOverlayLayers,
   featureAt,
-  featuresAt,
   TAPPABLE_LAYERS,
   HUT_LAYERS,
-  BASE_POI_LAYERS,
   markerTappedRecently,
   buildMainStyle,
   applyBaseVisibility,
@@ -167,6 +165,7 @@ import {
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
+import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
@@ -220,6 +219,13 @@ const LEGACY_MOCK_POI_IDS = new Set(['1', '2', '3', '4', '5', '6', '7', '8']);
 
 
 
+/** Nome, tipo e righe della scheda di un elemento della mappa toccato. */
+interface MapPointInfo {
+  title?: string;
+  kindLabel?: string;
+  facts?: InspectFact[];
+}
+
 /** Una riga della lista di scelta che compare quando il tocco prende più punti vicini. */
 interface TapChoice {
   key: string;
@@ -229,11 +235,6 @@ interface TapChoice {
   pick: () => void;
 }
 
-/** Nomi dei tipi di punto della mappa Montagna (campo kind del livello pois). */
-const MAP_POI_LABELS: Record<string, string> = {
-  water: 'Acqua potabile', spring: 'Sorgente', camp: 'Campeggio', viewpoint: 'Punto panoramico',
-  lift: 'Stazione impianto', cave: 'Grotta', bus: 'Fermata bus', picnic: 'Area picnic',
-};
 
 export default function App() {
   // --- [MODULAR FEATURE 6] STATO IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP ---
@@ -726,6 +727,7 @@ ${wptsXml}
     pickingTargetOriginRef.current = pickingTargetOrigin;
   }, [pickingTargetOrigin]);
   const [isInspectedExpanded, setIsInspectedExpanded] = useState(false);
+  const inspectedSwipeRef = useRef<number | null>(null);
 
   // --- [MODULAR FEATURE 1] GPX WEATHER WATCH STATE (CON DATA E ORA PARTENZA + INPUT TASTIERA MOBILE) ---
   const [gpxWeatherWatch, setGpxWeatherWatch] = useState<Record<string, GpxWeatherWatchData>>({});
@@ -1508,6 +1510,8 @@ ${wptsXml}
     /** Nome e tipo del punto della mappa toccato (acqua, panorama...), se c'è */
     title?: string;
     kindLabel?: string;
+    /** Righe della scheda: grado, numero, lunghezza, orari... */
+    facts?: InspectFact[];
     altitude: number | null;
     isLoadingAltitude: boolean;
     weather: {
@@ -1528,7 +1532,7 @@ ${wptsXml}
   useEffect(() => {
     inspectedLocationRef.current = inspectedLocation;
   }, [inspectedLocation]);
-  const handleSelectMapPointRef = useRef<(lat: number, lng: number, info?: { title?: string; kindLabel?: string }) => void>(() => {});
+  const handleSelectMapPointRef = useRef<(lat: number, lng: number, info?: MapPointInfo) => void>(() => {});
   const longPressTimerRef = useRef<any>(null);
   const isLongPressTriggeredRef = useRef<boolean>(false);
   const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
@@ -1577,6 +1581,8 @@ ${wptsXml}
 
   const clearInspectedLocation = useCallback(() => {
     setInspectedLocation(null);
+    if (mapRef.current?.getSource(OVERLAY.highlight)) setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([]));
+    if (lineIdleRef.current) { mapRef.current?.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
     if (inspectedMarkerRef.current) {
       inspectedMarkerRef.current.remove();
       inspectedMarkerRef.current = null;
@@ -1591,7 +1597,10 @@ ${wptsXml}
   // Tocco su una traccia o sul percorso del planner (impostato a ogni render, usa lo stato corrente)
   const overlayTapRef = useRef<(f: maplibregl.MapGeoJSONFeature) => void>(() => {});
   const hutTapRef = useRef<(id: string) => void>(() => {});
-  const mapPoiTapRef = useRef<(hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
+  const mapPoiTapRef = useRef<(hits: maplibregl.MapGeoJSONFeature[], tap: maplibregl.LngLat) => boolean>(() => false);
+  const openMapItemRef = useRef<(item: InspectItem) => void>(() => {});
+  // Ascolto che allunga il tratto colorato quando si sposta la mappa (finché la scheda è aperta)
+  const lineIdleRef = useRef<(() => void) | null>(null);
   // Lista di scelta quando il tocco prende più punti vicini (come Mapy)
   const [tapChoices, setTapChoices] = useState<TapChoice[] | null>(null);
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
@@ -1979,15 +1988,13 @@ ${wptsXml}
     ensureMarkerVisible(poi, map);
   };
 
-  // Tocco sui punti disegnati nella mappa: uno solo si apre subito, più di uno mostra la lista
-  mapPoiTapRef.current = (hits) => {
+  // Tocco su punti e linee della mappa (come Mapy): uno solo si apre subito, più di uno mostra la lista
+  mapPoiTapRef.current = (hits, tap) => {
     const seen = new Set<string>();
     const choices: TapChoice[] = [];
     for (const f of hits) {
-      if (f.geometry.type !== 'Point') continue;
-      const [lng, lat] = f.geometry.coordinates as [number, number];
-      const props = f.properties || {};
       if (f.layer.id === 'ov-huts') {
+        const props = f.properties || {};
         const poi = allPoisRef.current.find(p => p.id === props.id);
         if (!poi || seen.has(poi.id)) continue;
         seen.add(poi.id);
@@ -1997,24 +2004,79 @@ ${wptsXml}
           sub: `${poi.type}${poi.altitude > 0 ? ` · ${Math.round(poi.altitude)} m` : ''}`,
           pick: () => hutTapRef.current(poi.id),
         });
-      } else {
-        const kind = String(props.kind || '');
-        const key = `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`;
-        if (seen.has(key)) continue;
-        seen.add(key);
-        const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
-        choices.push({
-          key, kind, label: props.name ? String(props.name) : kindLabel, sub: kindLabel,
-          pick: () => handleSelectMapPointRef.current(lat, lng, {
-            title: props.name ? String(props.name) : kindLabel,
-            kindLabel: props.name ? kindLabel : undefined,
-          }),
-        });
+        continue;
       }
+      const item = describeFeature(f, tap);
+      if (!item) continue;
+      // Stessa linea in più pezzi o stesso punto in due livelli (icona e nome): una riga sola
+      const dedupe = item.line ? `${item.kind}|${item.title}|${item.facts.map(x => x.value).join('|')}` : item.key;
+      if (seen.has(dedupe)) continue;
+      seen.add(dedupe);
+      const sub = [item.kindLabel, ...item.facts.slice(0, 1).map(x => x.value)].filter(x => x && x !== item.title).join(' · ');
+      choices.push({ key: dedupe, kind: item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
     }
-    if (choices.length === 0) return;
+    if (choices.length === 0) return false;
     if (choices.length === 1) choices[0].pick();
     else setTapChoices(choices.slice(0, 6));
+    return true;
+  };
+
+  // Apre la scheda di un elemento della mappa; per le linee colora il tratto intero e ne calcola la lunghezza
+  openMapItemRef.current = (item) => {
+    const map = mapRef.current;
+    if (lineIdleRef.current && map) { map.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
+    if (!item.line || !map) {
+      if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
+      handleSelectMapPointRef.current(item.lat, item.lng, {
+        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts,
+      });
+      return;
+    }
+    const line = item.line;
+    // Ricostruisce il tratto con le tessere caricate; ritorna le righe della scheda
+    const trace = () => {
+      const traced = traceLine(map, line);
+      setOverlayData(map, OVERLAY.highlight, featureCollection(traced.lines.map(l => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: l } }))));
+      const facts = [...item.facts];
+      if (traced.lengthM > 0) {
+        facts.push({ label: 'Lunghezza', value: `${traced.partial ? 'oltre ' : ''}${formatLength(traced.lengthM)}` });
+      }
+      const title = item.title === item.kindLabel && traced.name ? traced.name : item.title;
+      return { traced, facts, title };
+    };
+    const first = trace();
+    handleSelectMapPointRef.current(item.lat, item.lng, {
+      title: first.title, kindLabel: first.title === item.kindLabel ? undefined : item.kindLabel, facts: first.facts,
+    });
+    // Impianti: dislivello tra le due stazioni dalla quota del rilievo
+    let liftDone = false;
+    const addLiftHeights = (traced: TracedLine) => {
+      if (liftDone || item.kind !== 'lift' || !traced.ends || traced.partial) return;
+      liftDone = true;
+      const [a, b] = traced.ends;
+      Promise.all([fetchAltitudeForCoordinate(a[1], a[0]), fetchAltitudeForCoordinate(b[1], b[0])]).then(([za, zb]) => {
+        if (za === null || zb === null) return;
+        const lo = Math.min(za, zb), hi = Math.max(za, zb);
+        const extra: InspectFact[] = [{ label: 'Dislivello', value: `${Math.round(hi - lo)} m (${Math.round(lo)} → ${Math.round(hi)} m)` }];
+        const run = metersBetween(a, b);
+        if (run > 0) extra.push({ label: 'Pendenza media', value: `${Math.round(((hi - lo) / run) * 100)}%` });
+        setInspectedLocation(prev => (prev && prev.lat === item.lat && prev.lng === item.lng
+          ? { ...prev, facts: [...(prev.facts || []).filter(f => !['Dislivello', 'Pendenza media'].includes(f.label)), ...extra] } : prev));
+      }).catch(() => {});
+    };
+    addLiftHeights(first.traced);
+    // Se il tratto esce dallo schermo: quando si sposta la mappa si allunga con le nuove tessere
+    if (first.traced.partial) {
+      const onIdle = () => {
+        const again = trace();
+        setInspectedLocation(prev => (prev && prev.lat === item.lat && prev.lng === item.lng
+          ? { ...prev, facts: [...again.facts, ...(prev.facts || []).filter(f => ['Dislivello', 'Pendenza media'].includes(f.label))] } : prev));
+        addLiftHeights(again.traced);
+        if (!again.traced.partial) { map.off('idle', onIdle); lineIdleRef.current = null; }
+      };
+      lineIdleRef.current = onIdle;
+      map.on('idle', onIdle);
+    }
   };
 
   // --- [LOCKED FEATURE] MAP LAYERS & GPX ---
@@ -2748,7 +2810,7 @@ ${trkptsXml}
     } 
   };
 
-  const handleSelectMapPoint = useCallback((lat: number, lng: number, info?: { title?: string; kindLabel?: string }) => {
+  const handleSelectMapPoint = useCallback((lat: number, lng: number, info?: MapPointInfo) => {
     setSelectedPoi(null);
     setIsDetailPanelOpen(false);
     setIsTrackPanelOpen(false);
@@ -2762,6 +2824,7 @@ ${trkptsXml}
       lng,
       title: info?.title,
       kindLabel: info?.kindLabel,
+      facts: info?.facts,
       altitude: null,
       isLoadingAltitude: true,
       weather: null,
@@ -3024,19 +3087,21 @@ ${trkptsXml}
               isLongPressTriggeredRef.current = false;
               if (Date.now() - lastLongPressAt < 800) return;
             }
-            // Tocco su un rifugio o bivacco della mappa (non mentre si sceglie una destinazione)
+            // Tocco su un punto della mappa: rifugi, cime, acqua, cartelli... (non mentre si sceglie una destinazione)
             if (!pickingTargetOriginRef.current) {
-              const hits = featuresAt(map, e.point, [...HUT_LAYERS, ...BASE_POI_LAYERS], 16);
-              if (hits.length) {
-                mapPoiTapRef.current(hits);
-                return;
-              }
+              const hits = pointsAt(map, e.point);
+              if (hits.length && mapPoiTapRef.current(hits, e.lngLat)) return;
             }
             // Tocco su una traccia o sul percorso del planner
             const hit = featureAt(map, e.point, [TAPPABLE_LAYERS.gpx, ...TAPPABLE_LAYERS.tour]);
             if (hit) {
               overlayTapRef.current(hit);
               return;
+            }
+            // Tocco su una linea della mappa: sentiero, ferrata, forestale, impianto, pista
+            if (!pickingTargetOriginRef.current) {
+              const lines = linesAt(map, e.point);
+              if (lines.length && mapPoiTapRef.current(lines, e.lngLat)) return;
             }
             // Se l'utente ha premuto "Punta" dal punto selezionato, il tocco successivo sceglie la destinazione sulla mappa
             if (pickingTargetOriginRef.current) {
@@ -5458,7 +5523,20 @@ ${trkptsXml}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
              {viewMode === 'map' && inspectedLocation && !selectedPoi && !isTrackPanelOpen && !customAreaSelecting && !showSuggestions && (
-               <div className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+               <div
+                 onTouchStart={e => { inspectedSwipeRef.current = e.touches[0].clientY; }}
+                 onTouchEnd={e => {
+                   // Trascina in su per allargare la scheda, in giù per ridurla (come Mapy)
+                   const start = inspectedSwipeRef.current;
+                   inspectedSwipeRef.current = null;
+                   if (start === null) return;
+                   const dy = e.changedTouches[0].clientY - start;
+                   if (dy < -40 && !isInspectedExpanded) setIsInspectedExpanded(true);
+                   else if (dy > 40 && isInspectedExpanded && e.currentTarget.scrollTop <= 0) setIsInspectedExpanded(false);
+                 }}
+                 className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+                 {/* Maniglia: trascinando si allarga o riduce la scheda */}
+                 <div className="mx-auto -mt-1 mb-1.5 h-1 w-9 rounded-full bg-zinc-600" />
                  {/* Intestazione compatta (tocca coordinate per copiarle negli appunti) */}
                  <div className="flex items-center justify-between gap-2">
                    <div className="flex items-center gap-2 min-w-0">
@@ -5532,6 +5610,20 @@ ${trkptsXml}
                      </button>
                    </div>
                  </div>
+
+                 {/* Dati dell'elemento toccato: grado, numero, lunghezza, orari... (ridotta: le prime 4 righe) */}
+                 {inspectedLocation.facts && inspectedLocation.facts.length > 0 && (
+                   <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-[11.5px]">
+                     {(isInspectedExpanded ? inspectedLocation.facts : inspectedLocation.facts.slice(0, 4)).map(f => (
+                       <React.Fragment key={f.label}>
+                         <dt className="text-zinc-400">{f.label}</dt>
+                         <dd className="text-zinc-100 font-medium truncate">
+                           {f.href ? <a href={f.href} target="_blank" rel="noreferrer" className="text-orange-300 underline">{f.value}</a> : f.value}
+                         </dd>
+                       </React.Fragment>
+                     ))}
+                   </dl>
+                 )}
 
                  {isInspectedExpanded && (
                    <div className="mt-2.5 space-y-2">
@@ -6353,10 +6445,14 @@ ${trkptsXml}
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
           <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
             {tapChoices.map(c => {
-              const Icon = c.kind === 'rifugio' ? Home : c.kind === 'bivacco' || c.kind === 'camp' ? Tent
-                : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye : MapPin;
+              const Icon = c.kind === 'rifugio' || c.kind === 'food' ? Home : c.kind === 'bivacco' || c.kind === 'camp' || c.kind === 'shelter' ? Tent
+                : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye
+                : c.kind === 'peak' || c.kind === 'saddle' || c.kind === 'climbing' ? Mountain
+                : c.kind === 'path' || c.kind === 'track' || c.kind === 'ferrata' ? Footprints
+                : c.kind === 'lift' || c.kind === 'piste' ? Activity : c.kind === 'guidepost' ? Flag : MapPin;
               const color = c.kind === 'rifugio' ? 'text-red-400' : c.kind === 'bivacco' ? 'text-orange-400'
-                : c.kind === 'water' || c.kind === 'spring' ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400' : 'text-zinc-400';
+                : c.kind === 'water' || c.kind === 'spring' ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400'
+                : c.kind === 'path' || c.kind === 'ferrata' ? 'text-rose-400' : c.kind === 'peak' || c.kind === 'saddle' ? 'text-amber-500' : 'text-zinc-400';
               return (
                 <button
                   key={c.key}

@@ -274,7 +274,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       // --- Punti utili: acqua, sorgenti, campeggi, panorami, stazioni degli impianti, bus, picnic ---
       {
         id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
-        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave'),
+        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter'),
         layout: {
           'icon-image': ['concat', 'poi-', ['get', 'kind']],
           'icon-size': lin([[14, 0.75], [17, 1]]),
@@ -287,7 +287,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       },
       {
         id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
-        filter: kind('bus', 'picnic'),
+        filter: kind('bus', 'picnic', 'parking', 'food', 'info'),
         layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
       },
 

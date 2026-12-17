@@ -149,6 +149,7 @@ export const OVERLAY = {
   tour: 'ov-tour',
   target: 'ov-target',
   huts: 'ov-huts',
+  highlight: 'ov-highlight',
 } as const;
 
 export function setOverlayData(map: maplibregl.Map, id: string, data: GeoJSON.FeatureCollection) {
@@ -181,6 +182,11 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   add({
     id: 'ov-offline-line', type: 'line', source: OVERLAY.offline,
     paint: { 'line-color': '#10b981', 'line-width': 1.75, 'line-opacity': 0.75, 'line-dasharray': [3.4, 3.4] },
+  }, labels);
+  // Tratto toccato (sentiero, ferrata, impianto...): rosso sotto le scritte, come in Mapy
+  add({
+    id: 'ov-highlight-line', type: 'line', source: OVERLAY.highlight, layout: round,
+    paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6, 17, 9], 'line-opacity': 0.55 },
   }, labels);
   // Sopra tutto: tracce, percorso del planner, linea verso la destinazione
   add({
