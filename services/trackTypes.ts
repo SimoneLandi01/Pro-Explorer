@@ -1,0 +1,83 @@
+// Tipi delle tracce GPX caricate e dei loro dati.
+export interface TrackPoint {
+  lat: number;
+  lng: number;
+  ele: number;
+  dist: number;
+  time?: number; 
+  hr?: number;
+  temp?: number;
+  cadence?: number;
+}
+
+export interface TrackStats {
+  totalDistance: number;
+  elevationGain: number;
+  elevationLoss: number;
+  minElevation: number;
+  maxElevation: number;
+  totalTimeSeconds?: number;
+  avgSpeedKmh?: number;
+  maxGrade?: number;
+  avgGrade?: number;
+  isEstimatedTime?: boolean;
+  vam?: number;
+  avgHr?: number;
+  maxHr?: number;
+  avgTemp?: number;
+}
+
+export interface RadarFrame {
+  time: number;
+  path: string;
+  isForecast: boolean;
+}
+
+export interface LoadedTrack {
+  id: string;
+  name: string;
+  latlngs: [number, number][];
+  points: TrackPoint[];
+  stats: TrackStats;
+  color: string;
+  hidden?: boolean; // Supporto mostra/nascondi traccia GPX senza rimuoverla
+}
+
+// --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---
+export interface GpxWeatherCheckpoint {
+  label: 'Partenza' | 'Quota Max' | 'Arrivo';
+  pointIndex: number;
+  lat: number;
+  lng: number;
+  ele: number;
+  temp: number;
+  windSpeed: number;
+  windGusts: number;
+  weatherCode: number;
+  precipProb: number;
+  passageTime?: string;
+}
+
+export interface GpxWeatherWatchData {
+  trackId: string;
+  freezingLevel: number;
+  departureDate: string;
+  departureTime: string;
+  checkpoints: GpxWeatherCheckpoint[];
+  alerts: { level: 'danger' | 'warn' | 'ok'; message: string }[];
+}
+
+export interface TargetLockPoint {
+  id: string;
+  name: string;
+  lat: number;
+  lng: number;
+  altitude: number | null;
+  originLat?: number;
+  originLng?: number;
+  originAltitude?: number | null;
+  originName?: string;
+}
+
+// Tavolozza multi-traccia ad alto contrasto outdoor (supporta tracce GPX multiple senza limite di 2)
+export const TRACK_COLORS = ['#ea580c', '#d946ef', '#06b6d4', '#10b981', '#eab308', '#3b82f6', '#f43f5e', '#a855f7'];
