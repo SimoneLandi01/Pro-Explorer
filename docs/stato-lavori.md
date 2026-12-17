@@ -11,6 +11,10 @@ Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 - Mappa: MapLibre GL 6 (Leaflet è stato tolto il 17/12/2026), pmtiles, maplibre-contour, supercluster.
 - Rispondere in italiano. Messaggi di commit in italiano, che finiscono con la riga `Co-Authored-By` indicata dal sistema.
 
+## Piano generale in 5 fasi
+
+Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili, prova con persone, pubblicazione) è in `docs/piano-fasi.md`.
+
 ## Piano del prodotto (`docs/scheda-prodotto.md`)
 
 1. APK: fatto.
@@ -81,8 +85,8 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 
 ## Prossimi lavori
 
-1. Studio di Mapy, OsmAnd e Komoot: fatto il 17/12/2026, note e 14 proposte ordinate in `docs/studio-app.md`. Aspetta la scelta del proprietario su cosa portare.
-2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Aspetta la scelta del proprietario prima di cambiare il codice.
+1. Studio di Mapy, OsmAnd e Komoot: fatto il 17/12/2026, note e 14 proposte ordinate in `docs/studio-app.md`. Scelte del proprietario (17/12/2026): per primi «tocco e nomi» (lista di scelta quando il dito prende più punti, nome con quota), il pianificatore e la ricerca migliore. Il profilo interattivo non è tra i primi.
+2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Scelte del proprietario (17/12/2026): rifugi e bivacchi sempre visibili come livello MapLibre costruito dai dati già nell'app (`poiBundle`), senza nuovo file mappa; icone stile B (quadrato arrotondato per rifugi e bivacchi, tondo per acqua e panorami); regole per zoom come nella tabella dell'anteprima. I filtri restano per evidenziare e per la lista. Da fare.
 3. Pulsante 3D nella mappa principale (`setTerrain` e inclinazione con due dita).
 4. Planner (passo 7): profilo, scheda della tappa, modifica GPX.
 5. Il telefono non scarica di nuovo un file mappa già presente: serve un avviso «aggiornamento mappa disponibile».
