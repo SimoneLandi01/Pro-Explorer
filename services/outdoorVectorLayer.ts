@@ -43,10 +43,10 @@ const paintRules: PaintRule[] = [
   { dataLayer: 'landcover', filter: kindIs('farm'), symbolizer: new PolygonSymbolizer({ fill: '#eef0d5' }) },
   { dataLayer: 'landcover', filter: kindIs('urban'), symbolizer: new PolygonSymbolizer({ fill: '#e3e0dc' }) },
   { dataLayer: 'landcover', filter: kindIs('industrial', 'quarry'), symbolizer: new PolygonSymbolizer({ fill: '#e5d9de' }) },
-  { dataLayer: 'landcover', filter: kindIs('grass'), symbolizer: new PolygonSymbolizer({ fill: '#e4ecd2' }) },
-  { dataLayer: 'landcover', filter: kindIs('scrub'), symbolizer: new PolygonSymbolizer({ fill: '#d7e3c1' }) },
+  { dataLayer: 'landcover', filter: kindIs('grass'), symbolizer: new PolygonSymbolizer({ fill: '#dcefc4' }) },
+  { dataLayer: 'landcover', filter: kindIs('scrub'), symbolizer: new PolygonSymbolizer({ fill: '#cde3b2' }) },
   { dataLayer: 'landcover', filter: kindIs('wetland'), symbolizer: new PolygonSymbolizer({ fill: '#d6ebe6' }) },
-  { dataLayer: 'landcover', filter: kindIs('wood'), symbolizer: new PolygonSymbolizer({ fill: '#c3d9ac' }) },
+  { dataLayer: 'landcover', filter: kindIs('wood'), symbolizer: new PolygonSymbolizer({ fill: '#b9d8a0' }) },
   { dataLayer: 'landcover', filter: kindIs('scree'), symbolizer: new PolygonSymbolizer({ fill: '#ebe6de' }) },
   { dataLayer: 'landcover', filter: kindIs('rock'), symbolizer: new PolygonSymbolizer({ fill: '#e2ddd5' }) },
   {

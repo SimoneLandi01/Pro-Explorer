@@ -1,3 +1,4 @@
+import { applyMapTheme, MAP_THEMES, MapTheme } from '../services/mapThemes';
 // Pagina di prova (aprire con ?maplibre=1): mappa OSM Montagna con MapLibre GL, rilievo e 3D,
 // per misurare la fluidità sul telefono prima di sostituire Leaflet.
 import { useEffect, useRef, useState } from 'react';
@@ -16,6 +17,23 @@ export default function MapLibreSpike() {
   const [is3d, setIs3d] = useState(false);
   const [isSat, setIsSat] = useState(false);
   const satRestore = useRef<Record<string, [unknown, unknown]>>({});
+  const styleOpts = useRef<Parameters<typeof buildOutdoorStyle>[0] | null>(null);
+  const [theme, setTheme] = useState<MapTheme>(() => (localStorage.getItem('pro_map_theme') as MapTheme) || 'classica');
+  // Cambia solo i colori dei livelli esistenti: terreno 3D, satellite e planner restano
+  const switchTheme = () => {
+    const map = (window as any).__mlMap as maplibregl.Map | undefined;
+    const next = MAP_THEMES[(MAP_THEMES.findIndex(t => t.id === theme) + 1) % MAP_THEMES.length].id;
+    setTheme(next);
+    localStorage.setItem('pro_map_theme', next);
+    if (!map || !styleOpts.current) return;
+    for (const l of applyMapTheme(buildOutdoorStyle(styleOpts.current), next).layers as any[]) {
+      if (!map.getLayer(l.id) || !l.paint) continue;
+      for (const [k, v] of Object.entries(l.paint)) {
+        if (satRestore.current[l.id] && (k === 'text-color' || k === 'text-halo-color')) continue;
+        map.setPaintProperty(l.id, k as any, v);
+      }
+    }
+  };
   const [status, setStatus] = useState('Apro i file della mappa…');
   const [mapReady, setMapReady] = useState<maplibregl.Map | null>(null);
 
@@ -49,7 +67,7 @@ export default function MapLibreSpike() {
       const saved = loadSavedMapStartupState();
       map = new maplibregl.Map({
         container: ref.current!,
-        style: buildOutdoorStyle({ origin: location.origin, demMaxZoom, hillshade: !!terrain, contourUrl }),
+        style: applyMapTheme(buildOutdoorStyle(styleOpts.current = { origin: location.origin, demMaxZoom, hillshade: !!terrain, contourUrl }), theme),
         center: saved ? [saved.lng, saved.lat] : [11.35, 46.5],
         zoom: saved?.zoom ?? 12,
         maxPitch: 75,
@@ -122,6 +140,12 @@ export default function MapLibreSpike() {
         style={{ position: 'absolute', left: 84, top: 12, zIndex: 5, padding: '10px 16px', borderRadius: 12, background: '#18181b', color: '#fff', fontWeight: 700 }}
       >
         {isSat ? 'Mappa' : 'Satellite'}
+      </button>
+      <button
+        onClick={switchTheme}
+        style={{ position: 'absolute', left: 12, top: 72, zIndex: 5, padding: '10px 16px', borderRadius: 12, background: '#18181b', color: '#fff', fontWeight: 700 }}
+      >
+        Stile: {MAP_THEMES.find(t => t.id === theme)?.label}
       </button>
       <button
         onClick={() => { window.location.href = window.location.pathname; }}

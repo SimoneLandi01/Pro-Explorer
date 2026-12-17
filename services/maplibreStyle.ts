@@ -86,7 +86,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'fill-color': [
             'match', ['get', 'kind'],
             'farm', '#eef0d5', 'urban', '#e3e0dc', 'industrial', '#e5d9de', 'quarry', '#e5d9de',
-            'grass', '#e4ecd2', 'scrub', '#d7e3c1', 'wetland', '#d6ebe6', 'wood', '#c3d9ac',
+            'grass', '#dcefc4', 'scrub', '#cde3b2', 'wetland', '#d6ebe6', 'wood', '#b9d8a0',
             'scree', '#ebe6de', 'rock', '#e2ddd5', 'glacier', '#e4f2f7', 'rgba(0,0,0,0)',
           ],
         },
