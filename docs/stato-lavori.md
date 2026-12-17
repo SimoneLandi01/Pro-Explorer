@@ -1,6 +1,6 @@
 # Stato dei lavori (per ripartire in una chat nuova)
 
-Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare.
+Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto.
 
 ## L'app
 
@@ -50,7 +50,8 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
 - Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
 - Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
-- Il filtro dei punti salvato sul telefono ha `selectedTypes: []`, quindi «0 punti» è normale. Se lo si cambia per una prova, va rimesso com'era.
+- Il filtro dei punti salvato sul telefono contiene solo il tipo «Bivacco» (17/12/2026). Se lo si cambia per una prova, va rimesso com'era.
+- Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
 
 ## Pubblicare un aggiornamento
 
@@ -80,8 +81,8 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 
 ## Prossimi lavori
 
-1. Studiare Mapy, OsmAnd e Komoot sul telefono e annotare cosa fanno bene. Le note vanno in `docs/studio-app.md`, poi si decide cosa portare in Pro Explorer.
-2. Rivedere le icone dei punti e quando si vedono. Problema noto: i bivacchi compaiono con i filtri ma non sulla mappa di base.
+1. Studio di Mapy, OsmAnd e Komoot: fatto il 17/12/2026, note e 14 proposte ordinate in `docs/studio-app.md`. Aspetta la scelta del proprietario su cosa portare.
+2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Aspetta la scelta del proprietario prima di cambiare il codice.
 3. Pulsante 3D nella mappa principale (`setTerrain` e inclinazione con due dita).
 4. Planner (passo 7): profilo, scheda della tappa, modifica GPX.
 5. Il telefono non scarica di nuovo un file mappa già presente: serve un avviso «aggiornamento mappa disponibile».
