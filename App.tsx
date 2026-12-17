@@ -193,8 +193,10 @@ const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
   trails: 'Rete sentieri (percorsi senza rete)',
 };
 const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
+// Mappa Montagna aggiornata il 17/12/2026 (ferrate, impianti, cartelli, falesie...): release a parte
+const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-17';
 const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
-  vector: `${OUTDOOR_RELEASE}/montagna-nordest.pmtiles`,
+  vector: `${OUTDOOR_VECTOR_RELEASE}/montagna-nordest.pmtiles`,
   terrain: `${OUTDOOR_RELEASE}/rilievo-nordest.pmtiles`,
   trails: `${OUTDOOR_RELEASE}/sentieri-nordest.bin.gz`,
 };
