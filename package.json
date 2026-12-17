@@ -27,12 +27,10 @@
     "@capawesome-team/capacitor-file-opener": "^9.0.0",
     "@capgo/capacitor-updater": "^9.1.4",
     "@types/supercluster": "^7.1.3",
-    "leaflet": "^1.9.4",
     "lucide-react": "^0.562.0",
     "maplibre-contour": "^0.2.0",
     "maplibre-gl": "^6.22.0",
     "pmtiles": "^4.5.0",
-    "protomaps-leaflet": "^5.1.0",
     "react": "^19.2.3",
     "react-dom": "^19.2.3",
     "supercluster": "^9.1.0"

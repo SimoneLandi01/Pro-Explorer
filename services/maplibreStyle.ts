@@ -1,5 +1,4 @@
-// Stile MapLibre della mappa "OSM Montagna": stessi dati (maps-build/montagna.yml) e stessi colori
-// di services/outdoorVectorLayer.ts, ma disegnato dalla scheda grafica.
+// Stile MapLibre della mappa "OSM Montagna" (dati: maps-build/montagna.yml), disegnato dalla scheda grafica.
 // Sorgenti: "outdoor" (vettoriale, protocollo pmtiles-local://) e "dem" (rilievo Terrarium,
 // protocollo dem-local://), entrambe lette dai file salvati nel telefono: vedi maplibreProtocols.ts.
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
@@ -24,7 +23,7 @@ const roadBase: ExpressionSpecification = [
 // Marciapiedi, scale e zone pedonali senza grado SAC: stradine di paese, non sentieri
 const TOWN_PATHS = ['footway', 'steps', 'pedestrian', 'cycleway'];
 const isTownPath: ExpressionSpecification = ['all', isPath, ['==', sac, 0], ['in', ['coalesce', ['get', 'detail'], ''], ['literal', TOWN_PATHS]]];
-// Come in outdoorVectorLayer: max(1, base * (z - 7) * 0.75)
+// Larghezza strade: max(1, base * (z - 7) * 0.75)
 const roadWidth = (extra: number): ExpressionSpecification => [
   'interpolate', ['linear'], ['zoom'],
   8, ['+', ['max', 1, ['*', roadBase, 0.75]], extra],

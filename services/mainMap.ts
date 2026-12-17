@@ -1,0 +1,402 @@
+// Mappa principale con MapLibre GL: stile di base, livelli sovrapposti, icone HTML e conversione dello zoom.
+// Sostituisce Leaflet. Le tessere vettoriali, il rilievo e le curve di livello vengono dai file salvati nel
+// telefono quando ci sono (services/maplibreProtocols.ts); le mappe raster online restano come alternative.
+import * as maplibregl from 'maplibre-gl';
+import 'maplibre-gl/dist/maplibre-gl.css';
+import type { LayerSpecification, SourceSpecification, StyleSpecification } from 'maplibre-gl';
+import mlcontour from 'maplibre-contour';
+import { buildOutdoorStyle } from './maplibreStyle';
+import { applyMapTheme, MapTheme } from './mapThemes';
+import { getDemTile } from './maplibreProtocols';
+
+export type BaseMapStyle = 'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid';
+export type LatLngTuple = [number, number];
+
+// --- Zoom ---
+// L'app ragiona in "zoom Leaflet" (tessere da 256 px: impostazioni salvate, soglie, livelli dei punti).
+// MapLibre usa tessere da 512 px: lo stesso dettaglio si vede a uno zoom in meno.
+export const toAppZoom = (mapZoom: number) => mapZoom + 1;
+export const toMapZoom = (appZoom: number) => appZoom - 1;
+export const getAppZoom = (map: maplibregl.Map) => toAppZoom(map.getZoom());
+export const lngLat = ([lat, lng]: LatLngTuple): [number, number] => [lng, lat];
+
+// --- Icone HTML (stesso formato di L.divIcon) ---
+export interface DivIcon {
+  html: string;
+  className?: string;
+  /** Larghezza e altezza in pixel. */
+  iconSize?: [number, number];
+  /** Punto dell'icona che sta sulle coordinate; di norma il centro. */
+  iconAnchor?: [number, number];
+}
+export const divIcon = (icon: DivIcon): DivIcon => icon;
+
+// Un tocco su un'icona non deve contare anche come tocco sulla mappa (che chiude i pannelli)
+let lastMarkerTap = 0;
+export const markerTappedRecently = () => Date.now() - lastMarkerTap < 450;
+
+export interface ProMarkerOptions {
+  zIndex?: number;
+  onClick?: () => void;
+  /** 'map': l'icona gira con la mappa (frecce di direzione). Di norma resta dritta. */
+  rotationAlignment?: 'map' | 'viewport';
+  interactive?: boolean;
+}
+
+/** Icona HTML sulla mappa, con i metodi che servivano dei marker Leaflet. */
+export class ProMarker {
+  readonly marker: maplibregl.Marker;
+  private readonly el: HTMLDivElement;
+  private readonly inner: HTMLDivElement;
+
+  constructor(map: maplibregl.Map, latlng: LatLngTuple, icon: DivIcon, opts: ProMarkerOptions = {}) {
+    this.el = document.createElement('div');
+    this.inner = document.createElement('div');
+    this.inner.style.position = 'relative';
+    this.el.appendChild(this.inner);
+    if (opts.interactive === false || !opts.onClick) this.el.style.pointerEvents = 'none';
+    if (opts.onClick) {
+      const onClick = opts.onClick;
+      this.el.addEventListener('click', ev => {
+        ev.stopPropagation();
+        lastMarkerTap = Date.now();
+        onClick();
+      });
+    }
+    this.marker = new maplibregl.Marker({
+      element: this.el,
+      anchor: 'top-left',
+      rotationAlignment: opts.rotationAlignment ?? 'viewport',
+      pitchAlignment: 'viewport',
+    });
+    this.setIcon(icon);
+    this.setZIndex(opts.zIndex ?? 0);
+    this.marker.setLngLat(lngLat(latlng)).addTo(map);
+  }
+
+  setIcon(icon: DivIcon) {
+    const [w, h] = icon.iconSize ?? [0, 0];
+    const [ax, ay] = icon.iconAnchor ?? [w / 2, h / 2];
+    this.inner.className = icon.className ?? '';
+    this.inner.style.width = `${w}px`;
+    this.inner.style.height = `${h}px`;
+    this.inner.innerHTML = icon.html;
+    this.marker.setOffset([-ax, -ay]);
+    return this;
+  }
+
+  setLatLng(latlng: LatLngTuple) {
+    this.marker.setLngLat(lngLat(latlng));
+    return this;
+  }
+
+  setZIndex(z: number) {
+    this.el.style.zIndex = String(z);
+    return this;
+  }
+
+  setRotation(deg: number) {
+    this.marker.setRotation(deg);
+    return this;
+  }
+
+  getElement() {
+    return this.el;
+  }
+
+  remove() {
+    this.marker.remove();
+  }
+}
+
+/** Gruppo di icone che si svuota tutto insieme (come L.layerGroup). */
+export class MarkerGroup {
+  private items: ProMarker[] = [];
+  add(m: ProMarker) {
+    this.items.push(m);
+    return m;
+  }
+  clear() {
+    for (const m of this.items) m.remove();
+    this.items = [];
+  }
+}
+
+// --- Livelli sovrapposti (GeoJSON) ---
+type Feature = GeoJSON.Feature<GeoJSON.Geometry, Record<string, unknown>>;
+export const featureCollection = (features: Feature[]): GeoJSON.FeatureCollection => ({ type: 'FeatureCollection', features });
+export const lineFeature = (latlngs: LatLngTuple[], properties: Record<string, unknown> = {}): Feature => ({
+  type: 'Feature',
+  properties,
+  geometry: { type: 'LineString', coordinates: latlngs.map(lngLat) },
+});
+export const boxFeature = (b: { south: number; west: number; north: number; east: number }, properties: Record<string, unknown> = {}): Feature => ({
+  type: 'Feature',
+  properties,
+  geometry: {
+    type: 'Polygon',
+    coordinates: [[[b.west, b.south], [b.east, b.south], [b.east, b.north], [b.west, b.north], [b.west, b.south]]],
+  },
+});
+
+/** Sorgenti e livelli dell'app (tracce, percorsi, radar...): restano quando cambia lo stile di base. */
+const isAppLayer = (id: string) => id.startsWith('ov-') || id.startsWith('radar-');
+
+export const OVERLAY = {
+  avalanche: 'ov-avalanche',
+  offline: 'ov-offline',
+  gpx: 'ov-gpx',
+  tour: 'ov-tour',
+  target: 'ov-target',
+} as const;
+
+export function setOverlayData(map: maplibregl.Map, id: string, data: GeoJSON.FeatureCollection) {
+  const src = map.getSource(id) as maplibregl.GeoJSONSource | undefined;
+  if (src) src.setData(data);
+  else map.addSource(id, { type: 'geojson', data });
+}
+
+const firstLabelLayer = (map: maplibregl.Map) => map.getStyle().layers.find(l => l.type === 'symbol' && !isAppLayer(l.id))?.id;
+
+/** Crea (una volta) le sorgenti vuote e i livelli dell'app, sopra la mappa di base. */
+export function ensureOverlayLayers(map: maplibregl.Map) {
+  const empty = featureCollection([]);
+  for (const id of Object.values(OVERLAY)) if (!map.getSource(id)) map.addSource(id, { type: 'geojson', data: empty });
+  const labels = firstLabelLayer(map);
+  const add = (layer: LayerSpecification, below?: string) => {
+    if (!map.getLayer(layer.id)) map.addLayer(layer, below);
+  };
+  const round = { 'line-join': 'round', 'line-cap': 'round' } as const;
+  // Sotto le scritte: zone valanghe e aree scaricate
+  add({
+    id: 'ov-avalanche-fill', type: 'fill', source: OVERLAY.avalanche,
+    paint: { 'fill-color': ['get', 'fill'], 'fill-opacity': ['get', 'fillOpacity'] },
+  }, labels);
+  add({
+    id: 'ov-avalanche-line', type: 'line', source: OVERLAY.avalanche,
+    paint: { 'line-color': ['get', 'stroke'], 'line-width': ['get', 'weight'], 'line-opacity': ['get', 'strokeOpacity'] },
+  }, labels);
+  add({ id: 'ov-offline-fill', type: 'fill', source: OVERLAY.offline, paint: { 'fill-color': '#10b981', 'fill-opacity': 0.04 } }, labels);
+  add({
+    id: 'ov-offline-line', type: 'line', source: OVERLAY.offline,
+    paint: { 'line-color': '#10b981', 'line-width': 1.75, 'line-opacity': 0.75, 'line-dasharray': [3.4, 3.4] },
+  }, labels);
+  // Sopra tutto: tracce, percorso del planner, linea verso la destinazione
+  add({
+    id: 'ov-gpx-line', type: 'line', source: OVERLAY.gpx, layout: round,
+    paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.9 },
+  });
+  add({
+    id: 'ov-tour-casing', type: 'line', source: OVERLAY.tour, layout: round, filter: ['==', ['get', 'kind'], 'route'],
+    paint: { 'line-color': '#052e16', 'line-width': 7.5, 'line-opacity': 0.85 },
+  });
+  add({
+    id: 'ov-tour-line', type: 'line', source: OVERLAY.tour, layout: round,
+    filter: ['all', ['==', ['get', 'kind'], 'route'], ['!', ['get', 'dashed']]],
+    paint: { 'line-color': '#10b981', 'line-width': 4.5, 'line-opacity': 0.98 },
+  });
+  add({
+    id: 'ov-tour-line-dash', type: 'line', source: OVERLAY.tour, layout: { 'line-join': 'round' },
+    filter: ['all', ['==', ['get', 'kind'], 'route'], ['get', 'dashed']],
+    paint: { 'line-color': '#10b981', 'line-width': 4.5, 'line-opacity': 0.98, 'line-dasharray': [1.8, 1.3] },
+  });
+  add({
+    id: 'ov-tour-draft', type: 'line', source: OVERLAY.tour, filter: ['==', ['get', 'kind'], 'draft'],
+    paint: { 'line-color': '#10b981', 'line-width': 2.5, 'line-opacity': 0.45, 'line-dasharray': [1.6, 3.2] },
+  });
+  add({
+    id: 'ov-target-line', type: 'line', source: OVERLAY.target, layout: { 'line-cap': 'round' },
+    paint: { 'line-color': '#06b6d4', 'line-width': 2.5, 'line-opacity': 0.9, 'line-dasharray': [3.2, 3.2] },
+  });
+}
+
+/** Livelli che rispondono al tocco: si controllano prima del tocco generico sulla mappa. */
+export const TAPPABLE_LAYERS = { gpx: 'ov-gpx-line', tour: ['ov-tour-line', 'ov-tour-line-dash'] } as const;
+
+/** Elemento toccato tra i livelli indicati, con un margine per le dita. */
+export function featureAt(map: maplibregl.Map, point: maplibregl.Point, layers: string[], tolerance = 12) {
+  const present = layers.filter(id => map.getLayer(id));
+  if (!present.length) return null;
+  const box: [maplibregl.PointLike, maplibregl.PointLike] = [
+    [point.x - tolerance, point.y - tolerance],
+    [point.x + tolerance, point.y + tolerance],
+  ];
+  return map.queryRenderedFeatures(box, { layers: present })[0] ?? null;
+}
+
+// --- Radar pioggia: un livello per fotogramma, si mostra solo quello corrente ---
+export function setRadarFrames(map: maplibregl.Map, urls: string[]) {
+  clearRadar(map);
+  const before = map.getLayer('ov-gpx-line') ? 'ov-gpx-line' : undefined;
+  urls.forEach((url, i) => {
+    map.addSource(`radar-${i}`, { type: 'raster', tiles: [url], tileSize: 256, maxzoom: 7, attribution: '© RainViewer' });
+    map.addLayer({
+      id: `radar-${i}`, type: 'raster', source: `radar-${i}`,
+      paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0, delay: 0 } } as any,
+    }, before);
+  });
+}
+export function showRadarFrame(map: maplibregl.Map, index: number) {
+  for (const l of map.getStyle().layers) {
+    if (!l.id.startsWith('radar-')) continue;
+    map.setPaintProperty(l.id, 'raster-opacity', l.id === `radar-${index}` ? 0.85 : 0);
+  }
+}
+export function clearRadar(map: maplibregl.Map) {
+  for (const l of [...map.getStyle().layers]) if (l.id.startsWith('radar-')) map.removeLayer(l.id);
+  for (const id of Object.keys(map.getStyle().sources)) if (id.startsWith('radar-')) map.removeSource(id);
+}
+
+// --- Curve di livello calcolate dal rilievo (file salvato o rete) ---
+let contourUrl: string | null = null;
+export function setupContours(demMaxZoom: number): string {
+  if (contourUrl) return contourUrl;
+  const dem = new mlcontour.DemSource({ url: 'dem-local://terrain/{z}/{x}/{y}', encoding: 'terrarium', maxzoom: demMaxZoom, worker: false });
+  (dem as any).manager.getTile = async (url: string, ac: AbortController) => {
+    const m = url.match(/(\d+)\/(\d+)\/(\d+)$/)!;
+    const data = await getDemTile(+m[1], +m[2], +m[3], ac.signal);
+    if (!data) throw Object.assign(new Error('nessuna tessera'), { status: 404 });
+    return { data: new Blob([data], { type: 'image/png' }) };
+  };
+  dem.setupMaplibre(maplibregl as any);
+  contourUrl = dem.contourProtocolUrl({
+    multiplier: 1,
+    thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [10, 50], 15: [10, 50] },
+    elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
+  });
+  return contourUrl;
+}
+
+// --- Stile di base ---
+const raster = (tiles: string[], maxzoom: number, attribution: string): SourceSpecification => ({
+  type: 'raster', tiles, tileSize: 256, maxzoom, attribution,
+});
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
+const hidden = { visibility: 'none' as const };
+
+export interface MainStyleOptions {
+  demMaxZoom: number;
+  theme: MapTheme;
+}
+
+/**
+ * Stile completo: mappa vettoriale "OSM Montagna" (dal file salvato) più le mappe raster online
+ * e i livelli invernali, tutti presenti ma nascosti: applyBaseVisibility sceglie cosa mostrare.
+ */
+export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
+  const style = applyMapTheme(
+    buildOutdoorStyle({ origin: location.origin, demMaxZoom: opts.demMaxZoom, hillshade: true, contourUrl: setupContours(opts.demMaxZoom) }),
+    opts.theme,
+  );
+  Object.assign(style.sources, {
+    osm: raster(['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'], 19, '© OpenStreetMap'),
+    opentopo: raster(['a', 'b', 'c'].map(s => `https://${s}.tile.opentopomap.org/{z}/{x}/{y}.png`), 17, '© OpenTopoMap (CC-BY-SA) · © OpenStreetMap'),
+    waymarked: raster(['https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png'], 17, '© Waymarked Trails'),
+    'esri-places': raster([`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
+    'esri-roads': raster([`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
+    pistes: raster(['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], 17, '© OpenSnowMap'),
+    slope: { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
+    aspect: { type: 'raster', tiles: ['aspect://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
+  });
+  const layers = style.layers;
+  const at = (id: string) => layers.findIndex(l => l.id === id);
+  // Basi raster subito sopra lo sfondo
+  layers.splice(at('satellite') + 1, 0,
+    { id: 'base-osm', type: 'raster', source: 'osm', layout: hidden, paint: { 'raster-fade-duration': 0 } },
+    { id: 'base-topo', type: 'raster', source: 'opentopo', layout: hidden, paint: { 'raster-fade-duration': 0 } },
+  );
+  // Sentieri, strade, piste e pendenze sotto le scritte
+  const firstLabel = layers.findIndex(l => l.type === 'symbol');
+  layers.splice(firstLabel, 0,
+    { id: 'ovl-esri-roads', type: 'raster', source: 'esri-roads', layout: hidden },
+    { id: 'ovl-waymarked', type: 'raster', source: 'waymarked', layout: hidden, paint: { 'raster-opacity': 0.85 } },
+    { id: 'ovl-pistes', type: 'raster', source: 'pistes', layout: hidden, paint: { 'raster-opacity': 0.9 } },
+    { id: 'ovl-slope', type: 'raster', source: 'slope', layout: hidden, paint: { 'raster-fade-duration': 0 } },
+    { id: 'ovl-aspect', type: 'raster', source: 'aspect', layout: hidden, paint: { 'raster-fade-duration': 0 } },
+  );
+  layers.push({ id: 'ovl-esri-places', type: 'raster', source: 'esri-places', layout: hidden });
+  return style;
+}
+
+export interface BaseVisibility {
+  style: BaseMapStyle;
+  /** C'è il file "OSM Montagna": senza, la mappa Montagna ripiega su OSM online. */
+  hasOutdoor: boolean;
+  contours: boolean;
+  slope: boolean;
+  aspect: boolean;
+  pistes: boolean;
+}
+
+// Colori originali dei livelli che le basi diverse ricolorano (curve di livello, rilievo)
+const savedPaint = new WeakMap<maplibregl.Map, Record<string, unknown>>();
+const paintOf = (map: maplibregl.Map, layer: string, prop: string) => {
+  let saved = savedPaint.get(map);
+  if (!saved) savedPaint.set(map, (saved = {}));
+  const key = `${layer}|${prop}`;
+  if (!(key in saved)) saved[key] = map.getPaintProperty(layer, prop as any);
+  return saved[key];
+};
+/** Da chiamare dopo ogni cambio di stile: i colori salvati non valgono più. */
+export const resetSavedPaint = (map: maplibregl.Map) => savedPaint.delete(map);
+
+export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
+  const vector = v.style === 'outdoor' && v.hasOutdoor;
+  const osm = v.style === 'standard' || v.style === 'winter' || (v.style === 'outdoor' && !v.hasOutdoor);
+  const sat = v.style === 'satellite' || v.style === 'hybrid';
+  const dark = v.style === 'standard' || (v.style === 'outdoor' && !v.hasOutdoor);
+  const show = (id: string, on: boolean) => {
+    if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
+  };
+  for (const l of map.getStyle().layers) {
+    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector);
+  }
+  show('satellite', sat);
+  show('base-osm', osm);
+  show('base-topo', v.style === 'topo');
+  show('ovl-waymarked', v.style === 'topo' || v.style === 'hybrid');
+  show('ovl-esri-roads', v.style === 'hybrid');
+  show('ovl-esri-places', sat);
+  show('ovl-pistes', v.pistes);
+  show('ovl-slope', v.slope);
+  show('ovl-aspect', v.aspect);
+  show('hillshade', vector || v.style === 'winter');
+  const contours = v.contours && (vector || osm);
+  show('contour', contours);
+  show('contour-label', contours);
+
+  // OSM Standard è la mappa scura (colori invertiti); la mappa neve è più chiara e meno satura
+  if (map.getLayer('base-osm')) {
+    map.setPaintProperty('base-osm', 'raster-brightness-min', dark ? 1 : 0.04);
+    map.setPaintProperty('base-osm', 'raster-brightness-max', dark ? 0.1 : 1);
+    map.setPaintProperty('base-osm', 'raster-hue-rotate', dark ? 180 : -6);
+    map.setPaintProperty('base-osm', 'raster-saturation', dark ? -0.1 : -0.35);
+    map.setPaintProperty('base-osm', 'raster-contrast', dark ? -0.05 : 0.03);
+  }
+  // Tre varianti: scura (OSM Standard), neve, colori originali dello stile
+  const recolor = (layer: string, prop: string, darkValue: string, winterValue: string) => {
+    if (!map.getLayer(layer)) return;
+    const original = paintOf(map, layer, prop); // letto prima di cambiarlo, una volta sola
+    const value = dark ? darkValue : v.style === 'winter' ? winterValue : original;
+    map.setPaintProperty(layer, prop as any, value);
+  };
+  recolor('contour', 'line-color', '#d6d3d1', '#3b6fd6');
+  recolor('contour-label', 'text-color', '#e7e5e4', '#1e4fb8');
+  recolor('contour-label', 'text-halo-color', 'rgba(9,9,11,0.85)', '#f5f8fc');
+  recolor('hillshade', 'hillshade-shadow-color', '#6b5d50', '#5b6f8f');
+}
+
+/** Cambia lo stile di base tenendo tracce, percorsi e radar dell'app. */
+export function replaceBaseStyle(map: maplibregl.Map, style: StyleSpecification, onReady: () => void) {
+  resetSavedPaint(map);
+  map.once('style.load', onReady);
+  map.setStyle(style, {
+    diff: false,
+    transformStyle: (prev, next) => {
+      if (!prev) return next;
+      const sources = { ...next.sources };
+      for (const [id, src] of Object.entries(prev.sources)) if (isAppLayer(id)) sources[id] = src;
+      return { ...next, sources, layers: [...next.layers, ...prev.layers.filter(l => isAppLayer(l.id))] };
+    },
+  });
+}

@@ -137,17 +137,35 @@ import {
   PhoneCall,
   BatteryCharging
 } from 'lucide-react';
-import L from 'leaflet';
+import * as maplibregl from 'maplibre-gl';
 import { Capacitor } from '@capacitor/core';
 import { exportTextFile, safeFileName } from './services/fileExport';
+import { setLocalDemSource } from './services/contourLayer.ts';
+import { registerLocalProtocols } from './services/maplibreProtocols.ts';
 import {
-  createContourLayer,
-  createSlopeAngleLayer,
-  createAspectLayer,
-  createHillshadeLayer,
-  setLocalDemSource,
-} from './services/contourLayer.ts';
-import { createOutdoorVectorLayer } from './services/outdoorVectorLayer.ts';
+  ProMarker,
+  MarkerGroup,
+  divIcon,
+  toMapZoom,
+  getAppZoom,
+  OVERLAY,
+  setOverlayData,
+  featureCollection,
+  lineFeature,
+  boxFeature,
+  ensureOverlayLayers,
+  featureAt,
+  TAPPABLE_LAYERS,
+  markerTappedRecently,
+  buildMainStyle,
+  applyBaseVisibility,
+  replaceBaseStyle,
+  setRadarFrames,
+  showRadarFrame,
+  clearRadar,
+} from './services/mainMap.ts';
+import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
+import type { MapTheme } from './services/mapThemes.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ApkUpdateInfo, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
@@ -189,30 +207,6 @@ import { TrackPoint, TrackStats, RadarFrame, LoadedTrack, GpxWeatherCheckpoint, 
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
 // DO NOT MODIFY GEOMETRY FUNCTIONS WITHOUT PERMISSION
-// La mappa sta in un quadrato più grande dello schermo (serve per ruotarla). Leaflet caricherebbe
-// le tessere di tutto il quadrato: circa 3 volte quelle visibili. Se la mappa espone _proVisibleView,
-// si caricano solo le tessere che coprono lo schermo ruotato (più un piccolo margine).
-const TILE_BOUNDS_PATCHED = '__proTileBoundsPatched';
-if (!(L.GridLayer.prototype as any)[TILE_BOUNDS_PATCHED]) {
-  const original = (L.GridLayer.prototype as any)._getTiledPixelBounds;
-  (L.GridLayer.prototype as any)._getTiledPixelBounds = function (this: any, center: L.LatLng) {
-    const map = this._map;
-    const view: { w: number; h: number; bearing: number } | null = map?._proVisibleView?.() ?? null;
-    if (!view || !view.w || !view.h) return original.call(this, center);
-    const mapZoom = map._animatingZoom ? Math.max(map._animateToZoom, map.getZoom()) : map.getZoom();
-    const scale = map.getZoomScale(mapZoom, this._tileZoom);
-    const pixelCenter = map.project(center, this._tileZoom).floor();
-    const rad = (view.bearing * Math.PI) / 180;
-    const c = Math.abs(Math.cos(rad));
-    const sn = Math.abs(Math.sin(rad));
-    const margin = 48;
-    const full = map.getSize();
-    const hw = Math.min(full.x, (view.w * c + view.h * sn) / 2 + margin) / scale;
-    const hh = Math.min(full.y, (view.w * sn + view.h * c) / 2 + margin) / scale;
-    return new L.Bounds(pixelCenter.subtract([hw, hh]), pixelCenter.add([hw, hh]));
-  };
-  (L.GridLayer.prototype as any)[TILE_BOUNDS_PATCHED] = true;
-}
 
 
 
@@ -261,7 +255,7 @@ export default function App() {
   const [currentFrameIndex, setCurrentFrameIndex] = useState<number>(-1);
   const [isRadarPlaying, setIsRadarPlaying] = useState(false);
   const [isRadarLoading, setIsRadarLoading] = useState(false);
-  const radarLayersRef = useRef<L.TileLayer[]>([]); 
+  const radarLayersRef = useRef<string[]>([]); 
 
   // Location State
   const [isLocating, setIsLocating] = useState(false);
@@ -701,7 +695,7 @@ ${wptsXml}
   useEffect(() => {
     targetLockRef.current = targetLock;
   }, [targetLock]);
-  const targetLockLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const targetLockLayerGroupRef = useRef<MarkerGroup | null>(null);
   const [pickingTargetOrigin, setPickingTargetOrigin] = useState<{
     lat: number;
     lng: number;
@@ -854,7 +848,7 @@ ${wptsXml}
   const [tourLoopBack, setTourLoopBack] = useState(false);
   const [isComputingTour, setIsComputingTour] = useState(false);
   const [computedTourRoute, setComputedTourRoute] = useState<ComputedTourRoute | null>(null);
-  const tourPlannerLayerGroupRef = useRef<L.LayerGroup | null>(null);
+  const tourPlannerLayerGroupRef = useRef<MarkerGroup | null>(null);
 
   const toggleWaypointInTour = useCallback((wp: TourWaypoint) => {
     setTourWaypoints(prev => {
@@ -1038,7 +1032,6 @@ ${wptsXml}
   const [avalancheLoading, setAvalancheLoading] = useState(false);
   const [avalancheError, setAvalancheError] = useState<string | null>(null);
   const [microRegions, setMicroRegions] = useState<MicroRegionFeature[] | null>(null);
-  const avalancheLayerRef = useRef<L.GeoJSON | null>(null);
   const [isSosOpen, setIsSosOpen] = useState(false);
 
   // --- AGGIORNAMENTI AUTOMATICI (solo APK): vedi services/appUpdater.ts ---
@@ -1085,12 +1078,6 @@ ${wptsXml}
     if (age > 3 * 3600_000 && navigator.onLine) refreshAvalanche();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-  const contourLayerRef = useRef<L.GridLayer | null>(null);
-  const hillshadeLayerRef = useRef<L.GridLayer | null>(null);
-  const slopeLayerRef = useRef<L.GridLayer | null>(null);
-  const aspectLayerRef = useRef<L.GridLayer | null>(null);
-  const skiPistesLayerRef = useRef<L.TileLayer | null>(null);
-  const outdoorLayerRef = useRef<L.GridLayer | null>(null);
   const [isLayersMenuOpen, setIsLayersMenuOpen] = useState(false);
 
   // --- [MODULAR FEATURE 5] CENTRO MAPPE OFFLINE (STILE KOMOOT / MAPY.CZ / OSMAND) ---
@@ -1117,6 +1104,9 @@ ${wptsXml}
   const outdoorAbortRef = useRef<AbortController | null>(null);
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
 
+  // Zoom massimo del rilievo: quello del file salvato, altrimenti 13 dalla rete
+  const demMaxZoomRef = useRef(13);
+  const mapThemeRef = useRef<MapTheme>((localStorage.getItem('pro_map_theme') as MapTheme) || 'classica');
   const refreshOutdoorArchives = useCallback(async () => {
     const [vectorInfo, terrainInfo, trailsInfo] = await Promise.all([
       getOfflineArchiveInfo('vector'),
@@ -1128,6 +1118,8 @@ ${wptsXml}
       terrainInfo ? openOfflineArchive('terrain') : Promise.resolve(null),
     ]);
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
+    registerLocalProtocols(vector, terrain);
+    demMaxZoomRef.current = terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 13;
     setLocalDemSource(
       terrain && terrainInfo
         ? {
@@ -1205,7 +1197,6 @@ ${wptsXml}
     east: number;
   }>({ south: 46.32, west: 11.65, north: 46.68, east: 12.35 });
   const offlineDownloadAbortRef = useRef<AbortController | null>(null);
-  const offlineBoundsLayerGroupRef = useRef<L.LayerGroup | null>(null);
   
   // Filters (con ripristino automatico dei filtri preferiti al riavvio se abilitato in userSettings)
   const initialSavedFilters = useMemo(() => {
@@ -1510,7 +1501,7 @@ ${wptsXml}
     } | null;
     isLoadingSignal?: boolean;
   } | null>(null);
-  const inspectedMarkerRef = useRef<L.Marker | null>(null);
+  const inspectedMarkerRef = useRef<ProMarker | null>(null);
   const inspectedLocationRef = useRef<typeof inspectedLocation>(null);
   useEffect(() => {
     inspectedLocationRef.current = inspectedLocation;
@@ -1518,9 +1509,9 @@ ${wptsXml}
   const handleSelectMapPointRef = useRef<(lat: number, lng: number) => void>(() => {});
   const longPressTimerRef = useRef<any>(null);
   const isLongPressTriggeredRef = useRef<boolean>(false);
-  const touchStartPosRef = useRef<L.Point | null>(null);
+  const touchStartPosRef = useRef<{ x: number; y: number } | null>(null);
 
-  const mapRef = useRef<L.Map | null>(null);
+  const mapRef = useRef<maplibregl.Map | null>(null);
   const mapContainerRef = useRef<HTMLDivElement>(null);
   const mapOuterWrapperRef = useRef<HTMLDivElement>(null);
   const appRootRef = useRef<HTMLDivElement>(null);
@@ -1532,65 +1523,25 @@ ${wptsXml}
   const mapBearingRef = useRef<number>(0);
   const bearingRafRef = useRef<number | null>(null);
 
-  // Aggiorna la rotazione direttamente sul DOM a 60fps evitando re-render React durante il gesto
-  // Le tessere caricate dipendono dall'angolo (vedi _getTiledPixelBounds): durante la rotazione si
-  // aggiornano al massimo ogni 120 ms, a fine gesto subito.
-  const tileRefreshTimerRef = useRef<number | null>(null);
+  // La rotazione la gestisce MapLibre: qui si aggiornano bussola e stato React.
+  // mapBearingRef = rotazione della mappa in senso orario (0° = Nord in alto); MapLibre usa il segno opposto.
   const visualBearingRef = useRef(0);
-  const refreshTilesForBearing = useCallback((immediate: boolean) => {
-    if (tileRefreshTimerRef.current !== null) {
-      if (!immediate) return;
-      clearTimeout(tileRefreshTimerRef.current);
-    }
-    tileRefreshTimerRef.current = window.setTimeout(() => {
-      tileRefreshTimerRef.current = null;
-      const map = mapRef.current;
-      if (!map) return;
-      map.eachLayer(layer => {
-        if (layer instanceof L.GridLayer && (layer as any)._map && !(map as any)._animatingZoom) (layer as any)._update();
-      });
-    }, immediate ? 0 : 120);
-  }, []);
-
-  const applyMapBearingLive = useCallback((rawDeg: number, animateTransition = false, syncReactState = false) => {
-    const normalized = ((rawDeg % 360) + 360) % 360;
+  const syncCompass = useCallback((mapLibreBearing: number, syncReactState: boolean) => {
+    const normalized = ((-mapLibreBearing % 360) + 360) % 360;
     const prevNormalized = mapBearingRef.current;
     mapBearingRef.current = normalized;
-    // Angolo "visivo" senza salti a 0/360: l'animazione CSS fa sempre la strada più corta
-    // (da 350° a 0° gira di 10° in senso orario, non di 350° all'indietro)
-    const step = ((normalized - prevNormalized + 540) % 360) - 180;
-    const visual = visualBearingRef.current + step;
-    visualBearingRef.current = visual;
-
-    if (mapContainerRef.current) {
-      mapContainerRef.current.style.transition = animateTransition
-        ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
-        : 'none';
-      mapContainerRef.current.style.transform = `translate(-50%, -50%) rotate(${visual.toFixed(2)}deg)`;
-    }
-    // La variabile vale solo dentro la mappa: cambiarla non ricalcola gli stili del resto dell'app
-    if (mapContainerRef.current) {
-      mapContainerRef.current.style.setProperty('--map-counter-rotation', `${(-visual).toFixed(2)}deg`);
-    }
+    visualBearingRef.current = -mapLibreBearing;
     if (compassNeedleRef.current) {
-      compassNeedleRef.current.style.transition = animateTransition
-        ? 'transform 280ms cubic-bezier(0.22, 1, 0.36, 1)'
-        : 'none';
-      compassNeedleRef.current.style.transform = `rotate(${visual.toFixed(2)}deg)`;
+      compassNeedleRef.current.style.transform = `rotate(${(-mapLibreBearing).toFixed(2)}deg)`;
     }
     if (compassDegTextRef.current) {
       compassDegTextRef.current.textContent = `${Math.round(normalized)}°`;
     }
-    refreshTilesForBearing(syncReactState || animateTransition);
-
-    // Evita di invocare setMapBearing ad ogni frame (60fps): aggiorna lo stato React solo a fine gesto
-    // oppure quando si attraversa la soglia di visibilità del pulsante bussola (0.5°)
-    const wasVisible = Math.abs(prevNormalized % 360) > 0.5 && Math.abs(prevNormalized % 360) < 359.5;
-    const isNowVisible = Math.abs(normalized % 360) > 0.5 && Math.abs(normalized % 360) < 359.5;
-    if (syncReactState || animateTransition || wasVisible !== isNowVisible) {
-      if (bearingRafRef.current !== null) {
-        cancelAnimationFrame(bearingRafRef.current);
-      }
+    // Lo stato React (pulsante bussola) solo a fine gesto o quando la bussola deve comparire/sparire
+    const wasVisible = prevNormalized > 0.5 && prevNormalized < 359.5;
+    const isNowVisible = normalized > 0.5 && normalized < 359.5;
+    if (syncReactState || wasVisible !== isNowVisible) {
+      if (bearingRafRef.current !== null) cancelAnimationFrame(bearingRafRef.current);
       bearingRafRef.current = requestAnimationFrame(() => {
         setMapBearing(normalized);
         bearingRafRef.current = null;
@@ -1599,23 +1550,24 @@ ${wptsXml}
   }, []);
 
   const resetMapNorth = useCallback(() => {
-    applyMapBearingLive(0, true);
-  }, [applyMapBearingLive]);
+    mapRef.current?.rotateTo(0, { duration: 280 });
+  }, []);
 
   const clearInspectedLocation = useCallback(() => {
     setInspectedLocation(null);
-    if (inspectedMarkerRef.current && mapRef.current) {
-      mapRef.current.removeLayer(inspectedMarkerRef.current);
+    if (inspectedMarkerRef.current) {
+      inspectedMarkerRef.current.remove();
       inspectedMarkerRef.current = null;
     }
   }, []);
-  const markersRef = useRef<Map<string, L.Marker>>(new Map());
+  const markersRef = useRef<Map<string, ProMarker>>(new Map());
   const superclusterRef = useRef<Supercluster<{ poi: POI }> | null>(null);
   const updateMapClustersRef = useRef<() => void>(() => {});
-  const userLocationMarkerRef = useRef<L.Marker | null>(null);
-  const hoverMarkerRef = useRef<L.Marker | null>(null);
-  const gpxLayerGroupRef = useRef<L.LayerGroup | null>(null);
-  const rainLayerRef = useRef<L.TileLayer | null>(null);
+  const userLocationMarkerRef = useRef<ProMarker | null>(null);
+  const hoverMarkerRef = useRef<ProMarker | null>(null);
+  const gpxLayerGroupRef = useRef<MarkerGroup | null>(null);
+  // Tocco su una traccia o sul percorso del planner (impostato a ogni render, usa lo stato corrente)
+  const overlayTapRef = useRef<(f: maplibregl.MapGeoJSONFeature) => void>(() => {});
   const scaleSlotRef = useRef<HTMLDivElement | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
@@ -1883,29 +1835,25 @@ ${wptsXml}
     }, 240);
   }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation, normalizeSearchText, matchesSearchCategory, enrichPoiWithOsmAndMeta]);
 
-  const ensureMarkerVisible = (poi: POI, map: L.Map, isRemote: boolean = false) => {
-      const targetLatLng = L.latLng(poi.coordinates.lat, poi.coordinates.lng);
-      const mapSize = map.getSize();
-      if (!mapSize || mapSize.x === 0 || mapSize.y === 0) return;
-      
+  const ensureMarkerVisible = (poi: POI, map: maplibregl.Map, isRemote: boolean = false) => {
+      const target: [number, number] = [poi.coordinates.lng, poi.coordinates.lat];
+      const container = map.getContainer();
+      const mapW = container.clientWidth;
+      const mapH = container.clientHeight;
+      if (!mapW || !mapH) return;
+
       // Dimensioni reali della card popup espansa (larghezza max 195px, altezza ~180px con padding e freccia)
       const cardWidth = Math.min(195, window.innerWidth - 32);
       const cardHeight = 180;
 
-      // Il container mappa è un quadrato 146vmax centrato sul viewport: calcola l'inset del viewport reale
-      const vw = mapOuterWrapperRef.current?.clientWidth || window.innerWidth;
-      const vh = mapOuterWrapperRef.current?.clientHeight || window.innerHeight;
-      const insetX = Math.max(0, Math.round((mapSize.x - vw) / 2));
-      const insetY = Math.max(0, Math.round((mapSize.y - vh) / 2));
-      
       // Margini di sicurezza rigorosi e dinamici in base ai pannelli attivi:
       const extraTop = (tourWaypoints.length > 0 ? 52 : 0) + (targetLock ? 48 : 0);
-      const safeTop = insetY + 135 + extraTop;
-      const safeBottom = insetY + (weatherOverlayActive ? 155 : (isTrackPanelOpen ? Math.round(vh * 0.42) : (inspectedLocation ? 125 : 85)));
-      const safeLeft = insetX + 24;
-      const safeRight = insetX + 84;
+      const safeTop = 135 + extraTop;
+      const safeBottom = weatherOverlayActive ? 155 : (isTrackPanelOpen ? Math.round(mapH * 0.42) : (inspectedLocation ? 125 : 85));
+      const safeLeft = 24;
+      const safeRight = 84;
 
-      const computeAndPan = (pt: L.Point) => {
+      const computeAndPan = (pt: { x: number; y: number }) => {
           let dx = 0;
           let dy = 0;
 
@@ -1916,32 +1864,30 @@ ${wptsXml}
 
           if (cardTop < safeTop) {
               dy = cardTop - safeTop;
-          } else if (cardBottom > (mapSize.y - safeBottom)) {
-              dy = cardBottom - (mapSize.y - safeBottom);
+          } else if (cardBottom > (mapH - safeBottom)) {
+              dy = cardBottom - (mapH - safeBottom);
           }
 
           if (cardLeft < safeLeft) {
               dx = cardLeft - safeLeft;
-          } else if (cardRight > (mapSize.x - safeRight)) {
-              dx = cardRight - (mapSize.x - safeRight);
+          } else if (cardRight > (mapW - safeRight)) {
+              dx = cardRight - (mapW - safeRight);
           }
 
           if (Math.abs(dx) > 3 || Math.abs(dy) > 3) {
-              map.panBy([dx, dy], { animate: true, duration: 0.35 });
+              map.panBy([dx, dy], { duration: 350 });
           }
       };
 
-      if (isRemote || !map.getBounds().contains(targetLatLng)) {
+      if (isRemote || !map.getBounds().contains(target)) {
           // Vola al punto target e, non appena concluso il volo, riallinea con l'offset sicuro
-          map.flyTo(targetLatLng, Math.max(map.getZoom(), 14), { duration: 1.2 });
-          setTimeout(() => {
-              if (!mapRef.current) return;
-              const pt = mapRef.current.latLngToContainerPoint(targetLatLng);
-              computeAndPan(pt);
-          }, 1250);
+          map.flyTo({ center: target, zoom: Math.max(map.getZoom(), toMapZoom(14)), duration: 1200 });
+          map.once('moveend', () => {
+              if (mapRef.current !== map) return;
+              computeAndPan(map.project(target));
+          });
       } else {
-          const point = map.latLngToContainerPoint(targetLatLng);
-          computeAndPan(point);
+          computeAndPan(map.project(target));
       }
   };
 
@@ -1998,36 +1944,41 @@ ${wptsXml}
 
   // --- [LOCKED FEATURE] MAP LAYERS & GPX ---
   // DO NOT MODIFY TRACK RENDERING LOGIC WITHOUT PERMISSION
-  useEffect(() => {
-     if (!mapRef.current || !isMapReady) return; 
-     if (!gpxLayerGroupRef.current) {
-        gpxLayerGroupRef.current = L.layerGroup().addTo(mapRef.current);
-     }
-     gpxLayerGroupRef.current.clearLayers();
+  overlayTapRef.current = (f) => {
+    if (f.layer.id === TAPPABLE_LAYERS.gpx) {
+      const track = tracks.find(t => t.id === f.properties?.id);
+      if (!track) return;
+      setFocusedTrackId(track.id);
+      setIsTrackPanelOpen(true);
+      setIsTrackPanelExpanded(false);
+      setIsDetailPanelOpen(false);
+      centerOnTrack(track, true);
+    } else {
+      setIsTourPlannerOpen(true);
+    }
+  };
 
-     if (tracks.length > 0) {
-        tracks.forEach(track => {
-            if (!gpxLayerGroupRef.current || track.hidden) return;
-            const polyline = L.polyline(track.latlngs, { color: track.color, weight: 4, opacity: 0.9, lineJoin: 'round', lineCap: 'round' });
-            polyline.on('click', (e) => { 
-                L.DomEvent.stopPropagation(e); 
-                setFocusedTrackId(track.id);
-                setIsTrackPanelOpen(true); 
-                setIsTrackPanelExpanded(false); 
-                setIsDetailPanelOpen(false); 
-                centerOnTrack(track, true);
-            });
-            polyline.addTo(gpxLayerGroupRef.current);
+  useEffect(() => {
+     const map = mapRef.current;
+     if (!map || !isMapReady) return;
+     if (!gpxLayerGroupRef.current) gpxLayerGroupRef.current = new MarkerGroup();
+     const group = gpxLayerGroupRef.current;
+     group.clear();
+     const visible = tracks.filter(t => !t.hidden && t.latlngs.length > 0);
+     // Linee: un livello MapLibre colorato per traccia (il tocco si gestisce nel click della mappa)
+     setOverlayData(map, OVERLAY.gpx, featureCollection(visible.map(t => lineFeature(t.latlngs, { id: t.id, color: safeCssColor(t.color) }))));
+
+     visible.forEach(track => {
             const startPoint = track.latlngs[0];
-            const startIcon = L.divIcon({ className: '', html: `<div class="w-8 h-8 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2" style="background-color: ${safeCssColor(track.color)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`, iconSize: [0, 0] });
-            L.marker(startPoint, { icon: startIcon, interactive: false }).addTo(gpxLayerGroupRef.current);
+            const startIcon = divIcon({ className: '', html: `<div class="w-8 h-8 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2" style="background-color: ${safeCssColor(track.color)}"><svg width="16" height="16" viewBox="0 0 24 24" fill="white" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg></div>`, iconSize: [0, 0] });
+            group.add(new ProMarker(map, startPoint, startIcon, { interactive: false }));
 
             const endPoint = track.latlngs[track.latlngs.length - 1];
-            const endIcon = L.divIcon({ className: '', html: `<div class="w-8 h-8 bg-red-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg></div>`, iconSize: [0, 0] });
-            L.marker(endPoint, { icon: endIcon, interactive: false }).addTo(gpxLayerGroupRef.current);
+            const endIcon = divIcon({ className: '', html: `<div class="w-8 h-8 bg-red-600 rounded-full border-2 border-white shadow-lg flex items-center justify-center transform -translate-x-1/2 -translate-y-1/2"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg></div>`, iconSize: [0, 0] });
+            group.add(new ProMarker(map, endPoint, endIcon, { interactive: false }));
 
             let distAccumulator = 0;
-            let nextMilestone = 1.0; 
+            let nextMilestone = 1.0;
             const totalEstimatedDist = track.stats.totalDistance;
             const forceMiddleArrow = totalEstimatedDist < 1.5;
 
@@ -2049,60 +2000,54 @@ ${wptsXml}
                     const x = Math.cos(lat1Rad) * Math.sin(lat2Rad) - Math.sin(lat1Rad) * Math.cos(lat2Rad) * Math.cos(dLon);
                     const bearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 
-                    const arrowIcon = L.divIcon({ className: '', html: `<div style="transform: rotate(${bearing}deg);" class="w-6 h-6 flex items-center justify-center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
-                    L.marker(p1, { icon: arrowIcon, interactive: false }).addTo(gpxLayerGroupRef.current);
+                    // La freccia gira con la mappa: indica sempre la direzione di marcia sulla traccia
+                    const arrowIcon = divIcon({ className: '', html: `<div class="w-6 h-6 flex items-center justify-center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
+                    group.add(new ProMarker(map, p1, arrowIcon, { interactive: false, rotationAlignment: 'map' }).setRotation(bearing));
                     if (isMilestone) nextMilestone += 1.0;
                 }
             }
-        });
-     }
+     });
   }, [tracks, viewMode, isMapReady]);
 
   useEffect(() => {
-      if (!mapRef.current || !isMapReady) return;
+      const map = mapRef.current;
+      if (!map || !isMapReady) return;
       if (hoveredTrackPoint) {
           if (!hoverMarkerRef.current) {
-              const icon = L.divIcon({ className: 'hover-marker', html: `<div class="w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-lg pulse-animation"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
-              hoverMarkerRef.current = L.marker([hoveredTrackPoint.lat, hoveredTrackPoint.lng], { icon, zIndexOffset: 2000, interactive: false }).addTo(mapRef.current);
+              const icon = divIcon({ className: 'hover-marker', html: `<div class="w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-lg pulse-animation"></div>`, iconSize: [16, 16], iconAnchor: [8, 8] });
+              hoverMarkerRef.current = new ProMarker(map, [hoveredTrackPoint.lat, hoveredTrackPoint.lng], icon, { zIndex: 2000, interactive: false });
           } else {
               hoverMarkerRef.current.setLatLng([hoveredTrackPoint.lat, hoveredTrackPoint.lng]);
           }
-      } else {
-          if (hoverMarkerRef.current) {
-              mapRef.current.removeLayer(hoverMarkerRef.current);
-              hoverMarkerRef.current = null;
-          }
+      } else if (hoverMarkerRef.current) {
+          hoverMarkerRef.current.remove();
+          hoverMarkerRef.current = null;
       }
   }, [hoveredTrackPoint, isMapReady]);
 
   // --- [MODULAR FEATURE 4] TARGET LOCK MAP BEARING LINE RENDERING ---
   const updateTargetLockLine = useCallback(() => {
-    if (!mapRef.current || !isMapReady) return;
-    if (!targetLockLayerGroupRef.current) {
-      targetLockLayerGroupRef.current = L.layerGroup().addTo(mapRef.current);
-    }
-    targetLockLayerGroupRef.current.clearLayers();
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    if (!targetLockLayerGroupRef.current) targetLockLayerGroupRef.current = new MarkerGroup();
+    const group = targetLockLayerGroupRef.current;
+    group.clear();
+    setOverlayData(map, OVERLAY.target, featureCollection([]));
 
     if (!targetLock) return;
 
     const origin =
       targetLock.originLat !== undefined && targetLock.originLng !== undefined
         ? { lat: targetLock.originLat, lng: targetLock.originLng }
-        : userLocation || mapRef.current.getCenter();
+        : userLocation || map.getCenter();
     const targetLatLng: [number, number] = [targetLock.lat, targetLock.lng];
     const originLatLng: [number, number] = [origin.lat, origin.lng];
 
     // Linea tattica tratteggiata dal punto selezionato/utente/centro al Target bloccato
-    L.polyline([originLatLng, targetLatLng], {
-      color: '#06b6d4',
-      weight: 2.5,
-      opacity: 0.9,
-      dashArray: '8, 8',
-      lineCap: 'round',
-    }).addTo(targetLockLayerGroupRef.current);
+    setOverlayData(map, OVERLAY.target, featureCollection([lineFeature([originLatLng, targetLatLng])]));
 
     if (targetLock.originLat !== undefined && targetLock.originLng !== undefined && !inspectedLocation) {
-      const originCrossIcon = L.divIcon({
+      const originCrossIcon = divIcon({
         className: 'custom-poi-marker',
         html: `
           <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke-linecap="round" style="display:block;pointer-events:none;">
@@ -2115,13 +2060,11 @@ ${wptsXml}
         iconSize: [24, 24],
         iconAnchor: [12, 12],
       });
-      L.marker(originLatLng, { icon: originCrossIcon, interactive: false, zIndexOffset: 9000 }).addTo(
-        targetLockLayerGroupRef.current
-      );
+      group.add(new ProMarker(map, originLatLng, originCrossIcon, { interactive: false, zIndex: 9000 }));
     }
 
     // Mirino azzurro con contorno nero sul Target bloccato
-    const targetCrossIcon = L.divIcon({
+    const targetCrossIcon = divIcon({
       className: 'custom-poi-marker',
       html: `
         <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-linecap="round" style="display:block;pointer-events:none;">
@@ -2134,9 +2077,7 @@ ${wptsXml}
       iconSize: [28, 28],
       iconAnchor: [14, 14],
     });
-    L.marker(targetLatLng, { icon: targetCrossIcon, interactive: false, zIndexOffset: 9000 }).addTo(
-      targetLockLayerGroupRef.current
-    );
+    group.add(new ProMarker(map, targetLatLng, targetCrossIcon, { interactive: false, zIndex: 9000 }));
   }, [targetLock, userLocation, isMapReady, inspectedLocation]);
 
   useEffect(() => {
@@ -2172,54 +2113,26 @@ ${wptsXml}
   }, [tourWaypoints, tourLoopBack]);
 
   const updateTourPlannerLayer = useCallback(() => {
-    if (!mapRef.current || !isMapReady) return;
-    if (!tourPlannerLayerGroupRef.current) {
-      tourPlannerLayerGroupRef.current = L.layerGroup().addTo(mapRef.current);
-    }
-    tourPlannerLayerGroupRef.current.clearLayers();
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    if (!tourPlannerLayerGroupRef.current) tourPlannerLayerGroupRef.current = new MarkerGroup();
+    const group = tourPlannerLayerGroupRef.current;
+    group.clear();
 
-    if (tourWaypoints.length === 0) return;
-
-    // 1. Disegna la polilinea del percorso calcolato sui sentieri
-    if (computedTourRoute && computedTourRoute.latlngs.length >= 2) {
-      // Bordo esterno ad alto contrasto lungo il sentiero
-      L.polyline(computedTourRoute.latlngs, {
-        color: '#052e16',
-        weight: 7.5,
-        opacity: 0.85,
-        lineJoin: 'round',
-        lineCap: 'round',
-      }).addTo(tourPlannerLayerGroupRef.current);
-
-      // Tracciato principale verde smeraldo continuo lungo le curve del sentiero
-      const mainPoly = L.polyline(computedTourRoute.latlngs, {
-        color: '#10b981',
-        weight: 4.5,
-        opacity: 0.98,
-        dashArray: computedTourRoute.routingSource === 'direct_trail' ? '8, 6' : undefined,
-        lineJoin: 'round',
-        lineCap: 'round',
-      });
-      mainPoly.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        setIsTourPlannerOpen(true);
-      });
-      mainPoly.addTo(tourPlannerLayerGroupRef.current);
+    // 1. Percorso calcolato sui sentieri (bordo scuro + linea verde; tratteggiata se in linea retta),
+    //    oppure linea provvisoria leggera durante il calcolo
+    const lines = [];
+    if (tourWaypoints.length > 0 && computedTourRoute && computedTourRoute.latlngs.length >= 2) {
+      lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
     } else if (tourWaypoints.length >= 2 && isComputingTour) {
-      // Linea provvisoria leggera solo durante il calcolo del percorso
       const directLatLngs: [number, number][] = tourWaypoints.map(w => [w.lat, w.lng]);
       if (tourLoopBack) directLatLngs.push([tourWaypoints[0].lat, tourWaypoints[0].lng]);
-      L.polyline(directLatLngs, {
-        color: '#10b981',
-        weight: 2.5,
-        opacity: 0.45,
-        dashArray: '4, 8',
-      }).addTo(tourPlannerLayerGroupRef.current);
+      lines.push(lineFeature(directLatLngs, { kind: 'draft' }));
     }
+    setOverlayData(map, OVERLAY.tour, featureCollection(lines));
 
-    // 2. Disegna i marker numerati per ciascuna tappa (1, 2, 3...)
+    // 2. Marker numerati per ciascuna tappa (1, 2, 3...)
     tourWaypoints.forEach((wp, idx) => {
-      if (!tourPlannerLayerGroupRef.current) return;
       const isStart = idx === 0;
       const isEnd = idx === tourWaypoints.length - 1 && tourWaypoints.length > 1 && !tourLoopBack;
       const badgeBg = isStart
@@ -2228,7 +2141,7 @@ ${wptsXml}
         ? 'bg-orange-600 border-white text-white'
         : 'bg-zinc-900 border-emerald-400 text-emerald-300';
 
-      const wpIcon = L.divIcon({
+      const wpIcon = divIcon({
         className: 'tour-waypoint-marker',
         html: `
           <div class="relative flex flex-col items-center justify-center -translate-x-1/2 -translate-y-1/2 pointer-events-auto cursor-pointer group">
@@ -2244,17 +2157,12 @@ ${wptsXml}
         iconAnchor: [0, 0],
       });
 
-      const marker = L.marker([wp.lat, wp.lng], {
-        icon: wpIcon,
-        zIndexOffset: 12000 + idx * 10,
-      });
-      marker.on('click', (e) => {
-        L.DomEvent.stopPropagation(e);
-        setIsTourPlannerOpen(true);
-      });
-      marker.addTo(tourPlannerLayerGroupRef.current);
+      group.add(new ProMarker(map, [wp.lat, wp.lng], wpIcon, {
+        zIndex: 12000 + idx * 10,
+        onClick: () => setIsTourPlannerOpen(true),
+      }));
     });
-  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady]);
+  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady, isComputingTour]);
 
   useEffect(() => {
     updateTourPlannerLayer();
@@ -2475,11 +2383,10 @@ ${trkptsXml}
       const stMeta = getOfflineMapStyleMeta(pkg.mapStyle);
       setTimeout(() => {
         if (!mapRef.current) return;
-        const b = L.latLngBounds(
-          [pkg.bounds.south, pkg.bounds.west],
-          [pkg.bounds.north, pkg.bounds.east]
+        mapRef.current.fitBounds(
+          [[pkg.bounds.west, pkg.bounds.south], [pkg.bounds.east, pkg.bounds.north]],
+          { padding: 40, maxZoom: toMapZoom(14) }
         );
-        mapRef.current.fitBounds(b, { padding: [40, 40], maxZoom: 14 });
         showToast(`Attivata ${stMeta.shortLabel}: ${pkg.name}`);
       }, 80);
     },
@@ -2488,30 +2395,10 @@ ${trkptsXml}
 
   // Renderizza i perimetri tratteggiati delle aree scaricate offline sulla mappa
   const updateOfflineBoundsLayer = useCallback(() => {
-    if (!mapRef.current || !isMapReady) return;
-    if (!offlineBoundsLayerGroupRef.current) {
-      offlineBoundsLayerGroupRef.current = L.layerGroup().addTo(mapRef.current);
-    }
-    offlineBoundsLayerGroupRef.current.clearLayers();
-
-    if (!showOfflineBoundsOnMap || savedOfflinePackages.length === 0) return;
-
-    savedOfflinePackages.forEach(pkg => {
-      if (!offlineBoundsLayerGroupRef.current) return;
-      const rectBounds: L.LatLngBoundsExpression = [
-        [pkg.bounds.south, pkg.bounds.west],
-        [pkg.bounds.north, pkg.bounds.east],
-      ];
-      L.rectangle(rectBounds, {
-        color: '#10b981',
-        weight: 1.75,
-        opacity: 0.75,
-        fillColor: '#10b981',
-        fillOpacity: 0.04,
-        dashArray: '6, 6',
-        interactive: false,
-      }).addTo(offlineBoundsLayerGroupRef.current);
-    });
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    const boxes = showOfflineBoundsOnMap ? savedOfflinePackages.map(pkg => boxFeature(pkg.bounds)) : [];
+    setOverlayData(map, OVERLAY.offline, featureCollection(boxes));
   }, [savedOfflinePackages, showOfflineBoundsOnMap, isMapReady]);
 
   useEffect(() => {
@@ -2643,19 +2530,15 @@ ${trkptsXml}
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, hidden: !t.hidden } : t)));
   };
   const centerOnTrack = (track: LoadedTrack, withOffset = false) => {
-    if (!mapRef.current) return;
-    const poly = L.polyline(track.latlngs);
-    const cw = mapRef.current.getContainer().clientWidth;
-    const ch = mapRef.current.getContainer().clientHeight;
-    const vw = mapOuterWrapperRef.current?.clientWidth || window.innerWidth;
-    const vh = mapOuterWrapperRef.current?.clientHeight || window.innerHeight;
-    const insetX = Math.max(0, Math.round((cw - vw) / 2));
-    const insetY = Math.max(0, Math.round((ch - vh) / 2));
-    const options: L.FitBoundsOptions = {
-      paddingTopLeft: [insetX + 50, insetY + 50],
-      paddingBottomRight: [insetX + 50, insetY + 50 + (withOffset ? Math.round(vh * 0.36) : 0)],
-    };
-    mapRef.current.fitBounds(poly.getBounds(), options);
+    const map = mapRef.current;
+    if (!map || track.latlngs.length === 0) return;
+    const lats = track.latlngs.map(p => p[0]);
+    const lngs = track.latlngs.map(p => p[1]);
+    const vh = map.getContainer().clientHeight || window.innerHeight;
+    map.fitBounds(
+      [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
+      { padding: { top: 50, left: 50, right: 50, bottom: 50 + (withOffset ? Math.round(vh * 0.36) : 0) } }
+    );
   };
   // Lista a blocchi: si disegnano 60 schede, le altre arrivano scorrendo (con migliaia di punti
   // disegnarle tutte insieme bloccava il passaggio alla lista)
@@ -2812,7 +2695,7 @@ ${trkptsXml}
 
     if (mapRef.current) {
       // Mirino arancio con puntino centrale e contorno nero centrato sulle coordinate
-      const pinIcon = L.divIcon({
+      const pinIcon = divIcon({
         className: 'custom-poi-marker',
         html: `
           <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke-linecap="round" style="display:block;pointer-events:none;">
@@ -2827,10 +2710,7 @@ ${trkptsXml}
       });
 
       if (!inspectedMarkerRef.current) {
-        inspectedMarkerRef.current = L.marker([lat, lng], {
-          icon: pinIcon,
-          zIndexOffset: 15000,
-        }).addTo(mapRef.current);
+        inspectedMarkerRef.current = new ProMarker(mapRef.current, [lat, lng], pinIcon, { zIndex: 15000, interactive: false });
       } else {
         inspectedMarkerRef.current.setIcon(pinIcon);
         inspectedMarkerRef.current.setLatLng([lat, lng]);
@@ -2931,465 +2811,68 @@ ${trkptsXml}
   useEffect(() => {
     if (viewMode !== 'map' || !mapRef.current) return;
     const map = mapRef.current;
-    const frame = requestAnimationFrame(() => map.invalidateSize({ pan: false }));
+    const frame = requestAnimationFrame(() => map.resize());
     return () => cancelAnimationFrame(frame);
   }, [viewMode]);
 
-  useEffect(() => { 
-      if (mapContainerRef.current) { 
-          if (mapRef.current) return; 
-          const { center, zoom } = mapViewState.current; 
-          // Configurazione Leaflet ad alta fluidità: zoom continuo senza scatti (zoomSnap 0.25), inerzia calibrata e rendering Canvas per le tracce
-          const map = L.map(mapContainerRef.current, {
-            zoomControl: false,
+  // --- MAPPA PRINCIPALE (MapLibre GL) ---
+  // Spostamento, zoom con due dita o con un dito (doppio tocco e trascina), rotazione e inclinazione sono
+  // gesti nativi di MapLibre. Si crea quando si sa se c'è il file "OSM Montagna", per non mostrare
+  // per un attimo un'altra mappa.
+  useEffect(() => {
+      if (!mapContainerRef.current || mapRef.current || !outdoorChecked) return;
+      let disposed = false;
+      let dispose = () => {};
+      (async () => {
+          await prepareMapImages().catch(() => {});
+          if (disposed || !mapContainerRef.current) return;
+          const { center, zoom } = mapViewState.current;
+          const map = new maplibregl.Map({
+            container: mapContainerRef.current,
+            style: buildMainStyle({ demMaxZoom: demMaxZoomRef.current, theme: mapThemeRef.current }),
+            center: [center.lng, center.lat],
+            zoom: toMapZoom(zoom),
+            maxZoom: toMapZoom(19.5),
+            maxPitch: 75,
             attributionControl: false,
-            preferCanvas: true,
-            zoomAnimation: true,
-            markerZoomAnimation: true,
-            // Senza dissolvenza delle tessere: evita un aggiornamento di stile per tessera a ogni fotogramma
-            fadeAnimation: false,
-            inertia: true,
-            inertiaDeceleration: 3200,
-            inertiaMaxSpeed: 1800,
-            easeLinearity: 0.2,
-            zoomSnap: 0.25,
-            zoomDelta: 1,
-            wheelPxPerZoomLevel: 100,
-            wheelDebounceTime: 25,
-            bounceAtZoomLimits: false,
-          }).setView([center.lat, center.lng], zoom); 
-          mapRef.current = map; 
-          (map as any)._proVisibleView = () => {
-            const el = mapOuterWrapperRef.current;
-            return el ? { w: el.clientWidth, h: el.clientHeight, bearing: mapBearingRef.current } : null;
-          };
-          const scaleCtrl = L.control.scale({ position: 'bottomleft', imperial: false, metric: true }).addTo(map); 
-          // Sposta il controllo scala nel contenitore HUD dedicato sotto il meteo (non ruotato, zero sovrapposizioni)
-          const scaleEl = scaleCtrl.getContainer();
+            pitchWithRotate: false,
+          });
+          // Inclinazione solo in 3D: in 2D due dita che salgono insieme non devono inclinare la mappa
+          map.touchPitch.disable();
+          attachMapImages(map);
+          mapRef.current = map;
+          (window as any).__mlMap = map;
+          map.on('error', e => console.warn('MapLibre:', e.error?.message));
+
+          // Scala e crediti nell'HUD in basso a sinistra (non sopra la mappa)
+          const scaleCtrl = new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 90 });
+          map.addControl(scaleCtrl, 'bottom-left');
+          const scaleEl = (scaleCtrl as any)._container as HTMLElement | undefined;
           if (scaleEl) {
             scaleControlElRef.current = scaleEl;
-            scaleEl.style.position = 'static';
-            scaleEl.style.margin = '0';
-            scaleEl.style.pointerEvents = 'none';
-            if (scaleSlotRef.current) {
-              scaleSlotRef.current.appendChild(scaleEl);
-            } else if (mapOuterWrapperRef.current) {
-              mapOuterWrapperRef.current.appendChild(scaleEl);
-            }
+            (scaleSlotRef.current || mapOuterWrapperRef.current)?.appendChild(scaleEl);
           }
-
-          const attributionCtrl = L.control.attribution({ position: 'bottomleft', prefix: false }).addTo(map);
-          const attributionEl = attributionCtrl.getContainer();
+          const attributionCtrl = new maplibregl.AttributionControl({ compact: false });
+          map.addControl(attributionCtrl, 'bottom-left');
+          const attributionEl = (attributionCtrl as any)._container as HTMLElement | undefined;
           if (attributionEl) {
             attributionElRef.current = attributionEl;
             attributionEl.classList.add('mountpro-attribution');
             (attributionSlotRef.current || mapOuterWrapperRef.current)?.appendChild(attributionEl);
           }
 
-          // Adegua mouseEventToContainerPoint per compensare la rotazione della mappa
-          map.mouseEventToContainerPoint = function (e: MouseEvent | Touch) {
-            const container = map.getContainer();
-            const outerRect = mapOuterWrapperRef.current?.getBoundingClientRect() || container.getBoundingClientRect();
-            const cx = outerRect.left + outerRect.width / 2;
-            const cy = outerRect.top + outerRect.height / 2;
-            const dx = e.clientX - cx;
-            const dy = e.clientY - cy;
-            const deg = mapBearingRef.current;
-            const rad = (-deg * Math.PI) / 180;
-            const ux = dx * Math.cos(rad) - dy * Math.sin(rad) + container.clientWidth / 2;
-            const uy = dx * Math.sin(rad) + dy * Math.cos(rad) + container.clientHeight / 2;
-            return L.point(ux, uy);
-          };
+          // Bussola: segue la rotazione; vicino al Nord a fine gesto si allinea da sola
+          let lastRotateEnd = 0;
+          map.on('rotate', () => syncCompass(map.getBearing(), false));
+          map.on('rotateend', () => {
+            lastRotateEnd = Date.now();
+            const b = map.getBearing();
+            if (b !== 0 && Math.abs(b) < 3.5) map.rotateTo(0, { duration: 200 });
+            syncCompass(b, true);
+          });
 
-          // Adegua il trascinamento (panning) di Leaflet quando la mappa è ruotata
-          const draggable = (map.dragging as any)?._draggable;
-          if (draggable && draggable._onMove) {
-            const origOnMove = draggable._onMove.bind(draggable);
-            draggable._onMove = function (e: MouseEvent | TouchEvent) {
-              const deg = mapBearingRef.current;
-              if (Math.abs(deg % 360) <= 0.1) {
-                return origOnMove(e);
-              }
-              if ((e as TouchEvent).touches && (e as TouchEvent).touches.length > 1) {
-                this._moved = true;
-                return;
-              }
-              const first = (e as TouchEvent).touches && (e as TouchEvent).touches.length === 1
-                ? (e as TouchEvent).touches[0]
-                : (e as MouseEvent);
-              const newPoint = new L.Point(first.clientX, first.clientY);
-              const offset = newPoint.subtract(this._startPoint);
-              if (!offset.x && !offset.y) return;
-              if (Math.abs(offset.x) + Math.abs(offset.y) < (this.options.clickTolerance || 3)) return;
-
-              L.DomEvent.preventDefault(e);
-              if (!this._moved) {
-                this.fire('dragstart');
-                this._moved = true;
-                this._lastEvent = e;
-                L.DomUtil.addClass(document.body, 'leaflet-dragging');
-                this._lastTarget = e.target || e.srcElement;
-                if ((window as any).SVGElementInstance && this._lastTarget instanceof (window as any).SVGElementInstance) {
-                  this._lastTarget = this._lastTarget.correspondingUseElement;
-                }
-                L.DomUtil.addClass(this._lastTarget, 'leaflet-drag-target');
-              }
-
-              const rad = (-deg * Math.PI) / 180;
-              const rx = offset.x * Math.cos(rad) - offset.y * Math.sin(rad);
-              const ry = offset.x * Math.sin(rad) + offset.y * Math.cos(rad);
-              this._newPos = this._startPos.add(new L.Point(rx, ry));
-              this._moving = true;
-              L.Util.cancelAnimFrame(this._animRequest);
-              this._lastEvent = e;
-              this._animRequest = L.Util.requestAnimFrame(this._updatePosition, this, true);
-            };
-          }
-
-          // Gestione Rotazione Fluida 60fps con Discriminazione Intelligente Pinch-Zoom vs Twist-Rotation
-          // Impedisce rotazioni involontarie o veloci quando l'utente fa semplicemente pinch-to-zoom con 2 dita
-          let startTouchAngle: number | null = null;
-          let prevTouchAngle: number | null = null;
-          let startTouchDist: number | null = null;
-          let prevTouchDist: number | null = null;
-          let touchGestureMode: 'none' | 'pending' | 'zoomOnly' | 'rotating' = 'none';
-          let isMouseRotating = false;
-          let mouseRotateMoved = false;
-          let prevMouseAngle = 0;
-          // Ora dell'ultimo long-press gestito dal timer: il "contextmenu" nativo che segue sul touch va ignorato
+          // Pressione prolungata (500 ms) su un punto vuoto: scheda del punto
           let lastLongPressAt = 0;
-
-          const MIN_FINGER_DIST_FOR_ROTATION = 85; // Sotto 85px tra le dita atan2 è instabile: blocca rotazione
-          const ROTATION_ACTIVATION_DEG = 12; // Richiede almeno 12° di torsione volontaria per iniziare a ruotare
-          const ZOOM_LOCK_DIST_PX = 20; // Se le dita si avvicinano/allontanano di >20px prima di ruotare, blocca come solo zoom
-          // Rotazione in corso: la mappa segue esattamente l'angolo delle dita, applicato una volta per fotogramma
-          let rotationStartBearing = 0;
-          let accumulatedTwist = 0;
-          let pendingBearing: number | null = null;
-          let bearingFrame: number | null = null;
-          let rotatingClassTimer: number | null = null;
-
-          const flushBearing = () => {
-            bearingFrame = null;
-            if (pendingBearing !== null) {
-              applyMapBearingLive(pendingBearing, false, false);
-              pendingBearing = null;
-            }
-          };
-          const scheduleBearing = (deg: number) => {
-            pendingBearing = deg;
-            if (bearingFrame === null) bearingFrame = requestAnimationFrame(flushBearing);
-          };
-          const setRotatingClass = (on: boolean) => {
-            if (rotatingClassTimer !== null) {
-              clearTimeout(rotatingClassTimer);
-              rotatingClassTimer = null;
-            }
-            const el = mapContainerRef.current;
-            if (!el) return;
-            if (on) {
-              el.classList.add('map-rotating');
-            } else {
-              // Dopo l'eventuale scatto finale verso Nord (280 ms) tornano le ombre
-              rotatingClassTimer = window.setTimeout(() => el.classList.remove('map-rotating'), 320);
-            }
-          };
-          const finishRotation = () => {
-            if (bearingFrame !== null) {
-              cancelAnimationFrame(bearingFrame);
-              bearingFrame = null;
-            }
-            if (pendingBearing !== null) {
-              applyMapBearingLive(pendingBearing, false, false);
-              pendingBearing = null;
-            }
-            setRotatingClass(false);
-          };
-
-          const normalizeDeltaDeg = (d: number) => ((d + 540) % 360) - 180;
-
-          const getTwoFingerAngle = (t1: Touch, t2: Touch) =>
-            (Math.atan2(t2.clientY - t1.clientY, t2.clientX - t1.clientX) * 180) / Math.PI;
-
-          const getTwoFingerDist = (t1: Touch, t2: Touch) =>
-            Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
-
-          const getMouseAngleFromCenter = (clientX: number, clientY: number) => {
-            const rect = mapOuterWrapperRef.current?.getBoundingClientRect() || map.getContainer().getBoundingClientRect();
-            const cx = rect.left + rect.width / 2;
-            const cy = rect.top + rect.height / 2;
-            return (Math.atan2(clientY - cy, clientX - cx) * 180) / Math.PI;
-          };
-
-          const wrapperEl = mapOuterWrapperRef.current || map.getContainer();
-
-          const onTouchStartRot = (ev: TouchEvent) => {
-            if (ev.touches.length === 2) {
-              const dist = getTwoFingerDist(ev.touches[0], ev.touches[1]);
-              const angle = getTwoFingerAngle(ev.touches[0], ev.touches[1]);
-              startTouchDist = dist;
-              prevTouchDist = dist;
-              startTouchAngle = angle;
-              prevTouchAngle = angle;
-              touchGestureMode = 'pending';
-            } else {
-              startTouchAngle = null;
-              prevTouchAngle = null;
-              startTouchDist = null;
-              prevTouchDist = null;
-              touchGestureMode = 'none';
-            }
-          };
-
-          const onTouchMoveRot = (ev: TouchEvent) => {
-            if (ev.touches.length !== 2 || prevTouchAngle === null || startTouchAngle === null || startTouchDist === null || prevTouchDist === null) {
-              return;
-            }
-
-            const currentDist = getTwoFingerDist(ev.touches[0], ev.touches[1]);
-            const currentAngle = getTwoFingerAngle(ev.touches[0], ev.touches[1]);
-
-            // Se le dita sono troppo vicine (es. fine pinch-in), disabilita la rotazione per evitare salti di atan2
-            if (currentDist < MIN_FINGER_DIST_FOR_ROTATION) {
-              prevTouchAngle = currentAngle;
-              prevTouchDist = currentDist;
-              return;
-            }
-
-            const distDeltaFromStart = Math.abs(currentDist - startTouchDist);
-            const angleDeltaFromStart = Math.abs(normalizeDeltaDeg(currentAngle - startTouchAngle));
-
-            if (touchGestureMode === 'pending') {
-              // Se l'utente sta allontanando o avvicinando le dita per zoomare, blocca il gesto come solo Pinch-Zoom
-              if (distDeltaFromStart > ZOOM_LOCK_DIST_PX && angleDeltaFromStart < ROTATION_ACTIVATION_DEG) {
-                touchGestureMode = 'zoomOnly';
-                return;
-              }
-              // Attiva la rotazione solo se la torsione supera la soglia e il movimento tangenziale prevale sul pinch radiale
-              const arcLengthPx = currentDist * ((angleDeltaFromStart * Math.PI) / 180);
-              if (angleDeltaFromStart >= ROTATION_ACTIVATION_DEG && arcLengthPx > distDeltaFromStart * 1.2) {
-                touchGestureMode = 'rotating';
-                prevTouchAngle = currentAngle;
-                prevTouchDist = currentDist;
-                rotationStartBearing = mapBearingRef.current;
-                accumulatedTwist = 0;
-                setRotatingClass(true);
-                return;
-              }
-              return;
-            }
-
-            if (touchGestureMode === 'zoomOnly') {
-              return;
-            }
-
-            if (touchGestureMode === 'rotating') {
-              const rawStep = normalizeDeltaDeg(currentAngle - prevTouchAngle);
-              prevTouchAngle = currentAngle;
-              prevTouchDist = currentDist;
-
-
-              // Salto anomalo dell'angolo (es. un dito che scivola): si ignora quel solo passo
-              if (Math.abs(rawStep) > 45) {
-                return;
-              }
-              accumulatedTwist += rawStep;
-              scheduleBearing(rotationStartBearing + accumulatedTwist);
-            }
-          };
-
-          const onTouchEndRot = (ev: TouchEvent) => {
-            if (ev.touches.length < 2) {
-              if (touchGestureMode === 'rotating') {
-                finishRotation();
-                const cur = mapBearingRef.current;
-                if (cur < 3.5 || cur > 356.5) {
-                  applyMapBearingLive(0, true, true);
-                } else {
-                  applyMapBearingLive(cur, false, true);
-                }
-              }
-              startTouchAngle = null;
-              prevTouchAngle = null;
-              startTouchDist = null;
-              prevTouchDist = null;
-              touchGestureMode = 'none';
-            }
-          };
-
-          const onMouseDownRot = (ev: MouseEvent) => {
-            if (ev.button === 2 || (ev.button === 0 && ev.altKey)) {
-              isMouseRotating = true;
-              mouseRotateMoved = false;
-              setRotatingClass(true);
-              prevMouseAngle = getMouseAngleFromCenter(ev.clientX, ev.clientY);
-              map.dragging.disable();
-            }
-          };
-
-          const onMouseMoveRot = (ev: MouseEvent) => {
-            if (!isMouseRotating) return;
-            const curAngle = getMouseAngleFromCenter(ev.clientX, ev.clientY);
-            const stepDelta = normalizeDeltaDeg(curAngle - prevMouseAngle);
-            if (Math.abs(stepDelta) > 0.25 || mouseRotateMoved) {
-              mouseRotateMoved = true;
-              prevMouseAngle = curAngle;
-              cancelLongPress();
-              scheduleBearing((pendingBearing ?? mapBearingRef.current) + stepDelta);
-            }
-          };
-
-          const onMouseUpRot = () => {
-            if (isMouseRotating) {
-              isMouseRotating = false;
-              map.dragging.enable();
-              finishRotation();
-              const cur = mapBearingRef.current;
-              if (mouseRotateMoved && (cur < 2.5 || cur > 357.5)) {
-                applyMapBearingLive(0, true, true);
-              } else if (mouseRotateMoved) {
-                applyMapBearingLive(cur, false, true);
-              }
-            }
-          };
-
-          const onWindowResize = () => {
-            if (!mapRef.current || mapRef.current !== map || !(map as any)._loaded || !(map as any)._mapPane) {
-              return;
-            }
-            try {
-              map.invalidateSize({ animate: false });
-            } catch (err) {
-              // Ignora se il contenitore mappa è in fase di smontaggio
-            }
-          };
-
-          // --- ZOOM CON UN DITO (come Google Maps): doppio tocco tenendo giù il dito, poi trascina ---
-          // in giù per ingrandire, in su per ridurre. Doppio tocco senza trascinare: ingrandisce di 1.
-          // Ascoltatori in fase di cattura sul contenitore: quando il gesto parte, Leaflet non lo vede
-          // (niente trascinamento, niente pressione prolungata).
-          const DOUBLE_TAP_MS = 320;
-          const DOUBLE_TAP_DIST_PX = 45;
-          const TAP_MAX_MS = 260;
-          const TAP_MOVE_TOLERANCE_PX = 10;
-          const PX_PER_ZOOM_LEVEL = 150;
-          let lastTap: { t: number; x: number; y: number } | null = null;
-          let tapStart: { t: number; x: number; y: number } | null = null;
-          let oneFingerZoom: {
-            startY: number;
-            startZoom: number;
-            anchorLatLng: L.LatLng;
-            delta: L.Point;
-            zoom: number;
-            moved: boolean;
-            frame: number | null;
-          } | null = null;
-          const mapEl = map.getContainer();
-
-          const centerForAnchor = (z: number) => {
-            const g = oneFingerZoom!;
-            return map.unproject(map.project(g.anchorLatLng, z).subtract(g.delta), z);
-          };
-          const finishOneFingerZoom = (allowTapZoom: boolean) => {
-            const g = oneFingerZoom;
-            oneFingerZoom = null;
-            if (!g) return;
-            if (g.frame !== null) cancelAnimationFrame(g.frame);
-            if (g.moved) {
-              const z = (map as any)._limitZoom(g.zoom);
-              const center = map.unproject(map.project(g.anchorLatLng, z).subtract(g.delta), z);
-              (map as any)._animateZoom(center, z, true, map.options.zoomSnap);
-            } else if (allowTapZoom) {
-              map.setZoomAround(g.anchorLatLng, Math.min(map.getMaxZoom(), map.getZoom() + 1));
-            }
-          };
-          const onOneFingerStart = (ev: TouchEvent) => {
-            if (ev.touches.length !== 1) {
-              lastTap = null;
-              tapStart = null;
-              if (oneFingerZoom) finishOneFingerZoom(false);
-              return;
-            }
-            const t = ev.touches[0];
-            const now = performance.now();
-            if (
-              lastTap &&
-              now - lastTap.t < DOUBLE_TAP_MS &&
-              Math.hypot(t.clientX - lastTap.x, t.clientY - lastTap.y) < DOUBLE_TAP_DIST_PX &&
-              !(map as any)._animatingZoom
-            ) {
-              ev.stopPropagation();
-              ev.preventDefault();
-              map.stop();
-              cancelLongPress();
-              const cp = map.mouseEventToContainerPoint(t as any);
-              oneFingerZoom = {
-                startY: t.clientY,
-                startZoom: map.getZoom(),
-                anchorLatLng: map.containerPointToLatLng(cp),
-                delta: cp.subtract(map.getSize().divideBy(2)),
-                zoom: map.getZoom(),
-                moved: false,
-                frame: null,
-              };
-              lastTap = null;
-              tapStart = null;
-              return;
-            }
-            tapStart = { t: now, x: t.clientX, y: t.clientY };
-          };
-          const onOneFingerMove = (ev: TouchEvent) => {
-            const g = oneFingerZoom;
-            const t = ev.touches[0];
-            if (!g) {
-              if (tapStart && t && Math.hypot(t.clientX - tapStart.x, t.clientY - tapStart.y) > TAP_MOVE_TOLERANCE_PX) tapStart = null;
-              return;
-            }
-            ev.stopPropagation();
-            ev.preventDefault();
-            if (!t) return;
-            const dy = t.clientY - g.startY;
-            if (!g.moved && Math.abs(dy) < TAP_MOVE_TOLERANCE_PX) return;
-            if (!g.moved) {
-              g.moved = true;
-              (map as any)._moveStart(true, false);
-            }
-            g.zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), g.startZoom + dy / PX_PER_ZOOM_LEVEL));
-            if (g.frame !== null) return; // un aggiornamento per fotogramma
-            g.frame = requestAnimationFrame(() => {
-              g.frame = null;
-              if (oneFingerZoom !== g) return;
-              (map as any)._move(centerForAnchor(g.zoom), g.zoom, { pinch: true, round: false });
-            });
-          };
-          const onOneFingerEnd = (ev: TouchEvent) => {
-            if (oneFingerZoom) {
-              ev.stopPropagation();
-              ev.preventDefault();
-              if (ev.touches.length === 0) finishOneFingerZoom(true);
-              return;
-            }
-            const now = performance.now();
-            lastTap =
-              tapStart && ev.touches.length === 0 && now - tapStart.t < TAP_MAX_MS
-                ? { t: now, x: tapStart.x, y: tapStart.y }
-                : null;
-            tapStart = null;
-          };
-          mapEl.addEventListener('touchstart', onOneFingerStart, { capture: true, passive: false });
-          mapEl.addEventListener('touchmove', onOneFingerMove, { capture: true, passive: false });
-          mapEl.addEventListener('touchend', onOneFingerEnd, { capture: true, passive: false });
-          mapEl.addEventListener('touchcancel', onOneFingerEnd, { capture: true, passive: false });
-
-          wrapperEl.addEventListener('touchstart', onTouchStartRot, { passive: true });
-          wrapperEl.addEventListener('touchmove', onTouchMoveRot, { passive: true });
-          wrapperEl.addEventListener('touchend', onTouchEndRot, { passive: true });
-          wrapperEl.addEventListener('touchcancel', onTouchEndRot, { passive: true });
-          wrapperEl.addEventListener('mousedown', onMouseDownRot);
-          window.addEventListener('mousemove', onMouseMoveRot);
-          window.addEventListener('mouseup', onMouseUpRot);
-          window.addEventListener('resize', onWindowResize);
-
           const cancelLongPress = () => {
             if (longPressTimerRef.current) {
               clearTimeout(longPressTimerRef.current);
@@ -3397,81 +2880,81 @@ ${trkptsXml}
             }
             touchStartPosRef.current = null;
           };
-
-          const startLongPress = (latlng: L.LatLng, containerPoint: L.Point, domEvent: Event) => {
+          const startLongPress = (clientX: number, clientY: number, target: EventTarget | null) => {
             cancelLongPress();
-            const target = domEvent.target as HTMLElement | null;
-            if (target && target.closest('.leaflet-marker-icon, .custom-poi-marker, .custom-poi-cluster, .leaflet-control')) {
-              return;
-            }
-            touchStartPosRef.current = containerPoint;
+            if ((target as HTMLElement | null)?.closest?.('.maplibregl-marker, .maplibregl-ctrl')) return;
+            touchStartPosRef.current = { x: clientX, y: clientY };
             longPressTimerRef.current = setTimeout(() => {
+              const rect = map.getContainer().getBoundingClientRect();
+              const ll = map.unproject([clientX - rect.left, clientY - rect.top]);
               isLongPressTriggeredRef.current = true;
               lastLongPressAt = Date.now();
               if (navigator.vibrate) {
                 try { navigator.vibrate(40); } catch (err) {}
               }
-              handleSelectMapPointRef.current(latlng.lat, latlng.lng);
+              handleSelectMapPointRef.current(ll.lat, ll.lng);
               cancelLongPress();
-            }, 500); // 500ms click prolungato
+            }, 500);
           };
+          const movedTooFar = (x: number, y: number) => {
+            const s = touchStartPosRef.current;
+            return !!s && Math.hypot(x - s.x, y - s.y) > 8;
+          };
+          const mapEl = map.getContainer();
+          const onTouchStart = (ev: TouchEvent) => {
+            if (ev.touches.length !== 1) { cancelLongPress(); return; }
+            startLongPress(ev.touches[0].clientX, ev.touches[0].clientY, ev.target);
+          };
+          const onTouchMove = (ev: TouchEvent) => {
+            const t = ev.touches[0];
+            if (ev.touches.length !== 1 || (t && movedTooFar(t.clientX, t.clientY))) cancelLongPress();
+          };
+          const onMouseDown = (ev: MouseEvent) => {
+            if (ev.button !== 0 || ev.altKey) return;
+            startLongPress(ev.clientX, ev.clientY, ev.target);
+          };
+          const onMouseMove = (ev: MouseEvent) => {
+            if (movedTooFar(ev.clientX, ev.clientY)) cancelLongPress();
+          };
+          mapEl.addEventListener('touchstart', onTouchStart, { passive: true });
+          mapEl.addEventListener('touchmove', onTouchMove, { passive: true });
+          mapEl.addEventListener('touchend', cancelLongPress, { passive: true });
+          mapEl.addEventListener('touchcancel', cancelLongPress, { passive: true });
+          mapEl.addEventListener('mousedown', onMouseDown);
+          mapEl.addEventListener('mousemove', onMouseMove);
+          mapEl.addEventListener('mouseup', cancelLongPress);
+          map.on('zoomstart', cancelLongPress);
+          map.on('rotatestart', cancelLongPress);
 
-          map.on('mousedown', (e: L.LeafletMouseEvent) => {
-            if (e.originalEvent && ('altKey' in e.originalEvent && (e.originalEvent as MouseEvent).altKey)) return;
-            if (e.originalEvent && 'button' in e.originalEvent && (e.originalEvent as MouseEvent).button !== 0) return;
-            startLongPress(e.latlng, e.containerPoint, e.originalEvent);
-          });
-
-          map.on('touchstart', (e: any) => {
-            if (e.touches && e.touches.length > 1) {
-              cancelLongPress();
-              return;
-            }
-            startLongPress(e.latlng, e.containerPoint, e.originalEvent);
-          });
-
-          map.on('mousemove touchmove', (e: any) => {
-            if (touchStartPosRef.current && e.containerPoint) {
-              const dist = touchStartPosRef.current.distanceTo(e.containerPoint);
-              if (dist > 8) {
-                cancelLongPress();
-              }
-            }
-          });
-
-          map.on('mouseup touchend movestart dragstart zoomstart', () => {
+          // Tasto destro (computer) o pressione prolungata del sistema: scheda del punto
+          map.on('contextmenu', e => {
+            e.preventDefault();
             cancelLongPress();
-          });
-
-          map.on('contextmenu', (e: L.LeafletMouseEvent) => {
-            if (e.originalEvent) {
-              e.originalEvent.preventDefault();
-            }
-            cancelLongPress();
-            if (mouseRotateMoved) {
-              mouseRotateMoved = false;
-              return;
-            }
-            if (Date.now() - lastLongPressAt < 1500) {
-              return;
-            }
+            if (Date.now() - lastLongPressAt < 1500 || Date.now() - lastRotateEnd < 400) return;
             isLongPressTriggeredRef.current = true;
             if (navigator.vibrate) {
               try { navigator.vibrate(40); } catch (err) {}
             }
-            handleSelectMapPointRef.current(e.latlng.lat, e.latlng.lng);
+            handleSelectMapPointRef.current(e.lngLat.lat, e.lngLat.lng);
           });
 
-          map.on('click', (e: L.LeafletMouseEvent) => { 
+          map.on('click', e => {
+            if (markerTappedRecently()) return;
             if (isLongPressTriggeredRef.current) {
               isLongPressTriggeredRef.current = false;
+              return;
+            }
+            // Tocco su una traccia o sul percorso del planner
+            const hit = featureAt(map, e.point, [TAPPABLE_LAYERS.gpx, ...TAPPABLE_LAYERS.tour]);
+            if (hit) {
+              overlayTapRef.current(hit);
               return;
             }
             // Se l'utente ha premuto "Punta" dal punto selezionato, il tocco successivo sceglie la destinazione sulla mappa
             if (pickingTargetOriginRef.current) {
               const orig = pickingTargetOriginRef.current;
-              const tLat = e.latlng.lat;
-              const tLng = e.latlng.lng;
+              const tLat = e.lngLat.lat;
+              const tLng = e.lngLat.lng;
               const lockId = `point-${tLat.toFixed(4)}-${tLng.toFixed(4)}`;
               setPickingTargetOrigin(null);
               setTargetLock({
@@ -3502,34 +2985,25 @@ ${trkptsXml}
               return;
             }
             // Singolo click su mappa: chiude i pannelli, ma se ci sono due punti attivi (punto selezionato + punta) il popup del primo punto sparisce solo con la X
-            setIsDetailPanelOpen(false); 
-            setIsTrackPanelOpen(false); 
-            setIsWeatherPanelOpen(false); 
+            setIsDetailPanelOpen(false);
+            setIsTrackPanelOpen(false);
+            setIsWeatherPanelOpen(false);
             setIsLayersMenuOpen(false);
             setIsTrailsMenuOpen(false);
             setIsTourPlannerOpen(false);
-            setSelectedPoi(null); 
+            setSelectedPoi(null);
             if (!(targetLockRef.current && inspectedLocationRef.current)) {
               clearInspectedLocation();
             }
-          }); 
+          });
+
           // Fine movimento: il lavoro pesante (punti, interfaccia, rete) parte dopo il primo fotogramma,
           // non dentro l'evento del dito che si alza, così la mappa non si blocca a fine gesto
           let moveEndFrame: number | null = null;
-          map.on('moveend', () => { 
-            const c = map.getCenter(); 
-            const z = map.getZoom();
-            mapViewState.current = { center: { lat: c.lat, lng: c.lng }, zoom: z }; 
-            if (moveEndFrame !== null) cancelAnimationFrame(moveEndFrame);
-            moveEndFrame = requestAnimationFrame(() => {
-              moveEndFrame = null;
-              setTimeout(onMoveEndDeferred, 0);
-            });
-          });
           const onMoveEndDeferred = () => {
             if (mapRef.current !== map) return;
             const c = map.getCenter();
-            const z = map.getZoom();
+            const z = getAppZoom(map);
             if (userSettingsRef.current.autoSaveMapPosition) {
               saveMapStartupState({ lat: c.lat, lng: c.lng, zoom: z });
             }
@@ -3544,79 +3018,79 @@ ${trkptsXml}
                 east: Number(b.getEast().toFixed(4)),
               });
             });
-            if (!isOfflineRef.current) { 
+            if (!isOfflineRef.current) {
               if (fetchDebounceRef.current) clearTimeout(fetchDebounceRef.current);
               fetchDebounceRef.current = setTimeout(executeFetch, 400);
-              if (debounceRef.current) clearTimeout(debounceRef.current); 
-              debounceRef.current = setTimeout(updateCenterWeather, 1000); 
-            } 
+              if (debounceRef.current) clearTimeout(debounceRef.current);
+              debounceRef.current = setTimeout(updateCenterWeather, 1000);
+            }
           };
-          const initB = map.getBounds();
-          setCurrentViewportBounds({
-            south: Number(initB.getSouth().toFixed(4)),
-            west: Number(initB.getWest().toFixed(4)),
-            north: Number(initB.getNorth().toFixed(4)),
-            east: Number(initB.getEast().toFixed(4)),
+          map.on('moveend', () => {
+            const c = map.getCenter();
+            mapViewState.current = { center: { lat: c.lat, lng: c.lng }, zoom: getAppZoom(map) };
+            if (moveEndFrame !== null) cancelAnimationFrame(moveEndFrame);
+            moveEndFrame = requestAnimationFrame(() => {
+              moveEndFrame = null;
+              setTimeout(onMoveEndDeferred, 0);
+            });
           });
-          setIsMapReady(true); 
-          
-          if (pendingFocusRef.current) {
-              const target = pendingFocusRef.current;
-              ensureMarkerVisible(target, map, true);
+
+          map.once('load', () => {
+            if (mapRef.current !== map) return;
+            ensureOverlayLayers(map);
+            const initB = map.getBounds();
+            setCurrentViewportBounds({
+              south: Number(initB.getSouth().toFixed(4)),
+              west: Number(initB.getWest().toFixed(4)),
+              north: Number(initB.getNorth().toFixed(4)),
+              east: Number(initB.getEast().toFixed(4)),
+            });
+            setIsMapReady(true);
+            if (pendingFocusRef.current) {
+              ensureMarkerVisible(pendingFocusRef.current, map, true);
               pendingFocusRef.current = null;
-          }
-
-          if (!isOfflineRef.current) { executeFetch(); updateCenterWeather(); } 
-
-          return () => {
-            mapEl.removeEventListener('touchstart', onOneFingerStart, { capture: true });
-            mapEl.removeEventListener('touchmove', onOneFingerMove, { capture: true });
-            mapEl.removeEventListener('touchend', onOneFingerEnd, { capture: true });
-            mapEl.removeEventListener('touchcancel', onOneFingerEnd, { capture: true });
-            wrapperEl.removeEventListener('touchstart', onTouchStartRot);
-            wrapperEl.removeEventListener('touchmove', onTouchMoveRot);
-            wrapperEl.removeEventListener('touchend', onTouchEndRot);
-            wrapperEl.removeEventListener('touchcancel', onTouchEndRot);
-            wrapperEl.removeEventListener('mousedown', onMouseDownRot);
-            window.removeEventListener('mousemove', onMouseMoveRot);
-            window.removeEventListener('mouseup', onMouseUpRot);
-            window.removeEventListener('resize', onWindowResize);
-            if (scaleEl && scaleEl.parentNode) {
-              scaleEl.parentNode.removeChild(scaleEl);
             }
-            if (attributionEl && attributionEl.parentNode) {
-              attributionEl.parentNode.removeChild(attributionEl);
-            }
+            if (!isOfflineRef.current) { executeFetch(); updateCenterWeather(); }
+          });
+
+          dispose = () => {
+            mapEl.removeEventListener('touchstart', onTouchStart);
+            mapEl.removeEventListener('touchmove', onTouchMove);
+            mapEl.removeEventListener('touchend', cancelLongPress);
+            mapEl.removeEventListener('touchcancel', cancelLongPress);
+            mapEl.removeEventListener('mousedown', onMouseDown);
+            mapEl.removeEventListener('mousemove', onMouseMove);
+            mapEl.removeEventListener('mouseup', cancelLongPress);
+            if (moveEndFrame !== null) cancelAnimationFrame(moveEndFrame);
+            scaleEl?.parentNode?.removeChild(scaleEl);
+            attributionEl?.parentNode?.removeChild(attributionEl);
             // Dimentica gli elementi della mappa smontata: altrimenti l'HUD li riaggancia e scala/crediti compaiono doppi
             if (scaleControlElRef.current === scaleEl) scaleControlElRef.current = null;
             if (attributionElRef.current === attributionEl) attributionElRef.current = null;
-            if (mapRef.current) {
-              try {
-                const c = mapRef.current.getCenter();
-                mapViewState.current = { center: { lat: c.lat, lng: c.lng }, zoom: mapRef.current.getZoom() };
-              } catch {}
-              setIsMapReady(false);
-              if (longPressTimerRef.current) {
-                clearTimeout(longPressTimerRef.current);
-                longPressTimerRef.current = null;
-              }
-              if (inspectedMarkerRef.current) {
-                try { mapRef.current.removeLayer(inspectedMarkerRef.current); } catch {}
-                inspectedMarkerRef.current = null;
-              }
-              try { mapRef.current.remove(); } catch {}
-              mapRef.current = null;
-              markersRef.current.clear();
-              gpxLayerGroupRef.current = null;
-              targetLockLayerGroupRef.current = null;
-              tourPlannerLayerGroupRef.current = null;
-              offlineBoundsLayerGroupRef.current = null;
-              rainLayerRef.current = null;
-            }
+            try {
+              const c = map.getCenter();
+              mapViewState.current = { center: { lat: c.lat, lng: c.lng }, zoom: getAppZoom(map) };
+            } catch {}
+            setIsMapReady(false);
+            cancelLongPress();
+            inspectedMarkerRef.current?.remove();
+            inspectedMarkerRef.current = null;
+            markersRef.current.forEach(m => m.remove());
+            markersRef.current.clear();
+            userLocationMarkerRef.current = null;
+            hoverMarkerRef.current = null;
+            gpxLayerGroupRef.current = null;
+            targetLockLayerGroupRef.current = null;
+            tourPlannerLayerGroupRef.current = null;
+            try { map.remove(); } catch {}
+            if (mapRef.current === map) mapRef.current = null;
           };
-      } 
-      return () => {}; 
-  }, []);
+      })().catch(err => console.error('Mappa:', err));
+      return () => {
+        disposed = true;
+        dispose();
+      };
+  }, [outdoorChecked]);
 
   
   // Marker posizione utente: creato una volta e poi solo spostato (la direzione bussola è applicata via DOM)
@@ -3628,18 +3102,18 @@ ${trkptsXml}
       if (existing) { existing.remove(); userLocationMarkerRef.current = null; }
       return;
     }
-    if (existing && map.hasLayer(existing)) {
+    if (existing) {
       existing.setLatLng([userLocation.lat, userLocation.lng]);
       return;
     }
-    if (existing) existing.remove();
-    const userIcon = L.divIcon({
+    const userIcon = divIcon({
       className: 'user-location-icon',
       html: `<div class="relative flex items-center justify-center w-6 h-6"><div style="transform: rotate(${userHeadingRef.current}deg); transform-origin: center;" class="user-heading-arrow absolute w-12 h-12 flex items-start justify-center -top-3 transition-transform duration-200 ease-linear pointer-events-none"><div class="w-0 h-0 border-l-[6px] border-l-transparent border-r-[6px] border-r-transparent border-b-[8px] border-b-blue-500/80 filter drop-shadow-sm"></div></div><div class="relative w-4 h-4 bg-blue-500 border-2 border-white rounded-full shadow-md z-10"></div></div>`,
       iconSize: [24, 24],
       iconAnchor: [12, 12],
     });
-    userLocationMarkerRef.current = L.marker([userLocation.lat, userLocation.lng], { icon: userIcon, zIndexOffset: 1000, interactive: false }).addTo(map);
+    // Gira con la mappa: la freccia indica la direzione reale (bussola) anche a mappa ruotata
+    userLocationMarkerRef.current = new ProMarker(map, [userLocation.lat, userLocation.lng], userIcon, { zIndex: 1000, interactive: false, rotationAlignment: 'map' });
   }, [userLocation, viewMode, isMapReady]);
   useEffect(() => { 
     if (weatherOverlayActive && radarFrames.length === 0) { 
@@ -3679,39 +3153,20 @@ ${trkptsXml}
 
             setRadarFrames(frames); 
 
-            if (mapRef.current) { 
-              if (!mapRef.current.getPane('radarPane')) {
-                const pane = mapRef.current.createPane('radarPane');
-                pane.style.zIndex = '450';
-                pane.style.pointerEvents = 'none';
-              }
-
-              radarLayersRef.current.forEach(layer => mapRef.current?.removeLayer(layer)); 
-              radarLayersRef.current = []; 
-
-              const newLayers = frames.map((frame) => { 
+            const map = mapRef.current;
+            if (map && map.isStyleLoaded()) {
+              const urls = frames.map(frame => {
                 const cleanPath = frame.path.startsWith('/') ? frame.path : `/${frame.path}`;
-                const layer = L.tileLayer(`${cleanHost}${cleanPath}/256/{z}/{x}/{y}/2/1_1.png`, { 
-                  opacity: 0, 
-                  zIndex: 2000, 
-                  className: 'rain-layer', 
-                  pane: 'radarPane',
-                  maxNativeZoom: 7,
-                  maxZoom: 19,
-                  attribution: '© RainViewer'
-                }); 
-                layer.addTo(mapRef.current!); 
-                return layer; 
-              }); 
-              radarLayersRef.current = newLayers; 
+                return `${cleanHost}${cleanPath}/256/{z}/{x}/{y}/2/1_1.png`;
+              });
+              setRadarFrames(map, urls);
+              radarLayersRef.current = urls;
 
               const lastIdx = Math.max(0, frames.length - 1);
-              setCurrentFrameIndex(lastIdx); 
-              if (newLayers[lastIdx]) {
-                newLayers[lastIdx].setOpacity(0.85);
-              }
-              setIsRadarPlaying(true); 
-            } 
+              setCurrentFrameIndex(lastIdx);
+              showRadarFrame(map, lastIdx);
+              setIsRadarPlaying(true);
+            }
           } 
         })
         .catch(err => {
@@ -3722,10 +3177,8 @@ ${trkptsXml}
           setIsRadarLoading(false);
         }); 
     } else if (!weatherOverlayActive) { 
-      if (mapRef.current) {
-        radarLayersRef.current.forEach(layer => mapRef.current?.removeLayer(layer)); 
-      }
-      radarLayersRef.current = []; 
+      if (mapRef.current) clearRadar(mapRef.current);
+      radarLayersRef.current = [];  
       setRadarFrames([]); 
       setCurrentFrameIndex(-1); 
       setIsRadarPlaying(false); 
@@ -3748,246 +3201,70 @@ ${trkptsXml}
 
   useEffect(() => { 
     if (!mapRef.current || !isMapReady) return; 
-    radarLayersRef.current.forEach((layer, index) => { 
-      layer.setOpacity(index === currentFrameIndex ? 0.85 : 0); 
-    }); 
+    if (radarLayersRef.current.length > 0) showRadarFrame(mapRef.current, currentFrameIndex); 
   }, [currentFrameIndex, radarFrames, isMapReady]); 
-  useEffect(() => { 
-    if (!mapRef.current || !isMapReady) return; 
-    mapRef.current.eachLayer((layer) => { 
-      if (layer instanceof L.TileLayer && !layer.options.className?.includes('rain')) { 
-        mapRef.current?.removeLayer(layer); 
-      } 
-    }); 
-    // Rimuove gli strati DEM/Invernali precedenti (GridLayer / overlay)
-    if (contourLayerRef.current) {
-      mapRef.current.removeLayer(contourLayerRef.current);
-      contourLayerRef.current = null;
+  // Il file "OSM Montagna" o il rilievo sono cambiati (scaricati o cancellati): si ricarica lo stile,
+  // tenendo tracce, percorsi e radar
+  const [styleEpoch, setStyleEpoch] = useState(0);
+  const loadedArchiveRef = useRef<PMTiles | null | undefined>(undefined);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    if (loadedArchiveRef.current === undefined) {
+      loadedArchiveRef.current = outdoorArchive;
+      return;
     }
-    if (hillshadeLayerRef.current) {
-      mapRef.current.removeLayer(hillshadeLayerRef.current);
-      hillshadeLayerRef.current = null;
-    }
-    if (slopeLayerRef.current) {
-      mapRef.current.removeLayer(slopeLayerRef.current);
-      slopeLayerRef.current = null;
-    }
-    if (aspectLayerRef.current) {
-      mapRef.current.removeLayer(aspectLayerRef.current);
-      aspectLayerRef.current = null;
-    }
-    if (skiPistesLayerRef.current) {
-      mapRef.current.removeLayer(skiPistesLayerRef.current);
-      skiPistesLayerRef.current = null;
-    }
-    if (outdoorLayerRef.current) {
-      mapRef.current.removeLayer(outdoorLayerRef.current);
-      outdoorLayerRef.current = null;
-    }
+    if (loadedArchiveRef.current === outdoorArchive) return;
+    loadedArchiveRef.current = outdoorArchive;
+    replaceBaseStyle(map, buildMainStyle({ demMaxZoom: demMaxZoomRef.current, theme: mapThemeRef.current }), () => {
+      ensureOverlayLayers(map);
+      setStyleEpoch(e => e + 1);
+    });
+  }, [outdoorArchive, isMapReady]);
 
-    // In modalità offline o con pacchetti scaricati, maxNativeZoom=16 con maxZoom=19 consente a Leaflet
-    // di effettuare l'Overzooming continuo fino a zoom 19 usando i tasselli Z15/Z16 salvati in cache.
-    const nativeMax = isOffline ? 16 : 18;
-    const smoothTileOpts = {
-      keepBuffer: 6,
-      updateWhenZooming: false,
-      updateWhenIdle: true,
-      maxNativeZoom: nativeMax,
-    };
-
-    const attachOfflineCacheFallback = (tl: L.TileLayer) => {
-      tl.on('tileerror', async (errEvent: any) => {
-        const img: HTMLImageElement | undefined = errEvent?.tile;
-        const src: string | undefined = img?.src;
-        if (!img || !src || img.dataset.offlineRetried === '1') return;
-        img.dataset.offlineRetried = '1';
-        try {
-          if ('caches' in window) {
-            const cache = await caches.open(TILE_CACHE_NAME);
-            const canonical = src
-              .replace(/https:\/\/[abc]\.tile\.openstreetmap\.org/, 'https://a.tile.openstreetmap.org')
-              .replace(/https:\/\/[abc]\.tile\.opentopomap\.org/, 'https://a.tile.opentopomap.org');
-            const match = (await cache.match(canonical)) || (await cache.match(src));
-            if (match && match.type !== 'opaque') {
-              const blob = await match.blob();
-              if (blob.size > 0) {
-                img.src = URL.createObjectURL(blob);
-                return;
-              }
-            }
-          }
-        } catch {}
-      });
-      return tl;
-    };
-
-    if (mapStyle === 'outdoor' && outdoorArchive) {
-      // Mappa "OSM Montagna": vettoriale dal file salvato nel telefono, funziona senza rete
-      outdoorLayerRef.current = createOutdoorVectorLayer(outdoorArchive, { zIndex: 1 }).addTo(mapRef.current);
-      hillshadeLayerRef.current = createHillshadeLayer({ zIndex: 2, tone: 'warm' }).addTo(mapRef.current);
-      if (showContours) {
-        contourLayerRef.current = createContourLayer({ zIndex: 3, theme: 'topo' }).addTo(mapRef.current);
-      }
-    } else if (mapStyle === 'standard' || (mapStyle === 'outdoor' && outdoorChecked)) { 
-      // 'outdoor' senza file scaricato: ripiego sulla mappa OSM online
-      attachOfflineCacheFallback(
-        L.tileLayer('https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', { 
-          ...smoothTileOpts,
-          className: 'dark-tiles', 
-          maxZoom: 19, 
-          zIndex: 1,
-          attribution: '© OpenStreetMap'
-        })
-      ).addTo(mapRef.current); 
-      // Curve di livello (isoipse) calcolate dal DEM open-data, sovrapposte alla mappa OSM Standard
-      if (showContours) {
-        contourLayerRef.current = createContourLayer({ zIndex: 2, theme: 'dark' }).addTo(mapRef.current);
-      }
-    } else if (mapStyle === 'winter') {
-      // Base Invernale / Neve ad alta leggibilità al sole + Hillshading 3D + Curve di livello blu
-      attachOfflineCacheFallback(
-        L.tileLayer('https://a.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-          ...smoothTileOpts,
-          className: 'winter-tiles',
-          maxZoom: 19,
-          zIndex: 1,
-          attribution: '© OpenStreetMap',
-        })
-      ).addTo(mapRef.current);
-      hillshadeLayerRef.current = createHillshadeLayer({ zIndex: 2 }).addTo(mapRef.current);
-      if (showContours) {
-        contourLayerRef.current = createContourLayer({ zIndex: 3, theme: 'winter' }).addTo(mapRef.current);
-      }
-    } else if (mapStyle === 'topo') {
-      // 1. Mappa Topografica con Curve di Livello quotate (Isoipse) e Ombreggiatura Rilievi (OpenTopoMap)
-      attachOfflineCacheFallback(
-        L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-          ...smoothTileOpts,
-          subdomains: ['a', 'b', 'c'],
-          maxNativeZoom: isOffline ? 16 : 17,
-          maxZoom: 19,
-          zIndex: 1,
-          attribution: '© OpenTopoMap (CC-BY-SA) · © OpenStreetMap',
-        })
-      ).addTo(mapRef.current);
-      // 2. Rete Sentieri Escursionistici CAI / Waymarked Trails
-      attachOfflineCacheFallback(
-        L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', {
-          ...smoothTileOpts,
-          maxNativeZoom: isOffline ? 16 : 17,
-          maxZoom: 19,
-          zIndex: 4,
-          opacity: 0.85,
-          attribution: '© Waymarked Trails',
-        })
-      ).addTo(mapRef.current);
-    } else if (mapStyle === 'satellite') { 
-      attachOfflineCacheFallback(
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { 
-          ...smoothTileOpts,
-          maxZoom: 19, 
-          attribution: 'Esri World Imagery', 
-          zIndex: 1 
-        })
-      ).addTo(mapRef.current); 
-      attachOfflineCacheFallback(
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { 
-          ...smoothTileOpts,
-          maxZoom: 19, 
-          zIndex: 3, 
-          attribution: 'Esri' 
-        })
-      ).addTo(mapRef.current); 
-    } else if (mapStyle === 'hybrid') { 
-      // 1. Base Satellite Imagery
-      attachOfflineCacheFallback(
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { 
-          ...smoothTileOpts,
-          maxZoom: 19, 
-          attribution: 'Esri World Imagery', 
-          zIndex: 1 
-        })
-      ).addTo(mapRef.current); 
-      // 2. Strade e Viabilità
-      attachOfflineCacheFallback(
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}', { 
-          ...smoothTileOpts,
-          maxZoom: 19, 
-          zIndex: 3, 
-          attribution: 'Esri Roads' 
-        })
-      ).addTo(mapRef.current); 
-      // 3. Toponimi e Confini
-      attachOfflineCacheFallback(
-        L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { 
-          ...smoothTileOpts,
-          maxZoom: 19, 
-          zIndex: 4, 
-          attribution: 'Esri Places' 
-        })
-      ).addTo(mapRef.current); 
-      // 4. Sentieri Escursionistici Alpini (Waymarked Trails)
-      attachOfflineCacheFallback(
-        L.tileLayer('https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', { 
-          ...smoothTileOpts,
-          maxNativeZoom: isOffline ? 16 : 17,
-          maxZoom: 19, 
-          zIndex: 5, 
-          opacity: 0.85, 
-          attribution: '© Waymarked Trails' 
-        })
-      ).addTo(mapRef.current); 
-    }
-
-    // --- [MODULAR FEATURE 8] OVERLAY INVERNALI & SCIALPINISMO (SOVRAPPOSTI A QUALSIASI MAPPA BASE) ---
-    if (showSlopeAngles) {
-      slopeLayerRef.current = createSlopeAngleLayer({ zIndex: 6 }).addTo(mapRef.current);
-    }
-    if (showAspect) {
-      aspectLayerRef.current = createAspectLayer({ zIndex: 6 }).addTo(mapRef.current);
-    }
-    if (showSkiPistes) {
-      skiPistesLayerRef.current = attachOfflineCacheFallback(
-        L.tileLayer('https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png', {
-          ...smoothTileOpts,
-          maxNativeZoom: isOffline ? 16 : 17,
-          maxZoom: 19,
-          zIndex: 7,
-          opacity: 0.9,
-          attribution: '© OpenSnowMap',
-        })
-      ).addTo(mapRef.current);
-    }
-  }, [mapStyle, isMapReady, isOffline, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive, outdoorChecked]);
+  // Mappa di base e livelli invernali: sono tutti nello stile, qui si sceglie cosa mostrare
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    applyBaseVisibility(map, {
+      style: mapStyle,
+      hasOutdoor: !!outdoorArchive,
+      contours: showContours,
+      slope: showSlopeAngles,
+      aspect: showAspect,
+      pistes: showSkiPistes,
+    });
+  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive, styleEpoch]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady) return;
-    if (avalancheLayerRef.current) {
-      map.removeLayer(avalancheLayerRef.current);
-      avalancheLayerRef.current = null;
+    if (!showAvalancheLayer || !microRegions) {
+      setOverlayData(map, OVERLAY.avalanche, featureCollection([]));
+      return;
     }
-    if (!showAvalancheLayer || !microRegions) return;
-    avalancheLayerRef.current = L.geoJSON(microRegions as any, {
-      interactive: false,
-      style: feature => {
-        const b = currentBulletinFor(avalancheSet, (feature as any)?.properties?.id);
-        const level = (b?.maxDanger ?? 0) as DangerLevel;
-        // Riempimento leggero: la mappa sotto resta leggibile. Il grado 1 (verde chiaro) ha il bordo
-        // verde scuro perché altrimenti si confonde con i prati.
-        const isLow = level === 1;
-        return {
-          color: isLow ? '#3f6212' : '#27272a',
+    // Riempimento leggero: la mappa sotto resta leggibile. Il grado 1 (verde chiaro) ha il bordo
+    // verde scuro perché altrimenti si confonde con i prati.
+    const features = (microRegions as any[]).map(feature => {
+      const b = currentBulletinFor(avalancheSet, feature?.properties?.id);
+      const level = (b?.maxDanger ?? 0) as DangerLevel;
+      const isLow = level === 1;
+      return {
+        type: 'Feature' as const,
+        geometry: feature.geometry,
+        properties: {
+          stroke: isLow ? '#3f6212' : '#27272a',
           weight: isLow ? 1.2 : 0.8,
-          opacity: isLow ? 0.7 : 0.6,
-          fillColor: DANGER_COLORS[level],
+          strokeOpacity: isLow ? 0.7 : 0.6,
+          fill: DANGER_COLORS[level],
           fillOpacity: b && level > 0 ? (isLow ? 0.3 : 0.26) : 0,
-        };
-      },
-    }).addTo(map);
-  }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet]);
+        },
+      };
+    });
+    setOverlayData(map, OVERLAY.avalanche, featureCollection(features));
+  }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet, styleEpoch]);
   
   const updateMapClusters = useCallback(() => {
     if (!mapRef.current || !isMapReady || viewMode !== 'map') return;
@@ -3997,32 +3274,18 @@ ${trkptsXml}
 
     if (!sc) return;
 
-    // La mappa è un quadrato molto più grande dello schermo (serve per ruotarla): si disegnano solo i punti
-    // nella parte davvero visibile, più un margine, tenendo conto della rotazione. Molte meno icone = mappa fluida.
-    let bbox: [number, number, number, number];
-    const outer = mapOuterWrapperRef.current;
-    const mapSize = map.getSize();
-    if (outer && outer.clientWidth > 0 && outer.clientHeight > 0) {
-      const margin = 1.25;
-      const halfW = (outer.clientWidth / 2) * margin;
-      const halfH = (outer.clientHeight / 2) * margin;
-      const rad = (-mapBearingRef.current * Math.PI) / 180;
-      const cos = Math.cos(rad);
-      const sin = Math.sin(rad);
-      const corners = [[-halfW, -halfH], [halfW, -halfH], [halfW, halfH], [-halfW, halfH]].map(([dx, dy]) =>
-        map.containerPointToLatLng(L.point(mapSize.x / 2 + dx * cos - dy * sin, mapSize.y / 2 + dx * sin + dy * cos))
-      );
-      bbox = [
-        Math.min(...corners.map(c => c.lng)),
-        Math.min(...corners.map(c => c.lat)),
-        Math.max(...corners.map(c => c.lng)),
-        Math.max(...corners.map(c => c.lat)),
-      ];
-    } else {
-      const bounds = map.getBounds();
-      bbox = [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()];
-    }
-    const zoom = Math.floor(map.getZoom());
+    // Si disegnano solo i punti nella parte visibile (con la mappa ruotata o inclinata getBounds la
+    // contiene tutta), più un margine: molte meno icone = mappa fluida.
+    const bounds = map.getBounds();
+    const padLng = (bounds.getEast() - bounds.getWest()) * 0.125;
+    const padLat = (bounds.getNorth() - bounds.getSouth()) * 0.125;
+    const bbox: [number, number, number, number] = [
+      bounds.getWest() - padLng,
+      Math.max(-85, bounds.getSouth() - padLat),
+      bounds.getEast() + padLng,
+      Math.min(85, bounds.getNorth() + padLat),
+    ];
+    const zoom = Math.floor(getAppZoom(map));
 
     const clustersAndPoints = sc.getClusters(bbox, zoom);
     const activeMarkerKeys = new Set<string>();
@@ -4048,25 +3311,20 @@ ${trkptsXml}
           }
           m.setLatLng([lat, lng]);
         } else {
-          const m = L.marker([lat, lng], {
-            icon: createClusterIcon(count),
-            zIndexOffset: 500,
-          }).addTo(map);
+          const m = new ProMarker(map, [lat, lng], createClusterIcon(count), {
+            zIndex: 500,
+            onClick: () => {
+              if (!mapRef.current || !superclusterRef.current) return;
+              const curZoom = getAppZoom(mapRef.current);
+              let expansionZoom = superclusterRef.current.getClusterExpansionZoom(clusterId);
+              if (expansionZoom <= curZoom) {
+                expansionZoom = curZoom + 2;
+              }
+              mapRef.current.flyTo({ center: [lng, lat], zoom: toMapZoom(Math.min(expansionZoom, 17)), duration: 450 });
+            },
+          });
 
           (m as any)._clusterCount = count;
-
-          m.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            if (!mapRef.current || !superclusterRef.current) return;
-            const curZoom = mapRef.current.getZoom();
-            let expansionZoom = superclusterRef.current.getClusterExpansionZoom(clusterId);
-            if (expansionZoom <= curZoom) {
-              expansionZoom = curZoom + 2;
-            }
-            mapRef.current.flyTo([lat, lng], Math.min(expansionZoom, 17), {
-              duration: 0.45,
-            });
-          });
 
           markers.set(key, m);
         }
@@ -4086,25 +3344,21 @@ ${trkptsXml}
           const currLevel = analysis?.signalEstimate?.level;
           if (prevState.isSelected !== isSelected || prevState.isFav !== isFav || (isSelected && prevLevel !== currLevel)) {
             m.setIcon(createCustomIcon(poi, isSelected, isFav, analysis));
-            m.setZIndexOffset(isSelected ? 100000 : (isFav ? 500 : 0));
+            m.setZIndex(isSelected ? 100000 : (isFav ? 500 : 0));
             (m as any)._customState = { isSelected, isFav, analysis };
           }
           m.setLatLng([poi.coordinates.lat, poi.coordinates.lng]);
         } else {
-          const m = L.marker([poi.coordinates.lat, poi.coordinates.lng], {
-            icon: createCustomIcon(poi, isSelected, isFav, analysis),
-          }).addTo(map);
-
-          m.setZIndexOffset(isSelected ? 100000 : (isFav ? 500 : 0));
-          (m as any)._customState = { isSelected, isFav, analysis };
-
-          m.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            clearInspectedLocation();
-            setSelectedPoi(poi);
-            setIsDetailPanelOpen(false);
-            ensureMarkerVisible(poi, map);
+          const m = new ProMarker(map, [poi.coordinates.lat, poi.coordinates.lng], createCustomIcon(poi, isSelected, isFav, analysis), {
+            zIndex: isSelected ? 100000 : (isFav ? 500 : 0),
+            onClick: () => {
+              clearInspectedLocation();
+              setSelectedPoi(poi);
+              setIsDetailPanelOpen(false);
+              ensureMarkerVisible(poi, map);
+            },
           });
+          (m as any)._customState = { isSelected, isFav, analysis };
 
           markers.set(key, m);
         }
@@ -4122,24 +3376,21 @@ ${trkptsXml}
         if (markers.has(key)) {
           const m = markers.get(key)!;
           m.setIcon(createCustomIcon(selectedPoi, true, isFav, geoAnalysis));
-          m.setZIndexOffset(100000);
+          m.setZIndex(100000);
           (m as any)._customState = { isSelected: true, isFav, analysis: geoAnalysis };
           m.setLatLng([selectedPoi.coordinates.lat, selectedPoi.coordinates.lng]);
         } else {
-          const m = L.marker([selectedPoi.coordinates.lat, selectedPoi.coordinates.lng], {
-            icon: createCustomIcon(selectedPoi, true, isFav, geoAnalysis),
-            zIndexOffset: 100000,
-          }).addTo(map);
+          const m = new ProMarker(map, [selectedPoi.coordinates.lat, selectedPoi.coordinates.lng], createCustomIcon(selectedPoi, true, isFav, geoAnalysis), {
+            zIndex: 100000,
+            onClick: () => {
+              clearInspectedLocation();
+              setSelectedPoi(selectedPoi);
+              setIsDetailPanelOpen(false);
+              ensureMarkerVisible(selectedPoi, map);
+            },
+          });
 
           (m as any)._customState = { isSelected: true, isFav, analysis: geoAnalysis };
-
-          m.on('click', (e) => {
-            L.DomEvent.stopPropagation(e);
-            clearInspectedLocation();
-            setSelectedPoi(selectedPoi);
-            setIsDetailPanelOpen(false);
-            ensureMarkerVisible(selectedPoi, map);
-          });
 
           markers.set(key, m);
         }
@@ -4149,7 +3400,7 @@ ${trkptsXml}
     // 3. Rimuovi i marker che non sono più visibili nel viewport corrente
     markers.forEach((marker, key) => {
       if (!activeMarkerKeys.has(key)) {
-        map.removeLayer(marker);
+        marker.remove();
         markers.delete(key);
       }
     });
@@ -4210,7 +3461,7 @@ ${trkptsXml}
         const { latitude, longitude } = position.coords;
         setUserLocation({ lat: latitude, lng: longitude });
         if (shouldCenterRef.current && mapRef.current) {
-          mapRef.current.flyTo([latitude, longitude], 16, { animate: true, duration: 1 });
+          mapRef.current.flyTo({ center: [longitude, latitude], zoom: toMapZoom(16), duration: 1000 });
           shouldCenterRef.current = false;
         }
         setIsLocating(false);
@@ -4261,7 +3512,7 @@ ${trkptsXml}
     ensureCompassPermission();
     wantsLocationRef.current = true;
     if (userLocation && mapRef.current) {
-      mapRef.current.flyTo([userLocation.lat, userLocation.lng], 16, { animate: true, duration: 1 });
+      mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: toMapZoom(16), duration: 1000 });
       shouldCenterRef.current = false;
       setIsLocating(false);
     } else {
@@ -4859,7 +4110,6 @@ ${trkptsXml}
     <div
       ref={appRootRef}
       className="flex flex-col h-full w-full bg-zinc-950 text-zinc-200 overflow-hidden font-sans relative"
-      style={{ '--map-counter-rotation': `${-mapBearing}deg` } as React.CSSProperties}
     >
       <style>{`
         .pulse-animation {
@@ -4871,15 +4121,10 @@ ${trkptsXml}
                 box-shadow: 0 0 0 10px rgba(59, 130, 246, 0);
             }
         }
-        /* Contro-rotazione delle icone quando la mappa ruota: restano dritte e ferme sul loro punto.
-           Si usa la proprietà 'rotate' (non 'transform') per non cancellare gli spostamenti delle icone,
-           e la rotazione non ha transizione, così segue il gesto senza ritardo.
-           L'icona della posizione utente non va contro-ruotata: la freccia indica la direzione reale sulla mappa. */
         .custom-poi-marker > div,
         .custom-poi-cluster > div,
         .inspected-point-pin > div,
         .tour-waypoint-marker > div {
-            rotate: var(--map-counter-rotation, 0deg);
             transition-property: transform, opacity, box-shadow, filter !important;
         }
         .tour-waypoint-marker > div {
@@ -4887,26 +4132,6 @@ ${trkptsXml}
         }
         .custom-poi-marker-expanded > div {
             transition-property: opacity, box-shadow !important;
-        }
-        /* Durante il gesto di rotazione: ogni icona su un proprio livello grafico e senza ombre.
-           Le ombre (filtri) andrebbero ridisegnate a ogni fotogramma: con esse la rotazione scendeva a ~4 fps. */
-        .map-rotating .custom-poi-marker > div,
-        .map-rotating .custom-poi-cluster > div,
-        .map-rotating .inspected-point-pin > div,
-        .map-rotating .tour-waypoint-marker > div,
-        .map-rotating .custom-poi-marker-expanded > div {
-            will-change: transform;
-            filter: none !important;
-            box-shadow: none !important;
-            transition: none !important;
-        }
-        .map-rotating .custom-poi-marker-expanded > div > div {
-            box-shadow: none !important;
-        }
-        .leaflet-zoom-anim .custom-poi-marker > div,
-        .leaflet-zoom-anim .custom-poi-cluster > div,
-        .leaflet-zoom-anim .tour-waypoint-marker > div {
-            transition: none !important;
         }
       `}</style>
       
@@ -5710,7 +4935,7 @@ ${trkptsXml}
                 <button
                   onClick={() => {
                     if (mapRef.current) {
-                      mapRef.current.flyTo([targetLock.lat, targetLock.lng], Math.max(mapRef.current.getZoom(), 14), { duration: 0.8 });
+                      mapRef.current.flyTo({ center: [targetLock.lng, targetLock.lat], zoom: toMapZoom(Math.max(getAppZoom(mapRef.current), 14)), duration: 800 });
                     }
                   }}
                   className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer group"
@@ -5938,7 +5163,7 @@ ${trkptsXml}
                               type="button"
                               onClick={() => {
                                 if (mapRef.current) {
-                                  mapRef.current.flyTo([wp.lat, wp.lng], Math.max(mapRef.current.getZoom(), 14), { duration: 0.6 });
+                                  mapRef.current.flyTo({ center: [wp.lng, wp.lat], zoom: toMapZoom(Math.max(getAppZoom(mapRef.current), 14)), duration: 600 });
                                 }
                               }}
                               className="flex items-center gap-2 min-w-0 text-left flex-1 cursor-pointer"
@@ -6081,18 +5306,9 @@ ${trkptsXml}
         )}
         {(
           <div ref={mapOuterWrapperRef} className={`h-full w-full relative overflow-hidden bg-zinc-950 ${viewMode === 'list' ? 'hidden' : ''}`}>
-             {/* Canvas Mappa Quadrato Oversize (146vmax × 146vmax > diagonale √2·vmax): copre il 100% dello schermo a qualsiasi angolo 0°-360° senza bordi rettangolari né zoom-jump */}
-             <div
-               ref={mapContainerRef}
-               className=" absolute left-1/2 top-1/2 will-change-transform"
-               style={{
-                 width: '146vmax',
-                 height: '146vmax',
-                 // Stesso angolo scritto da applyMapBearingLive (senza salti 0/360), così React non lo riscrive
-                 transform: `translate(-50%, -50%) rotate(${visualBearingRef.current}deg)`,
-                 transformOrigin: 'center center',
-               }}
-             />
+             {/* Mappa MapLibre: ruota e si inclina da sola, le icone restano dritte. Posizione nello stile in linea:
+                 la classe maplibregl-map imposterebbe position: relative e altezza zero */}
+             <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0 }} />
              {viewMode === 'map' && !isTrackPanelOpen && (
                  <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
                    {centerWeather && !isOffline && !inspectedLocation && (
@@ -7459,7 +6675,7 @@ ${trkptsXml}
                                      onClick={() => {
                                        setHoveredTrackIndex(pk.pointIndex);
                                        if (mapRef.current) {
-                                         mapRef.current.panTo([pk.lat, pk.lng], { animate: true });
+                                         mapRef.current.panTo([pk.lng, pk.lat]);
                                        }
                                      }}
                                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-left transition-colors cursor-pointer flex items-center gap-2"
@@ -7735,7 +6951,7 @@ ${trkptsXml}
                                onClick={() => {
                                  setHoveredTrackIndex(cp.pointIndex);
                                  if (mapRef.current) {
-                                   mapRef.current.panTo([cp.lat, cp.lng], { animate: true });
+                                   mapRef.current.panTo([cp.lng, cp.lat]);
                                  }
                                }}
                                className="bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 rounded-xl p-2 text-left transition-colors cursor-pointer"
@@ -9214,10 +8430,10 @@ ${trkptsXml}
                                     if (!mapRef.current) return;
                                     mapRef.current.fitBounds(
                                       [
-                                        [region.bounds.south, region.bounds.west],
-                                        [region.bounds.north, region.bounds.east],
+                                        [region.bounds.west, region.bounds.south],
+                                        [region.bounds.east, region.bounds.north],
                                       ],
-                                      { padding: [40, 40], maxZoom: 13 }
+                                      { padding: 40, maxZoom: toMapZoom(13) }
                                     );
                                     showToast(`Inquadrata zona: ${region.name}`);
                                   }, 80);

@@ -1,5 +1,5 @@
-// Icone Leaflet dei punti di interesse e dei raggruppamenti.
-import L from 'leaflet';
+// Icone HTML dei punti di interesse e dei raggruppamenti.
+import { divIcon } from './mainMap.ts';
 import { POI, POIType, SignalStrength } from '../types.ts';
 import type { GeoAnalysis } from './analysisService.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from '../utils/html.ts';
@@ -69,7 +69,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
       typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`;
     }
 
-    return L.divIcon({
+    return divIcon({
       className: 'custom-poi-marker-expanded',
       html: `
         <div style="position: absolute; bottom: 0; left: 50%; transform: translate(-50%, 0) rotate(var(--map-counter-rotation, 0deg)); width: ${cardWidth}px; max-width: calc(100vw - 32px); box-sizing: border-box;" class="flex flex-col items-center pointer-events-auto origin-bottom transition-all duration-200 ease-out z-[9999]">
@@ -199,7 +199,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     `;
   }
 
-  return L.divIcon({
+  return divIcon({
     className: 'custom-poi-marker',
     html: `
       <div class="w-full h-full drop-shadow-lg transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
@@ -232,7 +232,7 @@ export const createClusterIcon = (count: number) => {
 
   const fontSizeClass = size <= 26 ? 'text-[10px]' : size <= 30 ? 'text-[11px]' : 'text-xs';
 
-  return L.divIcon({
+  return divIcon({
     className: 'custom-poi-cluster',
     html: `
       <div class="relative flex items-center justify-center rounded-full border-[1.5px] shadow-lg ${bgClass} cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95" style="width: ${size}px; height: ${size}px;">

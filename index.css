@@ -30,15 +30,11 @@ body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4
 
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-.leaflet-container { background: #09090b !important; }
+.maplibregl-map { background: #09090b; }
 
-/* Remove default Leaflet controls as we use custom ones */
-.leaflet-control-zoom { display: none !important; }
 /* Crediti delle mappe: piccoli e discreti, ma sempre visibili (obbligatori per OpenStreetMap) */
-.mountpro-attribution.leaflet-control-attribution {
-  position: static !important;
+.mountpro-attribution.maplibregl-ctrl-attrib {
   margin: 0 !important;
-  float: none !important;
   background: rgba(9, 9, 11, 0.7) !important;
   color: #a1a1aa !important;
   font-size: 9px !important;
@@ -46,33 +42,26 @@ body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4
   padding: 1px 6px !important;
   border-radius: 6px;
 }
-.mountpro-attribution.leaflet-control-attribution a { color: #d4d4d8 !important; }
+.mountpro-attribution .maplibregl-ctrl-attrib-inner a { color: #d4d4d8 !important; }
 
-/* Modern Dark Scale Control - Cleanly aligned inside bottom-left HUD pill */
-.leaflet-control-scale {
+/* Scala nella pillola HUD in basso a sinistra: linea bianca con le tacche agli estremi */
+.maplibregl-ctrl-scale {
+    position: relative;
     margin: 0 !important;
-    padding: 0 !important;
-    float: none !important;
-}
-.leaflet-control-scale-line {
-    position: relative !important;
     background: transparent !important;
     border: none !important;
     border-bottom: 2px solid #ffffff !important;
     color: #ffffff !important;
-    border-radius: 0 !important;
     padding: 0 6px 4px 6px !important;
     font-family: 'Inter', sans-serif;
-    font-size: 11px;
+    font-size: 11px !important;
     font-weight: 700;
     line-height: 1.15;
     text-align: center;
-    text-shadow: none !important;
-    box-shadow: none !important;
-    margin: 0 !important;
+    box-sizing: border-box;
 }
-.leaflet-control-scale-line::before,
-.leaflet-control-scale-line::after {
+.maplibregl-ctrl-scale::before,
+.maplibregl-ctrl-scale::after {
     content: '';
     position: absolute;
     bottom: 0;
@@ -80,19 +69,8 @@ body { font-family: 'Inter', sans-serif; background-color: #09090b; color: #f4f4
     height: 5px;
     background: #ffffff;
 }
-.leaflet-control-scale-line::before { left: 0; }
-.leaflet-control-scale-line::after { right: 0; }
-
-/* Dark Mode Tile Filters - Balanced for Visibility */
-.dark-tiles { 
-    /* Invert colors, rotate hue to fix colors, increased brightness to 120% for better visibility */
-    filter: invert(100%) hue-rotate(180deg) brightness(120%) contrast(90%) grayscale(10%); 
-}
-
-/* Winter / Snow High-Legibility Tile Filter (ottimizzato per sole pieno su neve e scialpinismo) */
-.winter-tiles {
-    filter: grayscale(28%) brightness(106%) contrast(103%) saturate(72%) hue-rotate(-6deg);
-}
+.maplibregl-ctrl-scale::before { left: 0; }
+.maplibregl-ctrl-scale::after { right: 0; }
 
 /* Status Animations */
 @keyframes status-pulse {
@@ -149,28 +127,6 @@ input[type=range]::-webkit-slider-runnable-track {
     border: none;
 }
 
-/* Leaflet Popup Dark Mode & Orange Accents */
-.leaflet-popup-content-wrapper {
-    background-color: #18181b !important; /* Zinc-900 */
-    color: #e4e4e7 !important; /* Zinc-200 */
-    border: 1px solid #ea580c !important; /* Orange thin border */
-    border-radius: 12px !important;
-    padding: 0 !important;
-    overflow: hidden;
-    box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.6), 0 8px 10px -6px rgba(0, 0, 0, 0.4) !important;
-}
-.leaflet-popup-tip {
-    background-color: #ea580c !important; /* Orange tip */
-    border: 1px solid #ea580c !important;
-    box-shadow: 0 4px 6px -1px rgba(234, 88, 12, 0.4) !important;
-}
-.leaflet-popup-content {
-    margin: 0 !important;
-    line-height: 1.4;
-}
-.leaflet-popup-close-button {
-    display: none;
-}
 /* Custom Marker Popup - Ensure crisp positioning */
 .custom-poi-marker-expanded {
     overflow: visible !important;
@@ -242,11 +198,6 @@ input[type=range]::-webkit-slider-runnable-track {
   box-sizing: border-box;
 }
 
-/* Leaflet pane marker z-index */
-.leaflet-pane.leaflet-marker-pane {
-  z-index: 600;
-}
-
 /* Radar Timeline Range Slider */
 input[type="range"].radar-slider {
   -webkit-appearance: none;
@@ -315,13 +266,13 @@ body > #root {
   left: var(--safe-left);
   height: auto;
   contain: layout;
-  /* La mappa ruotabile è più grande dello schermo: "clip" impedisce anche gli scorrimenti
-     automatici (focus, scrollIntoView) che spostavano di lato tutta l'interfaccia */
+  /* "clip" impedisce anche gli scorrimenti automatici (focus, scrollIntoView) che spostavano
+     di lato tutta l'interfaccia */
   overflow: clip;
 }
 
 /* Niente menu "salva immagine"/selezione testo con la pressione prolungata su mappa e pulsanti */
-.leaflet-container,
+.maplibregl-map,
 button,
 [role="button"] {
   -webkit-user-select: none;
