@@ -4866,9 +4866,20 @@ ${trkptsXml}
                  searchCategoryFilter === 'all' &&
                  searchOsmSubkindFilter === 'all';
 
-               const rawBaseList = (showingRecents ? recentSearchPois : searchSuggestions).map(p =>
-                 enrichPoiWithOsmAndMeta(p)
-               );
+               // Barra vuota + categoria scelta: i punti di quella categoria più vicini (anche senza rete)
+               const nearbyByChip =
+                 isShortQuery && searchOsmSubkindFilter !== 'all'
+                   ? allPois
+                       .map(p => enrichPoiWithOsmAndMeta(p))
+                       .filter(p => (p.categoryLabel || p.type) === searchOsmSubkindFilter)
+                       .map(p => ({ p, d: getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) }))
+                       .sort((a, b) => a.d - b.d)
+                       .slice(0, 40)
+                       .map(x => x.p)
+                   : null;
+               const rawBaseList =
+                 nearbyByChip ??
+                 (showingRecents ? recentSearchPois : searchSuggestions).map(p => enrichPoiWithOsmAndMeta(p));
 
                // Categorie dinamiche in stile OsmAnd (mostra in cima i chip presenti nei risultati + categorie alpine principali)
                const standardOsmChipDefs: { id: string; label: string }[] = [
@@ -4886,7 +4897,7 @@ ${trkptsXml}
                ];
 
                const presentLabels = new Set(
-                 rawBaseList.map(p => p.categoryLabel || p.type).filter(Boolean)
+                 (isShortQuery ? ['Rifugio', 'Bivacco', 'Fontana / Sorgente'] : rawBaseList.map(p => p.categoryLabel || p.type)).filter(Boolean)
                );
                const sortedChipDefs = [
                  standardOsmChipDefs[0],
@@ -5205,6 +5216,32 @@ ${trkptsXml}
                              <div className="w-10 h-10 rounded-lg bg-[#121316] border border-zinc-800/90 flex items-center justify-center shrink-0">
                                {renderOsmAndRightIcon(suggestion)}
                              </div>
+                             {/* Aggiungi al percorso (o togli, se c'è già) */}
+                             {(() => {
+                               const inTour = tourWaypoints.some(w => w.id === suggestion.id);
+                               return (
+                                 <button
+                                   type="button"
+                                   onClick={e => {
+                                     e.stopPropagation();
+                                     toggleWaypointInTour({
+                                       id: suggestion.id,
+                                       name: suggestion.name,
+                                       lat: suggestion.coordinates.lat,
+                                       lng: suggestion.coordinates.lng,
+                                       altitude: suggestion.altitude || null,
+                                       category: suggestion.type,
+                                     });
+                                   }}
+                                   className={`w-10 h-10 -ml-2 rounded-lg border flex items-center justify-center shrink-0 ${
+                                     inTour ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
+                                   }`}
+                                   title={inTour ? 'Togli dal percorso' : 'Aggiungi al percorso'}
+                                 >
+                                   {inTour ? <Check size={18} /> : <Plus size={18} />}
+                                 </button>
+                               );
+                             })()}
                            </div>
                          );
                        })
@@ -5215,7 +5252,22 @@ ${trkptsXml}
                    <button
                      type="button"
                      onClick={() => {
-                       if (displayList.length > 0 && searchQuery.trim().length >= 2) {
+                       const map = mapRef.current;
+                       if (displayList.length > 1 && map) {
+                         // Tutti i risultati sulla mappa: un alone per ciascuno e la vista che li contiene
+                         const pts = displayList.slice(0, 200);
+                         setShowSuggestions(false);
+                         setViewMode('map');
+                         if (map.getSource(OVERLAY.highlight)) {
+                           setOverlayData(map, OVERLAY.highlight, featureCollection(pts.map(p => ({
+                             type: 'Feature' as const, properties: { spot: true },
+                             geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
+                           }))));
+                         }
+                         const b = new maplibregl.LngLatBounds();
+                         pts.forEach(p => b.extend([p.coordinates.lng, p.coordinates.lat]));
+                         map.fitBounds(b, { padding: { top: 140, bottom: 140, left: 50, right: 70 }, maxZoom: 15, duration: 700 });
+                       } else if (displayList.length === 1) {
                          handleSuggestionClick(displayList[0], false);
                        } else {
                          setShowSuggestions(false);

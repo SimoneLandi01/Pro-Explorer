@@ -95,7 +95,7 @@ Valore: quanto serve in montagna. Fatica: S (ore), M (1-2 giorni), L (più giorn
 | 6 | Profilo da tenere premuto: tempo, km, quota, pendenza, fondo nel punto, e pallino sulla mappa | Mapy, OsmAnd | Alto | M (dentro il 4) |
 | 7 | Profilo colorato per pendenza e barre «fondo / tipo di sentiero / grado SAC» con «mostra sulla mappa» | Mapy, Komoot | Medio | M |
 | 8 | Mirino fisso al centro + «Aggiungi» come alternativa al tocco (precisione con i guanti) | OsmAnd | Medio | S (dentro il 4) |
-| 9 | Ricerca: categorie suggerite, distanza e freccia della direzione, «mostra tutti sulla mappa», pulsante «aggiungi al percorso» | OsmAnd, Mapy | Medio | M |
+| 9 | Ricerca: categorie suggerite, distanza e freccia della direzione, «mostra tutti sulla mappa», pulsante «aggiungi al percorso» (fatto 20/12/2026) | OsmAnd, Mapy | Medio | M |
 | 10 | Pallino al posto dell'icona quando non c'è spazio | OsmAnd | Basso | S (con il 1) |
 | 11 | «Ingrandimento mappa» (dimensione di testi e icone) nelle impostazioni | OsmAnd | Basso | S |
 | 12 | Offline: spazio usato in testa, download del solo corridoio di un percorso | Komoot | Medio | M |

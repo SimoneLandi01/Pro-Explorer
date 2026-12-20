@@ -90,7 +90,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.2), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
 - Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di 15 minuti). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
 - Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
-- Il filtro dei punti salvato sul telefono contiene solo il tipo «Bivacco» (17/12/2026). Se lo si cambia per una prova, va rimesso com'era.
+- Il filtro dei punti salvato sul telefono (20/12/2026): nessun tipo scelto, quota 1313–3784 m. Se lo si cambia per una prova, va rimesso com'era. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
 - Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
 
 ## Pubblicare un aggiornamento
@@ -149,3 +149,8 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - **REGOLA:** ogni nuova funzione visibile riceve un passo nella guida della sua sezione, con un id nuovo e `since` uguale alla versione che la pubblica.
 - La guida è montata con `createPortal` su `document.body`: dentro l'app il riquadro risultava spostato.
 - **Telefono:** dopo le prove lasciare installata l'ultima versione di prova, senza rimettere quella pubblicata (richiesta del proprietario del 17/12/2026). Si pubblica col via libera, anche più versioni insieme.
+
+**Dopo la 1.2.6 (20/12/2026, sul telefono, non pubblicato):**
+- Tratti in linea retta tratteggiati sulla mappa.
+- Ricerca: con la barra vuota, un chip (Rifugio, Bivacco, Fontana / Sorgente) mostra i 40 punti più vicini di quel tipo, anche senza rete. Ogni risultato ha un pulsante «+» per aggiungerlo al percorso (✓ se c'è già, ritocca per toglierlo). Il pulsante mappa in basso mostra tutti i risultati come pallini rossi (`OVERLAY.highlight`, `spot`) e porta la vista su di loro; con un solo risultato lo apre.
+
