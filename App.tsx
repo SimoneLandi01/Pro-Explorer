@@ -2498,7 +2498,16 @@ ${wptsXml}
     //    oppure linea provvisoria leggera durante il calcolo
     const lines = [];
     if (tourWaypoints.length > 0 && computedTourRoute && computedTourRoute.latlngs.length >= 2) {
-      lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
+      const br = computedTourRoute.legBreaks;
+      if (br && br.length === tourWaypoints.length + (tourLoopBack ? 1 : 0) && tourWaypoints.some(w => w.straight)) {
+        // Tratti in linea retta tratteggiati, quelli sui sentieri continui
+        for (let i = 0; i < br.length - 1; i++) {
+          const part = computedTourRoute.latlngs.slice(br[i], br[i + 1] + 1);
+          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight }));
+        }
+      } else {
+        lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
+      }
     } else if (tourWaypoints.length >= 2 && isComputingTour) {
       const directLatLngs: [number, number][] = tourWaypoints.map(w => [w.lat, w.lng]);
       if (tourLoopBack) directLatLngs.push([tourWaypoints[0].lat, tourWaypoints[0].lng]);

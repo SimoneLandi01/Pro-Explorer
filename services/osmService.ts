@@ -2136,6 +2136,8 @@ export interface ComputedTourRoute {
   gapLegs?: number;
   /** Con la rete dei sentieri: tipo, grado SAC, fondo e numero del sentiero lungo il percorso (km dalla partenza) */
   segments?: { fromKm: number; toKm: number; attr: number; ref: string }[];
+  /** Indice in latlngs di ogni tappa (anche il rientro dell'anello): per disegnare i tratti uno per uno */
+  legBreaks?: number[];
 }
 export type RoutingSource = 'offline_trails' | 'brouter_hiking' | 'osm_foot' | 'direct_trail';
 
@@ -3272,6 +3274,7 @@ export const computeHikingTourRoute = async (
     routingSource,
     gapLegs,
     segments: segments.length ? segments : undefined,
+    legBreaks: waypointVertexIndices,
   };
 };
 
