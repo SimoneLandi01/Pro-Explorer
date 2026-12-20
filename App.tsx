@@ -172,7 +172,9 @@ import {
   clearRadar,
 } from './services/mainMap.ts';
 import type { TrailProfile } from './services/trailGraph';
+import { setDemSampleZoom } from './services/demSample';
 import { resetTrailRouter } from './services/trailRouting';
+import RouteProfile from './components/RouteProfile';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
@@ -521,10 +523,11 @@ export default function App() {
           if (savedWeatherWatch && typeof savedWeatherWatch === 'object') {
             setGpxWeatherWatch(savedWeatherWatch);
           }
-          const savedTourWps = await dbService.getOfflineItem<TourWaypoint[]>('tour_waypoints_v1');
+          const savedTourWps = await dbService.getOfflineItem<TourWaypoint[]>('tour_waypoints_v1').catch(() => null);
           if (savedTourWps && Array.isArray(savedTourWps) && savedTourWps.length > 0) {
             setTourWaypoints(savedTourWps);
           }
+          tourLoadedRef.current = true;
           const cachedCenterWeather = localStorage.getItem('mountpro_center_weather_v1');
           if (cachedCenterWeather) {
             const parsedCw = JSON.parse(cachedCenterWeather);
@@ -540,8 +543,11 @@ export default function App() {
           }
         } catch (offlineRestoreErr) {
           console.warn("Offline state restore error:", offlineRestoreErr);
+        } finally {
+          tourLoadedRef.current = true;
         }
       } catch (e) {
+        tourLoadedRef.current = true;
         console.error("Failed to load from DB", e);
         const bundle = await loadPoiBundle();
         if (bundle) poiBundleMetaRef.current = bundle.meta;
@@ -887,6 +893,7 @@ ${wptsXml}
 
   // --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" (MULTI-WAYPOINT ROUTE BUILDER) ---
   const [tourWaypoints, setTourWaypoints] = useState<TourWaypoint[]>([]);
+  const tourLoadedRef = useRef(false);
   const [isTourPlannerOpen, setIsTourPlannerOpen] = useState(false);
   const [tourLoopBack, setTourLoopBack] = useState(false);
   const [isComputingTour, setIsComputingTour] = useState(false);
@@ -1270,6 +1277,7 @@ ${wptsXml}
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     registerLocalProtocols(vector, terrain);
     demMaxZoomRef.current = terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 13;
+    setDemSampleZoom(terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 12);
     setLocalDemSource(
       terrain && terrainInfo
         ? {
@@ -1623,6 +1631,8 @@ ${wptsXml}
   }, [gpxWeatherWatch]);
 
   useEffect(() => {
+    // Prima di aver letto il tour salvato non si scrive: si cancellerebbe con la lista vuota iniziale
+    if (!tourLoadedRef.current) return;
     dbService.setOfflineItem('tour_waypoints_v1', tourWaypoints);
   }, [tourWaypoints]);
 
@@ -6700,6 +6710,22 @@ ${trkptsXml}
                 {computedTourRoute?.routingSource === 'direct_trail'
                   ? 'Linea retta: per seguire i sentieri anche senza rete scarica la «Rete sentieri» dal Centro Mappe.'
                   : `${gaps === 1 ? 'Un tratto è' : `${gaps} tratti sono`} in linea retta: avvicina la tappa a un sentiero.`}
+              </div>
+            )}
+            {st && computedTourRoute && computedTourRoute.points.length >= 2 && !isComputingTour && (
+              <div data-tour="draw-profile-chart" className="mt-2">
+                <RouteProfile
+                  points={computedTourRoute.points}
+                  segments={computedTourRoute.segments}
+                  totalSeconds={st.totalTimeSeconds}
+                  onHover={pt => {
+                    const map = mapRef.current;
+                    if (!map) return;
+                    setOverlayData(map, OVERLAY.highlight, featureCollection(pt
+                      ? [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [pt.lng, pt.lat] } }]
+                      : []));
+                  }}
+                />
               </div>
             )}
             <div className="mt-2 grid grid-cols-3 gap-1.5">

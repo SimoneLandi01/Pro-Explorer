@@ -1,5 +1,6 @@
 
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
+import { elevationsFromDem } from './demSample';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
@@ -2131,6 +2132,8 @@ export interface ComputedTourRoute {
   routingSource: RoutingSource;
   /** Tratti rimasti in linea retta (tappa lontana dai sentieri o rete dei sentieri non scaricata) */
   gapLegs?: number;
+  /** Con la rete dei sentieri: tipo, grado SAC, fondo e numero del sentiero lungo il percorso (km dalla partenza) */
+  segments?: { fromKm: number; toKm: number; attr: number; ref: string }[];
 }
 export type RoutingSource = 'offline_trails' | 'brouter_hiking' | 'osm_foot' | 'direct_trail';
 
@@ -3007,6 +3010,16 @@ export const computeHikingTourRoute = async (
     (_, idx) => idx === 0 || idx === rawCoords3D.length - 1 || idx % step === 0
   );
 
+  // 5. Quote dal rilievo salvato nel telefono (o dalle sue tessere in rete): precise e senza chiamate
+  //    a servizi esterni. Riempie solo i punti senza quota (BRouter le dà già).
+  try {
+    const dem = await elevationsFromDem(sampledCoords);
+    dem.forEach((e, i) => {
+      if (e != null && sampledCoords[i].ele === undefined) sampledCoords[i].ele = e;
+    });
+  } catch (err) {
+    console.warn('Quote dal rilievo non lette:', err);
+  }
   // 6. Risoluzione altimetrica DEM tramite Open-Meteo Elevation API (se online) o interpolazione DEM locale (se offline)
   const missingEleCount = sampledCoords.filter(p => p.ele === undefined).length;
   if (missingEleCount > sampledCoords.length * 0.2) {
@@ -3190,6 +3203,22 @@ export const computeHikingTourRoute = async (
     });
     totalDist = graphLegs!.reduce((acc, g) => acc + g!.lengthM / 1000, 0);
   }
+  // Tratti della rete dei sentieri sul km del profilo (scalati sulla lunghezza disegnata di ogni tappa)
+  const segments: NonNullable<ComputedTourRoute['segments']> = [];
+  graphLegs?.forEach((g, w) => {
+    if (!g || !g.lengthM) return;
+    const fromKm = points[waypointVertexIndices[w] ?? 0]?.dist ?? 0;
+    const toKm = points[waypointVertexIndices[w + 1] ?? points.length - 1]?.dist ?? fromKm;
+    const scale = (toKm - fromKm) / (g.lengthM / 1000) || 1;
+    let km = fromKm;
+    for (const part of g.parts) {
+      const len = (part.lengthM / 1000) * scale;
+      const last = segments[segments.length - 1];
+      if (last && last.attr === part.attr && last.ref === part.ref) last.toKm = km + len;
+      else segments.push({ fromKm: km, toKm: km + len, attr: part.attr, ref: part.ref });
+      km += len;
+    }
+  });
   const totalMinutes = legs.reduce((acc, l) => acc + l.durationMinutes, 0);
   const totalTimeSeconds = Math.max(300, totalMinutes * 60);
   const avgSpeedKmh = totalTimeSeconds > 0 ? totalDist / (totalTimeSeconds / 3600) : 3.5;
@@ -3215,6 +3244,7 @@ export const computeHikingTourRoute = async (
     legs,
     routingSource,
     gapLegs,
+    segments: segments.length ? segments : undefined,
   };
 };
 

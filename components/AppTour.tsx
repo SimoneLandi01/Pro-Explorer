@@ -147,6 +147,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Trascina un numero per spostare la tappa. Toccalo per toglierla.' },
     { id: 'draw.bar', since: V6, target: 'draw-bar', title: 'Riepilogo',
       text: 'Distanza, tempo di cammino (formula CAI), salita e discesa, aggiornati a ogni tocco.' },
+    { id: 'draw.profile-chart', since: V6, target: 'draw-profile-chart', title: 'Profilo',
+      text: 'Colorato per pendenza (verde facile, rosso oltre 30%). Tieni il dito sul profilo e scorri: vedi km, quota, pendenza, tempo dalla partenza e tipo di sentiero, e il punto si accende sulla mappa.' },
     { id: 'draw.undo', since: V6, target: 'draw-undo', title: 'Annulla',
       text: 'Torna indietro di un passo: tocco, spostamento, inverti, anello...' },
     { id: 'draw.back', since: V6, target: 'draw-back', title: 'Andata e ritorno',
