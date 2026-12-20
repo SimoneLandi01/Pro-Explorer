@@ -23,7 +23,7 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 4. Meteo e sicurezza: fatto.
 5. Prova sul campo: la fa il proprietario, più avanti.
 6. MapLibre e 3D: mappa principale fatta. Il 3D è solo nella pagina di prova `?maplibre=1`.
-7. Planner e modifica GPX, stile Komoot: da fare (`docs/piano-planner.md`).
+7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo non ancora pubblicati). Dettagli in `docs/piano-planner.md`.
    - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
    - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
    - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
@@ -158,4 +158,6 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 **1.2.7 (20/12/2026, pubblicata):** tratti dritti tratteggiati, ricerca migliore, profilo nel pianificatore.
 - Tratti in linea retta tratteggiati sulla mappa.
 - Ricerca: con la barra vuota, un chip (Rifugio, Bivacco, Fontana / Sorgente) mostra i 40 punti più vicini di quel tipo, anche senza rete. Ogni risultato ha un pulsante «+» per aggiungerlo al percorso (✓ se c'è già, ritocca per toglierlo). Il pulsante mappa in basso mostra tutti i risultati come pallini rossi (`OVERLAY.highlight`, `spot`) e porta la vista su di loro; con un solo risultato lo apre.
+
+**Dopo la 1.2.7 (20/12/2026, sul telefono, non pubblicato):** andatura regolabile, tappa in mezzo toccando la linea, App.tsx diviso in pannelli, guida che si chiude col suo menu, modifica delle tracce GPX. Corretto un difetto vecchio: le tracce GPX caricate sparivano a ogni riavvio (il salvataggio della lista vuota iniziale arrivava prima della lettura; ora si salva solo dopo, con `tourLoadedRef`).
 

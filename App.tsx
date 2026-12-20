@@ -203,6 +203,8 @@ import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
+import TrackEditBar from './components/TrackEditBar.tsx';
+import { trackToWaypoints } from './services/trackEdit.ts';
 import SideMenu from './components/SideMenu.tsx';
 import DrawRouteBar from './components/DrawRouteBar.tsx';
 import LayersMenu from './components/LayersMenu.tsx';
@@ -1654,6 +1656,8 @@ ${wptsXml}
   
   // --- [MODULAR OFFLINE SYNC] Persistenza automatica in IndexedDB per utilizzo in quota senza rete ---
   useEffect(() => {
+    // Non salvare prima di aver letto le tracce salvate: la lista vuota iniziale le cancellava a ogni avvio
+    if (!tourLoadedRef.current) return;
     dbService.setOfflineItem('active_gpx_tracks_v1', tracks);
     tracks.forEach(t => seedElevationCacheFromPoints(t.points));
   }, [tracks]);
@@ -2191,6 +2195,7 @@ ${wptsXml}
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
     draw: isDrawingTour,
+    track: isTrackPanelOpen && tracks.length > 0,
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
@@ -4459,6 +4464,50 @@ ${trkptsXml}
       setHoveredTrackIndex(bestIdx);
   };
 
+  // --- Modifica delle tracce GPX: ogni modifica salva la versione precedente per «Annulla» ---
+  const trackUndoRef = useRef<Record<string, LoadedTrack[]>>({});
+  const [trackUndoTick, setTrackUndoTick] = useState(0);
+  const replaceTrack = (next: LoadedTrack, message: string) => {
+    const old = tracks.find(t => t.id === next.id);
+    if (old) (trackUndoRef.current[next.id] ||= []).push(old);
+    setTracks(prev => prev.map(t => (t.id === next.id ? next : t)));
+    setGpxTrailAnalysis(prev => { const { [next.id]: _drop, ...rest } = prev; return rest; });
+    setHoveredTrackIndex(null);
+    setTrackUndoTick(n => n + 1);
+    showToast(message);
+  };
+  const undoTrackEdit = (id: string) => {
+    const prevVersion = trackUndoRef.current[id]?.pop();
+    if (!prevVersion) return;
+    setTracks(prev => prev.map(t => (t.id === id ? prevVersion : t)));
+    setGpxTrailAnalysis(prev => { const { [id]: _drop, ...rest } = prev; return rest; });
+    setHoveredTrackIndex(null);
+    setTrackUndoTick(n => n + 1);
+    showToast('Modifica annullata');
+  };
+  /** La traccia diventa tappe del pianificatore (tratti in linea retta): si spostano, tolgono o rifanno sui sentieri. */
+  const editTrackInPlanner = (t: LoadedTrack) => {
+    const wps = trackToWaypoints(t, 30);
+    if (wps.length < 2) return;
+    setTourLoopBack(false);
+    setTourWaypoints(wps);
+    setIsTrackPanelOpen(false);
+    startDrawingTour();
+    showToast(`${wps.length} punti dalla traccia: trascinali, toccali per toglierli o cambia i tratti in «Sentiero»`);
+  };
+  const trackEditBar = currentStatsTrack ? (
+    <TrackEditBar
+      track={currentStatsTrack}
+      tracks={tracks}
+      hoveredIndex={hoveredTrackIndex}
+      speeds={{ horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 }}
+      canUndo={!!trackUndoRef.current[currentStatsTrack.id]?.length}
+      onReplace={replaceTrack}
+      onUndo={() => undoTrackEdit(currentStatsTrack.id)}
+      onEditInPlanner={() => editTrackInPlanner(currentStatsTrack)}
+    />
+  ) : null;
+
   const handleChartMouseLeave = () => {
       setHoveredTrackIndex(null);
   };
@@ -5064,7 +5113,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel {...{ trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

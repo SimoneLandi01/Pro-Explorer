@@ -5,6 +5,7 @@ import { getWeatherIcon } from './weatherIcons.tsx';
 import { TrackPoint, LoadedTrack } from '../services/trackTypes.ts';
 
 export interface TrackPanelProps {
+  trackEditBar: any;
   centerOnTrack: (track: LoadedTrack, withOffset?: boolean) => void;
   chartMaxEle: any;
   colorChartBySlope: any;
@@ -48,7 +49,7 @@ export interface TrackPanelProps {
 }
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate } = props;
   return (
     <>
       <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
@@ -185,6 +186,9 @@ export default function TrackPanel(props: TrackPanelProps) {
                      </div>
                  )}
                  
+                 {/* Modifica della traccia (inverti, taglia, unisci, punti) */}
+                 {trackEditBar}
+
                  {/* INTERACTIVE CHART (KOMOOT SLOPE-COLORED OR CLASSIC) */}
                  <div className="space-y-2 mt-2">
                    <div className="flex items-center justify-between px-0.5">

@@ -22,7 +22,7 @@ export interface TourStep {
 
 export type TourSection =
   | 'main' | 'filters' | 'list' | 'layers' | 'trails' | 'offline' | 'planner'
-  | 'card' | 'detail' | 'weather' | 'settings' | 'draw';
+  | 'card' | 'detail' | 'weather' | 'settings' | 'draw' | 'track';
 
 const V = '1.2.5';
 const V6 = '1.2.6';
@@ -144,6 +144,12 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'weather.more', since: V, target: 'text:Apri Meteogramma', title: 'Meteogramma',
       text: 'Per un secondo parere apri il meteogramma Meteoblue della stessa area.' },
   ],
+  track: [
+    { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',
+      text: 'Inverti cambia il senso. Taglia: tocca il profilo nel punto giusto e scegli se tenere l\'inizio o la fine. Unisci mette in coda un\'altra traccia caricata. Annulla torna indietro di una modifica.' },
+    { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Punti nel pianificatore',
+      text: '«Punti» trasforma la traccia in tappe: le trascini, le togli toccandole, e puoi rifare un tratto sui sentieri. Poi la salvi di nuovo come traccia dal pianificatore.' },
+  ],
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
       text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
@@ -182,7 +188,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
 export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
   filters: 'Filtri', layers: 'Livelli', trails: 'Tracce GPX', offline: 'Mappe offline',
   list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
-  planner: 'Pianificatore', draw: 'Disegna percorso', settings: 'Impostazioni',
+  planner: 'Pianificatore', draw: 'Disegna percorso', track: 'Traccia GPX', settings: 'Impostazioni',
 };
 
 /** La guida principale */

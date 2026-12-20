@@ -3205,7 +3205,7 @@ export const computeHikingTourRoute = async (
       distanceKm: Number(legDistKm.toFixed(2)),
       elevationGain: Math.round(legGain),
       elevationLoss: Math.round(legLoss),
-      durationMinutes: Math.max(5, Math.round(legHours * 60 * pace)),
+      durationMinutes: Math.max(1, Math.round(legHours * 60 * pace)),
     });
   }
 
