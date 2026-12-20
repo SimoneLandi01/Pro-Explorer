@@ -1,0 +1,65 @@
+// Calcolo dei percorsi sui sentieri senza rete, per il pianificatore della mappa principale.
+// La rete dei sentieri (file «trails» del Centro Mappe, ~40 MB) si carica nel worker solo al primo
+// percorso: prima non occupa memoria. Se il file manca si torna ai router in rete o alla linea retta.
+import { readTrailGraphFile } from './offlineVectorStore';
+import type { TrailRouterRequest, TrailRouterResponse } from './trailRouter.worker';
+import type { RouteResult, TrailProfile } from './trailGraph';
+
+type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
+
+let worker: Worker | null = null;
+let loading: Promise<boolean> | null = null;
+let nextId = 1;
+const pending = new Map<number, (r: TrailRouterResponse) => void>();
+
+const call = (req: Req, transfer: Transferable[] = []) =>
+  new Promise<TrailRouterResponse>(resolve => {
+    const id = nextId++;
+    pending.set(id, resolve);
+    worker!.postMessage({ ...req, id }, transfer);
+  });
+
+/** Carica la rete dei sentieri nel worker (una volta). false se il file non è scaricato. */
+export function ensureTrailRouter(): Promise<boolean> {
+  if (!loading) {
+    loading = (async () => {
+      const buffer = await readTrailGraphFile().catch(() => null);
+      if (!buffer) return false;
+      if (!worker) {
+        worker = new Worker(new URL('./trailRouter.worker.ts', import.meta.url), { type: 'module' });
+        worker.onmessage = (ev: MessageEvent<TrailRouterResponse>) => {
+          pending.get(ev.data.id)?.(ev.data);
+          pending.delete(ev.data.id);
+        };
+      }
+      const r = await call({ type: 'load', buffer, gzip: true }, [buffer]);
+      if (!r.ok) console.warn('Rete dei sentieri non caricata:', (r as { error?: string }).error);
+      return r.ok;
+    })();
+    // Se non c'è il file (o è rotto) si riprova la prossima volta: magari nel frattempo è stato scaricato
+    loading.then(ok => { if (!ok) loading = null; });
+  }
+  return loading;
+}
+
+/** Da chiamare dopo aver scaricato o sostituito il file della rete dei sentieri. */
+export function resetTrailRouter() {
+  worker?.terminate();
+  worker = null;
+  loading = null;
+  pending.clear();
+}
+
+export interface TrailGraphRoute {
+  /** un elemento per tratto tra due tappe; null se una tappa è lontana dai sentieri */
+  legs: (RouteResult | null)[];
+  /** tappe agganciate al sentiero più vicino */
+  snapped: ([number, number] | null)[];
+}
+
+/** Percorso sui sentieri tra le tappe ([lat, lng]); null se la rete non è disponibile. */
+export async function routeOnTrailGraph(points: [number, number][], profile: TrailProfile = 'hike'): Promise<TrailGraphRoute | null> {
+  if (points.length < 2 || !(await ensureTrailRouter())) return null;
+  const r = await call({ type: 'route', points, profile });
+  return r.ok && r.type === 'route' ? { legs: r.legs, snapped: r.snapped } : null;
+}

@@ -1,5 +1,7 @@
 
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
+import { routeOnTrailGraph } from './trailRouting';
+import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
 
 // Overpass instances for area downloads (Failover support)
@@ -2126,8 +2128,11 @@ export interface ComputedTourRoute {
     vam?: number;
   };
   legs: TourLegSummary[];
-  routingSource: 'brouter_hiking' | 'osm_foot' | 'direct_trail';
+  routingSource: RoutingSource;
+  /** Tratti rimasti in linea retta (tappa lontana dai sentieri o rete dei sentieri non scaricata) */
+  gapLegs?: number;
 }
+export type RoutingSource = 'offline_trails' | 'brouter_hiking' | 'osm_foot' | 'direct_trail';
 
 // Calcolo rapido distanza geodetica in km (usato dal router sentieri e dal calcolo tappe)
 const distKmFast = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
@@ -2800,7 +2805,8 @@ const buildAndRouteOsmTrailGraph = async (
  */
 export const computeHikingTourRoute = async (
   waypoints: TourWaypoint[],
-  closeLoop: boolean = false
+  closeLoop: boolean = false,
+  profile: TrailProfile = 'hike'
 ): Promise<ComputedTourRoute | null> => {
   if (!waypoints || waypoints.length < 2) return null;
 
@@ -2810,7 +2816,30 @@ export const computeHikingTourRoute = async (
       : [...waypoints];
 
   let rawCoords3D: { lat: number; lng: number; ele?: number }[] = [];
-  let routingSource: 'brouter_hiking' | 'osm_foot' | 'direct_trail' = 'direct_trail';
+  let routingSource: RoutingSource = 'direct_trail';
+  let gapLegs = 0;
+
+  // 0. Rete dei sentieri nel telefono (file «Rete sentieri» del Centro Mappe): funziona senza rete,
+  //    in pochi millisecondi, e dà salita, discesa e tempi esatti. Se una tappa è lontana dai sentieri
+  //    si provano i router in rete; senza rete quel tratto resta in linea retta (vedi passo 3).
+  let graphLegs: (RouteResult | null)[] | null = null;
+  try {
+    const g = await routeOnTrailGraph(effectiveWaypoints.map(w => [w.lat, w.lng] as [number, number]), profile);
+    if (g) graphLegs = g.legs;
+  } catch (err) {
+    console.warn('Rete dei sentieri non usata:', err);
+  }
+  const graphComplete = !!graphLegs && graphLegs.every(Boolean);
+  if (graphComplete) {
+    for (const leg of graphLegs!) {
+      for (const [lat, lng] of leg!.coords) {
+        const last = rawCoords3D[rawCoords3D.length - 1];
+        if (last && Math.abs(last.lat - lat) < 1e-7 && Math.abs(last.lng - lng) < 1e-7) continue;
+        rawCoords3D.push({ lat, lng });
+      }
+    }
+    routingSource = 'offline_trails';
+  }
 
   // 1. Esecuzione parallela ultra-rapida (~100-180ms) dei router sui sentieri OSM:
   //    - OpenStreetMap Foot Router (`routed-foot`: indicizza tutti i `path`, `footway`, `track`, `steps`, `bridleway`)
@@ -2863,7 +2892,7 @@ export const computeHikingTourRoute = async (
   };
 
   const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
-  const [brouterShortest, osrmFoot, brouterTrekking] = isOfflineNow
+  const [brouterShortest, osrmFoot, brouterTrekking] = isOfflineNow || graphComplete
     ? [null, null, null]
     : await Promise.all([
         fetchBrouterProfile('https://brouter.de/brouter', 'shortest'),
@@ -2920,7 +2949,7 @@ export const computeHikingTourRoute = async (
   }
 
   // 2. Fallback Grafo Sentieri OSM Overpass (o Cache Offline in IndexedDB per vie ferrate / aree scaricate)
-  if (rawCoords3D.length < 2) {
+  if (rawCoords3D.length < 2 && !graphLegs) {
     const osmGraphResult = await buildAndRouteOsmTrailGraph(effectiveWaypoints);
     if (osmGraphResult && osmGraphResult.routedCoords.length >= 3) {
       rawCoords3D = osmGraphResult.routedCoords.map(pt => ({
@@ -2933,10 +2962,17 @@ export const computeHikingTourRoute = async (
 
   // 3. Fallback offline / alta quota fuori rete: interpolazione progressiva tra le tappe
   if (rawCoords3D.length < 2) {
-    routingSource = 'direct_trail';
+    routingSource = graphLegs?.some(Boolean) ? 'offline_trails' : 'direct_trail';
+    gapLegs = graphLegs ? graphLegs.filter(l => !l).length : effectiveWaypoints.length - 1;
     for (let i = 0; i < effectiveWaypoints.length - 1; i++) {
       const a = effectiveWaypoints[i];
       const b = effectiveWaypoints[i + 1];
+      const graphLeg = graphLegs?.[i];
+      if (graphLeg) {
+        // tratto trovato sui sentieri: l'ultimo punto lo aggiunge il tratto successivo
+        for (const [lat, lng] of graphLeg.coords.slice(0, -1)) rawCoords3D.push({ lat, lng });
+        continue;
+      }
       const dKm = distKmFast(a.lat, a.lng, b.lat, b.lng);
       const steps = Math.max(8, Math.min(40, Math.ceil(dKm * 12)));
       for (let s = 0; s < steps; s++) {
@@ -3130,6 +3166,24 @@ export const computeHikingTourRoute = async (
     });
   }
 
+  // Con la rete dei sentieri: salita, discesa e tempi presi dai tratti (quote del rilievo, più
+  // affidabili delle quote stimate punto per punto quando non c'è rete)
+  if (graphComplete && graphLegs!.length === legs.length) {
+    gain = 0;
+    loss = 0;
+    graphLegs!.forEach((g, i) => {
+      gain += g!.upM;
+      loss += g!.downM;
+      legs[i] = {
+        ...legs[i],
+        distanceKm: Number((g!.lengthM / 1000).toFixed(2)),
+        elevationGain: Math.round(g!.upM),
+        elevationLoss: Math.round(g!.downM),
+        durationMinutes: Math.max(1, Math.round(g!.seconds / 60)),
+      };
+    });
+    totalDist = graphLegs!.reduce((acc, g) => acc + g!.lengthM / 1000, 0);
+  }
   const totalMinutes = legs.reduce((acc, l) => acc + l.durationMinutes, 0);
   const totalTimeSeconds = Math.max(300, totalMinutes * 60);
   const avgSpeedKmh = totalTimeSeconds > 0 ? totalDist / (totalTimeSeconds / 3600) : 3.5;
@@ -3154,6 +3208,7 @@ export const computeHikingTourRoute = async (
     },
     legs,
     routingSource,
+    gapLegs,
   };
 };
 

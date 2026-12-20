@@ -135,7 +135,13 @@ import {
   Upload,
   Copy,
   PhoneCall,
-  BatteryCharging
+  BatteryCharging,
+  Undo2,
+  ArrowLeftRight,
+  ArrowUpDown,
+  Repeat,
+  PenLine,
+  Check,
 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import { Capacitor } from '@capacitor/core';
@@ -165,6 +171,8 @@ import {
   showRadarFrame,
   clearRadar,
 } from './services/mainMap.ts';
+import type { TrailProfile } from './services/trailGraph';
+import { resetTrailRouter } from './services/trailRouting';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
@@ -884,6 +892,19 @@ ${wptsXml}
   const [isComputingTour, setIsComputingTour] = useState(false);
   const [computedTourRoute, setComputedTourRoute] = useState<ComputedTourRoute | null>(null);
   const tourPlannerLayerGroupRef = useRef<MarkerGroup | null>(null);
+  // Disegno del percorso sulla mappa (come Komoot): ogni tocco è una tappa agganciata ai sentieri
+  const [isDrawingTour, setIsDrawingTour] = useState(false);
+  const drawingTourRef = useRef(false);
+  drawingTourRef.current = isDrawingTour;
+  const [tourProfile, setTourProfile] = useState<TrailProfile>(() =>
+    localStorage.getItem('proexplorer_tour_profile_v1') === 'alpine' ? 'alpine' : 'hike'
+  );
+  useEffect(() => { localStorage.setItem('proexplorer_tour_profile_v1', tourProfile); }, [tourProfile]);
+  // «Annulla»: stati precedenti delle tappe (qualsiasi modifica: tocco, trascinamento, inverti...)
+  const tourHistoryRef = useRef<{ wps: TourWaypoint[]; loop: boolean }[]>([]);
+  const tourPrevRef = useRef<{ wps: TourWaypoint[]; loop: boolean } | null>(null);
+  const tourUndoingRef = useRef(false);
+  const [tourHistoryLen, setTourHistoryLen] = useState(0);
 
   const toggleWaypointInTour = useCallback((wp: TourWaypoint) => {
     setTourWaypoints(prev => {
@@ -897,8 +918,8 @@ ${wptsXml}
         }
         return next;
       }
-      if (prev.length >= 10) {
-        showToast("Massimo 10 tappe per singolo Tour");
+      if (prev.length >= 30) {
+        showToast("Massimo 30 tappe per singolo Tour");
         return prev;
       }
       const next = [...prev, wp];
@@ -934,6 +955,86 @@ ${wptsXml}
     setTourLoopBack(false);
     showToast("Pianificatore Tour azzerato");
   }, []);
+  useEffect(() => {
+    const cur = { wps: tourWaypoints, loop: tourLoopBack };
+    const prev = tourPrevRef.current;
+    tourPrevRef.current = cur;
+    if (!prev || tourUndoingRef.current) {
+      tourUndoingRef.current = false;
+      return;
+    }
+    tourHistoryRef.current = [...tourHistoryRef.current.slice(-49), prev];
+    setTourHistoryLen(tourHistoryRef.current.length);
+  }, [tourWaypoints, tourLoopBack]);
+  const undoTourEdit = useCallback(() => {
+    const last = tourHistoryRef.current.pop();
+    setTourHistoryLen(tourHistoryRef.current.length);
+    if (!last) return;
+    tourUndoingRef.current = true;
+    setTourWaypoints(last.wps);
+    setTourLoopBack(last.loop);
+  }, []);
+  /** Andata e ritorno: si torna indietro per le stesse tappe */
+  const outAndBackTour = useCallback(() => {
+    setTourLoopBack(false);
+    setTourWaypoints(prev => {
+      if (prev.length < 2) return prev;
+      const stamp = Date.now();
+      const back = prev.slice(0, -1).reverse().map((w, k) => ({ ...w, id: `${w.id}-rit-${stamp}-${k}`, name: `${w.name} (ritorno)` }));
+      return [...prev, ...back].slice(0, 30);
+    });
+    showToast('Andata e ritorno: aggiunto il rientro per la stessa via');
+  }, []);
+  const newTapId = () => `tap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const moveTourWaypointTo = useCallback((index: number, lat: number, lng: number) => {
+    setTourWaypoints(prev => prev.map((w, i) => (i === index
+      ? { ...w, id: w.id.startsWith('tap-') ? w.id : newTapId(), name: w.id.startsWith('tap-') ? w.name : `Punto ${i + 1}`, lat, lng, altitude: null }
+      : w)));
+  }, []);
+  const removeTourWaypointAt = useCallback((index: number) => {
+    setTourWaypoints(prev => prev.filter((_, i) => i !== index));
+    showToast('Tappa tolta · «Annulla» per rimetterla');
+  }, []);
+  const startDrawingTour = () => {
+    clearInspectedLocation();
+    setIsTrailsMenuOpen(false);
+    setIsLayersMenuOpen(false);
+    setIsTourPlannerOpen(false);
+    setViewMode('map');
+    setIsDrawingTour(true);
+  };
+  const finishDrawingTour = () => {
+    setIsDrawingTour(false);
+    if (tourWaypoints.length >= 2) setIsTourPlannerOpen(true);
+  };
+  // Tocco sulla mappa mentre si disegna: tappa sul punto toccato (o sul rifugio/cima/fonte toccati)
+  const addTapWaypointRef = useRef<(tap: maplibregl.LngLat, hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
+  addTapWaypointRef.current = (tap, hits) => {
+    let named: TourWaypoint | null = null;
+    for (const f of hits) {
+      if (f.layer.id === 'ov-huts') {
+        const poi = allPoisRef.current.find(p => p.id === f.properties?.id);
+        if (poi) {
+          named = { id: newTapId(), name: poi.name || poi.type, lat: poi.coordinates.lat, lng: poi.coordinates.lng, altitude: poi.altitude > 0 ? poi.altitude : null };
+          break;
+        }
+        continue;
+      }
+      const it = describeFeature(f, tap);
+      if (it && !it.line && it.title) {
+        named = { id: newTapId(), name: it.title, lat: it.lat, lng: it.lng, altitude: null };
+        break;
+      }
+    }
+    setTourWaypoints(prev => {
+      if (prev.length >= 30) {
+        showToast('Massimo 30 tappe per singolo Tour');
+        return prev;
+      }
+      const wp = named ?? { id: newTapId(), name: prev.length === 0 ? 'Partenza' : `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null };
+      return [...prev, wp];
+    });
+  };
 
   useEffect(() => {
     (window as any).openMountProDetails = (e: MouseEvent, id: string) => {
@@ -1151,12 +1252,17 @@ ${wptsXml}
   // Zoom massimo del rilievo: quello del file salvato, altrimenti 13 dalla rete
   const demMaxZoomRef = useRef(13);
   const mapThemeRef = useRef<MapTheme>((localStorage.getItem('pro_map_theme') as MapTheme) || 'classica');
+  const trailsSigRef = useRef<string | undefined>(undefined);
   const refreshOutdoorArchives = useCallback(async () => {
     const [vectorInfo, terrainInfo, trailsInfo] = await Promise.all([
       getOfflineArchiveInfo('vector'),
       getOfflineArchiveInfo('terrain'),
       getOfflineArchiveInfo('trails'),
     ]);
+    // Rete dei sentieri cambiata (scaricata, importata, eliminata): il pianificatore la ricarica
+    const trailsSig = trailsInfo ? `${trailsInfo.sizeBytes}-${trailsInfo.savedAt}` : '';
+    if (trailsSigRef.current !== undefined && trailsSigRef.current !== trailsSig) resetTrailRouter();
+    trailsSigRef.current = trailsSig;
     const [vector, terrain] = await Promise.all([
       vectorInfo ? openOfflineArchive('vector') : Promise.resolve(null),
       terrainInfo ? openOfflineArchive('terrain') : Promise.resolve(null),
@@ -2034,6 +2140,7 @@ ${wptsXml}
     trails: isTrailsMenuOpen,
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
+    draw: isDrawingTour,
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
@@ -2066,6 +2173,7 @@ ${wptsXml}
       case 'list': setViewMode('list'); show(); break;
       case 'weather': setViewMode('map'); handleOpenWeatherPanel(); show(); break;
       case 'settings': setIsSettingsOpen(true); show(); break;
+      case 'draw': startDrawingTour(); show(); break;
       default:
         setViewMode('map');
         showToast('La guida partirà quando apri ' + TOUR_SECTION_LABELS[sec].toLowerCase());
@@ -2321,7 +2429,7 @@ ${wptsXml}
     let cancelled = false;
     setIsComputingTour(true);
 
-    computeHikingTourRoute(tourWaypoints, tourLoopBack)
+    computeHikingTourRoute(tourWaypoints, tourLoopBack, tourProfile)
       .then(res => {
         if (cancelled) return;
         setComputedTourRoute(res);
@@ -2336,7 +2444,7 @@ ${wptsXml}
     return () => {
       cancelled = true;
     };
-  }, [tourWaypoints, tourLoopBack]);
+  }, [tourWaypoints, tourLoopBack, tourProfile]);
 
   const updateTourPlannerLayer = useCallback(() => {
     const map = mapRef.current;
@@ -2385,10 +2493,11 @@ ${wptsXml}
 
       group.add(new ProMarker(map, [wp.lat, wp.lng], wpIcon, {
         zIndex: 12000 + idx * 10,
-        onClick: () => setIsTourPlannerOpen(true),
+        onClick: () => (drawingTourRef.current ? removeTourWaypointAt(idx) : setIsTourPlannerOpen(true)),
+        onDragEnd: (lat, lng) => moveTourWaypointTo(idx, lat, lng),
       }));
     });
-  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady, isComputingTour]);
+  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady, isComputingTour, moveTourWaypointTo, removeTourWaypointAt]);
 
   useEffect(() => {
     updateTourPlannerLayer();
@@ -3163,6 +3272,11 @@ ${trkptsXml}
             if (isLongPressTriggeredRef.current) {
               isLongPressTriggeredRef.current = false;
               if (Date.now() - lastLongPressAt < 800) return;
+            }
+            // Disegno del percorso: il tocco mette una tappa
+            if (drawingTourRef.current) {
+              addTapWaypointRef.current(e.lngLat, pointsAt(map, e.point));
+              return;
             }
             // Tocco su un punto della mappa: rifugi, cime, acqua, cartelli... (non mentre si sceglie una destinazione)
             if (!pickingTargetOriginRef.current) {
@@ -5333,6 +5447,16 @@ ${trkptsXml}
                   >
                     {isTourPlannerOpen ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
                   </button>
+                  {!isDrawingTour && (
+                    <button
+                      type="button"
+                      onClick={startDrawingTour}
+                      className="p-1.5 rounded-lg bg-emerald-950/70 hover:bg-emerald-900/70 text-emerald-300 border border-emerald-500/40 cursor-pointer"
+                      title="Disegna sulla mappa: tocca per aggiungere tappe"
+                    >
+                      <PenLine size={14} />
+                    </button>
+                  )}
                   <button
                     type="button"
                     onClick={clearTourPlanner}
@@ -5400,7 +5524,9 @@ ${trkptsXml}
                     </div>
                     {computedTourRoute && (
                       <span className="text-[9px] font-mono text-zinc-500">
-                        {computedTourRoute.routingSource === 'brouter_hiking'
+                        {computedTourRoute.routingSource === 'offline_trails'
+                          ? 'Sentieri (calcolo nel telefono)'
+                          : computedTourRoute.routingSource === 'brouter_hiking'
                           ? 'Sentieri Alpini 3D (BRouter)'
                           : computedTourRoute.routingSource === 'osm_foot'
                           ? 'Sentieri OSM (Foot)'
@@ -6082,18 +6208,13 @@ ${trkptsXml}
                     <div className="mt-3 pt-3 border-t border-zinc-800 space-y-2">
                       <button
                         onClick={() => {
-                          setIsTrailsMenuOpen(false);
-                          if (tourWaypoints.length > 0) {
-                            setIsTourPlannerOpen(true);
-                          } else {
-                            showToast("Tocca un Bivacco, Rifugio o Punto sulla mappa e premi '+Tour' per creare un itinerario!");
-                          }
+                          startDrawingTour();
                         }}
                         className="w-full py-2 px-3 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl text-[11px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <Route size={13} className="text-emerald-400" />
                         <span>
-                          Pianificatore Tour {tourWaypoints.length > 0 ? `(${tourWaypoints.length} tappe)` : '(Multi-Tappa)'}
+                          Pianifica sulla mappa {tourWaypoints.length > 0 ? `(${tourWaypoints.length} tappe)` : ''}
                         </span>
                       </button>
                       <button
@@ -6546,6 +6667,52 @@ ${trkptsXml}
           </div>
         </div>
       )}
+
+      {isDrawingTour && (() => {
+        const st = computedTourRoute && tourWaypoints.length >= 2 ? computedTourRoute.stats : null;
+        const mins = st ? Math.round(st.totalTimeSeconds / 60) : 0;
+        const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}`;
+        const gaps = computedTourRoute?.gapLegs ?? 0;
+        const btn = 'flex flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-700 bg-zinc-800/90 py-1.5 text-[10px] font-bold text-zinc-100 active:bg-zinc-700 disabled:opacity-40';
+        return (
+          <div
+            data-tour="draw-bar"
+            className="fixed left-2 right-2 bottom-2 z-[3600] rounded-2xl border border-emerald-500/50 bg-zinc-900/95 p-3 shadow-2xl"
+            style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
+          >
+            <div className="flex items-center justify-between gap-2 text-white min-h-[26px]">
+              {st ? (
+                <>
+                  <span className="text-base font-black">{st.totalDistance < 1 ? `${Math.round(st.totalDistance * 1000)} m` : `${st.totalDistance.toFixed(1)} km`}</span>
+                  <span className="text-base font-black">{time}</span>
+                  <span className="text-sm font-bold text-emerald-300">↑ {st.elevationGain} m</span>
+                  <span className="text-sm font-bold text-sky-300">↓ {st.elevationLoss} m</span>
+                </>
+              ) : (
+                <span className="text-xs text-zinc-300">
+                  {tourWaypoints.length === 0 ? 'Tocca la mappa per mettere la partenza.' : 'Tocca la mappa per la prossima tappa.'}
+                </span>
+              )}
+              {isComputingTour && <Loader2 size={16} className="animate-spin text-emerald-400 shrink-0" />}
+            </div>
+            {gaps > 0 && !isComputingTour && (
+              <div className="mt-1 text-[11px] leading-snug text-amber-300">
+                {computedTourRoute?.routingSource === 'direct_trail'
+                  ? 'Linea retta: per seguire i sentieri anche senza rete scarica la «Rete sentieri» dal Centro Mappe.'
+                  : `${gaps === 1 ? 'Un tratto è' : `${gaps} tratti sono`} in linea retta: avvicina la tappa a un sentiero.`}
+              </div>
+            )}
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
+              <button type="button" data-tour="draw-undo" className={btn} onClick={undoTourEdit} disabled={!tourHistoryLen}><Undo2 size={15} />Annulla</button>
+              <button type="button" className={btn} onClick={reverseTourWaypoints} disabled={tourWaypoints.length < 2}><ArrowUpDown size={15} />Inverti</button>
+              <button type="button" data-tour="draw-back" className={btn} onClick={outAndBackTour} disabled={tourWaypoints.length < 2}><ArrowLeftRight size={15} />Andata e ritorno</button>
+              <button type="button" className={`${btn} ${tourLoopBack ? 'border-emerald-500 text-emerald-300' : ''}`} onClick={() => setTourLoopBack(v => !v)} disabled={tourWaypoints.length < 2}><Repeat size={15} />Anello</button>
+              <button type="button" data-tour="draw-profile" className={btn} onClick={() => setTourProfile(p => (p === 'hike' ? 'alpine' : 'hike'))}><Mountain size={15} />{tourProfile === 'hike' ? 'Escursionismo' : 'Alpinismo'}</button>
+              <button type="button" data-tour="draw-done" className={`${btn} border-emerald-500 bg-emerald-700 text-white`} onClick={finishDrawingTour}><Check size={15} />Fine</button>
+            </div>
+          </div>
+        );
+      })()}
 
       {tour && <AppTour steps={tour.steps} isNews={tour.isNews} onClose={() => setTour(null)} />}
 

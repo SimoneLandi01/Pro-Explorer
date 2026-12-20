@@ -41,6 +41,8 @@ export interface ProMarkerOptions {
   /** 'map': l'icona gira con la mappa (frecce di direzione). Di norma resta dritta. */
   rotationAlignment?: 'map' | 'viewport';
   interactive?: boolean;
+  /** Se c'è, l'icona si trascina col dito; riceve la posizione dove viene lasciata */
+  onDragEnd?: (lat: number, lng: number) => void;
 }
 
 /** Icona HTML sulla mappa, con i metodi che servivano dei marker Leaflet. */
@@ -71,6 +73,16 @@ export class ProMarker {
     });
     this.setIcon(icon);
     this.setZIndex(opts.zIndex ?? 0);
+    if (opts.onDragEnd) {
+      const onDragEnd = opts.onDragEnd;
+      this.el.style.pointerEvents = 'auto';
+      this.marker.setDraggable(true);
+      this.marker.on('dragend', () => {
+        lastMarkerTap = Date.now(); // il dito che si alza non è un tocco sulla mappa
+        const ll = this.marker.getLngLat();
+        onDragEnd(ll.lat, ll.lng);
+      });
+    }
     this.marker.setLngLat(lngLat(latlng)).addTo(map);
   }
 

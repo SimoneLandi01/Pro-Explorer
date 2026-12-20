@@ -22,9 +22,10 @@ export interface TourStep {
 
 export type TourSection =
   | 'main' | 'filters' | 'list' | 'layers' | 'trails' | 'offline' | 'planner'
-  | 'card' | 'detail' | 'weather' | 'settings';
+  | 'card' | 'detail' | 'weather' | 'settings' | 'draw';
 
 const V = '1.2.5';
+const V6 = '1.2.6';
 
 export const TOURS: Record<TourSection, TourStep[]> = {
   main: [
@@ -109,7 +110,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   planner: [
     { id: 'planner.add', since: V, title: 'Pianificatore',
-      text: 'Aggiungi le tappe dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+      text: 'Aggiungi le tappe toccando la mappa (Tracce GPX → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
     { id: 'planner.order', since: V, title: 'Ordina le tappe',
       text: 'Sposta su e giù, togli tappe, inverti il giro o chiudilo ad anello tornando alla prima tappa.' },
     { id: 'planner.analyze', since: V, target: 'text:Analizza', title: 'Profilo e meteo',
@@ -139,6 +140,22 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'weather.more', since: V, target: 'text:Apri Meteogramma', title: 'Meteogramma',
       text: 'Per un secondo parere apri il meteogramma Meteoblue della stessa area.' },
   ],
+  draw: [
+    { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
+      text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
+    { id: 'draw.drag', since: V6, title: 'Sposta o togli',
+      text: 'Trascina un numero per spostare la tappa. Toccalo per toglierla.' },
+    { id: 'draw.bar', since: V6, target: 'draw-bar', title: 'Riepilogo',
+      text: 'Distanza, tempo di cammino (formula CAI), salita e discesa, aggiornati a ogni tocco.' },
+    { id: 'draw.undo', since: V6, target: 'draw-undo', title: 'Annulla',
+      text: 'Torna indietro di un passo: tocco, spostamento, inverti, anello...' },
+    { id: 'draw.back', since: V6, target: 'draw-back', title: 'Andata e ritorno',
+      text: 'Aggiunge il rientro per la stessa via. «Anello» invece chiude il giro tornando alla partenza per la strada più breve.' },
+    { id: 'draw.profile', since: V6, target: 'draw-profile', title: 'Escursionismo o alpinismo',
+      text: 'Escursionismo evita ferrate e tratti T5–T6 se c\'è un\'alternativa. Alpinismo li usa.' },
+    { id: 'draw.done', since: V6, target: 'draw-done', title: 'Fine',
+      text: 'Chiude il disegno e apre il pianificatore: profilo, meteo lungo il percorso ed esportazione GPX.' },
+  ],
   settings: [
     { id: 'settings.sos', since: V, target: 'text:Strumento Rapido', title: 'Scheda SOS',
       text: 'Coordinate in due formati (quello in gradi-minuti-secondi è per l\'elicottero), quota e rifugio più vicino. Copia tutto o chiama il 112.' },
@@ -153,7 +170,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
 export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
   filters: 'Filtri', layers: 'Livelli', trails: 'Tracce GPX', offline: 'Mappe offline',
   list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
-  planner: 'Pianificatore', settings: 'Impostazioni',
+  planner: 'Pianificatore', draw: 'Disegna percorso', settings: 'Impostazioni',
 };
 
 /** La guida principale */
