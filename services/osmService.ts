@@ -2102,6 +2102,23 @@ export interface TourWaypoint {
   via?: [number, number][];
 }
 
+/** Salita e discesa da una serie di quote con soglia di 5 m: un cambio conta solo quando supera la soglia.
+ *  Senza soglia il rumore del rilievo si somma e lo stesso giro dava 1084 m in un verso e 955 m nell'altro. */
+export function climbWithThreshold(eles: number[], threshold = 5): { up: number; down: number } {
+  let up = 0, down = 0;
+  if (eles.length < 2) return { up, down };
+  let ref = eles[0];
+  for (let i = 1; i < eles.length; i++) {
+    const d = eles[i] - ref;
+    if (d >= threshold) { up += d; ref = eles[i]; }
+    else if (d <= -threshold) { down -= d; ref = eles[i]; }
+  }
+  // ultimo tratto sotto soglia: si conta, così salita - discesa = differenza tra arrivo e partenza
+  const last = eles[eles.length - 1] - ref;
+  if (last > 0) up += last; else down -= last;
+  return { up, down };
+}
+
 /** Ordine delle tappe invertito: tipo di tratto (`straight`) e punti intermedi (`via`) restano sul tratto giusto */
 export function reverseWaypointLegs<T extends TourWaypoint>(wps: T[]): T[] {
   const r = [...wps].reverse();
@@ -3145,6 +3162,9 @@ export const computeHikingTourRoute = async (
         bestDist = d;
         bestIdx = i;
       }
+      // Primo passaggio vicino alla tappa: ci si ferma lì. Prima si cercava il più vicino fino in fondo e su un
+      // anello la tappa finiva su un passaggio successivo: i tratti in mezzo sparivano dal dislivello.
+      if (bestDist < 0.05 && d > bestDist + 0.3) break;
     }
     waypointVertexIndices.push(bestIdx);
     searchStart = bestIdx;
@@ -3179,8 +3199,6 @@ export const computeHikingTourRoute = async (
       totalDist += stepKm;
 
       const dEle = ele - prev.ele;
-      if (dEle > 0) gain += dEle;
-      else loss += Math.abs(dEle);
 
       if (stepKm > 0.008) {
         const g = Math.abs((dEle / (stepKm * 1000)) * 100);
@@ -3203,18 +3221,16 @@ export const computeHikingTourRoute = async (
     });
   }
 
+  { const c = climbWithThreshold(points.map(p => p.ele)); gain = c.up; loss = c.down; }
+
   // Calcolo statistiche per singola tappa (Leg)
   const legs: TourLegSummary[] = [];
   for (let w = 0; w < effectiveWaypoints.length - 1; w++) {
     const idxA = waypointVertexIndices[w] ?? 0;
     const idxB = waypointVertexIndices[w + 1] ?? points.length - 1;
-    let legGain = 0;
-    let legLoss = 0;
-    for (let i = idxA + 1; i <= idxB; i++) {
-      const diff = points[i].ele - points[i - 1].ele;
-      if (diff > 0) legGain += diff;
-      else legLoss += Math.abs(diff);
-    }
+    const legClimb = climbWithThreshold(points.slice(idxA, idxB + 1).map(p => p.ele));
+    const legGain = legClimb.up;
+    const legLoss = legClimb.down;
     const legDistKm = Math.max(0.05, (points[idxB]?.dist ?? 0) - (points[idxA]?.dist ?? 0));
     // Formula Munter / CAI per singola tratta
     const horizH = legDistKm / 4.0;

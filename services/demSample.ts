@@ -12,11 +12,12 @@ async function loadTile(z: number, x: number, y: number): Promise<Tile> {
   try {
     const bmp = await createImageBitmap(new Blob([buf]));
     const size = bmp.width;
-    const canvas = new OffscreenCanvas(size, bmp.height);
+    const height = bmp.height; // da leggere prima di close(): dopo vale 0 e getImageData falliva sempre
+    const canvas = new OffscreenCanvas(size, height);
     const ctx = canvas.getContext('2d', { willReadFrequently: true })!;
     ctx.drawImage(bmp, 0, 0);
     bmp.close();
-    return { data: ctx.getImageData(0, 0, size, bmp.height).data, size };
+    return { data: ctx.getImageData(0, 0, size, height).data, size };
   } catch {
     return null;
   }
