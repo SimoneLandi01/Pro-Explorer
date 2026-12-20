@@ -2831,6 +2831,11 @@ export const computeHikingTourRoute = async (
   }
   const graphComplete = !!graphLegs && graphLegs.every(Boolean);
   if (graphComplete) {
+    // La linea parte e arriva sulle tappe toccate: dal punto toccato al sentiero più vicino si va dritti
+    graphLegs!.forEach((leg, i) => {
+      const a = effectiveWaypoints[i], b = effectiveWaypoints[i + 1];
+      leg!.coords = [[a.lat, a.lng], ...leg!.coords, [b.lat, b.lng]];
+    });
     for (const leg of graphLegs!) {
       for (const [lat, lng] of leg!.coords) {
         const last = rawCoords3D[rawCoords3D.length - 1];
@@ -2970,7 +2975,8 @@ export const computeHikingTourRoute = async (
       const graphLeg = graphLegs?.[i];
       if (graphLeg) {
         // tratto trovato sui sentieri: l'ultimo punto lo aggiunge il tratto successivo
-        for (const [lat, lng] of graphLeg.coords.slice(0, -1)) rawCoords3D.push({ lat, lng });
+        rawCoords3D.push({ lat: a.lat, lng: a.lng, ele: a.altitude ?? undefined });
+        for (const [lat, lng] of graphLeg.coords) rawCoords3D.push({ lat, lng });
         continue;
       }
       const dKm = distKmFast(a.lat, a.lng, b.lat, b.lng);
