@@ -111,6 +111,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   planner: [
     { id: 'planner.add', since: V, title: 'Pianificatore',
       text: 'Aggiungi le tappe toccando la mappa (Tracce GPX → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+    { id: 'planner.profile', since: V6, target: 'planner-profile', title: 'Profilo del percorso',
+      text: 'I colori dicono la pendenza. Tieni premuto e scorri: vedi km, quota, pendenza, tempo e tipo di sentiero, e un pallino rosso ti mostra il punto sulla mappa.' },
     { id: 'planner.order', since: V, title: 'Ordina le tappe',
       text: 'Sposta su e giù, togli tappe, inverti il giro o chiudilo ad anello tornando alla prima tappa.' },
     { id: 'planner.analyze', since: V, target: 'text:Analizza', title: 'Profilo e meteo',

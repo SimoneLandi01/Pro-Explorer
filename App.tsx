@@ -1007,6 +1007,14 @@ ${wptsXml}
       ? { ...w, id: w.id.startsWith('tap-') ? w.id : newTapId(), name: w.id.startsWith('tap-') ? w.name : `Punto ${i + 1}`, lat, lng, altitude: null }
       : w)));
   }, []);
+  /** Dito sul profilo: pallino rosso nel punto corrispondente della mappa */
+  const showProfilePointOnMap = useCallback((pt: { lat: number; lng: number } | null) => {
+    const map = mapRef.current;
+    if (!map) return;
+    setOverlayData(map, OVERLAY.highlight, featureCollection(pt
+      ? [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [pt.lng, pt.lat] } }]
+      : []));
+  }, []);
   /** Il tratto che arriva alla tappa index passa da sentiero a linea retta e viceversa */
   const toggleLegStraight = useCallback((index: number) => {
     setTourWaypoints(prev => prev.map((w, i) => (i === index ? { ...w, straight: !w.straight } : w)));
@@ -5639,6 +5647,18 @@ ${trkptsXml}
                     )}
                   </div>
 
+                  {/* Profilo altimetrico interattivo (come nella barra del disegno) */}
+                  {computedTourRoute && tourWaypoints.length >= 2 && computedTourRoute.points.length >= 2 && !isComputingTour && (
+                    <div data-tour="planner-profile" className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-2 py-1.5">
+                      <RouteProfile
+                        points={computedTourRoute.points}
+                        segments={computedTourRoute.segments}
+                        totalSeconds={computedTourRoute.stats.totalTimeSeconds}
+                        onHover={showProfilePointOnMap}
+                      />
+                    </div>
+                  )}
+
                   {/* Lista Tappe Riordinabile */}
                   <div className="space-y-1.5">
                     {tourWaypoints.map((wp, idx) => {
@@ -6842,13 +6862,7 @@ ${trkptsXml}
                   points={computedTourRoute.points}
                   segments={computedTourRoute.segments}
                   totalSeconds={st.totalTimeSeconds}
-                  onHover={pt => {
-                    const map = mapRef.current;
-                    if (!map) return;
-                    setOverlayData(map, OVERLAY.highlight, featureCollection(pt
-                      ? [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [pt.lng, pt.lat] } }]
-                      : []));
-                  }}
+                  onHover={showProfilePointOnMap}
                 />
               </div>
             )}
