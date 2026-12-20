@@ -915,6 +915,12 @@ ${wptsXml}
   const [tourHistoryLen, setTourHistoryLen] = useState(0);
   // Disegno: i prossimi tratti seguono i sentieri o vanno in linea retta (fuori sentiero, scialpinismo)
   const [drawStraight, setDrawStraight] = useState(false);
+  // Andatura del pianificatore: 1.25 lenta, 1 normale (DIN/CAI), 0.8 veloce
+  const [tourPace, setTourPace] = useState<number>(() => {
+    const v = Number(localStorage.getItem('proexplorer_tour_pace_v1'));
+    return v === 1.25 || v === 0.8 ? v : 1;
+  });
+  useEffect(() => { localStorage.setItem('proexplorer_tour_pace_v1', String(tourPace)); }, [tourPace]);
   const drawStraightRef = useRef(false);
   drawStraightRef.current = drawStraight;
 
@@ -1080,6 +1086,35 @@ ${wptsXml}
       const wp = named ?? { id: newTapId(), name: prev.length === 0 ? 'Partenza' : `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null };
       return [...prev, prev.length && drawStraightRef.current ? { ...wp, straight: true } : wp];
     });
+  };
+
+  // Tappa in mezzo: trova il tratto del percorso più vicino al tocco e inserisce lì la tappa
+  const computedTourRouteRef = useRef(computedTourRoute);
+  computedTourRouteRef.current = computedTourRoute;
+  const insertTapOnLineRef = useRef<(tap: maplibregl.LngLat) => boolean>(() => false);
+  insertTapOnLineRef.current = tap => {
+    const r = computedTourRouteRef.current;
+    const br = r?.legBreaks;
+    if (!r || !br || br.length < 2) return false;
+    let best = -1;
+    let bestD = Infinity;
+    r.latlngs.forEach(([la, ln], i) => {
+      const d = (la - tap.lat) ** 2 + ((ln - tap.lng) * Math.cos((tap.lat * Math.PI) / 180)) ** 2;
+      if (d < bestD) { bestD = d; best = i; }
+    });
+    let leg = br.length - 2;
+    for (let i = 0; i < br.length - 1; i++) if (best < br[i + 1]) { leg = i; break; }
+    setTourWaypoints(prev => {
+      if (prev.length >= 30) { showToast('Massimo 30 tappe per singolo Tour'); return prev; }
+      if (leg >= prev.length - 1) {
+        // tratto di rientro dell'anello: la tappa va in fondo
+        return [...prev, { id: newTapId(), name: `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null }];
+      }
+      const next = prev[leg + 1];
+      const wp: TourWaypoint = { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null, straight: next.straight };
+      return [...prev.slice(0, leg + 1), wp, ...prev.slice(leg + 1)];
+    });
+    return true;
   };
 
   useEffect(() => {
@@ -2478,7 +2513,7 @@ ${wptsXml}
     let cancelled = false;
     setIsComputingTour(true);
 
-    computeHikingTourRoute(tourWaypoints, tourLoopBack, tourProfile)
+    computeHikingTourRoute(tourWaypoints, tourLoopBack, tourProfile, tourPace)
       .then(res => {
         if (cancelled) return;
         setComputedTourRoute(res);
@@ -2493,7 +2528,7 @@ ${wptsXml}
     return () => {
       cancelled = true;
     };
-  }, [tourWaypoints, tourLoopBack, tourProfile]);
+  }, [tourWaypoints, tourLoopBack, tourProfile, tourPace]);
 
   const updateTourPlannerLayer = useCallback(() => {
     const map = mapRef.current;
@@ -3333,7 +3368,10 @@ ${trkptsXml}
             }
             // Disegno del percorso: il tocco mette una tappa
             if (drawingTourRef.current) {
-              addTapWaypointRef.current(e.lngLat, pointsAt(map, e.point));
+              const hits = pointsAt(map, e.point);
+              // Tocco sulla linea del percorso (non su un punto con nome): tappa in mezzo a quel tratto
+              if (!hits.length && featureAt(map, e.point, [...TAPPABLE_LAYERS.tour], 10) && insertTapOnLineRef.current(e.lngLat)) return;
+              addTapWaypointRef.current(e.lngLat, hits);
               return;
             }
             // Tocco su un punto della mappa: rifugi, cime, acqua, cartelli... (non mentre si sceglie una destinazione)
@@ -5645,6 +5683,23 @@ ${trkptsXml}
                           : 'Traccia Diretta DEM'}
                       </span>
                     )}
+                  </div>
+
+                  {/* Andatura: cambia i tempi (formula DIN/CAI = normale) */}
+                  <div data-tour="planner-pace" className="flex items-center gap-1.5">
+                    <span className="text-[10px] font-bold text-zinc-400 mr-1">Andatura</span>
+                    {([[1.25, 'Lenta'], [1, 'Normale'], [0.8, 'Veloce']] as const).map(([v, label]) => (
+                      <button
+                        key={v}
+                        type="button"
+                        onClick={() => setTourPace(v)}
+                        className={`px-2.5 py-1 rounded-lg border text-[10px] font-bold ${
+                          tourPace === v ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-zinc-900 border-zinc-700 text-zinc-400'
+                        }`}
+                      >
+                        {label}
+                      </button>
+                    ))}
                   </div>
 
                   {/* Profilo altimetrico interattivo (come nella barra del disegno) */}

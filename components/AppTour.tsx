@@ -111,6 +111,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   planner: [
     { id: 'planner.add', since: V, title: 'Pianificatore',
       text: 'Aggiungi le tappe toccando la mappa (Tracce GPX → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+    { id: 'planner.pace', since: '1.2.8', target: 'planner-pace', title: 'Andatura',
+      text: 'Normale usa la formula CAI/DIN dei cartelli. Lenta allunga i tempi di un quarto, Veloce li accorcia di un quinto.' },
     { id: 'planner.profile', since: V6, target: 'planner-profile', title: 'Profilo del percorso',
       text: 'I colori dicono la pendenza. Tieni premuto e scorri: vedi km, quota, pendenza, tempo e tipo di sentiero, e un pallino rosso ti mostra il punto sulla mappa.' },
     { id: 'planner.order', since: V, title: 'Ordina le tappe',
@@ -145,6 +147,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
       text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
+    { id: 'draw.insert', since: '1.2.8', title: 'Tappa in mezzo',
+      text: 'Tocca la linea verde del percorso: aggiungi una tappa in mezzo a quel tratto, poi trascinala dove vuoi.' },
     { id: 'draw.center', since: V6, target: 'draw-center', title: 'Mirino',
       text: 'Con i guanti o per essere precisi: sposta la mappa finché il mirino al centro è sul punto giusto, poi premi qui.' },
     { id: 'draw.mode', since: V6, target: 'draw-mode', title: 'Fuori sentiero',

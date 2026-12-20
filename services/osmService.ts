@@ -2813,7 +2813,9 @@ const buildAndRouteOsmTrailGraph = async (
 export const computeHikingTourRoute = async (
   waypoints: TourWaypoint[],
   closeLoop: boolean = false,
-  profile: TrailProfile = 'hike'
+  profile: TrailProfile = 'hike',
+  /** Andatura: moltiplica i tempi (1 = normale DIN/CAI, 1.25 = lenta, 0.8 = veloce) */
+  pace: number = 1
 ): Promise<ComputedTourRoute | null> => {
   if (!waypoints || waypoints.length < 2) return null;
 
@@ -3203,7 +3205,7 @@ export const computeHikingTourRoute = async (
       distanceKm: Number(legDistKm.toFixed(2)),
       elevationGain: Math.round(legGain),
       elevationLoss: Math.round(legLoss),
-      durationMinutes: Math.max(5, Math.round(legHours * 60)),
+      durationMinutes: Math.max(5, Math.round(legHours * 60 * pace)),
     });
   }
 
@@ -3227,7 +3229,7 @@ export const computeHikingTourRoute = async (
         distanceKm: Number((g!.lengthM / 1000).toFixed(2)),
         elevationGain: Math.round(g!.upM),
         elevationLoss: Math.round(g!.downM),
-        durationMinutes: Math.max(1, Math.round(g!.seconds / 60)),
+        durationMinutes: Math.max(1, Math.round((g!.seconds / 60) * pace)),
       };
     });
     totalDist = graphLegs!.reduce((acc, g) => acc + g!.lengthM / 1000, 0);
