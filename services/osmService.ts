@@ -2096,6 +2096,8 @@ export interface TourWaypoint {
   lng: number;
   altitude: number | null;
   category?: string;
+  /** Il tratto che arriva a questa tappa è in linea retta (fuori sentiero, scialpinismo), non sui sentieri */
+  straight?: boolean;
 }
 
 export interface TourLegSummary {
@@ -2832,6 +2834,23 @@ export const computeHikingTourRoute = async (
   } catch (err) {
     console.warn('Rete dei sentieri non usata:', err);
   }
+  // Tratti in linea retta scelti apposta: punti ogni ~20 m (per le quote del profilo); salita, discesa e
+  // tempo si calcolano poi dalle quote del rilievo, come per un tratto disegnato a mano
+  const legCount = effectiveWaypoints.length - 1;
+  const isStraight = (i: number) => !!effectiveWaypoints[i + 1]?.straight;
+  const anyStraight = Array.from({ length: legCount }, (_, i) => isStraight(i)).some(Boolean);
+  const straightLeg = (a: TourWaypoint, b: TourWaypoint): RouteResult => {
+    const lengthM = distKmFast(a.lat, a.lng, b.lat, b.lng) * 1000;
+    const steps = Math.max(1, Math.min(200, Math.ceil(lengthM / 20)));
+    const coords: [number, number][] = [];
+    for (let k = 0; k <= steps; k++) coords.push([a.lat + ((b.lat - a.lat) * k) / steps, a.lng + ((b.lng - a.lng) * k) / steps]);
+    return { coords, lengthM, upM: 0, downM: 0, seconds: 0, parts: [] };
+  };
+  if (anyStraight) {
+    graphLegs = Array.from({ length: legCount }, (_, i) =>
+      isStraight(i) ? straightLeg(effectiveWaypoints[i], effectiveWaypoints[i + 1]) : graphLegs?.[i] ?? null
+    );
+  }
   const graphComplete = !!graphLegs && graphLegs.every(Boolean);
   if (graphComplete) {
     // La linea parte e arriva sulle tappe toccate: dal punto toccato al sentiero più vicino si va dritti
@@ -2900,7 +2919,8 @@ export const computeHikingTourRoute = async (
   };
 
   const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
-  const [brouterShortest, osrmFoot, brouterTrekking] = isOfflineNow || graphComplete
+  // Con tratti in linea retta i router in rete non servono: non saprebbero rispettarli
+  const [brouterShortest, osrmFoot, brouterTrekking] = isOfflineNow || graphComplete || anyStraight
     ? [null, null, null]
     : await Promise.all([
         fetchBrouterProfile('https://brouter.de/brouter', 'shortest'),
@@ -3191,6 +3211,13 @@ export const computeHikingTourRoute = async (
     gain = 0;
     loss = 0;
     graphLegs!.forEach((g, i) => {
+      if (isStraight(i)) {
+        // linea retta: valori dalle quote del rilievo (già in legs[i]), lunghezza esatta
+        legs[i] = { ...legs[i], distanceKm: Number((g!.lengthM / 1000).toFixed(2)) };
+        gain += legs[i].elevationGain;
+        loss += legs[i].elevationLoss;
+        return;
+      }
       gain += g!.upM;
       loss += g!.downM;
       legs[i] = {

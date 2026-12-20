@@ -913,6 +913,10 @@ ${wptsXml}
   const tourPrevRef = useRef<{ wps: TourWaypoint[]; loop: boolean } | null>(null);
   const tourUndoingRef = useRef(false);
   const [tourHistoryLen, setTourHistoryLen] = useState(0);
+  // Disegno: i prossimi tratti seguono i sentieri o vanno in linea retta (fuori sentiero, scialpinismo)
+  const [drawStraight, setDrawStraight] = useState(false);
+  const drawStraightRef = useRef(false);
+  drawStraightRef.current = drawStraight;
 
   const toggleWaypointInTour = useCallback((wp: TourWaypoint) => {
     setTourWaypoints(prev => {
@@ -988,7 +992,11 @@ ${wptsXml}
     setTourWaypoints(prev => {
       if (prev.length < 2) return prev;
       const stamp = Date.now();
-      const back = prev.slice(0, -1).reverse().map((w, k) => ({ ...w, id: `${w.id}-rit-${stamp}-${k}`, name: `${w.name} (ritorno)` }));
+      // Il ritorno verso la tappa j ripete il tratto j→j+1 dell'andata: stesso tipo (sentiero o linea retta)
+      const n = prev.length;
+      const back = prev.slice(0, -1).reverse().map((w, k) => ({
+        ...w, id: `${w.id}-rit-${stamp}-${k}`, name: `${w.name} (ritorno)`, straight: !!prev[n - 1 - k].straight,
+      }));
       return [...prev, ...back].slice(0, 30);
     });
     showToast('Andata e ritorno: aggiunto il rientro per la stessa via');
@@ -998,6 +1006,10 @@ ${wptsXml}
     setTourWaypoints(prev => prev.map((w, i) => (i === index
       ? { ...w, id: w.id.startsWith('tap-') ? w.id : newTapId(), name: w.id.startsWith('tap-') ? w.name : `Punto ${i + 1}`, lat, lng, altitude: null }
       : w)));
+  }, []);
+  /** Il tratto che arriva alla tappa index passa da sentiero a linea retta e viceversa */
+  const toggleLegStraight = useCallback((index: number) => {
+    setTourWaypoints(prev => prev.map((w, i) => (i === index ? { ...w, straight: !w.straight } : w)));
   }, []);
   const removeTourWaypointAt = useCallback((index: number) => {
     setTourWaypoints(prev => prev.filter((_, i) => i !== index));
@@ -1058,7 +1070,7 @@ ${wptsXml}
         return prev;
       }
       const wp = named ?? { id: newTapId(), name: prev.length === 0 ? 'Partenza' : `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null };
-      return [...prev, wp];
+      return [...prev, prev.length && drawStraightRef.current ? { ...wp, straight: true } : wp];
     });
   };
 
@@ -5553,8 +5565,10 @@ ${trkptsXml}
                     </div>
                     {computedTourRoute && (
                       <span className="text-[9px] font-mono text-zinc-500">
-                        {computedTourRoute.routingSource === 'offline_trails'
-                          ? 'Sentieri (calcolo nel telefono)'
+                        {tourWaypoints.length > 1 && tourWaypoints.slice(1).every(w => w.straight) && !tourLoopBack
+                          ? 'Linea retta (fuori sentiero)'
+                          : computedTourRoute.routingSource === 'offline_trails'
+                          ? tourWaypoints.some(w => w.straight) ? 'Sentieri e tratti in linea retta' : 'Sentieri (calcolo nel telefono)'
                           : computedTourRoute.routingSource === 'brouter_hiking'
                           ? 'Sentieri Alpini 3D (BRouter)'
                           : computedTourRoute.routingSource === 'osm_foot'
@@ -5644,6 +5658,20 @@ ${trkptsXml}
                                 ~{Math.floor(legAfter.durationMinutes / 60) > 0 ? `${Math.floor(legAfter.durationMinutes / 60)}h ` : ''}
                                 {legAfter.durationMinutes % 60}m
                               </span>
+                              {idx + 1 < tourWaypoints.length && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleLegStraight(idx + 1)}
+                                  className={`ml-auto px-1.5 py-0.5 rounded border text-[9px] font-sans font-bold ${
+                                    tourWaypoints[idx + 1].straight
+                                      ? 'border-amber-500/60 text-amber-300 bg-amber-950/40'
+                                      : 'border-zinc-700 text-zinc-300 bg-zinc-900'
+                                  }`}
+                                  title="Tratto sui sentieri o in linea retta"
+                                >
+                                  {tourWaypoints[idx + 1].straight ? 'Linea retta' : 'Sentiero'}
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -6763,6 +6791,7 @@ ${trkptsXml}
                 />
               </div>
             )}
+            <div className="mt-2 flex gap-1.5">
             <button
               type="button"
               data-tour="draw-center"
@@ -6773,10 +6802,22 @@ ${trkptsXml}
                 const pt = new maplibregl.Point(crossPos.x - r.left, crossPos.y - r.top);
                 addTapWaypointRef.current(map.unproject(pt), pointsAt(map, pt));
               }}
-              className="mt-2 w-full flex items-center justify-center gap-2 rounded-xl border border-emerald-500/70 bg-emerald-950/60 py-2.5 text-[13px] font-black text-emerald-200 active:bg-emerald-900"
+              className="flex-1 flex items-center justify-center gap-2 rounded-xl border border-emerald-500/70 bg-emerald-950/60 py-2.5 text-[13px] font-black text-emerald-200 active:bg-emerald-900"
             >
-              <Crosshair size={17} /> Aggiungi tappa al mirino
+              <Crosshair size={17} /> Tappa al mirino
             </button>
+            <button
+              type="button"
+              data-tour="draw-mode"
+              onClick={() => setDrawStraight(v => !v)}
+              className={`shrink-0 w-[42%] flex flex-col items-center justify-center rounded-xl border py-1 text-[11px] font-black leading-tight ${
+                drawStraight ? 'border-amber-500/70 bg-amber-950/50 text-amber-200' : 'border-zinc-700 bg-zinc-800/90 text-zinc-100'
+              }`}
+            >
+              <span className="text-[9px] font-semibold text-zinc-400">Prossimi tratti</span>
+              {drawStraight ? 'Linea retta' : 'Sui sentieri'}
+            </button>
+            </div>
             <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <button type="button" data-tour="draw-undo" className={btn} onClick={undoTourEdit} disabled={!tourHistoryLen}><Undo2 size={15} />Annulla</button>
               <button type="button" className={btn} onClick={reverseTourWaypoints} disabled={tourWaypoints.length < 2}><ArrowUpDown size={15} />Inverti</button>

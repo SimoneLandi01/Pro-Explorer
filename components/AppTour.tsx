@@ -145,6 +145,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
     { id: 'draw.center', since: V6, target: 'draw-center', title: 'Mirino',
       text: 'Con i guanti o per essere precisi: sposta la mappa finché il mirino al centro è sul punto giusto, poi premi qui.' },
+    { id: 'draw.mode', since: V6, target: 'draw-mode', title: 'Fuori sentiero',
+      text: 'Scegli se i prossimi tratti seguono i sentieri o vanno in linea retta: per traversate fuori sentiero e scialpinismo. Nel pianificatore puoi cambiare ogni tratto con il pulsante «Sentiero / Linea retta».' },
     { id: 'draw.drag', since: V6, title: 'Sposta o togli',
       text: 'Trascina un numero per spostare la tappa. Toccalo per toglierla.' },
     { id: 'draw.bar', since: V6, target: 'draw-bar', title: 'Riepilogo',
