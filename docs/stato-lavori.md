@@ -150,7 +150,7 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - La guida è montata con `createPortal` su `document.body`: dentro l'app il riquadro risultava spostato.
 - **Telefono:** dopo le prove lasciare installata l'ultima versione di prova, senza rimettere quella pubblicata (richiesta del proprietario del 17/12/2026). Si pubblica col via libera, anche più versioni insieme.
 
-**Dopo la 1.2.6 (20/12/2026, sul telefono, non pubblicato):**
+**1.2.7 (20/12/2026, pubblicata):** tratti dritti tratteggiati, ricerca migliore, profilo nel pianificatore.
 - Tratti in linea retta tratteggiati sulla mappa.
 - Ricerca: con la barra vuota, un chip (Rifugio, Bivacco, Fontana / Sorgente) mostra i 40 punti più vicini di quel tipo, anche senza rete. Ogni risultato ha un pulsante «+» per aggiungerlo al percorso (✓ se c'è già, ritocca per toglierlo). Il pulsante mappa in basso mostra tutti i risultati come pallini rossi (`OVERLAY.highlight`, `spot`) e porta la vista su di loro; con un solo risultato lo apre.
 
