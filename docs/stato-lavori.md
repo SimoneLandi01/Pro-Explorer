@@ -66,7 +66,9 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 
 | File | A cosa serve |
 |---|---|
-| `App.tsx` | Quasi tutta l'app (molto grande: dividerlo resta da fare) |
+| `App.tsx` | Stato e logica dell'app, mappa (circa 5100 righe dopo la divisione del 20/12/2026) |
+| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `LayersMenu`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
+| `services/appShared.ts` | Costanti e tipi usati da App e dai pannelli (indirizzi delle mappe, dimensioni, `MapPointInfo`, `TapChoice`) |
 | `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
 | `services/maplibreStyle.ts` | Stile vettoriale «classica» (OSM Montagna) |
 | `services/maplibreProtocols.ts` | Lettura offline di mappe e rilievo, pendenze ed esposizione disegnate nel telefono |
@@ -82,6 +84,9 @@ Zoom: MapLibre usa tessere da 512 px, quindi zoom MapLibre = zoom app − 1.
 L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoom`, `toAppZoom` e `getAppZoom`.
 
 ## Come si prova sul telefono
+
+- **Tailwind** legge le classi da `App.tsx`, `services/` e `components/` (`tailwind.config.js`): un file con classi in un'altra cartella va aggiunto lì, altrimenti le classi mancano (es. pannello sotto i pulsanti).
+- **Tasto Indietro nelle prove:** i clic fatti via CDP (`el.click()`) non contano come tocchi veri, e Android non torna alla voce di cronologia del pannello: l'Indietro chiude l'app. Per provare l'Indietro aprire il pannello con un tocco vero (`input tap`). Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`), per non toccare altre app.
 
 - Telefono collegato via cavo, adb seriale `RFCN504YLCN`.
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
