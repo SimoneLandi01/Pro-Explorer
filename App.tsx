@@ -70,6 +70,7 @@ import {
   AlertCircle,
   Wifi,
   Plus,
+  Crosshair,
   Minus,
   Globe,
   RefreshCw,
@@ -1014,6 +1015,24 @@ ${wptsXml}
     setIsDrawingTour(false);
     if (tourWaypoints.length >= 2) setIsTourPlannerOpen(true);
   };
+  // Posizione del mirino: al centro della mappa che si vede, tra il riquadro del tour in alto e la barra in basso
+  const [crossPos, setCrossPos] = useState<{ x: number; y: number } | null>(null);
+  useEffect(() => {
+    if (!isDrawingTour) { setCrossPos(null); return; }
+    const measure = () => {
+      const r = mapRef.current?.getContainer().getBoundingClientRect();
+      if (!r) return;
+      const bar = document.querySelector('[data-tour="draw-bar"]')?.getBoundingClientRect();
+      const top = Math.max(r.top + 110, document.querySelector('[data-tour="tour-header"]')?.getBoundingClientRect().bottom ?? 0);
+      const bottom = Math.min(r.bottom, bar?.top ?? r.bottom);
+      const next = { x: Math.round(r.left + r.width / 2), y: Math.round((top + bottom) / 2) };
+      setCrossPos(p => (p && p.x === next.x && p.y === next.y ? p : next));
+    };
+    measure();
+    const t = window.setInterval(measure, 500);
+    window.addEventListener('resize', measure);
+    return () => { window.clearInterval(t); window.removeEventListener('resize', measure); };
+  }, [isDrawingTour]);
   // Tocco sulla mappa mentre si disegna: tappa sul punto toccato (o sul rifugio/cima/fonte toccati)
   const addTapWaypointRef = useRef<(tap: maplibregl.LngLat, hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
   addTapWaypointRef.current = (tap, hits) => {
@@ -5373,7 +5392,7 @@ ${trkptsXml}
 
           {/* --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" HUD & DRAWER --- */}
           {tourWaypoints.length > 0 && (
-            <div className={`relative ${isTourPlannerOpen ? 'z-[4500]' : 'z-[3100]'} pointer-events-auto mx-auto w-full max-w-md bg-zinc-950/95 backdrop-blur-md border border-emerald-500/50 rounded-2xl px-3 py-2 shadow-2xl animate-in fade-in slide-in-from-top-2`}>
+            <div data-tour="tour-header" className={`relative ${isTourPlannerOpen ? 'z-[4500]' : 'z-[3100]'} pointer-events-auto mx-auto w-full max-w-md bg-zinc-950/95 backdrop-blur-md border border-emerald-500/50 rounded-2xl px-3 py-2 shadow-2xl animate-in fade-in slide-in-from-top-2`}>
               <div className="flex items-center justify-between gap-2">
                 <button
                   type="button"
@@ -6678,6 +6697,22 @@ ${trkptsXml}
         </div>
       )}
 
+      {isDrawingTour && viewMode === 'map' && crossPos && (() => {
+        // Mirino fisso al centro della mappa visibile: con i guanti si sposta la mappa e si preme «Aggiungi»
+        return (
+          <div
+            className="pointer-events-none fixed z-[3550] -translate-x-1/2 -translate-y-1/2"
+            style={{ left: crossPos.x, top: crossPos.y }}
+          >
+            <div className="relative h-10 w-10">
+              <div className="absolute left-1/2 top-0 h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
+              <div className="absolute top-1/2 left-0 h-[2px] w-full -translate-y-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
+              <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-400" />
+            </div>
+          </div>
+        );
+      })()}
+
       {isDrawingTour && (() => {
         const st = computedTourRoute && tourWaypoints.length >= 2 ? computedTourRoute.stats : null;
         const mins = st ? Math.round(st.totalTimeSeconds / 60) : 0;
@@ -6728,7 +6763,21 @@ ${trkptsXml}
                 />
               </div>
             )}
-            <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <button
+              type="button"
+              data-tour="draw-center"
+              onClick={() => {
+                const map = mapRef.current;
+                if (!map || !crossPos) return;
+                const r = map.getContainer().getBoundingClientRect();
+                const pt = new maplibregl.Point(crossPos.x - r.left, crossPos.y - r.top);
+                addTapWaypointRef.current(map.unproject(pt), pointsAt(map, pt));
+              }}
+              className="mt-2 w-full flex items-center justify-center gap-2 rounded-xl border border-emerald-500/70 bg-emerald-950/60 py-2.5 text-[13px] font-black text-emerald-200 active:bg-emerald-900"
+            >
+              <Crosshair size={17} /> Aggiungi tappa al mirino
+            </button>
+            <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <button type="button" data-tour="draw-undo" className={btn} onClick={undoTourEdit} disabled={!tourHistoryLen}><Undo2 size={15} />Annulla</button>
               <button type="button" className={btn} onClick={reverseTourWaypoints} disabled={tourWaypoints.length < 2}><ArrowUpDown size={15} />Inverti</button>
               <button type="button" data-tour="draw-back" className={btn} onClick={outAndBackTour} disabled={tourWaypoints.length < 2}><ArrowLeftRight size={15} />Andata e ritorno</button>
