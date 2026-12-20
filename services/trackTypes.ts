@@ -41,6 +41,10 @@ export interface LoadedTrack {
   stats: TrackStats;
   color: string;
   hidden?: boolean; // Supporto mostra/nascondi traccia GPX senza rimuoverla
+  /** Quota di ogni punto di `latlngs` (tracce caricate dal 20/12/2026): le modifiche partono da qui */
+  eles?: number[];
+  /** Ora (ms) di ogni punto di `latlngs`, se il GPX le ha */
+  times?: (number | undefined)[];
 }
 
 // --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---

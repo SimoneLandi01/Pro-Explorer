@@ -3,6 +3,7 @@ import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, 
 import { DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
 
 export interface LayersMenuProps {
+  layersMenuMaxH: any;
   activeDownloadProgress: any;
   avalancheError: any;
   avalancheLoading: any;
@@ -39,11 +40,11 @@ export interface LayersMenuProps {
 }
 
 export default function LayersMenu(props: LayersMenuProps) {
-  const { activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive } = props;
+  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive } = props;
   return (
     <>
       {isLayersMenuOpen && (
-                <div className="absolute right-14 -bottom-36 w-[min(268px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-800 rounded-2xl p-2.5 shadow-2xl overflow-y-auto z-[4000] animate-in fade-in slide-in-from-right-3">
+                <div style={{ maxHeight: layersMenuMaxH }} className="absolute right-14 -bottom-36 w-[min(268px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-800 rounded-2xl p-2.5 shadow-2xl overflow-y-auto z-[4000] animate-in fade-in slide-in-from-right-3">
                   <div className="flex items-center justify-between pb-2 mb-2 border-b border-zinc-800/80">
                     <span className="text-[11px] font-bold uppercase text-zinc-400 tracking-wider flex items-center gap-1.5">
                       <Layers size={13} className="text-orange-500" />

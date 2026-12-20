@@ -148,7 +148,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',
       text: 'Inverti cambia il senso. Taglia: tocca il profilo nel punto giusto e scegli se tenere l\'inizio o la fine. Unisci mette in coda un\'altra traccia caricata. Annulla torna indietro di una modifica.' },
     { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Punti nel pianificatore',
-      text: '«Punti» trasforma la traccia in tappe: le trascini, le togli toccandole, e puoi rifare un tratto sui sentieri. Poi la salvi di nuovo come traccia dal pianificatore.' },
+      text: '«Punti» trasforma la traccia in tappe: tra una tappa e l\'altra la linea segue la traccia originale. Le trascini, le togli toccandole, e puoi rifare un tratto sui sentieri. Poi la salvi di nuovo come traccia dal pianificatore.' },
   ],
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',

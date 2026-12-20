@@ -4,7 +4,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
-import { fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
+import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { loadPoiBundle, getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
@@ -930,7 +930,7 @@ ${wptsXml}
   }, []);
 
   const reverseTourWaypoints = useCallback(() => {
-    setTourWaypoints(prev => [...prev].reverse());
+    setTourWaypoints(prev => reverseWaypointLegs(prev));
     showToast("Ordine tappe del Tour invertito");
   }, []);
 
@@ -970,6 +970,7 @@ ${wptsXml}
       const n = prev.length;
       const back = prev.slice(0, -1).reverse().map((w, k) => ({
         ...w, id: `${w.id}-rit-${stamp}-${k}`, name: `${w.name} (ritorno)`, straight: !!prev[n - 1 - k].straight,
+        via: prev[n - 1 - k].via ? [...prev[n - 1 - k].via!].reverse() : undefined,
       }));
       return [...prev, ...back].slice(0, 30);
     });
@@ -1080,6 +1081,16 @@ ${wptsXml}
       }
       const next = prev[leg + 1];
       const wp: TourWaypoint = { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null, straight: next.straight };
+      if (next.via?.length) {
+        // Tratto da traccia GPX: i punti intermedi si dividono nel punto più vicino al tocco
+        let cut = 0, cutD = Infinity;
+        next.via.forEach(([la, ln], k) => {
+          const d = (la - tap.lat) ** 2 + ((ln - tap.lng) * Math.cos((tap.lat * Math.PI) / 180)) ** 2;
+          if (d < cutD) { cutD = d; cut = k; }
+        });
+        wp.via = next.via.slice(0, cut + 1);
+        return [...prev.slice(0, leg + 1), wp, { ...next, via: next.via.slice(cut) }, ...prev.slice(leg + 2)];
+      }
       return [...prev.slice(0, leg + 1), wp, ...prev.slice(leg + 1)];
     });
     return true;
@@ -2394,7 +2405,7 @@ ${wptsXml}
                     const bearing = (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
 
                     // La freccia gira con la mappa: indica sempre la direzione di marcia sulla traccia
-                    const arrowIcon = divIcon({ className: '', html: `<div class="w-6 h-6 flex items-center justify-center"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="black" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6"/></svg></div>`, iconSize: [24, 24], iconAnchor: [12, 12] });
+                    const arrowIcon = divIcon({ className: '', iconSize: [22, 22], iconAnchor: [11, 11], html: `<div style="width:22px;height:22px;display:flex;align-items:center;justify-content:center"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="m18 15-6-6-6 6" stroke="#1c1917" stroke-width="6"/><path d="m18 15-6-6-6 6" stroke="#ffffff" stroke-width="3"/></svg></div>` });
                     group.add(new ProMarker(map, p1, arrowIcon, { interactive: false, rotationAlignment: 'map' }).setRotation(bearing));
                     if (isMilestone) nextMilestone += 1.0;
                 }
@@ -2521,7 +2532,7 @@ ${wptsXml}
         // Tratti in linea retta tratteggiati, quelli sui sentieri continui
         for (let i = 0; i < br.length - 1; i++) {
           const part = computedTourRoute.latlngs.slice(br[i], br[i + 1] + 1);
-          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight }));
+          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight && !tourWaypoints[i + 1]?.via?.length }));
         }
       } else {
         lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
@@ -2927,7 +2938,7 @@ ${trkptsXml}
   
   // --- [LOCKED FEATURE] GPX PARSER (CON SUPPORTO MULTI-TRACCIA ILLIMITATO E CALIBRAZIONE PASSO UTENTE) ---
   // DO NOT MODIFY WITHOUT PERMISSION
-  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const trkpts = xmlDoc.getElementsByTagName("trkpt"); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const eleNode = trkpts[i].getElementsByTagName("ele")[0]; const ele = eleNode ? parseFloat((eleNode.textContent || "0").replace(',', '.')) : 0; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs = undefined; if (timeNode) { hasTime = true; timeTs = new Date(timeNode.textContent || "").getTime(); } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && hrNode.textContent) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && tempNode.textContent) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (eleDiff > 0) { gain += eleDiff; if (hasTime && timeTs && prev.time) { const dt = (timeTs - prev.time) / 1000; if (dt > 0 && dt < 120) { ascentTimeSeconds += dt; } } } else { loss += Math.abs(eleDiff); } if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const wpts = xmlDoc.getElementsByTagName("wpt"); for (let w = 0; w < wpts.length; w++) { const wLat = parseFloat(wpts[w].getAttribute("lat") || "0"); const wLng = parseFloat(wpts[w].getAttribute("lon") || "0"); const wEleNode = wpts[w].getElementsByTagName("ele")[0]; const wEle = wEleNode ? parseFloat((wEleNode.textContent || "0").replace(',', '.')) : 0; if (wEle > maxEle && points.length > 0) { let cIdx = -1; let cDist = 0.15; for (let pIdx = 0; pIdx < points.length; pIdx++) { const d = getDistance(wLat, wLng, points[pIdx].lat, points[pIdx].lng); if (d < cDist) { cDist = d; cIdx = pIdx; } } if (cIdx !== -1) { points[cIdx].ele = wEle; maxEle = wEle; maxEleIdx = cIdx; } } } const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
+  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const trkpts = xmlDoc.getElementsByTagName("trkpt"); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const eleNode = trkpts[i].getElementsByTagName("ele")[0]; const ele = eleNode ? parseFloat((eleNode.textContent || "0").replace(',', '.')) : 0; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs = undefined; if (timeNode) { hasTime = true; timeTs = new Date(timeNode.textContent || "").getTime(); } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && hrNode.textContent) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && tempNode.textContent) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (eleDiff > 0) { gain += eleDiff; if (hasTime && timeTs && prev.time) { const dt = (timeTs - prev.time) / 1000; if (dt > 0 && dt < 120) { ascentTimeSeconds += dt; } } } else { loss += Math.abs(eleDiff); } if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const wpts = xmlDoc.getElementsByTagName("wpt"); for (let w = 0; w < wpts.length; w++) { const wLat = parseFloat(wpts[w].getAttribute("lat") || "0"); const wLng = parseFloat(wpts[w].getAttribute("lon") || "0"); const wEleNode = wpts[w].getElementsByTagName("ele")[0]; const wEle = wEleNode ? parseFloat((wEleNode.textContent || "0").replace(',', '.')) : 0; if (wEle > maxEle && points.length > 0) { let cIdx = -1; let cDist = 0.15; for (let pIdx = 0; pIdx < points.length; pIdx++) { const d = getDistance(wLat, wLng, points[pIdx].lat, points[pIdx].lng); if (d < cDist) { cDist = d; cIdx = pIdx; } } if (cIdx !== -1) { points[cIdx].ele = wEle; maxEle = wEle; maxEleIdx = cIdx; } } } const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false, eles: points.map(p => p.ele), times: hasTime ? points.map(p => p.time) : undefined }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
   const removeTrack = (id: string) => { setTracks(prev => { const newTracks = prev.filter(t => t.id !== id); if (newTracks.length === 0) setFilterByTrack(false); return newTracks.map((t, idx) => ({...t, color: TRACK_COLORS[idx % TRACK_COLORS.length]})); }); if (focusedTrackId === id) setFocusedTrackId(null); setHoveredTrackIndex(null); };
   const toggleTrackVisibility = (id: string) => {
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, hidden: !t.hidden } : t)));
@@ -2961,13 +2972,36 @@ ${trkptsXml}
 
   useEffect(() => { if (viewMode === 'map') setListRenderLimit(LIST_PAGE); }, [viewMode]);
 
+  // «Filtra vicino al percorso»: per ogni traccia un riquadro (allargato del raggio) e una linea semplificata
+  // (un punto ogni decimo del raggio). Prima ogni punto d'interesse veniva confrontato con tutti i segmenti
+  // della traccia: con migliaia di punti la pagina restava bloccata anche 30 secondi.
+  const trackFilterShapes = useMemo(() => {
+    if (!filterByTrack || tracks.length === 0) return [];
+    const visibleTracks = tracks.filter(t => !t.hidden);
+    const spacingKm = Math.max(0.05, trackBuffer / 10);
+    return (visibleTracks.length > 0 ? visibleTracks : tracks).map(t => {
+      let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+      const line: [number, number][] = [];
+      t.latlngs.forEach((pt, i) => {
+        minLat = Math.min(minLat, pt[0]); maxLat = Math.max(maxLat, pt[0]);
+        minLng = Math.min(minLng, pt[1]); maxLng = Math.max(maxLng, pt[1]);
+        const last = line[line.length - 1];
+        if (!last || i === t.latlngs.length - 1 || getDistance(last[0], last[1], pt[0], pt[1]) >= spacingKm) line.push(pt);
+      });
+      const dLat = trackBuffer / 111;
+      const dLng = trackBuffer / (111 * Math.max(0.2, Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180)));
+      return { line, minLat: minLat - dLat, maxLat: maxLat + dLat, minLng: minLng - dLng, maxLng: maxLng + dLng };
+    });
+  }, [filterByTrack, tracks, trackBuffer]);
+
   const filteredPois = useMemo(() => { 
     return allPois.filter(p => { 
       if (showFavoritesOnly && !favorites.has(p.id)) return false; 
       if (filterByTrack && tracks.length > 0) { 
-        const visibleTracks = tracks.filter(t => !t.hidden);
-        const tracksToCheck = visibleTracks.length > 0 ? visibleTracks : tracks;
-        const isNearAny = tracksToCheck.some(t => isPointNearPolyline(p.coordinates, t.latlngs, trackBuffer)); 
+        const { lat, lng } = p.coordinates;
+        const isNearAny = trackFilterShapes.some(sh =>
+          lat >= sh.minLat && lat <= sh.maxLat && lng >= sh.minLng && lng <= sh.maxLng &&
+          isPointNearPolyline(p.coordinates, sh.line, trackBuffer));
         if (!isNearAny) return false; 
       } 
       // Se nessun tipo è selezionato, nessun punto corrisponde ("come nessuno")
@@ -2982,7 +3016,7 @@ ${trkptsXml}
       const op = !filterOpen || (p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || !p.access); 
       return t && a && e && w && r && cap && fp && fee && op; 
     }); 
-  }, [allPois, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer]);
+  }, [allPois, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 
   // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
   // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
@@ -4394,9 +4428,12 @@ ${trkptsXml}
     }[] = [];
 
     for (let i = 1; i < pts.length; i++) {
-      // Finestra mobile a 3 punti per smussare il rumore altimetrico GPS
-      const prevIdx = Math.max(0, i - 2);
-      const nextIdx = Math.min(pts.length - 1, i + 1);
+      // Pendenza su circa 100 m (50 m prima e dopo): tra punti vicini il rumore GPS dava strisce verdi e rosse alternate
+      const mid = (pts[i - 1].dist + pts[i].dist) / 2;
+      let prevIdx = i - 1;
+      while (prevIdx > 0 && mid - pts[prevIdx].dist < 0.05) prevIdx--;
+      let nextIdx = i;
+      while (nextIdx < pts.length - 1 && pts[nextIdx].dist - mid < 0.05) nextIdx++;
       const dKmWindow = pts[nextIdx].dist - pts[prevIdx].dist;
       const dEleWindow = pts[nextIdx].ele - pts[prevIdx].ele;
       const rawGrade = dKmWindow > 0.005 ? (dEleWindow / (dKmWindow * 1000)) * 100 : 0;
@@ -4487,7 +4524,7 @@ ${trkptsXml}
   };
   /** La traccia diventa tappe del pianificatore (tratti in linea retta): si spostano, tolgono o rifanno sui sentieri. */
   const editTrackInPlanner = (t: LoadedTrack) => {
-    const wps = trackToWaypoints(t, 30);
+    const wps = trackToWaypoints(t);
     if (wps.length < 2) return;
     setTourLoopBack(false);
     setTourWaypoints(wps);
@@ -4507,6 +4544,14 @@ ${trkptsXml}
       onEditInPlanner={() => editTrackInPlanner(currentStatsTrack)}
     />
   ) : null;
+
+  /** Altezza massima dei menu a lato (Livelli, Tracce): il menu finisce 144 px sotto il suo pulsante e non deve
+   *  salire oltre la barra di ricerca, anche quando il pannello della traccia spinge in alto i pulsanti. */
+  const menuMaxHeight = (anchor: HTMLElement | null): number | undefined => {
+    if (!anchor) return undefined;
+    const r = anchor.getBoundingClientRect();
+    return Math.max(220, Math.min(window.innerHeight - 115, Math.round(r.bottom + 144 - 70)));
+  };
 
   const handleChartMouseLeave = () => {
       setHoveredTrackIndex(null);
@@ -4890,7 +4935,7 @@ ${trkptsXml}
 
              <div ref={trailsMenuRef} className="relative">
                {isTrailsMenuOpen && (
-                  <div className="absolute right-14 -bottom-36 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto z-[4000] animate-in fade-in slide-in-from-right-3">
+                  <div style={{ maxHeight: menuMaxHeight(trailsMenuRef.current) }} className="absolute right-14 -bottom-36 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto z-[4000] animate-in fade-in slide-in-from-right-3">
                     <div className="flex items-center justify-between mb-3">
                       <h4 className="text-[10px] font-bold uppercase text-zinc-400 tracking-wider flex items-center gap-2"><Route size={12} className="text-orange-500"/> Gestione Percorsi</h4>
                       <button 
@@ -4957,7 +5002,7 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <LayersMenu {...{ activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive }} />
+               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive }} />
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             

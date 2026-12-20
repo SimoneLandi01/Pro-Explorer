@@ -16,6 +16,10 @@ export interface FullPoint {
 export function fullPoints(t: LoadedTrack): FullPoint[] {
   const pts = t.points;
   if (!t.latlngs.length) return [];
+  // Tracce con le quote di tutti i punti: si usano quelle, così salita e discesa restano quelle del file
+  if (t.eles && t.eles.length === t.latlngs.length) {
+    return t.latlngs.map(([lat, lng], i) => ({ lat, lng, ele: t.eles![i], time: t.times?.[i] }));
+  }
   if (!pts.length) return t.latlngs.map(([lat, lng]) => ({ lat, lng, ele: 0 }));
   const out: FullPoint[] = [];
   let d = 0;
@@ -74,6 +78,8 @@ export function buildTrack(
     ...base,
     name: name ?? base.name,
     latlngs: full.map(p => [p.lat, p.lng] as [number, number]),
+    eles: full.map(p => p.ele),
+    times: hasTime ? full.map(p => p.time) : undefined,
     points: reduced,
     stats: {
       totalDistance: dist,
@@ -158,7 +164,7 @@ function simplify(full: FullPoint[], tol: number): number[] {
 }
 
 /** Tappe per il pianificatore (max `maxPoints`): i tratti sono in linea retta, così la forma resta quella della traccia. */
-export function trackToWaypoints(t: LoadedTrack, maxPoints = 30): TourWaypoint[] {
+export function trackToWaypoints(t: LoadedTrack, maxPoints = 12): TourWaypoint[] {
   const full = fullPoints(t);
   if (full.length < 2) return [];
   let tol = 0.00005; // ~5 m
@@ -172,5 +178,7 @@ export function trackToWaypoints(t: LoadedTrack, maxPoints = 30): TourWaypoint[]
     lng: full[i].lng,
     altitude: null, // quota dal rilievo, come le altre tappe: le quote GPX mescolate al rilievo creano picchi falsi
     straight: n > 0 ? true : undefined,
+    // Forma originale tra una tappa e l'altra (semplificata a ~5 m, estremi compresi), così la distanza resta quella della traccia
+    via: n > 0 ? simplify(full.slice(idx[n - 1], i + 1), 0.00005).map(k => [full[idx[n - 1] + k].lat, full[idx[n - 1] + k].lng] as [number, number]) : undefined,
   }));
 }

@@ -2098,6 +2098,17 @@ export interface TourWaypoint {
   category?: string;
   /** Il tratto che arriva a questa tappa è in linea retta (fuori sentiero, scialpinismo), non sui sentieri */
   straight?: boolean;
+  /** Forma del tratto che arriva qui (tappe da una traccia GPX), dalla tappa prima a questa: la linea la segue */
+  via?: [number, number][];
+}
+
+/** Ordine delle tappe invertito: tipo di tratto (`straight`) e punti intermedi (`via`) restano sul tratto giusto */
+export function reverseWaypointLegs<T extends TourWaypoint>(wps: T[]): T[] {
+  const r = [...wps].reverse();
+  return r.map((w, i) => {
+    const from = r[i - 1]; // il tratto che ora arriva a w era salvato sulla tappa precedente nel nuovo ordine
+    return { ...w, straight: from?.straight ? true : undefined, via: from?.via ? [...from.via].reverse() : undefined };
+  });
 }
 
 export interface TourLegSummary {
@@ -2844,10 +2855,21 @@ export const computeHikingTourRoute = async (
   const isStraight = (i: number) => !!effectiveWaypoints[i + 1]?.straight;
   const anyStraight = Array.from({ length: legCount }, (_, i) => isStraight(i)).some(Boolean);
   const straightLeg = (a: TourWaypoint, b: TourWaypoint): RouteResult => {
-    const lengthM = distKmFast(a.lat, a.lng, b.lat, b.lng) * 1000;
-    const steps = Math.max(1, Math.min(200, Math.ceil(lengthM / 20)));
-    const coords: [number, number][] = [];
-    for (let k = 0; k <= steps; k++) coords.push([a.lat + ((b.lat - a.lat) * k) / steps, a.lng + ((b.lng - a.lng) * k) / steps]);
+    // Punti intermedi (da GPX) usati solo se partono e arrivano ancora vicino alle due tappe:
+    // se una tappa è stata spostata o tolta il tratto torna una linea retta
+    const via = b.via && b.via.length > 0 &&
+      distKmFast(a.lat, a.lng, b.via[0][0], b.via[0][1]) < 0.1 &&
+      distKmFast(b.lat, b.lng, b.via[b.via.length - 1][0], b.via[b.via.length - 1][1]) < 0.1 ? b.via : [];
+    const path: [number, number][] = [[a.lat, a.lng], ...via, [b.lat, b.lng]];
+    const coords: [number, number][] = [[a.lat, a.lng]];
+    let lengthM = 0;
+    for (let s = 1; s < path.length; s++) {
+      const [la, lo] = path[s - 1], [lb, lob] = path[s];
+      const segM = distKmFast(la, lo, lb, lob) * 1000;
+      lengthM += segM;
+      const steps = Math.max(1, Math.min(200, Math.ceil(segM / 20)));
+      for (let k = 1; k <= steps; k++) coords.push([la + ((lb - la) * k) / steps, lo + ((lob - lo) * k) / steps]);
+    }
     return { coords, lengthM, upM: 0, downM: 0, seconds: 0, parts: [] };
   };
   if (anyStraight) {
