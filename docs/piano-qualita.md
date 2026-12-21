@@ -69,6 +69,27 @@ Obiettivo: app che non si rompe, non perde dati e non si blocca, misurata con nu
 
 Uscita dalla Parte B («solida»): `npm run verifica` verde, tutti gli scenari passati sul telefono, nessun difetto aperto grave, misure dentro le soglie, almeno due uscite sul campo senza problemi. Solo allora si riaprono le nuove funzioni (3D, altre proposte di `studio-app.md`).
 
+## Overpass: analisi e piano (21/12/2026)
+
+**Prova dal PC** (4 server × 2 richieste, User-Agent impostato): overpass-api.de: ricerca per nome 504 dopo 20 s, richiesta leggera 502 «at capacity»; kumi: 20 s senza risposta o pagina XML d'errore (database rotto); private.coffee: pagine d'errore con HTTP 200; mail.ru: ricerca riuscita ma in 19,8 s, richiesta leggera 504. **1 successo su 8.** Anche dal telefono, lo stesso giorno, tutti i server erano in errore (difetto 42).
+
+**Cause:** i server pubblici sono sovraccarichi (non dipende dall'app); la ricerca per nome con regex in un raggio di 85–140 km è una richiesta pesantissima; alcuni server restituiscono gli errori con HTTP 200 (pagina XML/HTML), quindi sembrano risposte buone.
+
+**Dove l'app usa Overpass:** punti per area (`fetchOsmPois`), ricerca (`searchOsmPoisByName`), analisi del fondo delle tracce.
+
+**Piano, in ordine:**
+1. **File dei punti dentro l'app**, come `sentieri-nordest`: rifugi, bivacchi, fontane, picnic, panchine, cime, passi del Nord-Est, generato da OSM (Planetiler o estratto) e aggiornato ogni tanto. Senza rete, istantaneo, niente server.
+2. **Ricerca senza Overpass:** file dei punti + Photon + Nominatim.
+3. **Overpass solo come aggiunta:** ricordare l'ultimo server che ha funzionato e provarlo per primo, riconoscere subito le pagine d'errore (anche con HTTP 200), tempi d'attesa corti.
+4. **Server Overpass nostro:** scartato per ora (costi).
+
+## Richieste del proprietario del 21/12/2026 (sera)
+
+- **Barra dello zoom in stile Mapy**, poi allineata in basso con i pulsanti a destra.
+- **Più avanti: rivedere gli stili delle mappe**: oggi sono diversi tra loro, poco coerenti e allo stesso tempo troppo simili.
+- **Difetto 57:** righe dei risultati di ricerca compatte come in Mapy (`docs/problemi-minori.md`).
+- **Ancora diverso da Mapy:** nomi delle stazioni degli impianti sulla mappa, icona dei laghetti. **Percorsi MTB: per ora no** (decisione del proprietario).
+
 ## Da decidere con il proprietario
 
 - Ordine dei punti 1–8 (proposta: 1, 2, 3, 4, poi 5–6, poi 7, poi 8).

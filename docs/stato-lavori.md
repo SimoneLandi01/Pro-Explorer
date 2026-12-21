@@ -8,6 +8,11 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì); confronto icone con Mapy e mappa rigenerata con panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS e ristorante/bar/caffè distinti (difetto 59, sezione in fondo a `docs/studio-app.md`). Le mappe si pubblicano con `node scripts/publish-map.mjs mappe-AAAA-MM-GG <file>` (release non «latest»), poi indirizzo e dimensione in `services/appShared.ts`.
 - **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
 - **Richieste aperte del proprietario:**
+  - Barra dello zoom in stile Mapy, poi allineata in basso con i pulsanti a destra.
+  - Difetto 57 (righe compatte della ricerca).
+  - Nomi delle stazioni degli impianti sulla mappa e icona dei laghetti, come Mapy. Percorsi MTB: per ora no.
+  - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
+  - Overpass inaffidabile (1 successo su 8): piano in `docs/piano-qualita.md`, sezione «Overpass» (file dei punti nell'app, ricerca senza Overpass, Overpass solo come aggiunta; niente server nostro per ora).
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
   - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto), mitigato in 1.2.22 con un secondo tentativo automatico.
   - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
@@ -117,6 +122,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 
 ## Decisioni prese (in ordine di tempo)
 
+- **Richieste del 21/12/2026 (sera, proprietario):** barra dello zoom stile Mapy allineata in basso con i pulsanti a destra; poi difetto 57; nomi delle stazioni degli impianti e icona dei laghetti; **percorsi MTB per ora no**; più avanti rivedere gli stili delle mappe. Overpass: piano in 4 punti in `docs/piano-qualita.md` (server Overpass nostro scartato per ora, costi).
 - **Mappe con i dettagli di Mapy (21/12/2026, proprietario):** confrontare bene con Mapy (anche icone differenziate) guardando le schermate delle due app, poi rigenerare le mappe. Fatto: release `mappe-2026-12-21`. Pubblicare nuove release di mappe richiede ancora il via libera, caso per caso.
 - **Distribuzione (21/12/2026, decisione del proprietario):** niente Play Store per ora. L'app resta privata per lui e pochi amici: APK + aggiornamenti da GitHub (`publish-update.mjs`). In futuro forse un test interno di Play solo su invito.
 
