@@ -1,6 +1,6 @@
 # Stili delle mappe: analisi e proposta
 
-Scritto il 21/12/2026. Nessuna modifica al codice ancora fatta. La prima proposta (quattro mappe, con la Scura) è superata. Analisi fatta leggendo il codice, senza confronto visivo nel browser o sul telefono.
+Scritto il 21/12/2026. **Passo 1 (Satellite) pubblicato nella 1.2.35.** La tabella «Com'è oggi» descrive la situazione prima. La prima proposta (quattro mappe, con la Scura) è superata. Analisi fatta leggendo il codice, senza confronto visivo nel browser o sul telefono.
 
 ## Com'è oggi
 
@@ -30,7 +30,7 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
 - Icone di punti e sentieri: sempre quelle della mappa Montagna.
 - Accetta consigli su come suddividere diversamente.
 
-## Proposta 2 (da confermare)
+## Proposta 2 (confermata dal proprietario il 21/12/2026)
 
 **Un solo elenco «Cosa mostrare», uguale per le tre mappe**, e ogni mappa ricorda le sue scelte: sentieri, punti, strade, curve di livello, impianti e piste, pendenze.
 
@@ -52,7 +52,12 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
 
 ## Passi
 
-1. Satellite unico (via Ibrida) con i nostri sentieri, punti, strade e nomi, e l'elenco «Cosa mostrare».
+1. Satellite unico (via Ibrida) con i nostri sentieri, punti, strade e nomi, e l'elenco «Cosa mostrare». **Fatto nella 1.2.35.**
+   - Voci: sentieri e ferrate, punti e rifugi, strade e forestali, cime e paesi, impianti e piste, curve. Accese all'inizio: sentieri, punti, cime e paesi.
+   - Bordo bianco sotto sentieri e forestali per leggerli sulla foto.
+   - La foto sta sopra colori del suolo, acque, edifici e rilievo: dove manca, si vede la mappa Montagna.
+   - Senza la mappa Montagna scaricata si usano strade e nomi Esri e i sentieri Waymarked Trails (con rete).
+   - Da fare: il Centro Mappe propone ancora i vecchi pacchetti «Ibrida» (aprendoli si passa al Satellite).
 2. Invernale dai nostri dati, con piste e scialpinismo più visibili.
 3. Montagna: stesso elenco, passaggio automatico online/offline, via Standard (scura). Menu e Impostazioni con tre nomi; le scelte salvate vecchie vanno convertite.
 4. Neve: trovare un servizio utilizzabile, poi il livello con la data.

@@ -33,7 +33,7 @@ Menu Filtri dopo la modifica: solo filtri + «Esporta punti filtrati» + «Reimp
 ### Com'è oggi
 - **Barra in alto:** Lista · Cerca · Mappe Offline · Profilo · Filtri.
 - **Colonna a destra:** Tracce GPX · Mappa e Livelli · SOS · La mia posizione · + / −.
-- **Mappa e Livelli** (`components/LayersMenu.tsx`), tutto in una colonna: tipi di mappa (Montagna, Standard, Invernale 3D, Satellite, Ibrida) e curve di livello; «Inverno & scialpinismo» (modalità scialpinismo 1 tocco, pendenze >30°, esposizione, skitour/ciaspole/piste, bollettino valanghe, bollettino al centro mappa); radar pioggia; «Mappe Offline» (gestisci, scarica vista attuale) — doppione del pulsante in alto.
+- **Mappa e Livelli** (`components/LayersMenu.tsx`), tutto in una colonna: tipi di mappa (Montagna, Standard, Invernale 3D, Satellite con «Cosa mostrare») e curve di livello; «Inverno & scialpinismo» (modalità scialpinismo 1 tocco, pendenze >30°, esposizione, skitour/ciaspole/piste, bollettino valanghe, bollettino al centro mappa); radar pioggia; «Mappe Offline» (gestisci, scarica vista attuale) — doppione del pulsante in alto.
 - **Tracce GPX** (in `App.tsx`): elenco tracce (statistiche, rimuovi), filtra vicino al percorso con raggio, Aggiungi/Carica GPX, Pianifica sulla mappa, Esporta Preferiti & Note (.GPX) — doppione di Impostazioni › Dati e backup.
 - **Filtri** (`components/SideMenu.tsx`): Tipologia, Altitudine, Dotazioni, Solo preferiti, Posti letto, Esposizione, Esporta punti filtrati, Reimposta, Applica.
 - **Centro Mappe** (`components/OfflineManager.tsx`): pagina intera.
@@ -42,7 +42,7 @@ Menu Filtri dopo la modifica: solo filtri + «Esporta punti filtrati» + «Reimp
 Regola comune: in cima a ogni menu solo le cose usate più spesso; il resto in gruppi con titolo che si aprono con un tocco (chiusi di base). Niente doppioni: ogni comando sta in un posto solo.
 
 - **Mappa e Livelli**
-  - Tipo di mappa (sempre visibile): Montagna, Standard, Invernale, Satellite, Ibrida + curve di livello
+  - Tipo di mappa (sempre visibile): Montagna, Standard, Invernale, Satellite + curve di livello
   - ▸ Strati sulla mappa: pendenze >30°, esposizione, radar pioggia
   - ▸ Inverno e scialpinismo: modalità scialpinismo, skitour/ciaspole/piste, bollettino valanghe, bollettino al centro
   - via: «Mappe Offline» (resta il pulsante in alto e il Centro Mappe)
