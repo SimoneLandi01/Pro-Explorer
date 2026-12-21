@@ -1,11 +1,32 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport } from '../services/settingsService.ts';
-import { Map as MapIcon, Mountain, ChevronLeft, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import { getDistance, computeBearing } from '../utils/geo.ts';
+import { dbService } from '../services/dbService.ts';
+import { getLoadedBundlePois } from '../services/poiBundle.ts';
+import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
+
+/** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
+export type SettingsSubPage = 'profile' | 'sos' | 'map' | 'data' | 'guide' | 'info';
+const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; color: string }[] = [
+  { id: 'profile', label: 'Il mio profilo', hint: 'Contatto di emergenza, passo, peso e zaino', Icon: User, color: 'text-orange-400' },
+  { id: 'sos', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
+  { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
+  { id: 'guide', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
+  { id: 'info', label: 'Informazioni', hint: 'Versione, prova della nuova mappa', Icon: Info, color: 'text-zinc-400' },
+];
 
 export interface SettingsPageProps {
+  settingsPage: SettingsSubPage | null;
+  setSettingsPage: (p: SettingsSubPage | null) => void;
+  confirmClearDb: any;
+  setConfirmClearDb: any;
+  overpassCellCacheRef: any;
+  setAllPois: any;
+  exportPoisToGpx: (mode: 'saved' | 'filtered' | 'single') => void;
   allPois: any;
   applyPacePreset: any;
   backupFileInputRef: any;
@@ -29,7 +50,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings } = props;
+  const { settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings } = props;
   return (
     <>
       {isSettingsOpen && (() => {
@@ -85,6 +106,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
         const totalWeightKg = (userSettings.bodyWeightKg || 75) + (userSettings.backpackWeightKg || 8);
         const approxKcalPerHourAscent = Math.round(totalWeightKg * 6.2);
+        const currentPage = SUB_PAGES.find(sp => sp.id === settingsPage) || null;
 
         return (
           <div className="fixed inset-0 z-[7600] bg-zinc-950 flex flex-col animate-in fade-in duration-200">
@@ -93,9 +115,9 @@ export default function SettingsPage(props: SettingsPageProps) {
               <div className="flex items-center gap-3 min-w-0">
                 <button
                   type="button"
-                  onClick={() => setIsSettingsOpen(false)}
+                  onClick={() => (settingsPage ? setSettingsPage(null) : setIsSettingsOpen(false))}
                   className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 transition-colors cursor-pointer shrink-0"
-                  title="Torna alla Mappa"
+                  title={settingsPage ? 'Torna alle Impostazioni' : 'Torna alla Mappa'}
                 >
                   <ChevronLeft size={20} />
                 </button>
@@ -104,10 +126,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-lg font-bold text-white leading-tight truncate">
-                    Impostazioni Utente & Configurazione App
+                    {currentPage ? currentPage.label : 'Profilo e impostazioni'}
                   </h2>
                   <p className="text-xs text-zinc-400 truncate">
-                    Profilo Passo CAI, Emergenza SOS 112, Modalità Offline Forzata e Backup Completo JSON
+                    {currentPage ? currentPage.hint : `Pro Explorer ${__WEB_VERSION__}`}
                   </p>
                 </div>
               </div>
@@ -124,9 +146,30 @@ export default function SettingsPage(props: SettingsPageProps) {
 
             {/* Body Scrollable a Pagina Intera */}
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-              <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-2 gap-5 pb-12">
+              <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-12">
+                {/* Elenco delle sotto-pagine (come il menu Mappe) */}
+                {!settingsPage && (
+                  <nav className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800 shadow-xl">
+                    {SUB_PAGES.map(sp => (
+                      <button
+                        key={sp.id}
+                        type="button"
+                        onClick={() => setSettingsPage(sp.id)}
+                        className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-zinc-800 cursor-pointer"
+                      >
+                        <sp.Icon size={20} className={`${sp.color} shrink-0`} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-bold text-white">{sp.label}</span>
+                          <span className="block text-[11px] text-zinc-400 truncate">{sp.hint}</span>
+                        </span>
+                        <ChevronRight size={18} className="text-zinc-500 shrink-0" />
+                      </button>
+                    ))}
+                  </nav>
+                )}
+
                 {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
-                <section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
+                {settingsPage === 'guide' && (<section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
@@ -155,10 +198,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                       ))}
                     </div>
                   </div>
-                </section>
+                </section>)}
 
                 {/* 1. MODULO EMERGENZA SOS 112 CON QUOTA E POSIZIONE ESATTA */}
-                <section className="bg-zinc-900 border border-red-500/40 rounded-2xl p-5 space-y-4 shadow-xl">
+                {settingsPage === 'sos' && (<section className="bg-zinc-900 border border-red-500/40 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex items-center gap-2.5">
                       <div className="w-10 h-10 rounded-xl bg-red-500/15 border border-red-500/40 flex items-center justify-center text-red-400 shrink-0">
@@ -230,34 +273,6 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
                   </div>
 
-                  {/* Contatto ICE (In Case of Emergency) */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                    <div>
-                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                        Nome Contatto Emergenza (ICE)
-                      </label>
-                      <input
-                        type="text"
-                        value={userSettings.iceContactName}
-                        onChange={e => updateUserSettings({ iceContactName: e.target.value })}
-                        placeholder="Es. Mario Rossi (Familiare)"
-                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
-                        Telefono Contatto ICE
-                      </label>
-                      <input
-                        type="tel"
-                        value={userSettings.iceContactPhone}
-                        onChange={e => updateUserSettings({ iceContactPhone: e.target.value })}
-                        placeholder="Es. +39 333 1234567"
-                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
-                      />
-                    </div>
-                  </div>
-
                   {/* Azioni Rapide SOS */}
                   <div className="flex flex-col sm:flex-row gap-2.5 pt-1">
                     <button
@@ -291,10 +306,43 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <span>Chiama 112</span>
                     </a>
                   </div>
-                </section>
+                </section>)}
+
+                {settingsPage === 'profile' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
+                  <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2"><ShieldAlert size={16} className="text-red-400" /> Contatto di emergenza</h3>
+                  <p className="text-xs text-zinc-400">Finisce nella scheda SOS 112 da copiare in emergenza.</p>
+                  {/* Contatto ICE (In Case of Emergency) */}
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                        Nome Contatto Emergenza (ICE)
+                      </label>
+                      <input
+                        type="text"
+                        value={userSettings.iceContactName}
+                        onChange={e => updateUserSettings({ iceContactName: e.target.value })}
+                        placeholder="Es. Mario Rossi (Familiare)"
+                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                        Telefono Contatto ICE
+                      </label>
+                      <input
+                        type="tel"
+                        value={userSettings.iceContactPhone}
+                        onChange={e => updateUserSettings({ iceContactPhone: e.target.value })}
+                        placeholder="Es. +39 333 1234567"
+                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
+                      />
+                    </div>
+                  </div>
+
+                </section>)}
 
                 {/* 2. PROFILO PASSO CAI & PARAMETRI FISICI (PESO E ZAINO) */}
-                <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
+                {settingsPage === 'profile' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
                       <User size={20} />
@@ -454,10 +502,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                       </div>
                     </div>
                   </div>
-                </section>
+                </section>)}
 
                 {/* 3. MODALITÀ OFFLINE FORZATA & BACKUP COMPLETO JSON */}
-                <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
+                {settingsPage === 'data' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-400 shrink-0">
                       <BatteryCharging size={20} />
@@ -553,10 +601,45 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <span>Importa / Ripristina Backup (.JSON)</span>
                     </button>
                   </div>
-                </section>
+                </section>)}
+
+                {/* Dati: esporta preferiti in GPX e svuota il database (prima erano nel menu Filtri) */}
+                {settingsPage === 'data' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-2.5 shadow-xl">
+                  <button
+                    type="button"
+                    onClick={() => exportPoisToGpx('saved')}
+                    className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2"><Heart size={14} className="text-red-400" /> Esporta Preferiti, Waypoint & Note (Garmin / Suunto)</span>
+                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!confirmClearDb) {
+                        setConfirmClearDb(true);
+                        setTimeout(() => setConfirmClearDb(false), 4000);
+                        return;
+                      }
+                      setConfirmClearDb(false);
+                      await dbService.clearAll();
+                      overpassCellCacheRef.current = {};
+                      persistOverpassCellCache({});
+                      setAllPois([...getLoadedBundlePois()]);
+                      showToast('Database locale svuotato e ripristinato');
+                    }}
+                    className={`w-full py-2.5 border rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
+                      confirmClearDb
+                        ? 'bg-red-600 text-white border-red-500 animate-pulse'
+                        : 'bg-red-900/20 hover:bg-red-900/40 border-red-800/60 text-red-400'
+                    }`}
+                  >
+                    <Trash2 size={14} /> {confirmClearDb ? 'Tocca di nuovo per confermare svuotamento' : 'Svuota Database Locale'}
+                  </button>
+                </section>)}
 
                 {/* 4. PREFERENZE AVVIO MAPPA, FILTRI & FORMATO COORDINATE */}
-                <section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
+                {settingsPage === 'map' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-center gap-2.5">
                     <div className="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shrink-0">
                       <Sliders size={20} />
@@ -631,15 +714,6 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </button>
                   </div>
 
-                  {/* Prova della nuova mappa MapLibre (GPU, 3D): pagina separata, non tocca la mappa attuale */}
-                  <button
-                    onClick={() => { window.location.href = `${window.location.pathname}?maplibre=1`; }}
-                    className="w-full py-2.5 px-3 bg-zinc-950 border border-emerald-700/60 hover:bg-zinc-900 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
-                  >
-                    <span>Prova la nuova mappa (più fluida, con 3D)</span>
-                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">PROVA</span>
-                  </button>
-
                   {/* Stile Mappa Predefinito & Formato Coordinate */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
@@ -702,7 +776,21 @@ export default function SettingsPage(props: SettingsPageProps) {
                       </div>
                     </div>
                   </div>
-                </section>
+                </section>)}
+
+                {/* Informazioni: versione e pagina di prova della nuova mappa */}
+                {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
+                  <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
+                  {/* Prova della nuova mappa MapLibre (GPU, 3D): pagina separata, non tocca la mappa attuale */}
+                  <button
+                    onClick={() => { window.location.href = `${window.location.pathname}?maplibre=1`; }}
+                    className="w-full py-2.5 px-3 bg-zinc-950 border border-emerald-700/60 hover:bg-zinc-900 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
+                  >
+                    <span>Prova la nuova mappa (più fluida, con 3D)</span>
+                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">PROVA</span>
+                  </button>
+
+                </section>)}
               </div>
             </div>
           </div>

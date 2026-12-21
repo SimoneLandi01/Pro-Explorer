@@ -11,6 +11,11 @@ Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 - Mappa: MapLibre GL 6 (Leaflet è stato tolto il 17/12/2026), pmtiles, maplibre-contour, supercluster.
 - Rispondere in italiano. Messaggi di commit in italiano, che finiscono con la riga `Co-Authored-By` indicata dal sistema.
 
+## Cambio di rotta (21/12/2026)
+
+Basta nuove funzioni. Si chiude il piano attuale solo con correzioni e consolidamento, poi parte un piano lungo di debug e test (obiettivo: competere con Mapy, OsmAnd, Komoot e superarle), e solo a app molto solida si aggiungono funzioni. Bozza in `docs/piano-qualita.md` (Parte A chiusura, Parte B test). Il pulsante 3D è congelato. Tutto va scritto nei file, mai solo in chat.
+**A4.1–A4.4 pubblicati come 1.2.9 il 21/12/2026; regole di coerenza (`docs/regole-interazione.md`) pubblicate come 1.2.10** (release `v1.2.9`; info di sentieri e punti ora con la pressione lunga; da provare ancora sul telefono: dito sul profilo e taglia/unisci) (dettagli in `docs/piano-qualita.md`). Il proprietario prova spesso l'app dopo le modifiche: filtri cambiati sul telefono possono essere suoi, non vanno rimessi. **Prossimo passo: A4.5 di `docs/piano-qualita.md`, solo quando il proprietario dà il via (ha chiesto di aspettare).** Leggere prima `docs/regole-interazione.md`: ogni modifica deve rispettarle. (tasto Indietro nel pianificatore chiude l'app), poi A4.2 Impostazioni, A4.3 albero dei menu da far approvare, A4.4 pulsanti che spariscono col tocco sulla mappa. Difetti 19–22 in `docs/problemi-minori.md`. Il proprietario dà pieno controllo per usare Komoot, OsmAnd, PeakVisor e Mapy sul telefono per prendere spunto (privacy come da regole sotto).
+
 ## Piano generale in 5 fasi
 
 Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili, prova con persone, pubblicazione) è in `docs/piano-fasi.md`.
@@ -92,8 +97,10 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
 - Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
+- **Dopo ogni pubblicazione** il telefono scarica e attiva da solo il pacchetto nuovo: le build di prova installate dopo non girano finché non si fa `CapacitorUpdater.reset()` (successo il 21/12/2026: prove fatte per sbaglio sul codice pubblicato). Controllare sempre `CapacitorUpdater.current()` prima di provare.
 - Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.2), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
 - Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di 15 minuti). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
+- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `cdp.mjs` nello scratchpad (`node cdp.mjs "<espressione>"`, porta 9223); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
 - Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
 - Il filtro dei punti salvato sul telefono (20/12/2026): nessun tipo scelto, quota 1313–3784 m. Se lo si cambia per una prova, va rimesso com'era. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
 - Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
@@ -113,7 +120,8 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - Non descrivere la posizione del proprietario da schermate o log: niente coordinate né nomi di luoghi visti sulla mappa del telefono o nelle altre app.
   - Canazei e Pordoi si possono usare: è l'area scelta per le prove.
 - Non citare nomi di cartelle, app personali o contatti visti sul telefono.
-- Non toccare i dati del proprietario nelle altre app. Non cambiare le impostazioni di sistema del telefono.
+- Non toccare i dati del proprietario nelle altre app. Non cambiare le impostazioni di sistema del telefono (unica eccezione: schermo sempre acceso, sotto).
+- **Telefono attivo durante il lavoro (richiesta del proprietario, 21/12/2026):** a inizio lavori leggere il valore attuale (`adb shell settings get global stay_on_while_plugged_in`, valore normale `0`) e tenere lo schermo acceso col cavo: `adb shell svc power stayon usb`. A fine lavori rimetterlo com'era: `adb shell settings put global stay_on_while_plugged_in <valore letto>` (di solito `0`). Il timeout schermo resta `60000` e non si tocca. Se il telefono è bloccato, chiedere al proprietario di sbloccarlo.
 - Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
 - Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
 - Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.

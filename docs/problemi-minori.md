@@ -29,6 +29,10 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 8 | Centro Mappe Offline | Android non garantisce che la memoria dell'app sia "persistente": in casi rari (memoria piena) potrebbe cancellare la mappa. Valutare di salvarla con il plugin Filesystem | – | media | 2026-12-16 |
 | 9 | Centro Mappe Offline | I vecchi pacchetti a tessere (OSM, OpenTopoMap, satellite) scaricano in blocco da server che lo vietano: da togliere o limitare ora che c'è OSM Montagna | Scheda "Regioni & Zone Alpine" | media | 2026-12-16 |
 | 18 | Radar | I fotogrammi tra −6 h e −2 h usano indirizzi che RainViewer non ha più: alcune tessere danno errore (le ultime 2 ore funzionano) | Accendere il radar e guardare la console | bassa | 2026-12-17 |
+| 19 | Pianificatore | Il tasto Indietro di Android chiude l'app invece di chiudere il pianificatore (vedi anche nota prove con Indietro in `stato-lavori.md`) | Aprire il pianificatore con un tocco vero e premere Indietro | alta | 2026-12-21 — **corretto e provato il 21/12/2026** (modalità disegno ora conta come pannello aperto) |
+| 20 | Menu in generale | Molte sezioni e menu hanno tutto insieme: confusione. Servono sottomenu per avere menu sempre puliti e ordinati (modello: menu Mappe) | Aprire filtri, livelli, tracce, impostazioni | alta | 2026-12-21 — **fatto e provato il 21/12/2026** (A4.3, gruppi che si aprono) |
+| 21 | Mappa | In alcuni usi (disegno, navigazione, tenere premuto) i pulsanti dovrebbero sparire per lasciare più mappa | Disegnare un percorso e guardare quanto resta libero | media | 2026-12-21 — **fatto il 21/12/2026** (A4.4) |
+| 22 | Impostazioni | Struttura da rifare: profilo utente e preferenze a posto; Impostazioni e altri pulsanti non devono stare nel menu Filtri, dove non c'entrano | Aprire il menu Filtri | alta | 2026-12-21 — **fatto e provato il 21/12/2026** (vedi A4.2 in `piano-qualita.md`) |
 |   |      |              |                 |          |      |
 
 ## Risolti

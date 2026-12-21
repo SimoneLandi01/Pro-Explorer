@@ -1,12 +1,9 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { getLoadedBundlePois } from '../services/poiBundle.ts';
-import { dbService } from '../services/dbService.ts';
-import { Droplets, Home, Filter, Compass, Flame, Download, CheckCircle2, RefreshCw, X, Tent, Database, Heart, Unlock, Coins, ChevronRight, MapPin, Leaf, Settings } from 'lucide-react';
+import { Droplets, Home, Filter, Compass, Flame, Download, CheckCircle2, RefreshCw, X, Tent, Database, Heart, Unlock, Coins, ChevronRight, MapPin, Leaf } from 'lucide-react';
 import { POI, POIType, Exposure } from '../types.ts';
-import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
+import MenuGroup from './MenuGroup.tsx';
 
 export interface SideMenuProps {
-  confirmClearDb: any;
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
   filteredPois: any;
   filterFee: any;
@@ -18,17 +15,13 @@ export interface SideMenuProps {
   maxAltitude: any;
   minAltitude: any;
   minCapacity: any;
-  overpassCellCacheRef: any;
   selectedExposures: any;
   selectedTypes: any;
-  setAllPois: any;
-  setConfirmClearDb: any;
   setFilterFee: any;
   setFilterFireplace: any;
   setFilterOpen: any;
   setFilterRoof: any;
   setFilterWater: any;
-  setIsSettingsOpen: any;
   setIsSidebarOpen: any;
   setMaxAltitude: any;
   setMinAltitude: any;
@@ -44,7 +37,7 @@ export interface SideMenuProps {
 }
 
 export default function SideMenu(props: SideMenuProps) {
-  const { confirmClearDb, exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, overpassCellCacheRef, selectedExposures, selectedTypes, setAllPois, setConfirmClearDb, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSettingsOpen, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef, toggleExposure, toggleType } = props;
+  const { exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef, toggleExposure, toggleType } = props;
   return (
     <>
       <aside className={`fixed inset-0 z-[6000] transition-all duration-300 ${isSidebarOpen ? 'pointer-events-auto bg-black/60 backdrop-blur-[2px]' : 'pointer-events-none bg-transparent'}`}>
@@ -103,21 +96,28 @@ export default function SideMenu(props: SideMenuProps) {
               )}
             </section>
 
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Altitudine</h3>
-                <span className="text-xs font-mono font-bold text-orange-500">{minAltitude}m - {maxAltitude}m</span>
-              </div>
+            <div className="space-y-2">
+                <button 
+                  onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} 
+                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${showFavoritesOnly ? 'bg-red-900/30 border-red-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
+                >
+                  <span className="flex items-center gap-2"><Heart size={14} className={showFavoritesOnly ? "text-red-400 fill-red-400" : "text-zinc-500"}/> Solo i miei preferiti</span>
+                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${showFavoritesOnly ? 'bg-red-500 border-red-400' : 'border-zinc-600'}`}>{showFavoritesOnly && <CheckCircle2 size={12} className="text-white"/>}</div>
+                </button>
+            </div>
+
+            {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
+            <MenuGroup id="filters.alt" title="Quota" badge={(minAltitude > 0 || maxAltitude < 4810) && <span className="text-[10px] font-mono font-bold text-orange-500">{minAltitude}–{maxAltitude} m</span>}>
+              <div className="text-right text-xs font-mono font-bold text-orange-500">{minAltitude}m - {maxAltitude}m</div>
               <div className="relative h-8 px-1">
                 <div className="absolute top-1/2 left-0 w-full h-1 bg-zinc-800 rounded-full -translate-y-1/2"></div>
                 <div className="absolute top-1/2 h-1 bg-orange-600 rounded-full -translate-y-1/2 z-10 pointer-events-none" style={{ left: `${(minAltitude / 4810) * 100}%`, right: `${100 - (maxAltitude / 4810) * 100}%` }}></div>
                 <input type="range" min="0" max="4810" value={minAltitude} onChange={(e) => { const val = Math.min(Number(e.target.value), maxAltitude - 100); setMinAltitude(val); }} className="range-input" />
                 <input type="range" min="0" max="4810" value={maxAltitude} onChange={(e) => { const val = Math.max(Number(e.target.value), minAltitude + 100); setMaxAltitude(val); }} className="range-input" />
               </div>
-            </section>
+            </MenuGroup>
 
-            <section>
-              <h3 className="text-xs font-bold text-zinc-500 uppercase mb-3 tracking-wider">Dotazioni & Caratteristiche</h3>
+            <MenuGroup id="filters.equip" title="Dotazioni e posti letto" badge={[filterWater, filterRoof, filterFireplace, filterOpen, filterFee, minCapacity > 0].some(Boolean) && <span className="text-[10px] font-mono font-bold text-orange-500">attivi</span>}>
               <div className="space-y-2">
                 <button 
                   onClick={() => setFilterWater(!filterWater)} 
@@ -159,21 +159,8 @@ export default function SideMenu(props: SideMenuProps) {
                   <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterFee ? 'bg-emerald-500 border-emerald-400' : 'border-zinc-600'}`}>{filterFee && <CheckCircle2 size={12} className="text-white"/>}</div>
                 </button>
 
-                <button 
-                  onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${showFavoritesOnly ? 'bg-red-900/30 border-red-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Heart size={14} className={showFavoritesOnly ? "text-red-400 fill-red-400" : "text-zinc-500"}/> Solo i miei preferiti</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${showFavoritesOnly ? 'bg-red-500 border-red-400' : 'border-zinc-600'}`}>{showFavoritesOnly && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
               </div>
-            </section>
-
-            <section>
-              <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Posti Letto Minimi</h3>
-                <span className="text-xs font-mono font-bold text-orange-500">{minCapacity === 0 ? 'Qualsiasi' : `${minCapacity}+`}</span>
-              </div>
+              <div className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider pt-1">Posti letto minimi</div>
               <div className="grid grid-cols-5 gap-1.5">
                 {[0, 2, 4, 6, 10].map((cap) => (
                   <button
@@ -185,10 +172,9 @@ export default function SideMenu(props: SideMenuProps) {
                   </button>
                 ))}
               </div>
-            </section>
+            </MenuGroup>
 
-            <section>
-              <h3 className="text-xs font-bold text-zinc-500 uppercase mb-3 tracking-wider">Esposizione Versante</h3>
+            <MenuGroup id="filters.expo" title="Esposizione del versante" badge={selectedExposures.length > 0 && <span className="text-[10px] font-mono font-bold text-orange-500">{selectedExposures.join(' ')}</span>}>
               <div className="grid grid-cols-4 gap-1.5">
                 {[Exposure.NORTH, Exposure.SOUTH, Exposure.EAST, Exposure.WEST].map((exp) => (
                   <button
@@ -200,7 +186,7 @@ export default function SideMenu(props: SideMenuProps) {
                   </button>
                 ))}
               </div>
-            </section>
+            </MenuGroup>
 
             {/* Esportazione GPX dei Waypoint & Note */}
             <section className="pt-2 border-t border-zinc-800 space-y-2">
@@ -208,15 +194,6 @@ export default function SideMenu(props: SideMenuProps) {
                 <Download size={13} className="text-orange-500" /> Esportazione GPX (Garmin / Suunto)
               </h3>
               <div className="grid grid-cols-1 gap-2">
-                <button
-                  onClick={() => exportPoisToGpx('saved')}
-                  className="w-full py-2 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
-                >
-                  <span className="flex items-center gap-2">
-                    <Heart size={13} className="text-red-400" /> Esporta Preferiti, Waypoint & Note
-                  </span>
-                  <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>
-                </button>
                 <button
                   onClick={() => exportPoisToGpx('filtered')}
                   disabled={filteredPois.length === 0}
@@ -250,46 +227,7 @@ export default function SideMenu(props: SideMenuProps) {
               >
                 <RefreshCw size={14}/> Reimposta Tutti i Filtri
               </button>
-              
-              <button 
-                onClick={async () => { 
-                  if (!confirmClearDb) {
-                    setConfirmClearDb(true);
-                    setTimeout(() => setConfirmClearDb(false), 4000);
-                    return;
-                  }
-                  setConfirmClearDb(false);
-                  await dbService.clearAll(); 
-                  overpassCellCacheRef.current = {};
-                  persistOverpassCellCache({});
-                  setAllPois([...getLoadedBundlePois()]); 
-                  showToast("Database locale svuotato e ripristinato"); 
-                }} 
-                className={`w-full py-2 border rounded-xl text-xs font-bold transition-colors cursor-pointer ${
-                  confirmClearDb 
-                    ? 'bg-red-600 text-white border-red-500 animate-pulse' 
-                    : 'bg-red-900/20 hover:bg-red-900/40 border-red-800/60 text-red-400'
-                }`}
-              >
-                {confirmClearDb ? 'Tocca di nuovo per confermare svuotamento' : 'Svuota Database Locale'}
-              </button>
 
-              {/* Accesso rapido alla pagina intera Impostazioni Utente & Configurazione App anche dalla barra Filtri */}
-              <button
-                type="button"
-                onClick={() => {
-                  setIsSidebarOpen(false);
-                  setIsSettingsOpen(true);
-                }}
-                className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer mt-2"
-              >
-                <span className="flex items-center gap-2">
-                  <Settings size={14} className="text-orange-400" />
-                  Impostazioni Utente, SOS 112 & Backup
-                </span>
-                <ChevronRight size={14} className="text-zinc-400" />
-              </button>
-              <p className="pt-2 text-center text-[10px] text-zinc-500">Pro Explorer {__WEB_VERSION__}</p>
             </section>
           </div>
 

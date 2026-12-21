@@ -1,0 +1,75 @@
+# Piano qualità: solidità prima delle novità (bozza del 21/12/2026)
+
+Decisione del proprietario (21/12/2026): stop a nuove funzioni. Prima si chiude il piano attuale solo sistemando e rendendo solide le funzioni che ci sono. Poi un piano lungo e dettagliato di debug e test, con l'obiettivo di competere con Mapy, OsmAnd, Komoot e PeakVisor e poi superarle. Solo quando l'app è molto solida e affidabile si aggiungono funzioni.
+Regola di lavoro: tutto resta scritto nei file dell'app (questo file e `stato-lavori.md`), così non serve rileggere le chat.
+
+## Principi scelti dal proprietario (21/12/2026)
+
+- Prima di tutto affidabile offline.
+- App da professionista ma semplice da usare: non troppo complessa.
+- Dati giusti, da fonti verificate (ogni dato deve avere una fonte nota; niente dati inventati o stimati senza dirlo).
+- Menu puliti e ordinati: sottomenu invece di tutto insieme (modello: menu Mappe).
+- Ordine dei lavori della Parte B approvato.
+
+## Permessi di lavoro (21/12/2026)
+
+Il proprietario dà pieno controllo per usare sul telefono Komoot, OsmAnd, PeakVisor e Mapy (e le altre app di montagna) per ogni dubbio di interfaccia o di comportamento: aprirle, provarle, prendere spunto e annotare il confronto nei file `docs/` (es. `studio-app.md`). Restano valide le regole di privacy di `stato-lavori.md`: non toccare i suoi dati nelle altre app, non descrivere la sua posizione, nessun «Condividi», nessun acquisto o accesso a conti.
+
+## Parte A: chiudere il piano attuale (solo consolidamento)
+
+Niente funzioni nuove. Il pulsante 3D nella mappa principale (punto 3 di «Prossimi lavori») è congelato fino alla fine della Parte B.
+
+- [ ] A1. Allineare i documenti: `stato-lavori.md` (Prossimi lavori: punti 5 e 6 sono fatti, il punto 4 è chiuso, il punto 3 è congelato) e `piano-planner.md` (la riga «Manca» è superata).
+- [ ] A2. Controllo di fine piano: `npm run build` senza errori, controllo dei tipi TypeScript, versione 1.2.8 sul telefono, giro rapido di tutte le schermate senza errori in console.
+- [ ] A3. Tempi in salita: la formula DIN risulta più lunga dei cartelli. Confrontare con 5–10 tratti noti e decidere se tarare (serve il proprietario sul campo o i suoi dati).
+- [ ] A4. Difetti segnalati dal proprietario il 21/12/2026 (problemi 19–22 in `docs/problemi-minori.md`), in quest'ordine:
+  - A4.1 Tasto Indietro nel pianificatore: chiude l'app. Va chiuso solo il pianificatore (difetto, priorità alta).
+    - 21/12/2026: causa trovata. In modalità disegno (`isDrawingTour`) il pianificatore è chiuso (`startDrawingTour` mette `isTourPlannerOpen` a false), quindi nessun pannello risulta aperto e Indietro manda l'app in background. Correzione in `App.tsx`: `isDrawingTour` aggiunto a `anyOverlayOpen`; in `closeTopOverlayRef` Indietro chiama `finishDrawingTour()` (come «Fine»: con 2+ tappe riapre il pannello, un altro Indietro lo chiude). **Provato sul telefono il 21/12/2026 con tocchi veri:** senza tappe Indietro chiude il disegno e l'app resta aperta; con 2 tappe il primo Indietro apre il pannello, il secondo lo chiude e resta la barra riassuntiva del tour. Non ancora pubblicato. Sul telefono resta la build di prova.
+  - A4.2 Impostazioni: struttura nuova con profilo utente e preferenze; togliere Impostazioni e gli altri pulsanti estranei dal menu Filtri.
+    - 21/12/2026: **fatto e provato sul telefono, non pubblicato.** Struttura approvata in `docs/mappa-menu.md`. Pulsante omino (`data-tour="profile"`) nella barra in alto, a sinistra di Filtri (scelta del proprietario). `SettingsPage.tsx`: elenco di 6 sotto-pagine (`SettingsSubPage`, stato `settingsPage` in `App.tsx`); il contatto di emergenza è passato dalla scheda SOS al profilo. Indietro in una sotto-pagina torna all'elenco (`closeTopOverlayRef`). Dal menu Filtri tolti Impostazioni, Esporta preferiti, Svuota database (ora in Dati e backup) e la versione (ora in Informazioni). Guida aggiornata in `AppTour.tsx` (passi nuovi con `V9 = '1.2.9'`).
+  - A4.3 Menu con sottomenu: riordinare Filtri, Livelli, Tracce GPX e le altre sezioni sul modello del menu Mappe. Prima disegnare l'albero dei menu su carta (`docs/mappa-menu.md`), farlo approvare, poi costruire.
+    - 21/12/2026: **fatto e provato sul telefono, non pubblicato.** Albero approvato in `docs/mappa-menu.md`. Nuovo `components/MenuGroup.tsx` (gruppo che si apre con un tocco, chiuso di base, ricorda lo stato finché l'app è aperta, numero/valore dei filtri accesi nel titolo). Mappa e Livelli: tipo di mappa in vista, gruppi «Strati sulla mappa» e «Inverno e scialpinismo», tolto il blocco Mappe Offline. Tracce GPX rinominato «Percorsi»: Pianifica in cima, «Le mie tracce», gruppo «Cerca vicino al percorso» solo con tracce, tolto Esporta Preferiti. Filtri: Tipologia e Solo preferiti in vista, gruppi Quota, Dotazioni e posti letto, Esposizione. Guida aggiornata (`AppTour.tsx`).
+    - Difetto vecchio trovato e corretto: toccare «Avanti» nella guida di un menu chiudeva il menu (il tocco sulla guida contava come tocco fuori). `hooks/useOnClickOutside.ts` ora ignora i tocchi dentro `[data-app-tour]`.
+  - A4.4 Pulsanti che spariscono quando serve spazio (disegno, tenere premuto sul profilo, altre situazioni da elencare insieme al proprietario). Scelta del proprietario (21/12/2026): si nascondono e tornano con il tocco sulla mappa o con l'interazione con la mappa (spostarla, toccarla), non con un pulsante fisso né a tempo. Da verificare come fanno Mapy, Komoot, OsmAnd e PeakVisor (un tocco sulla mappa nasconde/mostra i comandi) e prendere spunto.
+    - 21/12/2026: **fatto, non pubblicato.** Scelte in `docs/mappa-menu.md` (sezione A4.4). In `App.tsx`: `chromeHidden` (tocco su un punto vuoto, `toggleChromeOnEmptyTapRef` nel `map.on('click')`; non scatta se era aperto qualcosa o se un menu si è appena chiuso, 600 ms), `hideTop` (barra in alto e chip dei filtri: tocco vuoto, disegno, taglia/unisci traccia; mai con la ricerca aperta), `hideSide` (colonna a destra: in più dito sul profilo e scheda di un punto). `TrackEditBar` avvisa con `onModeChange`. Provati sul telefono: tocco vuoto nasconde/mostra, menu aperto + tocco fuori chiude solo il menu, disegno, scheda di un punto (tenere premuto). **Non provati sul telefono:** dito sul profilo del pianificatore/traccia e taglia/unisci (servono un percorso calcolato e una traccia caricata).
+    - 21/12/2026, dopo la 1.2.9: richiesta del proprietario di coerenza. Regole scritte in `docs/regole-interazione.md` (menu / schede / pagine intere, pulsanti, tocco e pressione lunga, Indietro). Codice: il tocco sulla mappa non chiude più le schede (solo X e Indietro), nasconde/mostra tutti i pulsanti; la colonna a destra nascosta da una scheda torna col tocco (`cardSideHidden`); solo i menu bloccano il tocco; Indietro chiude anche la scheda del punto. Provati sul telefono: scheda + tocchi, La mia posizione e zoom con scheda, menu Livelli con scheda, Impostazioni con scheda, Indietro, X, seconda pressione lunga. Pubblicato come 1.2.10.
+  - A4.5 Ripassare l'app per altri difetti piccoli e annotarli in `problemi-minori.md`.
+  - Nota: è una riorganizzazione dell'esistente, non una funzione nuova. Ogni voce di menu esistente resta; cambia dove sta.
+- [ ] A5. A carico del proprietario: caricare le chiavi di firma su Drive, revocare la vecchia chiave Gemini.
+
+Fine Parte A: tutto pubblicato o scartato, nessun lavoro a metà.
+
+## Parte B: piano debug e test (da dettagliare con il proprietario)
+
+Obiettivo: app che non si rompe, non perde dati e non si blocca, misurata con numeri e non a occhio.
+
+1. **Rete di sicurezza automatica.**
+   - Test automatici (Vitest) per la logica che non tocca lo schermo: `trackEdit`, calcolo percorsi e tempi, lettura GPX, `demSample`, conversioni di zoom, filtri dei punti.
+   - Comando unico `npm run verifica` (tipi + test + build). Si lancia prima di ogni pubblicazione.
+2. **Prove sul telefono ripetibili.**
+   - Script che guidano l'app via CDP e controllano un elenco di scenari (apertura, ricerca, filtro, disegno, GPX, mappa offline, meteo).
+   - Checklist per le prove a mano (guanti, sole, gesti) che nessuno script copre.
+3. **Casi difficili e robustezza.**
+   - Senza rete, GPS negato o spento, memoria quasi piena, file mappa corrotto o a metà, GPX enorme o rotto, app chiusa a metà di un salvataggio, rotazione, tasto Indietro, riavvio forzato.
+   - Ogni errore deve dare un messaggio chiaro, mai schermo nero o silenzio. Controllo che nessun dato si perda (lezione del bug del salvataggio a lista vuota).
+4. **Prestazioni e batteria.**
+   - Misure fisse: tempo di avvio, memoria dopo 10 minuti d'uso, fluidità della mappa (frame persi), consumo con GPS.
+   - Soglie scritte (es. memoria sotto 400 MB) e controllo a ogni versione.
+5. **Qualità dei dati.**
+   - Registro delle fonti (`docs/fonti-dati.md`): per ogni dato (sentieri, rifugi, fonti, rilievo, meteo, valanghe, tempi) fonte, licenza, data dell'ultimo aggiornamento e controllo fatto. Dove il dato è una stima, l'app lo deve dire.
+   - Sentieri: percorsi di prova con distanza e dislivello noti. Tempi contro cartelli. Quote contro punti noti.
+   - Punti di interesse: controllo a campione di rifugi, bivacchi, fonti.
+6. **Dati dell'utente e aggiornamenti.**
+   - Esportazione e importazione di tracce e impostazioni, migrazione sicura tra versioni, ritorno alla versione precedente se un aggiornamento non parte.
+7. **Confronto con le altre app.**
+   - Tabella con gli stessi scenari su Pro Explorer, Mapy, OsmAnd, Komoot, PeakVisor: tempo per fare il compito, passi, risultato. Dove perdiamo, correggere; dove siamo pari, notarlo.
+8. **Prova sul campo.**
+   - Uscite reali del proprietario, poi i primi amici, con modulo semplice per segnalare i difetti.
+
+Uscita dalla Parte B («solida»): `npm run verifica` verde, tutti gli scenari passati sul telefono, nessun difetto aperto grave, misure dentro le soglie, almeno due uscite sul campo senza problemi. Solo allora si riaprono le nuove funzioni (3D, altre proposte di `studio-app.md`).
+
+## Da decidere con il proprietario
+
+- Ordine dei punti 1–8 (proposta: 1, 2, 3, 4, poi 5–6, poi 7, poi 8).
+- Quante uscite sul campo e quando.
+- Cosa vuol dire «superare le altre» per lui: cosa conta di più (affidabilità offline? sentieri? velocità?).

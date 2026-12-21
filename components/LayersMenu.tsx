@@ -1,5 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Route, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
+import MenuGroup from './MenuGroup.tsx';
 import { DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
 
 export interface LayersMenuProps {
@@ -179,53 +180,8 @@ export default function LayersMenu(props: LayersMenuProps) {
                     </button>
                   </div>
 
-                  {/* --- [MODULAR FEATURE 8] SEZIONE INVERNO & SCIALPINISMO --- */}
-                  <div className="pt-2 border-t border-zinc-800/80 mb-2.5 space-y-1.5">
-                    <div className="flex items-center justify-between px-1">
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-cyan-400 flex items-center gap-1">
-                        <Snowflake size={11} /> Inverno & Scialpinismo
-                      </span>
-                    </div>
-
-                    {/* Preset Rapido 1-Tap Modalità Scialpinismo */}
-                    {(() => {
-                      const isSkimoActive =
-                        mapStyle === 'winter' && showContours && showSlopeAngles && showSkiPistes;
-                      return (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (isSkimoActive) {
-                              setMapStyle('standard');
-                              setShowSlopeAngles(false);
-                              setShowSkiPistes(false);
-                              showToast('Modalità Scialpinismo disattivata');
-                            } else {
-                              setMapStyle('winter');
-                              setShowContours(true);
-                              setShowSlopeAngles(true);
-                              setShowSkiPistes(true);
-                              setShowAspect(false);
-                              showToast('Modalità Scialpinismo attiva: Neve 3D + Pendenze >30° + OpenSnowMap');
-                            }
-                          }}
-                          className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between transition-all cursor-pointer ${
-                            isSkimoActive
-                              ? 'bg-cyan-600/25 border-cyan-400 text-cyan-200 shadow'
-                              : 'bg-cyan-950/40 hover:bg-cyan-900/40 border-cyan-500/35 text-cyan-300'
-                          }`}
-                        >
-                          <span className="flex items-center gap-1.5">
-                            <Snowflake size={12} />
-                            Modalità Scialpinismo
-                          </span>
-                          <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-mono ${isSkimoActive ? 'bg-cyan-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400'}`}>
-                            {isSkimoActive ? 'ON' : '1-Tap'}
-                          </span>
-                        </button>
-                      );
-                    })()}
-
+                  {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
+                  <MenuGroup id="layers.overlays" title="Strati sulla mappa" icon={<Layers size={12} className="text-amber-400" />} badge={[showSlopeAngles, showAspect, weatherOverlayActive].filter(Boolean).length > 0 && <span className="text-[9px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-300">{[showSlopeAngles, showAspect, weatherOverlayActive].filter(Boolean).length} attivi</span>}>
                     {/* Overlay Pendenze Valanghive >30° (mutuamente esclusivo con Esposizione Versanti) */}
                     <button
                       type="button"
@@ -291,6 +247,71 @@ export default function LayersMenu(props: LayersMenuProps) {
                         <span className="flex items-center gap-1"><span className="w-2 h-2 rounded-sm bg-violet-500" />O</span>
                       </div>
                     )}
+
+                    <button 
+                      onClick={() => {
+                        const next = !weatherOverlayActive;
+                        setWeatherOverlayActive(next);
+                        if (next) {
+                          setIsLayersMenuOpen(false);
+                        }
+                      }} 
+                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
+                        weatherOverlayActive 
+                          ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30' 
+                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2">
+                        <CloudRain size={13} className={weatherOverlayActive ? 'text-blue-400' : 'text-zinc-500'} />
+                        Radar precipitazioni
+                      </span>
+                      <span className={`w-7 h-3.5 rounded-full relative transition-colors ${weatherOverlayActive ? 'bg-blue-500' : 'bg-zinc-700'}`}>
+                        <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${weatherOverlayActive ? 'left-4' : 'left-0.5'}`} />
+                      </span>
+                    </button>
+
+                  </MenuGroup>
+
+                  <MenuGroup id="layers.winter" title="Inverno e scialpinismo" icon={<Snowflake size={12} className="text-cyan-400" />} badge={[showSkiPistes, showAvalancheLayer].filter(Boolean).length > 0 && <span className="text-[9px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-300">{[showSkiPistes, showAvalancheLayer].filter(Boolean).length} attivi</span>}>
+                    {/* Preset Rapido 1-Tap Modalità Scialpinismo */}
+                    {(() => {
+                      const isSkimoActive =
+                        mapStyle === 'winter' && showContours && showSlopeAngles && showSkiPistes;
+                      return (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (isSkimoActive) {
+                              setMapStyle('standard');
+                              setShowSlopeAngles(false);
+                              setShowSkiPistes(false);
+                              showToast('Modalità Scialpinismo disattivata');
+                            } else {
+                              setMapStyle('winter');
+                              setShowContours(true);
+                              setShowSlopeAngles(true);
+                              setShowSkiPistes(true);
+                              setShowAspect(false);
+                              showToast('Modalità Scialpinismo attiva: Neve 3D + Pendenze >30° + OpenSnowMap');
+                            }
+                          }}
+                          className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between transition-all cursor-pointer ${
+                            isSkimoActive
+                              ? 'bg-cyan-600/25 border-cyan-400 text-cyan-200 shadow'
+                              : 'bg-cyan-950/40 hover:bg-cyan-900/40 border-cyan-500/35 text-cyan-300'
+                          }`}
+                        >
+                          <span className="flex items-center gap-1.5">
+                            <Snowflake size={12} />
+                            Modalità Scialpinismo
+                          </span>
+                          <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-mono ${isSkimoActive ? 'bg-cyan-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400'}`}>
+                            {isSkimoActive ? 'ON' : '1-Tap'}
+                          </span>
+                        </button>
+                      );
+                    })()}
 
                     {/* Overlay Piste, Skitour & Ciaspole (OpenSnowMap) */}
                     <button
@@ -363,70 +384,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                       <Snowflake size={12} className="text-sky-400 shrink-0" />
                       Bollettino e pendio al centro mappa
                     </button>
-                  </div>
-
-                  <div className="pt-2 border-t border-zinc-800/80 mb-2.5 space-y-2">
-                    <button 
-                      onClick={() => {
-                        const next = !weatherOverlayActive;
-                        setWeatherOverlayActive(next);
-                        if (next) {
-                          setIsLayersMenuOpen(false);
-                        }
-                      }} 
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                        weatherOverlayActive 
-                          ? 'bg-blue-500/10 text-blue-400 border border-blue-500/30' 
-                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2">
-                        <CloudRain size={13} className={weatherOverlayActive ? 'text-blue-400' : 'text-zinc-500'} />
-                        Radar precipitazioni
-                      </span>
-                      <span className={`w-7 h-3.5 rounded-full relative transition-colors ${weatherOverlayActive ? 'bg-blue-500' : 'bg-zinc-700'}`}>
-                        <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${weatherOverlayActive ? 'left-4' : 'left-0.5'}`} />
-                      </span>
-                    </button>
-
-                    {/* Rimosso controllo Orientamento Mappa da Mappa e Livelli come richiesto dall'utente */}
-                  </div>
-
-                  <div className="pt-2 border-t border-zinc-800/80 space-y-1.5">
-                    <div className="flex items-center justify-between px-1 text-[10px] text-zinc-400">
-                      <span className="flex items-center gap-1.5 text-emerald-400 font-medium">
-                        <CheckCircle2 size={11} className="text-emerald-400" />
-                        Mappe Offline ({savedOfflinePackages.length} salvate)
-                      </span>
-                    </div>
-
-                    <button
-                      onClick={() => {
-                        setIsLayersMenuOpen(false);
-                        setCustomAreaSelecting(false);
-                        setIsOfflineManagerOpen(true);
-                      }}
-                      className="w-full py-2 px-2.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors shadow-md cursor-pointer"
-                    >
-                      <Download size={13} /> Gestisci & Scarica Mappe Offline
-                    </button>
-
-                    <button 
-                      disabled={isOffline || isDownloading} 
-                      onClick={downloadMapArea} 
-                      className="w-full py-1.5 px-2.5 bg-zinc-800/80 hover:bg-zinc-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg text-[11px] font-medium flex items-center justify-center gap-1.5 text-zinc-300 transition-colors border border-zinc-700/60 cursor-pointer"
-                    >
-                      {isDownloading ? (
-                        activeDownloadProgress ? (
-                          <><Loader2 size={12} className="animate-spin text-orange-500"/> {activeDownloadProgress.percent}% ({activeDownloadProgress.completedTiles}/{activeDownloadProgress.totalTiles})</>
-                        ) : (
-                          <><Loader2 size={12} className="animate-spin text-orange-500"/> Scarico...</>
-                        )
-                      ) : (
-                        <><MapPin size={12} className="text-emerald-400"/> Scarica rapido vista attuale</>
-                      )}
-                    </button>
-                  </div>
+                  </MenuGroup>
                 </div>
                )}
     </>

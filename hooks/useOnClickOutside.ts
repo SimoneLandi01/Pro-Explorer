@@ -4,6 +4,8 @@ export function useOnClickOutside(ref: React.RefObject<HTMLElement>, handler: (e
   useEffect(() => {
     const listener = (event: MouseEvent | TouchEvent) => {
       if (!ref.current || ref.current.contains(event.target as Node)) return;
+      // I tocchi sulla guida dell'app (Avanti, Salta...) non devono chiudere il menu che la guida sta spiegando
+      if ((event.target as Element | null)?.closest?.('[data-app-tour]')) return;
       handler(event);
     };
     document.addEventListener("mousedown", listener);

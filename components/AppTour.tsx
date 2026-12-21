@@ -26,6 +26,7 @@ export type TourSection =
 
 const V = '1.2.5';
 const V6 = '1.2.6';
+const V9 = '1.2.9';
 
 export const TOURS: Record<TourSection, TourStep[]> = {
   main: [
@@ -39,16 +40,18 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Scarica una volta la mappa Montagna: sentieri con difficoltà CAI, ferrate, impianti, rilievo e calcolo dei percorsi funzionano anche in modalità aereo.' },
     { id: 'filters', since: V, target: 'filters', title: 'Filtri',
       text: 'Scegli che punti mettere in evidenza (rifugi, bivacchi, fontane...), la fascia di quota e i servizi: acqua, stufa, accesso libero, posti letto.' },
-    { id: 'map-tap', since: V, title: 'Tocca la mappa',
-      text: 'Tocca un\'icona, una cima, un sentiero, una ferrata o un impianto: si colora di rosso e si apre la scheda con difficoltà, lunghezza, dislivello, orari. Se il tocco prende più cose vicine, scegli dalla lista.' },
-    { id: 'long-press', since: V, title: 'Tieni premuto',
-      text: 'Tieni premuto su un punto qualsiasi: quota, coordinate, meteo e, d\'inverno, pericolo valanghe e pendenza di quel pendio.' },
+    { id: 'map-tap-v9', since: V9, title: 'Tocca la mappa',
+      text: 'Un tocco su un punto qualsiasi nasconde i pulsanti per vedere più mappa; un altro tocco li fa tornare. Se è aperto un menu o una scheda, il tocco lo chiude.' },
+    { id: 'long-press-v9', since: V9, title: 'Tieni premuto',
+      text: 'Tieni premuto su un\'icona, una cima, un cartello, un sentiero, una ferrata o un impianto: si colora di rosso e si apre la scheda. Se prende più cose vicine, scegli dalla lista. Su un punto vuoto: quota, coordinate, meteo e, d\'inverno, pericolo valanghe e pendenza.' },
     { id: 'weather-chip', since: V, target: 'weather-chip', title: 'Meteo dell\'area',
       text: 'Temperatura e umidità al centro della mappa. Tocca per la previsione ora per ora, vento, zero termico e alba/tramonto.' },
-    { id: 'trails', since: V, target: 'trails', title: 'Tracce GPX',
+    { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     { id: 'layers', since: V, target: 'layers', title: 'Livelli',
       text: 'Tipo di mappa (Montagna, satellite, inverno) e strati extra: pendenze sopra 30°, esposizione dei versanti, bollettino valanghe, radar della pioggia.' },
+    { id: 'profile', since: V9, target: 'profile', title: 'Profilo e impostazioni',
+      text: 'Il tuo profilo (passo, contatto di emergenza), le preferenze della mappa, i backup e la guida.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
@@ -59,14 +62,12 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   filters: [
     { id: 'filters.types', since: V, target: 'text:Tipologia', title: 'Tipi di punto',
       text: 'Scegli una o più categorie da mettere in evidenza sulla mappa. Senza scelta, i punti restano visibili ma discreti.' },
-    { id: 'filters.alt', since: V, target: 'text:Altitudine', title: 'Quota',
+    { id: 'filters.alt', since: V, target: 'text:Quota', title: 'Quota',
       text: 'Tieni solo i punti in una fascia di quota, per esempio i bivacchi sopra i 2500 m.' },
     { id: 'filters.equip', since: V, target: 'text:Dotazioni', title: 'Dotazioni',
       text: 'Acqua vicina, tetto, stufa, accesso senza chiavi, gratuito, posti letto minimi, esposizione del versante. Utile per scegliere dove dormire.' },
-    { id: 'filters.export', since: V, target: 'text:Esportazione GPX', title: 'Esporta sull\'orologio',
-      text: 'Salva preferiti, waypoint e note in un file GPX da caricare su Garmin o Suunto.' },
-    { id: 'filters.settings', since: V, target: 'text:Impostazioni Utente', title: 'Impostazioni',
-      text: 'Profilo di passo, contatto di emergenza, modalità offline forzata e backup dei dati.' },
+    { id: 'filters.export', since: V, target: 'text:Esporta Punti Filtrati', title: 'Esporta sull\'orologio',
+      text: 'Salva i punti che passano i filtri in un file GPX da caricare su Garmin o Suunto. I preferiti si esportano da Impostazioni › Dati e backup.' },
   ],
   list: [
     { id: 'list.items', since: V, title: 'Lista dei punti',
@@ -77,27 +78,15 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Montagna (la più ricca, anche offline), Standard, Invernale, Satellite o Ibrida con i sentieri sopra la foto.' },
     { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
       text: 'Accendi o spegni le linee di quota.' },
-    { id: 'layers.skimode', since: V, target: 'text:Modalità Scialpinismo', title: 'Modalità scialpinismo',
-      text: 'Con un tocco: mappa invernale, curve di livello, pendenze e itinerari di scialpinismo insieme. Ritocca per spegnerla.' },
-    { id: 'layers.slope', since: V, target: 'text:Pendenze', title: 'Pendenze sopra 30°',
-      text: 'Colora i pendii ripidi, dove il rischio valanghe cresce. Calcolato dal rilievo, anche offline.' },
-    { id: 'layers.aspect', since: V, target: 'text:Esposizione Versanti', title: 'Esposizione',
-      text: 'Colora i versanti per direzione (nord, sud...): serve a leggere il bollettino, che indica le esposizioni critiche.' },
-    { id: 'layers.ski', since: V, target: 'text:Skitour', title: 'Piste e scialpinismo',
-      text: 'Itinerari di scialpinismo, ciaspole e piste da sci.' },
-    { id: 'layers.avalanche', since: V, target: 'text:Pericolo valanghe', title: 'Bollettino valanghe',
-      text: 'Colora le zone con il grado di pericolo del bollettino in vigore. Tieni premuto su un pendio per il dettaglio.' },
-    { id: 'layers.bulletin', since: V, target: 'text:Bollettino e pendio', title: 'Bollettino qui',
-      text: 'Apre per il punto al centro della mappa grado di pericolo, problemi valanghivi, pendenza ed esposizione del pendio.' },
-    { id: 'layers.radar', since: V, target: 'text:Radar', title: 'Radar pioggia',
-      text: 'Le precipitazioni in arrivo, aggiornate di continuo (serve la rete).' },
-    { id: 'layers.offline', since: V, target: 'text:Scarica rapido', title: 'Scarica la vista',
-      text: 'Salva al volo l\'area inquadrata per usarla senza rete.' },
+    { id: 'layers.groups', since: V9, target: 'text:Strati sulla mappa', title: 'Strati sulla mappa',
+      text: 'Tocca il titolo per aprire il gruppo: pendenze sopra 30° (gialle, arancio, rosse, viola), esposizione dei versanti e radar della pioggia. Il numero dice quanti strati sono accesi.' },
+    { id: 'layers.winter', since: V9, target: 'text:Inverno e scialpinismo', title: 'Inverno e scialpinismo',
+      text: 'Modalità scialpinismo con un tocco, piste e itinerari di skitour e ciaspole, bollettino valanghe e controllo del pendio al centro della mappa.' },
   ],
   trails: [
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
       text: 'Apri un file GPX: vedi percorso, distanza, dislivello, tempo stimato e quota massima.' },
-    { id: 'trails.near', since: V, target: 'text:Filtra vicino', title: 'Punti lungo il percorso',
+    { id: 'trails.near', since: V, target: 'text:Cerca vicino', title: 'Punti lungo il percorso',
       text: 'Mostra solo rifugi, bivacchi e fontane entro il raggio che scegli dalla traccia.' },
   ],
   offline: [
@@ -110,7 +99,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   planner: [
     { id: 'planner.add', since: V, title: 'Pianificatore',
-      text: 'Aggiungi le tappe toccando la mappa (Tracce GPX → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+      text: 'Aggiungi le tappe toccando la mappa (Percorsi → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
     { id: 'planner.pace', since: '1.2.8', target: 'planner-pace', title: 'Andatura',
       text: 'Normale usa la formula CAI/DIN dei cartelli. Lenta allunga i tempi di un quarto, Veloce li accorcia di un quinto.' },
     { id: 'planner.profile', since: V6, target: 'planner-profile', title: 'Profilo del percorso',
@@ -175,18 +164,18 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Chiude il disegno e apre il pianificatore: profilo, meteo lungo il percorso ed esportazione GPX.' },
   ],
   settings: [
-    { id: 'settings.sos', since: V, target: 'text:Strumento Rapido', title: 'Scheda SOS',
+    { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
+      text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
+    { id: 'settings.sos', since: V, target: 'text:Sicurezza e SOS', title: 'Scheda SOS',
       text: 'Coordinate in due formati (quello in gradi-minuti-secondi è per l\'elicottero), quota e rifugio più vicino. Copia tutto o chiama il 112.' },
-    { id: 'settings.pace', since: V, target: 'text:Profilo Passo', title: 'Il tuo passo',
-      text: 'Velocità in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
-    { id: 'settings.backup', since: V, target: 'text:Modalità Offline', title: 'Offline e backup',
-      text: 'Forza l\'uso dei soli dati scaricati e salva o ripristina tutti i tuoi dati in un file.' },
+    { id: 'settings.backup', since: V, target: 'text:Dati e backup', title: 'Offline e backup',
+      text: 'Forza l\'uso dei soli dati scaricati, salva o ripristina tutti i tuoi dati in un file, esporta i preferiti in GPX.' },
   ],
 };
 
 /** Nomi dei menu per i pulsanti delle Impostazioni */
 export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
-  filters: 'Filtri', layers: 'Livelli', trails: 'Tracce GPX', offline: 'Mappe offline',
+  filters: 'Filtri', layers: 'Livelli', trails: 'Percorsi', offline: 'Mappe offline',
   list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
   planner: 'Pianificatore', draw: 'Disegna percorso', track: 'Traccia GPX', settings: 'Impostazioni',
 };
