@@ -1,0 +1,126 @@
+// Ricerca per nome senza rete: cime, passi, laghi, valli, paesi, torrenti, impianti, ferrate, locali...
+// Il file public/data/nomi-nordest.json è creato da scripts/build-names.mjs dalla mappa Montagna.
+// Si carica solo alla prima ricerca.
+
+export const NAMES_URL = '/data/nomi-nordest.json';
+
+export interface NameHit {
+  name: string;
+  kind: string;
+  lat: number;
+  lng: number;
+  ele: number;        // 0 = sconosciuta
+  locality: string;   // paese più vicino (vuoto se lontano)
+}
+
+interface NameIndex {
+  kinds: string[];
+  rows: [string, number, number, number, number?][];
+  norm: string[];     // nomi già normalizzati, stesso ordine di rows
+  settlements: { name: string; lat: number; lng: number }[];
+}
+
+let loaded: NameIndex | null = null;
+let loading: Promise<NameIndex | null> | null = null;
+
+/** Minuscole, senza accenti né apostrofi; «Sasso», «Sass» e «Sas» sono la stessa parola. */
+export const normalizeName = (text: string): string =>
+  text
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/['’`]/g, '')
+    .replace(/[^\p{L}\p{N}/-]+/gu, ' ')
+    .replace(/\b(sasso|sass)\b/g, 'sas')
+    .trim();
+
+/** Le parti di un nome in più lingue: «Bolzano - Bozen» → «bolzano», «bozen». */
+export const nameParts = (normalized: string): string[] =>
+  normalized.split(/\s+[-/]\s+|\//).map(p => p.trim()).filter(Boolean);
+
+const STOP_WORDS = new Set(['di', 'de', 'del', 'della', 'dei', 'delle', 'd', 'da']);
+
+export const loadNameIndex = (): Promise<NameIndex | null> => {
+  if (loaded) return Promise.resolve(loaded);
+  if (!loading) {
+    loading = fetch(NAMES_URL)
+      .then(res => (res.ok ? res.json() : null))
+      .then(raw => {
+        if (!raw || !Array.isArray(raw.names) || !Array.isArray(raw.kinds)) return null;
+        const kinds: string[] = raw.kinds;
+        const rows: NameIndex['rows'] = raw.names;
+        const settlements = rows
+          .filter(r => ['city', 'town', 'village'].includes(kinds[r[1]]))
+          .map(r => ({ name: r[0].split(/\s+[-/]\s+|\//)[0].trim(), lat: r[2] / 1e5, lng: r[3] / 1e5 }));
+        loaded = { kinds, rows, norm: rows.map(r => normalizeName(r[0])), settlements };
+        return loaded;
+      })
+      .catch(err => {
+        console.warn('Elenco dei nomi non disponibile:', err);
+        return null;
+      })
+      .finally(() => {
+        loading = null;
+      });
+  }
+  return loading;
+};
+
+const kmBetween = (lat1: number, lng1: number, lat2: number, lng2: number): number =>
+  Math.hypot((lat1 - lat2) * 111.32, (lng1 - lng2) * 111.32 * Math.cos((lat1 * Math.PI) / 180));
+
+// Quanto conta un tipo a parità di nome: prima montagna e paesi, in fondo locali e parcheggi
+const KIND_WEIGHT: Record<string, number> = {
+  peak: 30, saddle: 30, city: 34, town: 32, village: 30, lake: 28, valley: 24, hamlet: 20, ferrata: 24,
+  river: 20, station: 16, stream: 14, aerialway: 12, ridge: 12, locality: 12, cliff: 8, camp: 8, spring: 8,
+  shelter: 8, viewpoint: 8, cave: 6, climbing: 6, isolated_dwelling: 6, path: 6,
+};
+
+/** Cerca nell'elenco: tutte le parole devono comparire nel nome. I più pertinenti per primi. */
+export const searchNames = async (
+  term: string,
+  center: { lat: number; lng: number },
+  limit = 40
+): Promise<NameHit[]> => {
+  const query = normalizeName(term);
+  if (query.length < 2) return [];
+  const index = await loadNameIndex();
+  if (!index) return [];
+
+  const words = query.split(/\s+/);
+  const useful = words.filter(w => !STOP_WORDS.has(w));
+  const tokens = useful.length > 0 ? useful : words;
+
+  const scored: { i: number; score: number }[] = [];
+  for (let i = 0; i < index.norm.length; i++) {
+    const norm = index.norm[i];
+    if (!tokens.every(t => norm.includes(t))) continue;
+    const parts = nameParts(norm);
+    let score = 0;
+    if (norm === query || parts.includes(query)) score = 120;
+    else if (parts.some(p => p.startsWith(query))) score = 70;
+    else if (tokens.every(t => norm.startsWith(t) || norm.includes(` ${t}`))) score = 50;
+    const row = index.rows[i];
+    score += KIND_WEIGHT[index.kinds[row[1]]] ?? 0;
+    // La distanza conta fino a 40 punti (100 km), così un posto vicino vince a parità di nome
+    score += Math.max(0, 40 - kmBetween(center.lat, center.lng, row[2] / 1e5, row[3] / 1e5) * 0.4);
+    scored.push({ i, score });
+  }
+  scored.sort((a, b) => b.score - a.score);
+
+  return scored.slice(0, limit).map(({ i }) => {
+    const [name, kindIdx, latE5, lngE5, ele] = index.rows[i];
+    const lat = latE5 / 1e5;
+    const lng = lngE5 / 1e5;
+    let locality = '';
+    let bestKm = 10;
+    for (const s of index.settlements) {
+      const km = kmBetween(lat, lng, s.lat, s.lng);
+      if (km < bestKm) {
+        bestKm = km;
+        locality = s.name;
+      }
+    }
+    return { name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality };
+  });
+};

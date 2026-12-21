@@ -5,7 +5,8 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
-import { loadPoiBundle, getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
+import { nameParts, normalizeName } from './services/nameIndex.ts';
+import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
 import {
@@ -2100,13 +2101,13 @@ ${wptsXml}
     const initialList = syntheticCoordPoi ? [syntheticCoordPoi, ...scoredLocal] : scoredLocal;
 
     // Coordinate scritte a mano: niente ricerca online (dava lo stesso punto due volte)
-    if (isOffline || syntheticCoordPoi) {
+    if (syntheticCoordPoi) {
       setIsRemoteAutocompleteLoading(false);
       setSearchSuggestions(initialList);
       return;
     }
 
-    const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}`;
+    const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}|${isOffline ? 'offline' : 'online'}`;
       const showRemote = (remoteResults: POI[]) => {
         // Se ci sono già risultati vicini, scarta gli omonimi lontanissimi (es. «pord» → luoghi in Polonia)
         const hasNearby = initialList.length > 0 || remoteResults.some(p =>
@@ -2123,7 +2124,7 @@ ${wptsXml}
           // (solo voci della lista locale, ognuna una volta sola)
           const staleIdx = mergedList.findIndex((ex, idx) =>
             idx < initialList.length && !refreshedLocal.has(idx) &&
-            /^(osm|nom|pho)-/.test(ex.id) && !favorites.has(ex.id) && !ex.userNote &&
+            /^(osm|nom|pho|nam)-/.test(ex.id) && !favorites.has(ex.id) && !ex.userNote &&
             normalizeSearchText(ex.name) === normalizeSearchText(p.name) &&
             (ex.osmSubkind || 'place') === (p.osmSubkind || 'place') &&
             getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng) < 0.5);
@@ -2143,6 +2144,19 @@ ${wptsXml}
             mergedList.push(p);
           }
         });
+        // Prima chi si chiama così, poi chi ha le parole nel nome, in fondo chi è solo in quel comune
+        // (es. «Canazei»: il paese prima delle fontane di Canazei)
+        if (searchSortMode !== 'distance' && searchCategoryFilter !== 'nearby') {
+          const q = normalizeName(rawTrimmed);
+          const words = q.split(/\s+/);
+          const tierOf = (p: POI) => {
+            const n = normalizeName(p.name);
+            if (n === q || nameParts(n).includes(q)) return 0;
+            return words.every(w => n.includes(w)) ? 1 : 2;
+          };
+          const tiers = new Map(mergedList.map(p => [p, tierOf(p)] as const));
+          mergedList.sort((a, b) => tiers.get(a)! - tiers.get(b)!);
+        }
         setSearchSuggestions(mergedList.slice(0, 22));
       };
     latestShowRemoteRef.current = showRemote;
@@ -2170,7 +2184,7 @@ ${wptsXml}
       };
       try {
         // Difetto 37: i risultati parziali compaiono appena arriva il primo servizio online
-        onResults(await searchOsmPoisByName(rawTrimmed, true, refOrigin, onResults));
+        onResults(await searchOsmPoisByName(rawTrimmed, true, refOrigin, onResults, isOffline));
       } finally {
         if (isCurrent()) {
           remoteSearchRef.current.pending = false;
@@ -3019,18 +3033,14 @@ ${trkptsXml}
           return;
       }
 
-      if (isOffline) {
-          if (searchSuggestions.length > 0) {
-              handleSuggestionClick(searchSuggestions[0]);
-          } else { 
-              showToast("Nessun risultato offline trovato."); 
-          } 
-          return; 
-      } 
+      if (isOffline && searchSuggestions.length > 0) {
+          handleSuggestionClick(searchSuggestions[0]);
+          return;
+      }
       
       setIsGlobalSearching(true); 
       const refOrigin = userLocation || mapViewState.current.center;
-      const results = await searchOsmPoisByName(searchQuery, false, refOrigin); 
+      const results = await searchOsmPoisByName(searchQuery, false, refOrigin, undefined, isOffline); 
       setIsGlobalSearching(false); 
       
       if (results.length > 0) { 

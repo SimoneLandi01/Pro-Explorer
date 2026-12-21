@@ -1,5 +1,6 @@
 
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
+import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem } from './demSample';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
@@ -851,26 +852,75 @@ export const resolvePoiLocality = (
   return bestName;
 };
 
-// Costruisce una regex Overpass insensibile agli accenti (es. "tolv" o "tolva" -> trova anche "Tolvà" e "Tolva'")
-const buildAccentInsensitiveOverpassRegex = (input: string): string => {
-  const escaped = input
-    .trim()
-    .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-    .replace(/['’`]/g, '');
-  return escaped
-    .replace(/[aàáâä]/gi, '[aàáâä]')
-    .replace(/[eèéêë]/gi, '[eèéêë]')
-    .replace(/[iìíîï]/gi, '[iìíîï]')
-    .replace(/[oòóôö]/gi, '[oòóôö]')
-    .replace(/[uùúûü]/gi, '[uùúûü]');
+// Tipi dell'elenco dei nomi offline → categoria dell'app (stesse etichette della ricerca online)
+const NAME_KIND_INFO: Record<string, [POIType, string, NonNullable<POI['osmSubkind']>]> = {
+  peak: [POIType.VIEWPOINT, 'Picco montuoso', 'peak'],
+  saddle: [POIType.VIEWPOINT, 'Passo montano', 'saddle'],
+  city: [POIType.VIEWPOINT, 'Città', 'place'],
+  town: [POIType.VIEWPOINT, 'Paese', 'place'],
+  village: [POIType.VIEWPOINT, 'Paese', 'place'],
+  hamlet: [POIType.VIEWPOINT, 'Frazione', 'place'],
+  isolated_dwelling: [POIType.VIEWPOINT, 'Frazione', 'place'],
+  locality: [POIType.VIEWPOINT, 'Località', 'place'],
+  lake: [POIType.VIEWPOINT, 'Lago alpino', 'water'],
+  valley: [POIType.VIEWPOINT, 'Valle', 'valley'],
+  ridge: [POIType.VIEWPOINT, 'Cresta montuosa', 'valley'],
+  cliff: [POIType.VIEWPOINT, 'Parete rocciosa', 'valley'],
+  river: [POIType.FOUNTAIN, 'Ruscello', 'stream'],
+  stream: [POIType.FOUNTAIN, 'Ruscello', 'stream'],
+  canal: [POIType.FOUNTAIN, 'Ruscello', 'stream'],
+  station: [POIType.VIEWPOINT, 'Stazione impianto', 'place'],
+  aerialway: [POIType.VIEWPOINT, 'Impianto di risalita', 'place'],
+  ferrata: [POIType.VIEWPOINT, 'Via ferrata', 'road'],
+  path: [POIType.VIEWPOINT, 'Sentiero', 'road'],
+  spring: [POIType.FOUNTAIN, 'Fontana / Sorgente', 'fountain'],
+  water: [POIType.FOUNTAIN, 'Fontana / Sorgente', 'fountain'],
+  cave: [POIType.VIEWPOINT, 'Grotta', 'place'],
+  camp: [POIType.VIEWPOINT, 'Campeggio', 'place'],
+  viewpoint: [POIType.VIEWPOINT, 'Punto panoramico', 'peak'],
+  climbing: [POIType.VIEWPOINT, 'Arrampicata', 'place'],
+  picnic: [POIType.PICNIC, 'Area picnic', 'place'],
+  parking: [POIType.VIEWPOINT, 'Parcheggio', 'place'],
+  shelter: [POIType.REFUGE, 'Pensilina o ricovero', 'shelter'],
+  cross: [POIType.VIEWPOINT, 'Croce', 'place'],
+  church: [POIType.VIEWPOINT, 'Chiesa', 'place'],
+  hotel: [POIType.VIEWPOINT, 'Albergo', 'place'],
+  restaurant: [POIType.VIEWPOINT, 'Ristorante', 'place'],
+  cafe: [POIType.VIEWPOINT, 'Caffè', 'place'],
+  bar: [POIType.VIEWPOINT, 'Bar', 'place'],
+  info: [POIType.VIEWPOINT, 'Ufficio turistico', 'place'],
+  takeoff: [POIType.VIEWPOINT, 'Decollo parapendio', 'place'],
 };
 
-// --- NEW GLOBAL SEARCH (OSMAND-GRADE: OVERPASS REGEX + PHOTON + NOMINATIM) ---
+const nameHitToPoi = (hit: NameHit): POI => {
+  const [type, categoryLabel, osmSubkind] = NAME_KIND_INFO[hit.kind] || [POIType.VIEWPOINT, 'Luogo', 'place'];
+  return {
+    id: `nam-${hit.kind}-${hit.lat.toFixed(4)}-${hit.lng.toFixed(4)}`,
+    name: hit.name,
+    type,
+    altitude: hit.ele, // dal file (OSM o rilievo): niente stime dai punti vicini
+    coordinates: { lat: hit.lat, lng: hit.lng },
+    exposure: Exposure.VARIOUS,
+    signal: SignalStrength.NONE,
+    hasWater: type === POIType.FOUNTAIN,
+    hasRoof: osmSubkind === 'shelter',
+    hasElectricity: false,
+    hasFireplace: false,
+    description: hit.locality ? `${categoryLabel} • ${hit.locality}` : categoryLabel,
+    imageUrl: getPlaceHolderImage(type),
+    categoryLabel,
+    locality: hit.locality || undefined,
+    osmSubkind,
+  };
+};
+
+// --- RICERCA PER NOME: elenco offline nell'app, poi Photon e Nominatim come aggiunta (indirizzi, fuori zona) ---
 export const searchOsmPoisByName = async (
   searchTerm: string,
   fastMode: boolean = false,
   biasCenter?: { lat: number; lng: number },
-  onPartial?: (partial: POI[]) => void
+  onPartial?: (partial: POI[]) => void,
+  offlineOnly: boolean = false
 ): Promise<POI[]> => {
   const cleanedTerm = searchTerm.trim();
   if (!cleanedTerm) return [];
@@ -922,81 +972,10 @@ export const searchOsmPoisByName = async (
     return 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
   };
 
-  // A) Ricerca Overpass Regex attorno al centro (trova prefissi e sottostringhe come "tolv" -> Monte Tolvà, Rio Val Tolvà, Malga Tolvà, Val Tolvà, Strada forestale Tolvà)
-  const fetchOverpassRegexMatches = async (): Promise<POI[]> => {
-    if (cleanedTerm.length < 2) return [];
-    const regexPattern = buildAccentInsensitiveOverpassRegex(cleanedTerm);
-    const radiusMeters = fastMode ? 85000 : 140000;
-    const query = `[out:json][timeout:6];nwr(around:${radiusMeters},${refCenter.lat.toFixed(4)},${refCenter.lng.toFixed(4)})["name"~"${regexPattern}",i];out center 40;`;
-
+  // A) Elenco dei nomi incluso nell'app: subito e anche senza rete
+  const fetchOfflineNames = async (): Promise<POI[]> => {
     try {
-      // Difetto 37: al massimo 2 server da 7 s, così la ricerca non resta appesa per 30+ secondi
-      const data = await fetchTrailOverpassData(query, { perTryMs: 7000, maxTries: 2 });
-      if (!data || !Array.isArray(data.elements)) return [];
-
-      return data.elements
-        .map((el: any): POI | null => {
-          const tags = el.tags || {};
-          const rawName = tags['name:it'] || tags.name;
-          if (!rawName) return null;
-
-          const lat = el.lat ?? el.center?.lat;
-          const lng = el.lon ?? el.center?.lon;
-          if (typeof lat !== 'number' || typeof lng !== 'number') return null;
-
-          const { poiType, categoryLabel, osmSubkind } = classifyOsmSearchFeature(
-            tags,
-            undefined,
-            undefined,
-            rawName
-          );
-          const locality = resolvePoiLocality(tags, {}, lat, lng);
-
-          let altitude = parseOsmElevationTag(tags.ele) || 0;
-          if (altitude === 0) {
-            const cachedEle = estimateOfflineAltitude(lat, lng);
-            if (cachedEle && cachedEle > 0) altitude = cachedEle;
-          }
-
-          const capacity =
-            tags.sleeping_places || tags.capacity
-              ? parseInt(tags.sleeping_places || tags.capacity, 10)
-              : undefined;
-          const hasWater =
-            poiType === POIType.FOUNTAIN ||
-            osmSubkind === 'stream' ||
-            tags.drinking_water === 'yes';
-          const hasFireplace = tags.fireplace === 'yes' || tags.heating === 'stove';
-          const cleanDesc = locality ? `${categoryLabel} • ${locality}` : categoryLabel;
-
-          return {
-            id: `osm-${el.type || 'n'}-${el.id}`,
-            name: rawName,
-            type: poiType,
-            altitude,
-            coordinates: { lat, lng },
-            exposure: Exposure.VARIOUS,
-            signal: SignalStrength.NONE,
-            hasWater,
-            hasRoof:
-              poiType === POIType.BIVOUAC ||
-              poiType === POIType.REFUGE ||
-              osmSubkind === 'shelter',
-            hasElectricity: tags.electricity === 'yes',
-            hasFireplace,
-            description: cleanDesc,
-            imageUrl: getPlaceHolderImage(poiType),
-            capacity,
-            operator: tags.operator,
-            website: tags.website || tags['contact:website'] || tags.url,
-            hikingDifficulty: tags.sac_scale,
-            wikipediaLink: buildWikipediaLink(tags),
-            categoryLabel,
-            locality: locality || undefined,
-            osmSubkind,
-          };
-        })
-        .filter((p: POI | null): p is POI => p !== null);
+      return (await searchNames(cleanedTerm, refCenter)).map(nameHitToPoi);
     } catch {
       return [];
     }
@@ -1195,9 +1174,6 @@ export const searchOsmPoisByName = async (
     }
   };
 
-  const normSearch = (t: string) =>
-    t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]/g, '').trim();
-
   // Unisce, deduplica e ordina i risultati arrivati finora (usata anche per i risultati parziali)
   const combine = (rawCombined: POI[]): POI[] => {
     if (rawCombined.length === 0) return [];
@@ -1308,17 +1284,29 @@ export const searchOsmPoisByName = async (
         ? 1000
         : 0;
     // Nome uguale a quello cercato prima di tutto, poi nome che inizia così (come Mapy)
-    const normQ = normSearch(cleanedTerm);
+    const normQ = normalizeName(cleanedTerm);
     // (solo entro 60 km e non per le strade: una «Via Marmolada» a Torino non deve superare Punta Penia)
     const nameTier = (p: POI) => {
-      const n = normSearch(p.name);
-      if (p.osmSubkind === 'road' || distFromRefKm(p.coordinates.lat, p.coordinates.lng) > 60) return 2;
-      return n === normQ ? 0 : n.startsWith(normQ) ? 1 : 2;
+      const norm = normalizeName(p.name);
+      // I nomi in più lingue valgono per ogni parte: «Bolzano - Bozen» è uguale a «bolzano»
+      const parts = [norm, ...nameParts(norm)];
+      // Cime, passi, laghi e paesi dell'elenco offline: il limite di distanza non serve
+      const trusted = p.id.startsWith('nam-') && priorityOf(p) >= 3;
+      if (p.osmSubkind === 'road' || (!trusted && distFromRefKm(p.coordinates.lat, p.coordinates.lng) > 60)) return 2;
+      return parts.includes(normQ) ? 0 : parts.some(n => n.startsWith(normQ)) ? 1 : 2;
     };
+    const exactRank = (p: POI) =>
+      p.categoryLabel === 'Città'
+        ? 3
+        : p.categoryLabel === 'Paese' || ['peak', 'saddle', 'water', 'refuge', 'bivouac'].includes(p.osmSubkind || '')
+          ? 2
+          : 1;
     filteredByDistance.sort((a, b) => {
       const tA = nameTier(a);
       const tB = nameTier(b);
       if (tA !== tB && (tA === 0 || tB === 0)) return tA - tB;
+      // Stesso nome cercato: prima la città, poi paesi, cime, passi e laghi, poi frazioni e locali omonimi
+      if (tA === 0 && tB === 0 && exactRank(a) !== exactRank(b)) return exactRank(b) - exactRank(a);
       const dA = distFromRefKm(a.coordinates.lat, a.coordinates.lng) + roadPenaltyKm(a);
       const dB = distFromRefKm(b.coordinates.lat, b.coordinates.lng) + roadPenaltyKm(b);
       // Se due elementi sono nella stessa vallata (entro 6 km l'uno dall'altro), ordina per priorità escursionistica e poi distanza esatta (come OsmAnd!)
@@ -1335,7 +1323,7 @@ export const searchOsmPoisByName = async (
 
   try {
     // Difetto 37: ogni servizio mostra i suoi risultati appena arriva (onPartial), senza aspettare il più lento
-    let overpassRes: POI[] = [];
+    let offlineRes: POI[] = [];
     let photonRes: POI[] = [];
     let nominatimRes: POI[] = [];
     const emitPartial = () => {
@@ -1343,28 +1331,23 @@ export const searchOsmPoisByName = async (
       try {
         // copie, perché combine modifica comune e descrizione
         const partial = combine(
-          [...overpassRes, ...nominatimRes, ...photonRes].map(p => ({ ...p }))
+          [...offlineRes, ...nominatimRes, ...photonRes].map(p => ({ ...p }))
         );
         onPartial(partial.slice(0, 20));
       } catch {
         /* un risultato parziale sbagliato non deve fermare la ricerca */
       }
     };
-    const overpassDone = fetchOverpassRegexMatches().then(r => { overpassRes = r; emitPartial(); });
-    const fastDone = Promise.all([
-      fetchPhotonMatches().then(r => { photonRes = r; emitPartial(); }),
-      fetchNominatimMatches().then(r => { nominatimRes = r; emitPartial(); }),
-    ]);
-    if (fastMode && onPartial) {
-      // Suggerimenti: arrivati Photon e Nominatim, Overpass (spesso lento o giù) ha al massimo 2,5 s;
-      // se risponde dopo, onPartial aggiorna comunque la lista
-      await fastDone;
-      await Promise.race([overpassDone, new Promise(r => setTimeout(r, 2500))]);
-    } else {
-      await Promise.all([overpassDone, fastDone]);
+    const tasks = [fetchOfflineNames().then(r => { offlineRes = r; emitPartial(); })];
+    if (!offlineOnly) {
+      tasks.push(
+        fetchPhotonMatches().then(r => { photonRes = r; emitPartial(); }),
+        fetchNominatimMatches().then(r => { nominatimRes = r; emitPartial(); })
+      );
     }
+    await Promise.all(tasks);
 
-    const filteredByDistance = combine([...overpassRes, ...nominatimRes, ...photonRes]);
+    const filteredByDistance = combine([...offlineRes, ...nominatimRes, ...photonRes]);
     if (filteredByDistance.length === 0) return [];
 
     if (fastMode) return filteredByDistance.slice(0, 20);

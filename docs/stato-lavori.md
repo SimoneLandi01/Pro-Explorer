@@ -12,7 +12,8 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Difetto 60 (1.2.31):** la X della ricerca ora toglie dalla mappa i punti rossi dei risultati.
 - **Overpass più robusto (1.2.32):** punto 3 del piano Overpass fatto (vedi `docs/piano-qualita.md`). Restano i punti 1 (file dei punti nell app) e 2 (ricerca senza Overpass).
 - **Offline e online (21/12/2026, sera):** il proprietario ha approvato la ricerca offline e ha deciso di **togliere Overpass dalla ricerca**. Divisione tra ciò che è sempre offline e ciò che è online, con il piano passo per passo, in `docs/offline-online.md` (bozza da confermare con lui all inizio della prossima chat).
-- **Prossimo passo:** confermare `docs/offline-online.md` col proprietario, poi elenco dei nomi offline e ricerca senza Overpass (piano lì). Dopo: rivedere gli stili delle mappe.
+- **Ricerca offline (1.2.33, 21/12/2026):** scritta e provata nel browser, con e senza rete; Overpass tolto dalla ricerca. Elenco di 110.311 nomi (4,7 MB) in `public/data/nomi-nordest.json`, creato da `scripts/build-names.mjs` e letto da `services/nameIndex.ts`. Dettagli in `docs/offline-online.md`. **Da controllare:** se la 1.2.33 risulta pubblicata (`git log`, release GitHub); la prova sul telefono in modalità aereo è ancora da fare.
+- **Prossimo passo:** pubblicare la 1.2.33 se manca, provarla sul telefono e confrontarla con Mapy. Poi chiedere al proprietario se salvare l'ultimo meteo e l'ultimo bollettino valanghe. Dopo: rivedere gli stili delle mappe.
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.
   - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
