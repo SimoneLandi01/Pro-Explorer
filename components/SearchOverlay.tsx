@@ -261,7 +261,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                            </button>
                          ) : (
                            <span className="text-zinc-500">
-                             {displayList.length} risultati
+                             {displayList.length} {displayList.length === 1 ? 'risultato' : 'risultati'}
                              {isRemoteAutocompleteLoading ? ' • ricerca in corso...' : ''}
                            </span>
                          )}

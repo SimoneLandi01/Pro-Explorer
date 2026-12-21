@@ -4,6 +4,7 @@ import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Inf
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import SafeRange from './SafeRange.tsx';
+import { fmtNum } from '../utils/poiText.ts';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
 import { getLoadedBundlePois } from '../services/poiBundle.ts';
@@ -279,7 +280,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5">
                         <div className="text-[10px] font-bold uppercase text-zinc-500">Punto d'Appoggio Vicino</div>
                         {nearestShelterInfo ? (
-                          <div className="text-xs font-bold text-zinc-200 truncate" title={nearestShelterInfo.name}>
+                          <div className="text-xs font-bold text-zinc-200 break-words" title={nearestShelterInfo.name}>
                             {nearestShelterInfo.name}{' '}
                             <span className="font-mono text-orange-400">
                               ({nearestShelterInfo.distanceKm.toFixed(2)} km · {nearestShelterInfo.bearingCardinal})
@@ -371,7 +372,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         Profilo Passo CAI & Parametri Fisici
                       </h3>
                       <p className="text-xs text-zinc-400">
-                        Calibra i tempi di percorrenza (Formula Munter/CAI) per tracce GPX, Target Lock e Tour
+                        Calibra i tempi di percorrenza (Formula Munter/CAI) per tracce GPX, bussola e percorsi pianificati
                       </p>
                     </div>
                   </div>
@@ -394,7 +395,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         >
                           <div className="text-xs font-bold truncate">{cfg.label}</div>
                           <div className="text-[10px] font-mono text-orange-400 mt-0.5">
-                            {cfg.horizSpeedKmh}km/h · +{cfg.ascentSpeedMh}m/h
+                            {fmtNum(cfg.horizSpeedKmh)} km/h · +{cfg.ascentSpeedMh} m/h
                           </div>
                         </button>
                       );
@@ -407,7 +408,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div className="flex justify-between text-xs mb-1">
                         <span className="text-zinc-400 font-medium">Velocità Orizzontale su Sentiero</span>
                         <span className="font-mono font-bold text-orange-400">
-                          {userSettings.horizSpeedKmh.toFixed(1)} km/h
+                          {fmtNum(userSettings.horizSpeedKmh)} km/h
                         </span>
                       </div>
                       <SafeRange
@@ -724,11 +725,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
                         {(
                           [
-                            { id: 'outdoor', label: 'Montagna' },
-                            { id: 'standard', label: 'OSM' },
-                            { id: 'winter', label: 'Neve 3D' },
-                            { id: 'satellite', label: 'Satellite' },
-                            { id: 'hybrid', label: 'Ibrida' },
+                            // Stessi nomi del pannello Mappa e Livelli (problema 31)
+                            { id: 'outdoor', label: 'OSM Montagna' },
+                            { id: 'standard', label: 'OSM Standard' },
+                            { id: 'winter', label: 'Invernale / Neve (3D)' },
+                            { id: 'satellite', label: 'Satellite Puro' },
+                            { id: 'hybrid', label: 'Ibrida (Satellite + Sentieri)' },
                           ] as const
                         ).map(st => (
                           <button

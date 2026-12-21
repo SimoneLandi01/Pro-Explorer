@@ -177,13 +177,14 @@ import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
 import { resetTrailRouter } from './services/trailRouting';
 import RouteProfile from './components/RouteProfile';
-import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, TourSection, TourStep } from './components/AppTour.tsx';
+import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
+import { cleanDescription } from './utils/poiText.ts';
 import { ApkUpdateInfo, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
@@ -4603,6 +4604,9 @@ ${trkptsXml}
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
   useEffect(() => { if (!isTrackPanelOpen) setTrackEditExitKey(k => k + 1); }, [isTrackPanelOpen]);
   const hideTop = !showSuggestions && (chromeHidden || isDrawingTour || trackEditActive);
+  // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
+  // il numero sul pulsante Filtri resta visibile
+  const hideFilterChips = hideTop || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
   // Scheda aperta (pressione lunga): la colonna a destra si nasconde da sola; un tocco sulla mappa la richiama
   const cardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   const [cardSideHidden, setCardSideHidden] = useState(false);
@@ -4627,6 +4631,7 @@ ${trkptsXml}
     else setChromeHidden(true);
   };
   const anyOverlayOpen =
+    !!tour ||
     isSosOpen ||
     isSettingsOpen ||
     isOfflineManagerOpen ||
@@ -4646,6 +4651,8 @@ ${trkptsXml}
   const [backGuardTick, setBackGuardTick] = useState(0);
   const closeTopOverlayRef = useRef<() => boolean>(() => false);
   closeTopOverlayRef.current = () => {
+    // Guida aperta: Indietro chiude solo la guida, come «Salta» (problema 33)
+    if (tour) { saveSeenTourSteps(tour.steps.map(s => s.id)); setTour(null); return true; }
     if (isSosOpen) { setIsSosOpen(false); return true; }
     if (isSettingsOpen) {
       // In una sotto-pagina Indietro torna all'elenco delle Impostazioni
@@ -4820,7 +4827,7 @@ ${trkptsXml}
                      setTimeout(() => fullScreenSearchInputRef.current?.focus(), 40);
                    }}
                    data-tour="search"
-                   placeholder={isOffline ? "Cerca offline o GPS..." : "Cerca luogo, cima, GPS..."}
+                   placeholder={isOffline ? "Cerca (offline)" : "Cerca un luogo"}
                    className="w-full h-10 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
                  />
                  {isGlobalSearching || isRemoteAutocompleteLoading ? (
@@ -4891,7 +4898,7 @@ ${trkptsXml}
                );
              })()}
           </div>
-          <div className={`relative z-[2900] flex justify-center flex-wrap gap-1.5 animate-in fade-in slide-in-from-top-2 pointer-events-auto max-w-lg mx-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}> 
+          <div className={`relative z-[2900] flex justify-center flex-wrap gap-1.5 animate-in fade-in slide-in-from-top-2 pointer-events-auto max-w-lg mx-auto transition-[opacity,visibility] duration-200 ${hideFilterChips ? hiddenCls : ''}`}> 
              {showFavoritesOnly && (
                <button onClick={() => setShowFavoritesOnly(false)} className="w-7 h-7 bg-red-600/95 hover:bg-red-500 shadow-md rounded-full text-white border border-red-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Solo preferiti (tocca per rimuovere)">
                  <Heart size={13} className="fill-white"/>
@@ -4965,8 +4972,8 @@ ${trkptsXml}
                       onClick={() => { setSelectedPoi(p); setIsDetailPanelOpen(true); }} 
                       className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
                     >
-                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude}m` : 'Rilevamento...'}</span> </div> <p className="text-sm text-zinc-400 line-clamp-2">{p.description}</p> </div>
-                      <div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>N/D</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Chiuso'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Home size={14} className="text-zinc-600 shrink-0"/> <span>Aperto</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">Gestito</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Non gestito</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>No acqua</span> </div> )} </div>
+                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude}m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
+                      {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>Senza stufa</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Non gestito</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>Acqua assente</span> </div> )} </div>)}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>
                   ))}
@@ -5123,7 +5130,7 @@ ${trkptsXml}
                                   </div>
                                </div>
                            ))}
-                           <button onClick={() => fileInputRef.current?.click()} className="w-full py-2 border border-zinc-700 hover:bg-zinc-800 text-zinc-300 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"> <Plus size={12}/> Aggiungi Traccia GPX ({tracks.length} caricate) </button>
+                           <button onClick={() => fileInputRef.current?.click()} className="w-full py-2 border border-zinc-700 hover:bg-zinc-800 text-zinc-300 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"> <Plus size={12}/> Aggiungi traccia GPX ({tracks.length} {tracks.length === 1 ? 'caricata' : 'caricate'}) </button>
                         </div>
                     )}
                     {tracks.length > 0 && (

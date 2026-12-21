@@ -2,7 +2,8 @@
 import React from 'react';
 import { formatDataDate } from '../services/poiBundle.ts';
 import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, ChevronLeft, Info, Loader2, Compass, Flame, Download, AlertCircle, Globe, Sunrise, Heart, BedDouble, Building, Footprints, Route, ChevronRight, Snowflake, Clock, BookOpen } from 'lucide-react';
-import { POI, POIType, SignalStrength } from '../types.ts';
+import { POI, POIType, SignalStrength, Exposure } from '../types.ts';
+import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
@@ -91,16 +92,16 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                         )}
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
                             <span className={`font-bold uppercase tracking-wider px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
-                            <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude}m s.l.m.` : 'Rilevamento altitudine...'}</span>
-                            <span>{selectedPoi.exposure}</span>
+                            <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude} m s.l.m.` : 'Rilevamento altitudine...'}</span>
+                            {selectedPoi.exposure && selectedPoi.exposure !== Exposure.VARIOUS && <span>Esposizione {selectedPoi.exposure}</span>}
                             {/* HEADER SNOW/ICE BADGE */}
                             {geoAnalysis?.weather && (geoAnalysis.weather.snowDepth > 0 || (selectedPoi.altitude > geoAnalysis.weather.freezingLevel && geoAnalysis.weather.temp < 2)) && (
-                                <span className={`flex items-center gap-1 font-bold uppercase tracking-wider px-2 py-1 rounded border animate-pulse ${geoAnalysis.weather.snowDepth > 0 ? 'bg-blue-500/20 text-blue-200 border-blue-500/30' : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/30'}`}>
-                                    <Snowflake size={12}/> {geoAnalysis.weather.snowDepth > 0 ? `Neve: ${geoAnalysis.weather.snowDepth}m` : 'Rischio Ghiaccio'}
+                                <span className={`flex items-center gap-1 font-bold tracking-wide px-2 py-1 rounded border animate-pulse ${geoAnalysis.weather.snowDepth > 0 ? 'bg-blue-500/20 text-blue-200 border-blue-500/30' : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/30'}`}>
+                                    <Snowflake size={12}/> {geoAnalysis.weather.snowDepth > 0 ? `Neve: ${fmtNum(geoAnalysis.weather.snowDepth, 2)} m` : 'Rischio Ghiaccio'}
                                 </span>
                             )}
                         </div>
-                        <p className="text-zinc-300 leading-relaxed text-lg">{selectedPoi.description}</p>
+                        {cleanDescription(selectedPoi.description) && <p className="text-zinc-300 leading-relaxed text-lg">{cleanDescription(selectedPoi.description)}</p>}
 
                         {/* Extended Technical Attributes Grid */}
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-4">
@@ -179,8 +180,8 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             >
                                 <Route size={14}/>
                                 {tourWaypoints.some(w => w.id === selectedPoi.id)
-                                    ? `Nel Tour (Tappa #${tourWaypoints.findIndex(w => w.id === selectedPoi.id) + 1} · Rimuovi)`
-                                    : '+ Aggiungi al Tour (Pianifica)'}
+                                    ? `Nel percorso (tappa ${tourWaypoints.findIndex(w => w.id === selectedPoi.id) + 1} · Rimuovi)`
+                                    : '+ Aggiungi al percorso'}
                             </button>
                             <button onClick={openGoogleMapsReview} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer">
                                 <Navigation size={14} className="text-orange-500"/> Apri in Google Maps
@@ -189,10 +190,10 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 onClick={() => {
                                     setTargetLock(prev => {
                                         if (prev?.id === selectedPoi.id) {
-                                            showToast("Target Lock disattivato");
+                                            showToast("Bussola: punto tolto");
                                             return null;
                                         }
-                                        showToast(`Target bloccato: ${selectedPoi.name}`);
+                                        showToast(`Bussola puntata su: ${selectedPoi.name}`);
                                         return {
                                             id: selectedPoi.id,
                                             name: selectedPoi.name,
@@ -210,7 +211,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                         : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-cyan-400 hover:text-cyan-300'
                                 }`}
                             >
-                                <Compass size={14}/> {targetLock?.id === selectedPoi.id ? 'Target Bloccato (Attivo)' : 'Punta con Bussola (Target Lock)'}
+                                <Compass size={14}/> {targetLock?.id === selectedPoi.id ? 'Bussola puntata (tocca per togliere)' : 'Punta con la bussola'}
                             </button>
                             <button
                                 onClick={() => exportPoisToGpx('single', selectedPoi)}
@@ -268,11 +269,11 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     {/* NEAREST WATER SOURCES */}
                     {nearestWaterSources.length > 0 && (
                         <div>
-                            <h3 className="text-sm font-bold text-zinc-500 uppercase tracking-wider mb-4 flex items-center gap-2"><Droplets size={16}/> Fonti d'acqua vicine</h3>
+                            <h3 className="text-sm font-bold text-zinc-500 uppercase tracking-wider mb-4 flex items-center gap-2"><Droplets size={16}/> Fonti d'acqua più vicine</h3>
                             <div className="space-y-3">
                                 {nearestWaterSources.map(water => {
                                     const distKm = (water as any).distance as number;
-                                    const distLabel = distKm < 1 ? `${Math.round(distKm * 1000)}m` : `${distKm.toFixed(1)}km`;
+                                    const distLabel = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${fmtNum(distKm)} km`;
                                     const brg = computeBearing(
                                         selectedPoi.coordinates.lat,
                                         selectedPoi.coordinates.lng,
@@ -282,7 +283,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                     const hasBothAlts = water.altitude > 0 && selectedPoi.altitude > 0;
                                     const deltaH = hasBothAlts ? Math.round(water.altitude - selectedPoi.altitude) : null;
                                     const deltaLabel =
-                                        deltaH !== null ? ` (${deltaH >= 0 ? `+${deltaH}m` : `${deltaH}m`})` : '';
+                                        deltaH !== null ? ` (${deltaH >= 0 ? `+${deltaH}` : `${deltaH}`} m)` : '';
                                     return (
                                         <div
                                             key={water.id}
@@ -302,7 +303,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                 <div>
                                                     <div className="text-base font-bold text-zinc-200">{water.name}</div>
                                                     <div className="text-xs text-zinc-400 font-mono">
-                                                        {water.altitude > 0 ? `${water.altitude}m${deltaLabel}` : 'Quota...'} • {distLabel} {brg.cardinal}
+                                                        {water.altitude > 0 ? `${water.altitude} m${deltaLabel}` : 'Quota...'} • {distLabel} {itCardinal(brg.cardinal)}
                                                     </div>
                                                 </div>
                                             </div>
@@ -329,7 +330,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 {/* Signal & Terrain */}
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Segnale Cellulare</div>
+                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Segnale cellulare (stima)</div>
                                         <div className={`text-2xl font-bold ${geoAnalysis.signalEstimate.level === SignalStrength.NONE ? 'text-red-400' : 'text-emerald-400'}`}>{geoAnalysis.signalEstimate.level}</div>
                                         <div className="text-xs text-zinc-500 leading-tight mt-1">{geoAnalysis.signalEstimate.reason}</div>
                                     </div>
@@ -373,14 +374,14 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                         </h4>
                                                         <p className="text-xs text-zinc-400">
                                                             {geoAnalysis.weather.snowDepth > 0 
-                                                                ? `Stimati ${geoAnalysis.weather.snowDepth} metri al suolo` 
+                                                                ? 'Stima del modello meteo, al suolo' 
                                                                 : `Temperatura sotto zero (${Math.round(geoAnalysis.weather.temp)}°C)`}
                                                         </p>
                                                     </div>
                                                 </div>
                                                 {geoAnalysis.weather.snowDepth > 0 && (
                                                     <div className="text-right">
-                                                        <span className="block text-2xl font-bold text-white leading-none">{geoAnalysis.weather.snowDepth}</span>
+                                                        <span className="block text-2xl font-bold text-white leading-none">{fmtNum(geoAnalysis.weather.snowDepth, 2)}</span>
                                                         <span className="text-[10px] text-blue-200 uppercase">Metri</span>
                                                     </div>
                                                 )}
@@ -420,8 +421,8 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                         <div className="grid grid-cols-2 gap-3 text-center mb-3">
                                             <div className="bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50">
                                                 <div className="text-[10px] text-zinc-500 uppercase mb-1">Vento</div>
-                                                <div className="text-sm font-bold text-white">{geoAnalysis.weather.windSpeed}</div>
-                                                <div className="text-[10px] text-zinc-500">km/h {geoAnalysis.weather.windDirText}</div>
+                                                <div className="text-sm font-bold text-white">{fmtNum(geoAnalysis.weather.windSpeed)}</div>
+                                                <div className="text-[10px] text-zinc-500">km/h {itCardinal(geoAnalysis.weather.windDirText || '')}</div>
                                             </div>
                                             
                                             <div className={`bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50 ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'border-blue-500/30 bg-blue-900/10' : ''}`}>

@@ -1,4 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
+import { fmtNum } from '../utils/poiText.ts';
 import React from 'react';
 import { Mountain, Info, Loader2, AlertCircle, Plus, X, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
@@ -130,7 +131,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
                         <span className={`text-zinc-500 uppercase font-bold transition-all ${isTrackPanelExpanded ? 'text-[10px] mb-1' : 'text-[9px]'}`}>Distanza</span>
                         <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
-                             {currentStatsTrack.stats.totalDistance.toFixed(1)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">km</span>
+                             {fmtNum(currentStatsTrack.stats.totalDistance)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">km</span>
                         </span>
                     </div>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
@@ -147,7 +148,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                     </div>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 last:border-0'}`}>
                         <span className={`text-zinc-500 uppercase font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-[10px] mb-1' : 'text-[9px]'}`}>
-                          <span>Max Ele</span>
+                          <span>Quota max</span>
                           {gpxTrailAnalysis[currentStatsTrack.id]?.maxElevationSource === 'osm_peak' && (
                             <span className="text-[8px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-400 border border-orange-500/40 font-mono" title={`Quota ufficiale Cima OSM: ${gpxTrailAnalysis[currentStatsTrack.id]?.summitName || 'Vetta'}`}>
                               ▲ OSM
@@ -170,7 +171,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                      <div className="grid grid-cols-4 gap-2 animate-in fade-in slide-in-from-bottom-2">
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-[10px] text-zinc-500 uppercase font-bold">Pendenza Max</span>
-                            <span className="text-sm font-bold text-orange-400">{currentStatsTrack.stats.maxGrade?.toFixed(1)}%</span>
+                            <span className="text-sm font-bold text-orange-400">{fmtNum(currentStatsTrack.stats.maxGrade || 0)}%</span>
                         </div>
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-[10px] text-zinc-500 uppercase font-bold">VAM</span>
@@ -182,7 +183,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                         </div>
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-[10px] text-zinc-500 uppercase font-bold">Avg Speed</span>
-                            <span className="text-sm font-bold text-white">{currentStatsTrack.stats.avgSpeedKmh?.toFixed(1)}<span className="text-[10px] font-normal text-zinc-500">km/h</span></span>
+                            <span className="text-sm font-bold text-white">{fmtNum(currentStatsTrack.stats.avgSpeedKmh || 0)}<span className="text-[10px] font-normal text-zinc-500">km/h</span></span>
                         </div>
                      </div>
                  )}
@@ -321,14 +322,14 @@ export default function TrackPanel(props: TrackPanelProps) {
                           <div className="absolute top-2 left-2 bg-zinc-900/95 border border-zinc-700 px-2.5 py-1.5 rounded-lg text-[10px] font-mono shadow-xl pointer-events-none flex items-center gap-2.5">
                                <div>
                                  <div className="text-white font-bold">{Math.round(hoveredTrackPoint.ele)}m</div>
-                                 <div className="text-zinc-400">{hoveredTrackPoint.dist.toFixed(1)}km</div>
+                                 <div className="text-zinc-400">{fmtNum(hoveredTrackPoint.dist)} km</div>
                                </div>
                                {slopeChartData && (
                                  <div className="border-l border-zinc-700 pl-2">
                                    <div className="text-[9px] uppercase text-zinc-500 font-sans font-bold">Pendenza</div>
                                    <div className={`font-bold ${getSlopeBandInfo(Math.abs(slopeChartData.pointGrades[hoveredTrackIndex] || 0)).textClass}`}>
                                      {slopeChartData.pointGrades[hoveredTrackIndex] > 0 ? '+' : ''}
-                                     {(slopeChartData.pointGrades[hoveredTrackIndex] || 0).toFixed(1)}%
+                                     {fmtNum(slopeChartData.pointGrades[hoveredTrackIndex] || 0)}%
                                    </div>
                                  </div>
                                )}

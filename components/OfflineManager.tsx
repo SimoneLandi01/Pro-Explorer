@@ -77,7 +77,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
                     <h1 className="text-base sm:text-xl font-bold text-white truncate">
-                      Centro Mappe Offline
+                      Mappe offline
                     </h1>
                     <span
                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border ${
@@ -86,7 +86,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                           : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
                       }`}
                     >
-                      {isOffline ? 'Modalità Offline Attiva' : 'Online · Turbo Download'}
+                      {isOffline ? 'Modalità Offline Attiva' : 'Online'}
                     </span>
                   </div>
                   <p className="text-xs text-zinc-400 truncate hidden sm:block">
@@ -132,7 +132,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                       <Loader2 size={16} className="animate-spin text-orange-400 shrink-0" />
                       <div className="min-w-0">
                         <div className="text-xs sm:text-sm font-bold text-white truncate">
-                          Download Turbo in corso: {activeDownloadProgress.packageName}
+                          Download in corso: {activeDownloadProgress.packageName}
                         </div>
                         <div className="text-[11px] text-orange-300 truncate">
                           {activeDownloadProgress.phaseLabel}

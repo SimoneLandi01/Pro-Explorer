@@ -299,7 +299,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                           className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between transition-all cursor-pointer ${
                             isSkimoActive
                               ? 'bg-cyan-600/25 border-cyan-400 text-cyan-200 shadow'
-                              : 'bg-cyan-950/40 hover:bg-cyan-900/40 border-cyan-500/35 text-cyan-300'
+                              : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-300'
                           }`}
                         >
                           <span className="flex items-center gap-1.5">
@@ -307,7 +307,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                             Modalità Scialpinismo
                           </span>
                           <span className={`text-[9px] uppercase px-1.5 py-0.5 rounded font-mono ${isSkimoActive ? 'bg-cyan-500 text-zinc-950' : 'bg-zinc-800 text-zinc-400'}`}>
-                            {isSkimoActive ? 'ON' : '1-Tap'}
+                            {isSkimoActive ? 'Attiva' : 'Spenta'}
                           </span>
                         </button>
                       );

@@ -194,7 +194,7 @@ export const loadSeenTourSteps = (): string[] => {
   }
 };
 
-const saveSeen = (ids: string[]) => {
+export const saveSeen = (ids: string[]) => {
   const all = new Set([...loadSeenTourSteps(), ...ids]);
   localStorage.setItem(SEEN_KEY, JSON.stringify([...all]));
 };

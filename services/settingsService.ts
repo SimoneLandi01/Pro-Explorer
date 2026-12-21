@@ -84,28 +84,28 @@ export const PACE_PRESET_CONFIGS: Record<
   }
 > = {
   relaxed: {
-    label: 'Passo Tranquillo / Fotografico',
+    label: 'Tranquillo',
     subtitle: '3.2 km/h · +280 m/h salita · -420 m/h discesa',
     horizSpeedKmh: 3.2,
     ascentSpeedMh: 280,
     descentSpeedMh: 420,
   },
   standard: {
-    label: 'Standard CAI / Escursionistico',
+    label: 'Standard CAI',
     subtitle: '4.0 km/h · +350 m/h salita · -500 m/h discesa',
     horizSpeedKmh: 4.0,
     ascentSpeedMh: 350,
     descentSpeedMh: 500,
   },
   fast: {
-    label: 'Esperto / Alpinistico Veloce',
+    label: 'Esperto',
     subtitle: '4.8 km/h · +450 m/h salita · -650 m/h discesa',
     horizSpeedKmh: 4.8,
     ascentSpeedMh: 450,
     descentSpeedMh: 650,
   },
   trail_running: {
-    label: 'Fast Hiking / Trail Running',
+    label: 'Veloce / corsa',
     subtitle: '6.2 km/h · +600 m/h salita · -850 m/h discesa',
     horizSpeedKmh: 6.2,
     ascentSpeedMh: 600,
