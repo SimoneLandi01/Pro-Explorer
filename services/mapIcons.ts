@@ -96,7 +96,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
                          </svg>
                          <span class="text-[10px] font-bold ${signalColor}">${escapeHtml(signalText)}</span>
                       </div>
-                      ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : analysis ? `<span class="text-[9px] text-zinc-400 italic truncate max-w-[70px]">Meteo OK</span>` : ''}
+                      ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : analysis?.weather ? `<span class="text-[9px] text-zinc-400 italic truncate max-w-[70px]">${analysis.weather.savedAt ? 'Meteo salvato' : 'Meteo OK'}</span>` : ''}
                    </div>
                 </div>
                 <div class="flex gap-1.5 mt-auto pt-1">

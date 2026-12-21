@@ -2,6 +2,7 @@
 import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, X, Sunrise, Sunset, Clock, ThermometerSun, Gauge, Leaf, CloudSun } from 'lucide-react';
 import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
 import { fmtNum } from '../utils/poiText.ts';
+import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 
 export interface WeatherPanelProps {
   areaWeatherInfo: any;
@@ -32,6 +33,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                     </div>
                 ) : areaWeatherInfo?.weather ? (
                     <div className="space-y-6 max-w-lg mx-auto">
+                        <SavedWeatherNote savedAt={areaWeatherInfo.weather.savedAt} savedKm={areaWeatherInfo.weather.savedKm} />
                         {/* Main Status */}
                         <div className="text-center py-6">
                             <div className="inline-flex items-center justify-center p-6 bg-blue-500/10 rounded-full mb-6 text-blue-400 ring-1 ring-blue-500/20 shadow-2xl shadow-blue-900/20">
@@ -161,7 +163,11 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                     <div className="flex flex-col items-center justify-center h-full text-zinc-500">
                         <WifiOff size={48} className="mb-4 opacity-50"/>
                         <p className="text-lg">Nessun dato meteo disponibile.</p>
-                        <p className="text-sm opacity-60 mt-2">Controlla la connessione internet.</p>
+                        <p className="text-sm opacity-60 mt-2 text-center">
+                            {areaWeatherInfo?.expiredWeatherAt
+                                ? `La previsione salvata è troppo vecchia: scaricata ${savedAtLabel(areaWeatherInfo.expiredWeatherAt)}.`
+                                : 'Controlla la connessione internet.'}
+                        </p>
                     </div>
                 )}
             </div>

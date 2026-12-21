@@ -94,7 +94,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                                  className="px-1 py-2 -mx-1 -my-2 text-sky-300 hover:text-sky-200 underline decoration-sky-500/40 underline-offset-2 cursor-pointer"
                                  title="Apri meteo completo del punto"
                                >
-                                 {inspectedLocation.weather.temp}°C
+                                 {inspectedLocation.weather.temp}°C{inspectedLocation.weather.savedAt ? ' (salvato)' : ''}
                                </button>
                              </>
                            )}
@@ -175,7 +175,11 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                            )}
                          </div>
                          <div className="min-w-0">
-                           <div className="text-[9px] uppercase font-bold text-zinc-400">Meteo Punto</div>
+                           <div className={`text-[9px] uppercase font-bold ${inspectedLocation.weather?.savedAt ? 'text-amber-300' : 'text-zinc-400'}`}>
+                             {inspectedLocation.weather?.savedAt
+                               ? `Salvato ${new Date(inspectedLocation.weather.savedAt).toLocaleString('it-IT', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}`
+                               : 'Meteo Punto'}
+                           </div>
                            <div className="text-xs font-mono font-bold text-zinc-100 truncate">
                              {inspectedLocation.isLoadingWeather ? (
                                <span className="flex items-center gap-1 text-zinc-400 font-sans text-[11px]">

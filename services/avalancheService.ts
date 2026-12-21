@@ -116,6 +116,8 @@ export interface MicroRegionBulletin {
 
 export interface BulletinSet {
   fetchedAt: string;
+  /** Qualche regione non ha risposto: per quella restano i bollettini scaricati prima. */
+  partial?: boolean;
   /** Bollettini per microzona: il primo valido ora, poi l'eventuale di domani. */
   byRegion: Record<string, MicroRegionBulletin[]>;
 }
@@ -205,18 +207,33 @@ const fetchRegionDay = async (region: string, day: string, signal?: AbortSignal)
 export const fetchAvalancheBulletins = async (signal?: AbortSignal): Promise<BulletinSet> => {
   const now = new Date();
   const days = [dayString(new Date(now.getTime() - 86400000)), dayString(now), dayString(new Date(now.getTime() + 86400000))];
-  const jobs = AVALANCHE_REGIONS.flatMap(r => days.map(d => fetchRegionDay(r, d, signal).catch(() => [] as MicroRegionBulletin[])));
+  let partial = false;
+  const jobs = AVALANCHE_REGIONS.flatMap(r =>
+    days.map(d =>
+      fetchRegionDay(r, d, signal).catch(() => {
+        partial = true;
+        return [] as MicroRegionBulletin[];
+      }),
+    ),
+  );
   const all = (await Promise.all(jobs)).flat();
   if (all.length === 0) throw new Error('Nessun bollettino disponibile (fuori stagione o rete assente).');
   const byRegion: Record<string, MicroRegionBulletin[]> = {};
   for (const b of all) (byRegion[b.regionId] ||= []).push(b);
+  // Rete debole: le zone senza risposta tengono il bollettino già salvato (con le sue date), non lo perdono
+  if (partial) {
+    for (const [id, old] of Object.entries(loadCachedBulletins()?.byRegion ?? {})) {
+      const fresh = byRegion[id] ?? [];
+      byRegion[id] = [...fresh, ...old.filter(o => !fresh.some(f => f.validFrom === o.validFrom))];
+    }
+  }
   for (const id of Object.keys(byRegion)) {
     // Tiene solo quelli non ancora scaduti, il più vicino per primo
     const list = byRegion[id].sort((a, b) => a.validFrom.localeCompare(b.validFrom));
     const current = list.filter(b => new Date(b.validTo).getTime() > now.getTime());
     byRegion[id] = current.length ? current : list.slice(-1);
   }
-  const set: BulletinSet = { fetchedAt: now.toISOString(), byRegion };
+  const set: BulletinSet = { fetchedAt: now.toISOString(), partial, byRegion };
   try {
     localStorage.setItem(CACHE_KEY, JSON.stringify(set));
   } catch {
@@ -239,8 +256,21 @@ export const currentBulletinFor = (set: BulletinSet | null, regionId: string): M
   const list = set?.byRegion[regionId];
   if (!list || !list.length) return null;
   const now = Date.now();
-  return list.find(b => new Date(b.validFrom).getTime() <= now && new Date(b.validTo).getTime() > now) || list[0];
+  return (
+    list.find(b => new Date(b.validFrom).getTime() <= now && new Date(b.validTo).getTime() > now) ||
+    // nessuno in vigore: il prossimo, altrimenti l'ultimo scaduto
+    list.find(b => new Date(b.validFrom).getTime() > now) ||
+    list[list.length - 1]
+  );
 };
+
+/** Vero se conviene riscaricare: mancano, hanno più di 3 ore o l'ultima volta qualche regione non ha risposto. */
+export const bulletinsNeedRefresh = (set: BulletinSet | null): boolean =>
+  !set || !!set.partial || Date.now() - new Date(set.fetchedAt).getTime() > 3 * 3600_000;
+
+/** Vero se nessun bollettino salvato è ancora valido. */
+export const allBulletinsExpired = (set: BulletinSet | null): boolean =>
+  !!set && Object.values(set.byRegion).every(list => list.every(isBulletinExpired));
 
 export const nextBulletinFor = (set: BulletinSet | null, regionId: string): MicroRegionBulletin | null => {
   const list = set?.byRegion[regionId];

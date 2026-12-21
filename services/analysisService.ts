@@ -36,8 +36,110 @@ export interface GeoAnalysis {
     sunset: string;
     description: string;
     hourly: HourlyForecast[]; // New Hourly Data
+    /** Solo per la previsione salvata (senza rete): quando è stata scaricata e, se è di un punto vicino, a che distanza. */
+    savedAt?: number;
+    savedKm?: number;
   } | null;
+  /** C'era una previsione salvata, ma non copre più l'ora attuale: quando era stata scaricata. */
+  expiredWeatherAt?: number;
 }
+
+// --- METEO SALVATO ---
+// Si salva la previsione oraria intera (3 giorni): senza rete si mostra il valore previsto per l'ora
+// attuale, non quello di quando è stata scaricata, e sempre con la data (savedAt).
+const CACHE_KEY = 'mountpro_geo_analysis_cache_v2';
+const OLD_CACHE_KEY = 'mountpro_geo_analysis_cache_v1'; // senza data né ore complete: si butta
+const MAX_SAVED_POINTS = 40;
+const MAX_SAVED_KM = 5;        // oltre, il meteo di un altro punto non si usa
+const SAME_PLACE_KM = 0.15;    // forma del terreno e segnale valgono solo per lo stesso punto
+
+type Physics = Pick<GeoAnalysis, 'exposure' | 'terrainType' | 'signalEstimate'>;
+interface SavedPoint {
+  ts: number;
+  aqi: number;
+  physics: Physics | null;
+  forecast: { hourly: any; daily: any };
+}
+
+const readSaved = (): Record<string, SavedPoint> => {
+  try {
+    return JSON.parse(localStorage.getItem(CACHE_KEY) || '{}') || {};
+  } catch {
+    return {};
+  }
+};
+
+const savePoint = (lat: number, lng: number, point: SavedPoint) => {
+  try {
+    localStorage.removeItem(OLD_CACHE_KEY);
+    const map = readSaved();
+    map[`${lat.toFixed(3)},${lng.toFixed(3)}`] = point;
+    Object.keys(map)
+      .sort((a, b) => map[b].ts - map[a].ts)
+      .slice(MAX_SAVED_POINTS)
+      .forEach(k => delete map[k]);
+    localStorage.setItem(CACHE_KEY, JSON.stringify(map));
+  } catch {
+    /* memoria piena: il meteo resta solo in questa sessione */
+  }
+};
+
+/** I punti salvati entro MAX_SAVED_KM, dal più vicino. */
+const savedNear = (lat: number, lng: number): { km: number; point: SavedPoint }[] =>
+  Object.entries(readSaved())
+    .map(([key, point]) => {
+      const [kLat, kLng] = key.split(',').map(Number);
+      const km = Math.hypot((lat - kLat) * 111.32, (lng - kLng) * 111.32 * Math.cos((lat * Math.PI) / 180));
+      return { km, point };
+    })
+    .filter(x => x.km <= MAX_SAVED_KM)
+    .sort((a, b) => a.km - b.km);
+
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** Il meteo dell'ora indicata, preso dalla previsione oraria. null se la previsione non copre quell'ora. */
+export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: Date): GeoAnalysis['weather'] => {
+  const { hourly: h, daily } = forecast;
+  const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const i = h?.time?.indexOf(`${day}T${pad(now.getHours())}:00`) ?? -1;
+  if (i < 0 || h.temperature_2m?.[i] == null) return null;
+  const d = Math.max(0, daily?.time?.indexOf(day) ?? 0);
+  const at = (key: string): number => h[key]?.[i] ?? 0;
+
+  const hourly: HourlyForecast[] = [];
+  for (let k = i; k < Math.min(i + 24, h.time.length); k++) {
+    hourly.push({
+      time: h.time[k].split('T')[1].substring(0, 5),
+      temp: h.temperature_2m[k],
+      conditionCode: h.weather_code[k],
+      precipProb: h.precipitation_probability[k],
+      windSpeed: h.wind_speed_10m[k],
+    });
+  }
+  return {
+    temp: at('temperature_2m'),
+    apparentTemp: at('apparent_temperature'),
+    conditionCode: at('weather_code'),
+    windSpeed: at('wind_speed_10m'),
+    windGusts: at('wind_gusts_10m'),
+    windDirection: at('wind_direction_10m'),
+    windDirText: getWindDirection(at('wind_direction_10m')),
+    humidity: at('relative_humidity_2m'),
+    pressure: at('surface_pressure'),
+    visibility: at('visibility'),
+    precipProb: at('precipitation_probability'),
+    uvIndex: daily?.uv_index_max?.[d] || 0,
+    snowDepth: at('snow_depth'),
+    isSnowing: at('snowfall') > 0,
+    cloudCover: at('cloud_cover'),
+    dewPoint: at('dew_point_2m'),
+    freezingLevel: at('freezing_level_height'),
+    sunrise: daily?.sunrise?.[d]?.split('T')[1] || '--:--',
+    sunset: daily?.sunset?.[d]?.split('T')[1] || '--:--',
+    description: getWeatherDescription(at('weather_code')),
+    hourly,
+  };
+};
 
 const getWeatherDescription = (code: number): string => {
   if (code === 0) return "Cielo sereno";
@@ -55,199 +157,103 @@ const getWindDirection = (degrees: number): string => {
     return directions[index];
 };
 
-// Calculate Exposure and Morphology based on 5 points elevation
-// Center, North, South, East, West (offset ~100m)
-export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<GeoAnalysis> => {
-  const offset = 0.001; // approx 110m
-  const coords = [
-    { lat: lat, lng: lng },           // 0: Center
-    { lat: lat + offset, lng: lng },  // 1: North
-    { lat: lat - offset, lng: lng },  // 2: South
-    { lat: lat, lng: lng + offset },  // 3: East
-    { lat: lat, lng: lng - offset }   // 4: West
-  ];
+const HOURLY_FIELDS = [
+  'temperature_2m', 'apparent_temperature', 'weather_code', 'precipitation_probability', 'wind_speed_10m',
+  'wind_direction_10m', 'wind_gusts_10m', 'relative_humidity_2m', 'surface_pressure', 'visibility',
+  'cloud_cover', 'dew_point_2m', 'snow_depth', 'snowfall', 'freezing_level_height',
+].join(',');
 
+// Al massimo 8 secondi: con poco segnale si passa ai dati salvati invece di restare in attesa
+const getJson = async (url: string): Promise<any> => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
   try {
-    // 1. Fetch Elevation, Weather and Air Quality in parallel
-    const lats = coords.map(c => c.lat).join(',');
-    const lngs = coords.map(c => c.lng).join(',');
-    
-    // Expanded Weather Query with HOURLY DATA & local timezone=auto (evita scarto UTC su alba/tramonto e orarie)
-    const weatherUrl = `${WEATHER_API}?latitude=${lat}&longitude=${lng}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation_probability,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,wind_gusts_10m,visibility,snow_depth,snowfall,cloud_cover,dew_point_2m&daily=sunrise,sunset,uv_index_max&hourly=temperature_2m,weather_code,precipitation_probability,wind_speed_10m,freezing_level_height&forecast_days=2&timezone=auto`;
-    const airQualityUrl = `${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`;
-
-    const [eleRes, weatherRes, aqiRes] = await Promise.all([
-      fetch(`${ELEVATION_API}?latitude=${lats}&longitude=${lngs}`),
-      fetch(weatherUrl),
-      fetch(airQualityUrl)
-    ]);
-
-    const eleData = await eleRes.json();
-    const weatherData = await weatherRes.json();
-    const aqiData = await aqiRes.json();
-
-    // --- PHYSICS CALCULATION ---
-    const eles: number[] = eleData.elevation || [0,0,0,0,0];
-    const [c, n, s, e, w] = eles;
-
-    // Calculate Slopes (positive means terrain goes UP in that direction)
-    const slopeN = n - c;
-    const slopeS = s - c;
-    const slopeE = e - c;
-    const slopeW = w - c;
-
-    // Determine Exposure (The side that looks 'down')
-    let exposure = Exposure.VARIOUS;
-    let maxDrop = -Infinity;
-
-    if (-slopeN > maxDrop) { maxDrop = -slopeN; exposure = Exposure.NORTH; }
-    if (-slopeS > maxDrop) { maxDrop = -slopeS; exposure = Exposure.SOUTH; }
-    if (-slopeE > maxDrop) { maxDrop = -slopeE; exposure = Exposure.EAST; }
-    if (-slopeW > maxDrop) { maxDrop = -slopeW; exposure = Exposure.WEST; }
-    
-    if (Math.abs(n-s) < 5 && Math.abs(e-w) < 5) exposure = Exposure.VARIOUS;
-
-    // Determine Morphology & Signal Estimate
-    let terrainType = "Versante";
-    let signalLevel = SignalStrength.MEDIUM;
-    let signalReason = "Copertura standard prevista.";
-
-    const avgSurround = (n + s + e + w) / 4;
-    const diff = c - avgSurround;
-
-    if (diff > 10) {
-        terrainType = "Cresta / Vetta";
-        signalLevel = SignalStrength.HIGH;
-        signalReason = "Posizione dominante, visuale libera verso i ripetitori.";
-    } else if (diff < -10) {
-        terrainType = "Conca / Valle Stretta";
-        signalLevel = SignalStrength.NONE;
-        signalReason = "Ostruzione orografica probabile.";
-    } else {
-        if (maxDrop > 15) {
-             terrainType = "Versante Aperto";
-             signalLevel = SignalStrength.MEDIUM;
-             signalReason = `Esposto a ${exposure}, segnale dipendente dalla valle.`;
-        }
-    }
-
-    // --- AQI PARSING ---
-    const aqi = aqiData?.current?.european_aqi || 0;
-
-    // --- WEATHER PARSING ---
-    let weather = null;
-    if (weatherData.current && weatherData.daily) {
-        const current = weatherData.current;
-        const daily = weatherData.daily;
-        const currentHourIndex = new Date().getHours();
-        const freezingLevel = weatherData.hourly?.freezing_level_height?.[currentHourIndex] || 0;
-
-        // Process Hourly Data (Next 24h)
-        const hourly: HourlyForecast[] = [];
-        if (weatherData.hourly) {
-            for (let i = currentHourIndex; i < currentHourIndex + 24; i++) {
-                if (weatherData.hourly.time[i]) {
-                    hourly.push({
-                        time: weatherData.hourly.time[i].split('T')[1].substring(0, 5),
-                        temp: weatherData.hourly.temperature_2m[i],
-                        conditionCode: weatherData.hourly.weather_code[i],
-                        precipProb: weatherData.hourly.precipitation_probability[i],
-                        windSpeed: weatherData.hourly.wind_speed_10m[i]
-                    });
-                }
-            }
-        }
-
-        weather = {
-            temp: current.temperature_2m,
-            apparentTemp: current.apparent_temperature,
-            conditionCode: current.weather_code,
-            windSpeed: current.wind_speed_10m,
-            windGusts: current.wind_gusts_10m,
-            windDirection: current.wind_direction_10m,
-            windDirText: getWindDirection(current.wind_direction_10m),
-            humidity: current.relative_humidity_2m,
-            pressure: current.surface_pressure,
-            visibility: current.visibility,
-            precipProb: current.precipitation_probability,
-            uvIndex: daily.uv_index_max?.[0] || 0,
-            snowDepth: current.snow_depth || 0,
-            isSnowing: (current.snowfall || 0) > 0,
-            cloudCover: current.cloud_cover || 0,
-            dewPoint: current.dew_point_2m || 0,
-            freezingLevel: freezingLevel,
-            sunrise: daily.sunrise[0]?.split('T')[1] || '--:--',
-            sunset: daily.sunset[0]?.split('T')[1] || '--:--',
-            description: getWeatherDescription(current.weather_code),
-            hourly: hourly
-        };
-    }
-
-        const result: GeoAnalysis = {
-            exposure: exposure,
-            terrainType: terrainType,
-            signalEstimate: {
-                level: signalLevel,
-                reason: signalReason
-            },
-            aqi: aqi,
-            weather: weather
-        };
-
-        // --- [OFFLINE CACHE] Persisti l'analisi meteo/morfologica per consultazione offline ---
-        try {
-          const cacheKey = `${lat.toFixed(3)},${lng.toFixed(3)}`;
-          const raw = localStorage.getItem('mountpro_geo_analysis_cache_v1');
-          const map: Record<string, { data: GeoAnalysis; ts: number }> = raw ? JSON.parse(raw) : {};
-          map[cacheKey] = { data: result, ts: Date.now() };
-          // Mantieni le ultime 60 località analizzate
-          const keys = Object.keys(map);
-          if (keys.length > 60) {
-            keys
-              .sort((a, b) => map[a].ts - map[b].ts)
-              .slice(0, keys.length - 60)
-              .forEach(k => delete map[k]);
-          }
-          localStorage.setItem('mountpro_geo_analysis_cache_v1', JSON.stringify(map));
-        } catch {}
-
-        return result;
-
-  } catch (e) {
-    console.warn("Physics Analysis Offline/Fallback", e);
-    // --- [OFFLINE FALLBACK] Cerca nella cache locale l'analisi più vicina entro ~1.5 km ---
-    try {
-      const raw = localStorage.getItem('mountpro_geo_analysis_cache_v1');
-      if (raw) {
-        const map: Record<string, { data: GeoAnalysis; ts: number }> = JSON.parse(raw);
-        const exactKey = `${lat.toFixed(3)},${lng.toFixed(3)}`;
-        if (map[exactKey]?.data) {
-          return map[exactKey].data;
-        }
-        let bestData: GeoAnalysis | null = null;
-        let bestDist = 0.015; // ~1.5km in gradi
-        for (const [k, entry] of Object.entries(map)) {
-          const [kLat, kLng] = k.split(',').map(Number);
-          const d = Math.hypot(lat - kLat, lng - kLng);
-          if (d < bestDist && entry?.data) {
-            bestDist = d;
-            bestData = entry.data;
-          }
-        }
-        if (bestData) return bestData;
-      }
-    } catch {}
-
-    return {
-        exposure: Exposure.VARIOUS,
-        terrainType: "Versante Montano (Stima Offline)",
-        signalEstimate: {
-          level: SignalStrength.LOW,
-          reason: "Modalità offline: copertura stimata in base alla quota."
-        },
-        aqi: 0,
-        weather: null
-    };
+    const res = await fetch(url, { signal: controller.signal });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
   }
 };
 
+// Esposizione e forma del terreno da 5 quote: centro, nord, sud, est, ovest (a circa 110 m)
+const physicsFromElevations = (eles: number[]): Physics => {
+  const [c, n, s, e, w] = eles;
+  let exposure = Exposure.VARIOUS;
+  let maxDrop = -Infinity;
+  // Il versante guarda verso il lato più basso
+  if (c - n > maxDrop) { maxDrop = c - n; exposure = Exposure.NORTH; }
+  if (c - s > maxDrop) { maxDrop = c - s; exposure = Exposure.SOUTH; }
+  if (c - e > maxDrop) { maxDrop = c - e; exposure = Exposure.EAST; }
+  if (c - w > maxDrop) { maxDrop = c - w; exposure = Exposure.WEST; }
+  if (Math.abs(n - s) < 5 && Math.abs(e - w) < 5) exposure = Exposure.VARIOUS;
+
+  let terrainType = 'Versante';
+  let level = SignalStrength.MEDIUM;
+  let reason = 'Copertura standard prevista.';
+  const diff = c - (n + s + e + w) / 4;
+  if (diff > 10) {
+    terrainType = 'Cresta / Vetta';
+    level = SignalStrength.HIGH;
+    reason = 'Posizione dominante, visuale libera verso i ripetitori.';
+  } else if (diff < -10) {
+    terrainType = 'Conca / Valle Stretta';
+    level = SignalStrength.NONE;
+    reason = 'Ostruzione orografica probabile.';
+  } else if (maxDrop > 15) {
+    terrainType = 'Versante Aperto';
+    reason = `Esposto a ${exposure}, segnale dipendente dalla valle.`;
+  }
+  return { exposure, terrainType, signalEstimate: { level, reason } };
+};
+
+const UNKNOWN_PHYSICS: Physics = {
+  exposure: Exposure.VARIOUS,
+  terrainType: 'Versante Montano (Stima Offline)',
+  signalEstimate: {
+    level: SignalStrength.LOW,
+    reason: 'Modalità offline: copertura stimata in base alla quota.',
+  },
+};
+
+/** Meteo, qualità dell'aria e forma del terreno di un punto. Quello che non arriva dalla rete viene dai dati salvati. */
+export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<GeoAnalysis> => {
+  const o = 0.001;
+  const lats = [lat, lat + o, lat - o, lat, lat].join(',');
+  const lngs = [lng, lng, lng, lng + o, lng - o].join(',');
+  const online = typeof navigator === 'undefined' || navigator.onLine;
+  const ask = (url: string): Promise<any> => (online ? getJson(url).catch(() => null) : Promise.resolve(null));
+
+  // Ogni servizio per conto suo: se manca la qualità dell'aria, il meteo si vede lo stesso
+  const [ele, forecast, air] = await Promise.all([
+    ask(`${ELEVATION_API}?latitude=${lats}&longitude=${lngs}`),
+    ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=sunrise,sunset,uv_index_max&forecast_days=3&timezone=auto`),
+    ask(`${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`),
+  ]);
+
+  const now = new Date();
+  const near = savedNear(lat, lng);
+  const physics: Physics | null =
+    Array.isArray(ele?.elevation) && ele.elevation.length === 5
+      ? physicsFromElevations(ele.elevation)
+      : near.find(x => x.km <= SAME_PLACE_KM && x.point.physics)?.point.physics ?? null;
+
+  const live = forecast?.hourly ? weatherFromForecast(forecast, now) : null;
+  if (live) {
+    const aqi = air?.current?.european_aqi || 0;
+    savePoint(lat, lng, { ts: now.getTime(), aqi, physics, forecast: { hourly: forecast.hourly, daily: forecast.daily } });
+    return { ...(physics ?? UNKNOWN_PHYSICS), aqi, weather: live };
+  }
+
+  // Senza rete: la previsione salvata più vicina che copre ancora l'ora attuale
+  for (const { km, point } of near) {
+    const saved = weatherFromForecast(point.forecast, now);
+    if (!saved) continue;
+    return {
+      ...(physics ?? UNKNOWN_PHYSICS),
+      aqi: point.aqi,
+      weather: { ...saved, savedAt: point.ts, savedKm: km > 1 ? Math.round(km) : undefined },
+    };
+  }
+  return { ...(physics ?? UNKNOWN_PHYSICS), aqi: 0, weather: null, expiredWeatherAt: near[0]?.point.ts };
+};

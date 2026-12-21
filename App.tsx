@@ -188,7 +188,7 @@ import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { cleanDescription } from './utils/poiText.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
-import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
+import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   openOfflineArchive,
   getOfflineArchiveInfo,
@@ -1298,11 +1298,30 @@ ${wptsXml}
 
   useEffect(() => {
     loadMicroRegions().then(setMicroRegions).catch(err => console.warn('Microzone valanghe:', err));
-    // Si riscarica se manca o ha più di 3 ore (i bollettini escono alle 17 e a volte si aggiornano al mattino)
-    const age = avalancheSet ? Date.now() - new Date(avalancheSet.fetchedAt).getTime() : Infinity;
-    if (age > 3 * 3600_000 && navigator.onLine) refreshAvalanche();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  // Si riscaricano all'apertura, quando torna la rete e quando si rientra nell'app, se mancano o hanno più
+  // di 3 ore (i bollettini escono alle 17 e a volte si aggiornano al mattino). Così l'ultimo resta salvato.
+  const avalancheSetRef = useRef(avalancheSet);
+  avalancheSetRef.current = avalancheSet;
+  const [avalancheClock, setAvalancheClock] = useState(0); // ridisegna la mappa se nel frattempo sono scaduti
+  useEffect(() => {
+    let lastTry = 0;
+    const check = () => {
+      if (document.visibilityState === 'hidden') return;
+      setAvalancheClock(n => n + 1);
+      if (!navigator.onLine || Date.now() - lastTry < 5 * 60_000 || !bulletinsNeedRefresh(avalancheSetRef.current)) return;
+      lastTry = Date.now();
+      refreshAvalanche();
+    };
+    check();
+    window.addEventListener('online', check);
+    document.addEventListener('visibilitychange', check);
+    return () => {
+      window.removeEventListener('online', check);
+      document.removeEventListener('visibilitychange', check);
+    };
+  }, [refreshAvalanche]);
   const [isLayersMenuOpen, setIsLayersMenuOpen] = useState(false);
 
   // --- [MODULAR FEATURE 5] CENTRO MAPPE OFFLINE (STILE KOMOOT / MAPY.CZ / OSMAND) ---
@@ -1768,6 +1787,7 @@ ${wptsXml}
       code: number;
       humidity: number;
       windSpeed?: number;
+      savedAt?: number; // meteo salvato (senza rete): quando è stato scaricato
     } | null;
     isLoadingWeather: boolean;
     signalEstimate?: {
@@ -3326,6 +3346,7 @@ ${trkptsXml}
                   code: analysis.weather.conditionCode,
                   humidity: Math.round(analysis.weather.humidity),
                   windSpeed: Math.round(analysis.weather.windSpeed || 0),
+                  savedAt: analysis.weather.savedAt,
                 }
               : prev.weather,
           };
@@ -3845,6 +3866,8 @@ ${trkptsXml}
       const b = currentBulletinFor(avalancheSet, feature?.properties?.id);
       const level = (b?.maxDanger ?? 0) as DangerLevel;
       const isLow = level === 1;
+      // Scaduto: grigio, mai il colore di un pericolo che può essere cambiato
+      const expired = !!b && isBulletinExpired(b);
       return {
         type: 'Feature' as const,
         geometry: feature.geometry,
@@ -3852,13 +3875,13 @@ ${trkptsXml}
           stroke: isLow ? '#3f6212' : '#27272a',
           weight: isLow ? 1.2 : 0.8,
           strokeOpacity: isLow ? 0.7 : 0.6,
-          fill: DANGER_COLORS[level],
-          fillOpacity: b && level > 0 ? (isLow ? 0.3 : 0.26) : 0,
+          fill: expired ? '#71717a' : DANGER_COLORS[level],
+          fillOpacity: expired ? 0.3 : b && level > 0 ? (isLow ? 0.3 : 0.26) : 0,
         },
       };
     });
     setOverlayData(map, OVERLAY.avalanche, featureCollection(features));
-  }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet, styleEpoch]);
+  }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet, avalancheClock, styleEpoch]);
   
   // Rifugi e bivacchi sempre visibili nella mappa. Quelli già mostrati come segnaposto (filtro attivo)
   // o il punto scelto non si ripetono.

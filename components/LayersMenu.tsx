@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Route, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
 import MenuGroup from './MenuGroup.tsx';
-import { DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
+import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
 
 export interface LayersMenuProps {
   layersMenuMaxH: any;
@@ -392,6 +392,8 @@ export default function LayersMenu(props: LayersMenuProps) {
                             ? 'Scarico il bollettino...'
                             : avalancheError && !avalancheSet
                             ? `Bollettino non disponibile: ${avalancheError}`
+                            : allBulletinsExpired(avalancheSet)
+                            ? 'Bollettini scaduti: zone in grigio. Servono rete e un nuovo scaricamento.'
                             : 'Tieni premuto su un punto per bollettino e controllo del pendio.'}
                         </p>
                       </div>

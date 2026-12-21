@@ -95,7 +95,9 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
   const current = regionId ? currentBulletinFor(bulletins, regionId) : null;
   const tomorrow = regionId ? nextBulletinFor(bulletins, regionId) : null;
   const shown: MicroRegionBulletin | null = showTomorrow && tomorrow ? tomorrow : current;
-  const check = shown && terrain ? checkSlopeAgainstBulletin(shown, terrain) : null;
+  const expired = !!shown && isBulletinExpired(shown);
+  // Con un bollettino scaduto niente giudizio sul pendio: un «verde» vecchio sarebbe pericoloso
+  const check = shown && terrain && !expired ? checkSlopeAgainstBulletin(shown, terrain) : null;
 
   const header = (
     <div className="flex items-center justify-between gap-2">
@@ -156,7 +158,6 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
     );
   }
 
-  const expired = isBulletinExpired(shown);
   const verdictStyle =
     check?.verdict === 'pericolo'
       ? 'bg-red-500/15 border-red-500/40 text-red-200'
@@ -169,9 +170,11 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
       {header}
 
       {expired && (
-        <div className="flex items-start gap-1.5 text-[11px] text-amber-200 bg-amber-500/10 border border-amber-500/30 rounded-lg p-1.5">
-          <AlertTriangle size={13} className="shrink-0 mt-px" />
-          <span>Bollettino scaduto il {fmtTime(shown.validTo)}. Aggiornalo appena hai rete.</span>
+        <div className="flex items-start gap-1.5 text-xs leading-snug text-red-100 bg-red-500/20 border border-red-500/60 rounded-lg p-2">
+          <AlertTriangle size={16} className="shrink-0 mt-px text-red-300" />
+          <span>
+            <b>BOLLETTINO SCADUTO</b> il {fmtTime(shown.validTo)}. Il pericolo può essere cambiato: non usarlo per decidere la gita. Aggiornalo appena hai rete.
+          </span>
         </div>
       )}
 
@@ -187,7 +190,7 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
       )}
 
       {/* Grado di pericolo, diviso per quota se serve */}
-      <div className="flex items-center gap-2.5">
+      <div className={`flex items-center gap-2.5 ${expired ? 'grayscale opacity-60' : ''}`}>
         <DangerBadge level={shown.maxDanger} />
         <div className="min-w-0 space-y-0.5">
           {shown.ratings.length <= 1 ? (

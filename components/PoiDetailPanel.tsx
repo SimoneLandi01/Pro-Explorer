@@ -5,6 +5,7 @@ import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, Che
 import { POI, POIType, SignalStrength, Exposure } from '../types.ts';
 import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
+import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
 export interface PoiDetailPanelProps {
@@ -341,9 +342,13 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                     </div>
                                 </div>
 
+                                {!geoAnalysis.weather && geoAnalysis.expiredWeatherAt && (
+                                    <p className="text-xs text-zinc-400">Meteo non disponibile senza rete: la previsione salvata è troppo vecchia ({savedAtLabel(geoAnalysis.expiredWeatherAt)}).</p>
+                                )}
                                 {/* Live Weather Data - Altitude Specific */}
                                 {geoAnalysis.weather && (
                                     <div className="bg-gradient-to-br from-blue-950/40 to-zinc-950 p-5 rounded-2xl border border-blue-900/30">
+                                        <SavedWeatherNote savedAt={geoAnalysis.weather.savedAt} savedKm={geoAnalysis.weather.savedKm} />
                                         <div className="flex justify-between items-center mb-6">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 bg-blue-500/10 rounded-lg text-blue-400">
