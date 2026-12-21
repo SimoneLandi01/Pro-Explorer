@@ -1,6 +1,18 @@
 # Stato dei lavori (per ripartire in una chat nuova)
 
-Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto.
+Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: stato attuale, poi regole e comandi, poi decisioni, piani e storia.
+
+## Stato attuale
+
+- **Versione:** web 1.2.19 (release `v1.2.19`, 21/12/2026), APK 1.1.6 (versionCode 8). Sul telefono del proprietario gira la 1.2.19 sopra l'APK di release 1.1.6.
+- **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì).
+- **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
+- **Richieste aperte del proprietario:**
+  - Panchine sulla mappa come in Mapy/OsmAnd (difetto 59): serve rigenerare e ripubblicare le mappe offline; chiesto al proprietario se procedere (chi le ha scaricate dovrà riscaricarle).
+  - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
+  - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto).
+  - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
+- **Distribuzione:** niente Play Store per ora (decisione del 21/12/2026, vedi «Decisioni prese»).
 
 ## L'app
 
@@ -10,28 +22,6 @@ Aggiornato: 17 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 - Tecnologia: React 19, Vite 6, TypeScript, Capacitor 9.2, appId `it.mountpro.explorer`.
 - Mappa: MapLibre GL 6 (Leaflet è stato tolto il 17/12/2026), pmtiles, maplibre-contour, supercluster.
 - Rispondere in italiano. Messaggi di commit in italiano, che finiscono con la riga `Co-Authored-By` indicata dal sistema.
-
-## Cambio di rotta (21/12/2026)
-
-Basta nuove funzioni. Si chiude il piano attuale solo con correzioni e consolidamento, poi parte un piano lungo di debug e test (obiettivo: competere con Mapy, OsmAnd, Komoot e superarle), e solo a app molto solida si aggiungono funzioni. Bozza in `docs/piano-qualita.md` (Parte A chiusura, Parte B test). Il pulsante 3D è congelato. Tutto va scritto nei file, mai solo in chat.
-**A4.1–A4.4 pubblicati come 1.2.9 il 21/12/2026; regole di coerenza (`docs/regole-interazione.md`) pubblicate come 1.2.10; dopo, corretti dito sul profilo e Indietro nel taglio traccia (pubblicati come 1.2.11)** (release `v1.2.9`; info di sentieri e punti ora con la pressione lunga; da provare ancora sul telefono: dito sul profilo e taglia/unisci) (dettagli in `docs/piano-qualita.md`). Il proprietario prova spesso l'app dopo le modifiche: filtri cambiati sul telefono possono essere suoi, non vanno rimessi. **A4.5 fatto il 21/12/2026: problemi 23–38 in `docs/problemi-minori.md`. Fatti, provati sul telefono e pubblicati come 1.2.12 il 21/12/2026 (release `v1.2.12`; sul telefono gira la build di prova 1.2.12, uguale alla pubblicata): 23 cursori sicuri, 24 SOS col GPS, 25 contatori mappe, più la conferma prima di uscire con Indietro (richiesta del proprietario). Poi (21/12/2026, richiesta del proprietario) il tasto «La mia posizione» con la posizione del telefono spenta mostra la finestra di sistema di Google «Attivare la posizione?» (plugin nativo `android/.../LocationEnablerPlugin.java` + `services/locationEnabler.ts`, dipendenza `play-services-location:21.3.0`): serve l'APK nuovo 1.1.6 (versionCode 8); web 1.2.13. Provato sul telefono con «No, grazie» (compare l'avviso, la posizione resta spenta); pubblicato come 1.2.13 + APK 1.1.6 il 21/12/2026 (release `v1.2.13`, APK di release da `assembleRelease` copiato in `release/ProExplorer.apk`); il proprietario deve installare l'APK nuovo dall'avviso dell'app. Sul telefono ora c'è la build di prova (debug) 1.2.13. Con l'APK vecchio il web nuovo funziona come prima. SOS col GPS acceso provato il 21/12/2026 (mostra «GPS ±4 m», non il centro mappa); il proprietario ha provato «Attiva» nella finestra della posizione: funziona. Problemi 26–34, 36, 38, 39 pubblicati come 1.2.14 il 21/12/2026, provati nel browser integrato (`pro-explorer-preview`, vista telefono): sul telefono c'è l'APK di release 1.1.6, sopra il quale una build debug non si installa (firma diversa) e il pacchetto web non si scarica dal PC (Android blocca http). Resta 35: «Prova la nuova mappa» NON va tolto finché il 3D non è nella mappa principale (decisione del proprietario, 21/12/2026) e 37 (ricerca online lenta). 1.2.14 controllata sul telefono. Decisioni del proprietario (21/12/2026) per il 3D: interruttore «Rilievo 3D» nel pannello Mappa e Livelli (non un pulsante sulla mappa); la mappa «Invernale / Neve (3D)» si chiama «Invernale / Neve» (non era 3D). Dopo, togliere «Prova la nuova mappa» da Informazioni. 3D fatto il 21/12/2026 nella 1.2.15 (pubblicata il 21/12/2026, release `v1.2.15`): interruttore «Rilievo 3D» in Mappa e Livelli (`is3dTerrain` in App.tsx: `setTerrain` dem ×1,3, cielo, inclinazione 60°, due dita inclinano solo in 3D; si riapplica a ogni cambio di stile; senza file del rilievo avvisa), voce «Novità» nella guida dei Livelli, tolta «Prova la nuova mappa» da Informazioni (la pagina `?maplibre=1` resta nel codice). Provato nel browser integrato copiando i file da `maps-build/out` (server `maps-files`) nella memoria del browser, poi cancellati. 3D provato sul telefono il 21/12/2026 (acceso: rilievo, 60°, due dita inclinano; spento: torna piatta). Il 21/12/2026 (pomeriggio e sera) pubblicate 1.2.16 → 1.2.19 (release `v1.2.16`…`v1.2.19`), sul telefono gira la 1.2.19: ricerca riparata (difetti 37, 40, 41, 43–48, 53–56: Photon, ordine, doppioni, comuni, Invio, GPS, Indietro, tastiera), numeri e unità (28), etichette (49), rotellina (50), crediti OSM in «Mappa e Livelli» (51), aggiornamenti a ogni apertura con «Riavvia ora» e pulsante «Cerca aggiornamenti» in Profilo → Informazioni (52, provato sul telefono: funziona). Overpass (42) aggirato. Aperti: 57 (righe compatte stile Mapy), 58 (primo tocco su «Riavvia ora»), 59 (panchine: serve rigenerare le mappe, decisione del proprietario). Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m (forse acceso dal difetto 40: chiesto al proprietario). Strumenti di prova: la WebView dell'app è ispezionabile (`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` + Chrome DevTools Protocol, script in uno scratchpad: `cdp.mjs`, `t.sh`) per leggere la pagina, misurare i tempi e toccare gli elementi per testo; server di sviluppo `pro-explorer-dev` (porta 5174) in `C:/Claude/.claude/launch.json` per chiamare le funzioni (es. `import('/services/osmService.ts')`). Perché non si installa più la build di prova sul telefono: c'è l'APK di release 1.1.6 e una build debug ha firma diversa; ora si pubblica subito e si prova la versione pubblicata (decisione del 21/12/2026). Prossimo passo: 57 (righe compatte), poi decisione sulle panchine (59).** Leggere prima `docs/regole-interazione.md`: ogni modifica deve rispettarle. (tasto Indietro nel pianificatore chiude l'app), poi A4.2 Impostazioni, A4.3 albero dei menu da far approvare, A4.4 pulsanti che spariscono col tocco sulla mappa. Difetti 19–22 in `docs/problemi-minori.md`. Il proprietario dà pieno controllo per usare Komoot, OsmAnd, PeakVisor e Mapy sul telefono per prendere spunto (privacy come da regole sotto).
-
-## Piano generale in 5 fasi
-
-Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili, prova con persone, pubblicazione) è in `docs/piano-fasi.md`.
-
-## Piano del prodotto (`docs/scheda-prodotto.md`)
-
-1. APK: fatto.
-2. Punti di interesse (POI): fatto.
-3. Mappe offline: fatto.
-4. Meteo e sicurezza: fatto.
-5. Prova sul campo: la fa il proprietario, più avanti.
-6. MapLibre e 3D: mappa principale fatta. Il 3D è solo nella pagina di prova `?maplibre=1`.
-7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo non ancora pubblicati). Dettagli in `docs/piano-planner.md`.
-   - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
-   - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
-   - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
 
 ## Come vuole lavorare il proprietario
 
@@ -47,7 +37,88 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 - **Test da utente vero (21/12/2026):** non basta misurare. Provare come farebbe un utente: cercare, scegliere il punto, vederlo sulla mappa, aprire la scheda, chiudere, tornare indietro, cambiare filtri, ripetere in fretta (test sotto stress). Confrontare sempre con Mapy e OsmAnd sul telefono.
 - **Docs sempre aggiornati (21/12/2026):** ogni decisione o richiesta del proprietario va scritta subito qui o nei file `docs/`, così non deve ripeterla in un'altra chat.
 
+## Regole da rispettare sempre
+
+- Non scrivere mai il PIN o le password del telefono: chiedere al proprietario di sbloccarlo.
+- Non descrivere la posizione del proprietario da schermate o log: niente coordinate né nomi di luoghi visti sulla mappa del telefono o nelle altre app.
+  - Canazei e Pordoi si possono usare: è l'area scelta per le prove.
+- Non citare nomi di cartelle, app personali o contatti visti sul telefono.
+- Non toccare i dati del proprietario nelle altre app. Non cambiare le impostazioni di sistema del telefono (unica eccezione: schermo sempre acceso, sotto).
+- **Telefono attivo durante il lavoro (richiesta del proprietario, 21/12/2026):** a inizio lavori leggere il valore attuale (`adb shell settings get global stay_on_while_plugged_in`, valore normale `0`) e tenere lo schermo acceso col cavo: `adb shell svc power stayon usb`. A fine lavori rimetterlo com'era: `adb shell settings put global stay_on_while_plugged_in <valore letto>` (di solito `0`). Il timeout schermo resta `60000` e non si tocca. Se il telefono è bloccato, chiedere al proprietario di sbloccarlo.
+- Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
+- Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
+- Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
+- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16` e `mappe-2026-12-17`.
+
+## Pubblicare un aggiornamento
+
+1. Aumentare `version` in `package.json`.
+2. `npm run build`.
+3. `node scripts/publish-update.mjs "Cosa cambia"`.
+4. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
+
+Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`.
+Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
+
+## Come si prova sul telefono
+
+- **Tailwind** legge le classi da `App.tsx`, `services/` e `components/` (`tailwind.config.js`): un file con classi in un'altra cartella va aggiunto lì, altrimenti le classi mancano (es. pannello sotto i pulsanti).
+- **Tasto Indietro nelle prove:** i clic fatti via CDP (`el.click()`) non contano come tocchi veri, e Android non torna alla voce di cronologia del pannello: l'Indietro chiude l'app. Per provare l'Indietro aprire il pannello con un tocco vero (`input tap`). Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`), per non toccare altre app.
+
+- Telefono collegato via cavo, adb seriale `RFCN504YLCN`.
+- adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
+- Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
+- Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
+- **Prove con adb**: niente `input swipe` che parte sotto y≈2250 (è il gesto Home di Android: l'app va in background e i tocchi dopo finiscono sulla Home). Indietro con niente aperto apre la domanda «Uscire da Pro Explorer?». Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`).
+- **Dopo ogni pubblicazione** il telefono scarica e attiva da solo il pacchetto nuovo: le build di prova installate dopo non girano finché non si fa `CapacitorUpdater.reset()` (successo il 21/12/2026: prove fatte per sbaglio sul codice pubblicato). Controllare sempre `CapacitorUpdater.current()` prima di provare.
+- Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.2), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
+- Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di 15 minuti). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
+- **Provare la mappa offline nel browser integrato:** avviare `maps-files` (porta 8090) e `pro-explorer-preview`, poi nella pagina copiare `montagna-nordest.pmtiles` e `rilievo-nordest.pmtiles` con `fetch` + `createWritable` nella cartella OPFS `offline-maps` e ricaricare. Il pannello del browser deve essere visibile, altrimenti la mappa non finisce di caricare. A fine prova cancellare `offline-maps`.
+- **Pubblicazione:** se `publish-update.mjs` dà «Connect Timeout» verso api.github.com, rilanciarlo con `NODE_OPTIONS="--dns-result-order=ipv4first"` (21/12/2026).
+- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `cdp.mjs` nello scratchpad (`node cdp.mjs "<espressione>"`, porta 9223); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
+- Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
+- Il filtro dei punti salvato sul telefono (20/12/2026): nessun tipo scelto, quota 1313–3784 m. Se lo si cambia per una prova, va rimesso com'era. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
+- **Indietro (21/12/2026):** in `index.tsx` c'era un secondo ascoltatore `backButton` che faceva `minimizeApp`: toglieva effetto a ogni gestione in `App.tsx`. Ora c'è un solo ascoltatore, in `App.tsx`. Il GPS del telefono può essere spento (posizione di sistema disattivata): non accenderlo, è un'impostazione di sistema.
+- Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026).
+- Prove con Android-MCP (21/12/2026): `Type` prova a installare una tastiera e fallisce, usare `adb shell input text`; `LongClick` non fa la pressione lunga nella mappa, usare `input swipe x y x y 900`. Scorrere le pagine partendo da un punto senza cursori (uno scorrimento sopra un cursore cambia il valore). Il tocco su «Aggiungi Traccia GPX» apre il selettore dei file del telefono: chiuderlo con Indietro senza scegliere.
+- Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
+
+Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegamento alla WebView con `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`, lettura della pagina, tocchi per testo, misure dei tempi).
+
+## Dove sono le cose
+
+| File | A cosa serve |
+|---|---|
+| `App.tsx` | Stato e logica dell'app, mappa (circa 5100 righe dopo la divisione del 20/12/2026) |
+| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `LayersMenu`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
+| `services/appShared.ts` | Costanti e tipi usati da App e dai pannelli (indirizzi delle mappe, dimensioni, `MapPointInfo`, `TapChoice`) |
+| `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
+| `services/maplibreStyle.ts` | Stile vettoriale «classica» (OSM Montagna) |
+| `services/maplibreProtocols.ts` | Lettura offline di mappe e rilievo, pendenze ed esposizione disegnate nel telefono |
+| `services/contourLayer.ts` | Rilievo: quota, pendenza, esposizione |
+| `services/mapIcons.ts`, `services/mapImages.ts` | Icone dei punti e immagini dello stile |
+| `services/poiBundle.ts`, `scripts/build-poi-data.mjs` | Dati dei punti di interesse |
+| `maps-build/` | Come si rigenera il file della mappa (`montagna.yml`, Planetiler) |
+| `scripts/publish-update.mjs` | Pubblica un aggiornamento (release GitHub «latest») |
+| `docs/problemi-minori.md` | Problemi trovati dal proprietario, ancora aperti |
+| `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
+
+Zoom: MapLibre usa tessere da 512 px, quindi zoom MapLibre = zoom app − 1.
+L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoom`, `toAppZoom` e `getAppZoom`.
+
+## Cose che deve fare il proprietario
+
+- Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
+- Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
+
+## Stato di git
+
+- Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
+- Il 17/12/2026 alcuni commit su `main` non erano ancora su GitHub, ed era in corso il lavoro sulle icone (`App.tsx`, `services/mainMap.ts`, `services/mapImages.ts`).
+
 ## Decisioni prese (in ordine di tempo)
+
+- **Distribuzione (21/12/2026, decisione del proprietario):** niente Play Store per ora. L'app resta privata per lui e pochi amici: APK + aggiornamenti da GitHub (`publish-update.mjs`). In futuro forse un test interno di Play solo su invito.
 
 - **Richieste del 21/12/2026 (sera), da fare:**
   - Controllare gli aggiornamenti a ogni apertura dell'app (se c'è internet), non più al massimo ogni 15 minuti; pulsante per forzare la ricerca di aggiornamenti.
@@ -78,84 +149,29 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 - **Icone e punti (17/12/2026).** Vedi «Prossimi lavori» punti 1 e 2.
 - **Plugin (17/12/2026).** Disinstallati quelli non usati per consumare meno. Il proprietario può spegnere su claude.ai i connettori che non usa (Vercel, engineering, design e altri).
 
-## Dove sono le cose
+## Piano generale in 5 fasi
 
-| File | A cosa serve |
-|---|---|
-| `App.tsx` | Stato e logica dell'app, mappa (circa 5100 righe dopo la divisione del 20/12/2026) |
-| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `LayersMenu`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
-| `services/appShared.ts` | Costanti e tipi usati da App e dai pannelli (indirizzi delle mappe, dimensioni, `MapPointInfo`, `TapChoice`) |
-| `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
-| `services/maplibreStyle.ts` | Stile vettoriale «classica» (OSM Montagna) |
-| `services/maplibreProtocols.ts` | Lettura offline di mappe e rilievo, pendenze ed esposizione disegnate nel telefono |
-| `services/contourLayer.ts` | Rilievo: quota, pendenza, esposizione |
-| `services/mapIcons.ts`, `services/mapImages.ts` | Icone dei punti e immagini dello stile |
-| `services/poiBundle.ts`, `scripts/build-poi-data.mjs` | Dati dei punti di interesse |
-| `maps-build/` | Come si rigenera il file della mappa (`montagna.yml`, Planetiler) |
-| `scripts/publish-update.mjs` | Pubblica un aggiornamento (release GitHub «latest») |
-| `docs/problemi-minori.md` | Problemi trovati dal proprietario, ancora aperti |
-| `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
+Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili, prova con persone, pubblicazione) è in `docs/piano-fasi.md`.
 
-Zoom: MapLibre usa tessere da 512 px, quindi zoom MapLibre = zoom app − 1.
-L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoom`, `toAppZoom` e `getAppZoom`.
+## Piano del prodotto (`docs/scheda-prodotto.md`)
 
-## Come si prova sul telefono
+1. APK: fatto.
+2. Punti di interesse (POI): fatto.
+3. Mappe offline: fatto.
+4. Meteo e sicurezza: fatto.
+5. Prova sul campo: la fa il proprietario, più avanti.
+6. MapLibre e 3D: mappa principale fatta. Il 3D è solo nella pagina di prova `?maplibre=1`.
+7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo non ancora pubblicati). Dettagli in `docs/piano-planner.md`.
+   - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
+   - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
+   - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
 
-- **Tailwind** legge le classi da `App.tsx`, `services/` e `components/` (`tailwind.config.js`): un file con classi in un'altra cartella va aggiunto lì, altrimenti le classi mancano (es. pannello sotto i pulsanti).
-- **Tasto Indietro nelle prove:** i clic fatti via CDP (`el.click()`) non contano come tocchi veri, e Android non torna alla voce di cronologia del pannello: l'Indietro chiude l'app. Per provare l'Indietro aprire il pannello con un tocco vero (`input tap`). Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`), per non toccare altre app.
+## Storia recente: cambio di rotta e lavori del 21/12/2026
 
-- Telefono collegato via cavo, adb seriale `RFCN504YLCN`.
-- adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`.
-- Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
-- Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
-- **Prove con adb**: niente `input swipe` che parte sotto y≈2250 (è il gesto Home di Android: l'app va in background e i tocchi dopo finiscono sulla Home). Indietro con niente aperto apre la domanda «Uscire da Pro Explorer?». Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`).
-- **Dopo ogni pubblicazione** il telefono scarica e attiva da solo il pacchetto nuovo: le build di prova installate dopo non girano finché non si fa `CapacitorUpdater.reset()` (successo il 21/12/2026: prove fatte per sbaglio sul codice pubblicato). Controllare sempre `CapacitorUpdater.current()` prima di provare.
-- Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.2), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
-- Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di 15 minuti). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
-- **Provare la mappa offline nel browser integrato:** avviare `maps-files` (porta 8090) e `pro-explorer-preview`, poi nella pagina copiare `montagna-nordest.pmtiles` e `rilievo-nordest.pmtiles` con `fetch` + `createWritable` nella cartella OPFS `offline-maps` e ricaricare. Il pannello del browser deve essere visibile, altrimenti la mappa non finisce di caricare. A fine prova cancellare `offline-maps`.
-- **Pubblicazione:** se `publish-update.mjs` dà «Connect Timeout» verso api.github.com, rilanciarlo con `NODE_OPTIONS="--dns-result-order=ipv4first"` (21/12/2026).
-- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `cdp.mjs` nello scratchpad (`node cdp.mjs "<espressione>"`, porta 9223); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
-- Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
-- Il filtro dei punti salvato sul telefono (20/12/2026): nessun tipo scelto, quota 1313–3784 m. Se lo si cambia per una prova, va rimesso com'era. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
-- **Indietro (21/12/2026):** in `index.tsx` c'era un secondo ascoltatore `backButton` che faceva `minimizeApp`: toglieva effetto a ogni gestione in `App.tsx`. Ora c'è un solo ascoltatore, in `App.tsx`. Il GPS del telefono può essere spento (posizione di sistema disattivata): non accenderlo, è un'impostazione di sistema.
-- Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026).
-- Prove con Android-MCP (21/12/2026): `Type` prova a installare una tastiera e fallisce, usare `adb shell input text`; `LongClick` non fa la pressione lunga nella mappa, usare `input swipe x y x y 900`. Scorrere le pagine partendo da un punto senza cursori (uno scorrimento sopra un cursore cambia il valore). Il tocco su «Aggiungi Traccia GPX» apre il selettore dei file del telefono: chiuderlo con Indietro senza scegliere.
-- Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
+Basta nuove funzioni. Si chiude il piano attuale solo con correzioni e consolidamento, poi parte un piano lungo di debug e test (obiettivo: competere con Mapy, OsmAnd, Komoot e superarle), e solo a app molto solida si aggiungono funzioni. Bozza in `docs/piano-qualita.md` (Parte A chiusura, Parte B test). Il pulsante 3D è congelato. Tutto va scritto nei file, mai solo in chat.
+**A4.1–A4.4 pubblicati come 1.2.9 il 21/12/2026; regole di coerenza (`docs/regole-interazione.md`) pubblicate come 1.2.10; dopo, corretti dito sul profilo e Indietro nel taglio traccia (pubblicati come 1.2.11)** (release `v1.2.9`; info di sentieri e punti ora con la pressione lunga; da provare ancora sul telefono: dito sul profilo e taglia/unisci) (dettagli in `docs/piano-qualita.md`). Il proprietario prova spesso l'app dopo le modifiche: filtri cambiati sul telefono possono essere suoi, non vanno rimessi. **A4.5 fatto il 21/12/2026: problemi 23–38 in `docs/problemi-minori.md`. Fatti, provati sul telefono e pubblicati come 1.2.12 il 21/12/2026 (release `v1.2.12`; sul telefono gira la build di prova 1.2.12, uguale alla pubblicata): 23 cursori sicuri, 24 SOS col GPS, 25 contatori mappe, più la conferma prima di uscire con Indietro (richiesta del proprietario). Poi (21/12/2026, richiesta del proprietario) il tasto «La mia posizione» con la posizione del telefono spenta mostra la finestra di sistema di Google «Attivare la posizione?» (plugin nativo `android/.../LocationEnablerPlugin.java` + `services/locationEnabler.ts`, dipendenza `play-services-location:21.3.0`): serve l'APK nuovo 1.1.6 (versionCode 8); web 1.2.13. Provato sul telefono con «No, grazie» (compare l'avviso, la posizione resta spenta); pubblicato come 1.2.13 + APK 1.1.6 il 21/12/2026 (release `v1.2.13`, APK di release da `assembleRelease` copiato in `release/ProExplorer.apk`); il proprietario deve installare l'APK nuovo dall'avviso dell'app. Sul telefono ora c'è la build di prova (debug) 1.2.13. Con l'APK vecchio il web nuovo funziona come prima. SOS col GPS acceso provato il 21/12/2026 (mostra «GPS ±4 m», non il centro mappa); il proprietario ha provato «Attiva» nella finestra della posizione: funziona. Problemi 26–34, 36, 38, 39 pubblicati come 1.2.14 il 21/12/2026, provati nel browser integrato (`pro-explorer-preview`, vista telefono): sul telefono c'è l'APK di release 1.1.6, sopra il quale una build debug non si installa (firma diversa) e il pacchetto web non si scarica dal PC (Android blocca http). Resta 35: «Prova la nuova mappa» NON va tolto finché il 3D non è nella mappa principale (decisione del proprietario, 21/12/2026) e 37 (ricerca online lenta). 1.2.14 controllata sul telefono. Decisioni del proprietario (21/12/2026) per il 3D: interruttore «Rilievo 3D» nel pannello Mappa e Livelli (non un pulsante sulla mappa); la mappa «Invernale / Neve (3D)» si chiama «Invernale / Neve» (non era 3D). Dopo, togliere «Prova la nuova mappa» da Informazioni. 3D fatto il 21/12/2026 nella 1.2.15 (pubblicata il 21/12/2026, release `v1.2.15`): interruttore «Rilievo 3D» in Mappa e Livelli (`is3dTerrain` in App.tsx: `setTerrain` dem ×1,3, cielo, inclinazione 60°, due dita inclinano solo in 3D; si riapplica a ogni cambio di stile; senza file del rilievo avvisa), voce «Novità» nella guida dei Livelli, tolta «Prova la nuova mappa» da Informazioni (la pagina `?maplibre=1` resta nel codice). Provato nel browser integrato copiando i file da `maps-build/out` (server `maps-files`) nella memoria del browser, poi cancellati. 3D provato sul telefono il 21/12/2026 (acceso: rilievo, 60°, due dita inclinano; spento: torna piatta). Il 21/12/2026 (pomeriggio e sera) pubblicate 1.2.16 → 1.2.19 (release `v1.2.16`…`v1.2.19`), sul telefono gira la 1.2.19: ricerca riparata (difetti 37, 40, 41, 43–48, 53–56: Photon, ordine, doppioni, comuni, Invio, GPS, Indietro, tastiera), numeri e unità (28), etichette (49), rotellina (50), crediti OSM in «Mappa e Livelli» (51), aggiornamenti a ogni apertura con «Riavvia ora» e pulsante «Cerca aggiornamenti» in Profilo → Informazioni (52, provato sul telefono: funziona). Overpass (42) aggirato. Aperti: 57 (righe compatte stile Mapy), 58 (primo tocco su «Riavvia ora»), 59 (panchine: serve rigenerare le mappe, decisione del proprietario). Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m (forse acceso dal difetto 40: chiesto al proprietario). Strumenti di prova: la WebView dell'app è ispezionabile (`adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>` + Chrome DevTools Protocol, script in uno scratchpad: `cdp.mjs`, `t.sh`) per leggere la pagina, misurare i tempi e toccare gli elementi per testo; server di sviluppo `pro-explorer-dev` (porta 5174) in `C:/Claude/.claude/launch.json` per chiamare le funzioni (es. `import('/services/osmService.ts')`). Perché non si installa più la build di prova sul telefono: c'è l'APK di release 1.1.6 e una build debug ha firma diversa; ora si pubblica subito e si prova la versione pubblicata (decisione del 21/12/2026). Prossimo passo: 57 (righe compatte), poi decisione sulle panchine (59).** Leggere prima `docs/regole-interazione.md`: ogni modifica deve rispettarle. (tasto Indietro nel pianificatore chiude l'app), poi A4.2 Impostazioni, A4.3 albero dei menu da far approvare, A4.4 pulsanti che spariscono col tocco sulla mappa. Difetti 19–22 in `docs/problemi-minori.md`. Il proprietario dà pieno controllo per usare Komoot, OsmAnd, PeakVisor e Mapy sul telefono per prendere spunto (privacy come da regole sotto).
 
-## Pubblicare un aggiornamento
-
-1. Aumentare `version` in `package.json`.
-2. `npm run build`.
-3. `node scripts/publish-update.mjs "Cosa cambia"`.
-4. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
-
-Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`.
-Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
-
-## Regole da rispettare sempre
-
-- Non scrivere mai il PIN o le password del telefono: chiedere al proprietario di sbloccarlo.
-- Non descrivere la posizione del proprietario da schermate o log: niente coordinate né nomi di luoghi visti sulla mappa del telefono o nelle altre app.
-  - Canazei e Pordoi si possono usare: è l'area scelta per le prove.
-- Non citare nomi di cartelle, app personali o contatti visti sul telefono.
-- Non toccare i dati del proprietario nelle altre app. Non cambiare le impostazioni di sistema del telefono (unica eccezione: schermo sempre acceso, sotto).
-- **Telefono attivo durante il lavoro (richiesta del proprietario, 21/12/2026):** a inizio lavori leggere il valore attuale (`adb shell settings get global stay_on_while_plugged_in`, valore normale `0`) e tenere lo schermo acceso col cavo: `adb shell svc power stayon usb`. A fine lavori rimetterlo com'era: `adb shell settings put global stay_on_while_plugged_in <valore letto>` (di solito `0`). Il timeout schermo resta `60000` e non si tocca. Se il telefono è bloccato, chiedere al proprietario di sbloccarlo.
-- Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
-- Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
-- Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
-- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16` e `mappe-2026-12-17`.
-
-## Cose che deve fare il proprietario
-
-- Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
-- Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
-
-## Stato di git
-
-- Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
-- Il 17/12/2026 alcuni commit su `main` non erano ancora su GitHub, ed era in corso il lavoro sulle icone (`App.tsx`, `services/mainMap.ts`, `services/mapImages.ts`).
-
-## Prossimi lavori
+## Prossimi lavori (elenco del 17/12/2026, ora storia: lo stato attuale è in cima)
 
 1. Studio di Mapy, OsmAnd e Komoot: fatto il 17/12/2026, note e 14 proposte ordinate in `docs/studio-app.md`. Scelte del proprietario (17/12/2026): per primi «tocco e nomi» (lista di scelta quando il dito prende più punti, nome con quota), il pianificatore e la ricerca migliore. Il profilo interattivo non è tra i primi.
 2. Icone dei punti: causa trovata (sezione in fondo a `docs/studio-app.md`): la mappa di base non contiene rifugi né bivacchi, e i segnaposto HTML compaiono solo per i tipi del filtro. Anteprime in `docs/anteprime-icone.html` (icone A tonde / B quadrate, regole per zoom, lista di scelta al tocco). Scelte del proprietario (17/12/2026): rifugi e bivacchi sempre visibili come livello MapLibre costruito dai dati già nell'app (`poiBundle`), senza nuovo file mappa; icone stile B (quadrato arrotondato per rifugi e bivacchi, tondo per acqua e panorami); regole per zoom come nella tabella dell'anteprima. I filtri restano per evidenziare e per la lista. **Pubblicato come 1.2.1 il 17/12/2026, poi rivisto su richiesta del proprietario** («i rifugi sono troppo visibili»): ora tutte le icone della mappa sono discrete come in Mapy, solo il simbolo colorato con bordo bianco, circa 16 px, senza tondo o quadrato pieno (`glyphIcon` in `services/mapImages.ts`, vale anche per acqua, panorami, impianti). Rifugi e bivacchi: un solo livello `ov-huts` (`addHutLayers` in `services/mainMap.ts`), icona da zoom app 13, nome e quota da 15, sotto i nomi di cime, paesi e valli (`hutsBelow`). I tipi scelti nei filtri diventano segnaposto grandi (marker HTML come prima) e non si ripetono nel livello. Pubblicata come 1.2.2 il 17/12/2026, attiva sul telefono. Lista di scelta quando il tocco prende più punti (come Mapy): fatta il 17/12/2026, non ancora pubblicata. Tocca rifugi e bivacchi del livello `ov-huts` e i punti della mappa Montagna (`BASE_POI_LAYERS`: acqua, sorgenti, campeggi, panorami, impianti, grotte, bus, picnic) con `featuresAt` in `services/mainMap.ts`; un punto solo si apre subito, più punti mostrano la lista (`tapChoices`, `mapPoiTapRef` in `App.tsx`). I punti della mappa Montagna aprono la scheda del punto toccato (coordinate, quota, meteo), con nome e tipo del punto (commit 34ca37a). Il 17/12/2026 confronto approfondito con Mapy su cosa si può toccare in mappa: vedi `docs/studio-app.md`, sezione «Cosa si può toccare sulla mappa», proposte A–G. Il proprietario ha scelto A–F: fatte e provate sul telefono il 17/12/2026 (dettagli in `docs/studio-app.md`, sezione «Fatto il 17/12/2026»). **Pubblicate come 1.2.3 il 17/12/2026**, con la mappa nuova sulla release GitHub `mappe-2026-12-17` (`OUTDOOR_VECTOR_RELEASE` in `App.tsx`; rilievo e rete sentieri restano su `mappe-2026-12-16`). Download automatico verificato: 1.2.3 attiva sul telefono, mappa nuova già importata. Chi ha già scaricato la mappa vecchia non riceve quella nuova da solo: l'app non controlla se il file mappa è cambiato (risolto dopo, vedi sotto).

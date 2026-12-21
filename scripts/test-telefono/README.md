@@ -1,0 +1,35 @@
+# Strumenti di prova sul telefono
+
+Servono a provare Pro Explorer sul telefono vero come farebbe un utente: leggere la pagina dell'app, misurare i tempi, toccare gli elementi per testo. Usati per la prima volta il 21/12/2026 (test della ricerca, versioni 1.2.16–1.2.19).
+
+## Collegarsi all'app
+
+La WebView dell'app si può ispezionare. Con l'app aperta sul telefono (cavo USB):
+
+```bash
+a(){ "$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN "$@"; }
+pid=$(a shell pidof it.mountpro.explorer)
+a forward tcp:9333 localabstract:webview_devtools_remote_$pid
+```
+
+Dopo «Riavvia ora» o un riavvio dell'app il `pid` cambia: rifare il `forward`. A fine lavoro: `a forward --remove tcp:9333`.
+
+## File
+
+| File | A cosa serve |
+|---|---|
+| `cdp.mjs` | `node cdp.mjs <file.js oppure codice>`: esegue JavaScript nella pagina dell'app (Chrome DevTools Protocol, porta 9333) e stampa il risultato. Il codice è il corpo di una funzione async: usare `return`. |
+| `t.sh` | `source t.sh`, poi: `js "codice"`, `tapt "testo"` (tocca l'elemento visibile con quel testo; `tapt "testo" c` = che lo contiene), `typ "parola"` (scrive con la tastiera), `key KEYCODE_BACK`, `a ...` (adb). |
+| `state.js` | stato della ricerca: parola, rotellina, numero di risultati, filtri salvati, scheda aperta. |
+| `rows.js` | elenco dei risultati della ricerca come testo. |
+| `mon3.js` | misura i tempi della ricerca mentre si scrive (lanciarlo in background, poi `typ`). |
+| `mon.js` + `run.sh` + `clear.sh` | `bash run.sh "parola"`: svuota la casella, scrive la parola e misura i tempi. |
+| `svc.js` | prova dal telefono i servizi online della ricerca (Overpass, Photon, Nominatim) e i loro tempi. |
+| `shot.ps1` | schermata del telefono ridotta a 300 px (`s3.png` in questa cartella, da non salvare in git). |
+
+## Regole
+
+- Niente PIN, password o chiavi negli script.
+- Prima di cambiare filtri o impostazioni dell'app, salvare quelli del proprietario e rimetterli alla fine (`localStorage` `mountpro_startup_filters_v1`).
+- Non descrivere la posizione del proprietario vista sulla mappa (Canazei e Pordoi sì).
+- Le altre app (Mapy, OsmAnd…) si usano solo per confronti, senza cambiarne i dati.
