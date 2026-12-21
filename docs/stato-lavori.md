@@ -16,7 +16,8 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Meteo e valanghe senza rete (1.2.34, 21/12/2026):** approvato dal proprietario («Sì, salvali»). Provato nel browser e sul telefono (senza rete simulata, anche 20 ore dopo con bollettino scaduto). Regole in `docs/offline-online.md`, sezione «Meteo e valanghe salvati».
 - **Satellite unico (1.2.35, 21/12/2026):** il proprietario ha confermato tre mappe (Montagna, Satellite, Invernale) e l'elenco «Cosa mostrare» (`docs/stili-mappe.md`). Fatto il Satellite: foto con sopra i nostri sentieri, punti, strade, nomi, impianti e curve, ognuno con il suo interruttore; «Ibrida» tolta. Dove la foto manca si vede il fondo di Montagna. Provato nel browser e sul telefono.
 - **App di prova (21/12/2026, richiesta del proprietario):** «Pro Explorer Test», icona arancione, installata accanto all'app vera. Le prove sul telefono non richiedono più la pubblicazione. Vedi «Come si prova sul telefono».
-- **Prossimo passo:** Invernale dai nostri dati, con piste e scialpinismo più visibili (passo 2 di `docs/stili-mappe.md`).
+- **Prossimo passo:** Invernale dai nostri dati, con piste e scialpinismo più visibili (passo 2 di `docs/stili-mappe.md`, con gli appunti tecnici in fondo al file). Il proprietario non ha ancora dato il via: ha chiuso la sessione del 21/12/2026 dopo l'app di prova.
+- **Non ancora pubblicato:** solo il controllo che spegne gli aggiornamenti nell'app di prova (nessun effetto sull'app vera); uscirà con la prossima versione.
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.
   - Overpass inaffidabile (1 successo su 8): piano in `docs/piano-qualita.md`, sezione «Overpass» (file dei punti nell'app, ricerca senza Overpass, Overpass solo come aggiunta; niente server nostro per ora).

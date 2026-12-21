@@ -63,4 +63,13 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
 4. Neve: trovare un servizio utilizzabile, poi il livello con la data.
 5. Foto offline: solo se licenze e peso lo permettono.
 
-Dopo ogni passo: prova nel browser, pubblicazione, prova sul telefono a Canazei/Pordoi e confronto con Mapy.
+Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test» a Canazei/Pordoi, confronto con Mapy, poi pubblicazione. Il confronto del Satellite con Mapy non è ancora stato fatto.
+
+## Appunti per il passo 2 (Invernale)
+
+- Oggi `winter` in `applyBaseVisibility` (`services/mainMap.ts`) mostra `base-osm` schiarita più `hillshade`. Va passata ai livelli vettoriali (`outdoor`), con OSM online solo come ripiego se `hasOutdoor` è falso, come fatto per il Satellite.
+- Colori: `services/mapThemes.ts` ha già il meccanismo delle palette, ma si applica quando si costruisce lo stile. Per cambiare mappa senza ricostruirlo serve ricolorare i livelli al volo (come `recolor` / `savedPaint` in `mainMap.ts`).
+- Elenco «Cosa mostrare»: `services/mapContent.ts` ha per ora solo le scelte del Satellite (`loadSatelliteContent`, chiave `mountpro_content_satellite_v1`; in `App.tsx` lo stato `satelliteContent`). Va reso valido per più mappe, con partenza per l'Invernale: piste, impianti, scialpinismo e curve accesi, sentieri estivi spenti. Gli interruttori sono in `components/LayersMenu.tsx`.
+- Piste: il livello `piste` disegna solo `downhill`, con opacità 0,45. Mancano `skitour` e `nordic`, che nei dati ci sono.
+- C'è già un livello piste online (`ovl-pistes`, OpenSnowMap) nel gruppo «Inverno e scialpinismo»: decidere se tenerlo o sostituirlo con i nostri dati.
+- Ordine dei livelli: `contour-label` è la prima scritta dello stile, quindi pendenze, valanghe e piste online stanno sotto acque e strade. Tenerne conto prima di spostare livelli.
