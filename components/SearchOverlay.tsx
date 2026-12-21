@@ -334,101 +334,75 @@ export default function SearchOverlay(props: SearchOverlayProps) {
 
                          const catLabel = suggestion.categoryLabel || suggestion.type;
                          const locName = suggestion.locality || '';
-                         const isRoadLike =
-                           suggestion.osmSubkind === 'road' ||
-                           catLabel === 'Strada' ||
-                           catLabel === 'Sentiero';
+                         // Riga compatta stile Mapy (difetto 57): a sinistra icona e distanza piccola,
+                         // al centro nome e quota su una riga, tipo e comune sotto; a destra il «+».
+                         const subLine = [catLabel, locName].filter(Boolean).join(' · ');
+                         const inTour = tourWaypoints.some(w => w.id === suggestion.id);
 
                          return (
                            <div
                              key={suggestion.id}
                              onClick={() => handleSuggestionClick(suggestion, false)}
-                             className={`px-4 py-3.5 cursor-pointer flex items-center justify-between gap-4 transition-colors ${
+                             className={`pl-2 pr-3 py-1.5 cursor-pointer flex items-center gap-2.5 transition-colors ${
                                isHighlighted ? 'bg-zinc-800/90' : 'hover:bg-zinc-900/70 active:bg-zinc-800/70'
                              }`}
                            >
-                             {/* Colonna Testuale Sinistra a Tutta Larghezza (Mai schiacciata) */}
-                             <div className="min-w-0 flex-1">
-                               {/* Riga 1: Titolo Completo in Bianco */}
-                               <div className="flex items-center gap-2">
-                                 <span className="text-[16.5px] font-normal text-zinc-100 leading-snug break-words">
-                                   {suggestion.name}
-                                 </span>
-                                 {isFav && (
-                                   <Heart size={13} className="text-red-500 fill-red-500 shrink-0" />
-                                 )}
+                             {/* Sinistra: icona della categoria e distanza con freccia */}
+                             <div className="w-12 shrink-0 flex flex-col items-center justify-center">
+                               <div className="h-6 flex items-center justify-center">
+                                 {renderOsmAndRightIcon(suggestion)}
                                </div>
-
-                               {/* Riga 2: Freccia Direzionale Arancione + Distanza Arancione + • + Tipo Elemento (+ Comune su riga 2 se Strada, come in OsmAnd) */}
-                               <div className="flex items-center gap-1.5 text-[13.5px] mt-1 flex-wrap leading-tight">
+                               <div className="flex items-center gap-0.5 text-[10.5px] leading-none text-orange-500 font-medium mt-0.5 whitespace-nowrap">
                                  <svg
-                                   width="11"
-                                   height="11"
+                                   width="8"
+                                   height="8"
                                    viewBox="0 0 24 24"
                                    style={{ transform: `rotate(${brg.deg}deg)` }}
-                                   className="text-orange-500 fill-current shrink-0 transition-transform"
+                                   className="fill-current shrink-0"
                                  >
                                    <polygon points="12 2 21 21 12 17 3 21" />
                                  </svg>
-                                 <span className="text-orange-500 font-medium">
-                                   {formattedDist}
-                                 </span>
-                                 <span className="text-zinc-500">•</span>
-                                 <span className="text-zinc-400">
-                                   {catLabel}
-                                 </span>
-                                 {isRoadLike && locName && (
-                                   <>
-                                     <span className="text-zinc-500">•</span>
-                                     <span className="text-zinc-400">{locName}</span>
-                                   </>
-                                 )}
-                                 {suggestion.altitude > 0 && (
-                                   <>
-                                     <span className="text-zinc-500">•</span>
-                                     <span className="text-zinc-400">{suggestion.altitude} m</span>
-                                   </>
-                                 )}
+                                 {formattedDist}
                                </div>
+                             </div>
 
-                               {/* Riga 3: Comune / Località (per vette, malghe, valli, ruscelli, bivacchi, rifugi) */}
-                               {!isRoadLike && locName && (
-                                 <div className="text-[13.5px] text-zinc-400 mt-0.5 leading-tight">
-                                   {locName}
-                                 </div>
+                             {/* Centro: nome e quota, poi tipo e comune */}
+                             <div className="min-w-0 flex-1">
+                               <div className="flex items-baseline gap-1.5 min-w-0">
+                                 <span className="text-[15.5px] text-zinc-100 leading-tight truncate">
+                                   {suggestion.name}
+                                 </span>
+                                 {suggestion.altitude > 0 && (
+                                   <span className="text-[13px] text-zinc-400 shrink-0">{suggestion.altitude} m</span>
+                                 )}
+                                 {isFav && <Heart size={12} className="text-red-500 fill-red-500 shrink-0 self-center" />}
+                               </div>
+                               {subLine && (
+                                 <div className="text-[12.5px] text-zinc-400 leading-tight truncate mt-0.5">{subLine}</div>
                                )}
                              </div>
 
-                             {/* Colonna Destra: Singolo Box Quadrato Scuro con Icona Specifica Categoria Stile OsmAnd */}
-                             <div className="w-10 h-10 rounded-lg bg-[#121316] border border-zinc-800/90 flex items-center justify-center shrink-0">
-                               {renderOsmAndRightIcon(suggestion)}
-                             </div>
-                             {/* Aggiungi al percorso (o togli, se c'è già) */}
-                             {(() => {
-                               const inTour = tourWaypoints.some(w => w.id === suggestion.id);
-                               return (
-                                 <button
-                                   type="button"
-                                   onClick={e => {
-                                     e.stopPropagation();
-                                     toggleWaypointInTour({
-                                       id: suggestion.id,
-                                       name: suggestion.name,
-                                       lat: suggestion.coordinates.lat,
-                                       lng: suggestion.coordinates.lng,
-                                       altitude: suggestion.altitude || null,
-                                       category: suggestion.type,
-                                     });
-                                   }}
-                                   className={`w-10 h-10 -ml-2 rounded-lg border flex items-center justify-center shrink-0 ${
-                                     inTour ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
-                                   }`}
-                                   title={inTour ? 'Togli dal percorso' : 'Aggiungi al percorso'}
-                                 >
-                                   {inTour ? <Check size={18} /> : <Plus size={18} />}
-                                 </button>
-                               );
-                             })()}
+                             {/* Destra: aggiungi al percorso (o togli, se c'è già) */}
+                             <button
+                               type="button"
+                               onClick={e => {
+                                 e.stopPropagation();
+                                 toggleWaypointInTour({
+                                   id: suggestion.id,
+                                   name: suggestion.name,
+                                   lat: suggestion.coordinates.lat,
+                                   lng: suggestion.coordinates.lng,
+                                   altitude: suggestion.altitude || null,
+                                   category: suggestion.type,
+                                 });
+                               }}
+                               className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                                 inTour ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
+                               }`}
+                               title={inTour ? 'Togli dal percorso' : 'Aggiungi al percorso'}
+                             >
+                               {inTour ? <Check size={17} /> : <Plus size={17} />}
+                             </button>
                            </div>
                          );
                        })

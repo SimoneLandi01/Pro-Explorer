@@ -4,10 +4,11 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 
 ## Stato attuale
 
-- **Versione:** web 1.2.26 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.26 con la mappa nuova importata.
+- **Versione:** web 1.2.27 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.27 con la mappa nuova importata.
 - **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì); confronto icone con Mapy e mappa rigenerata con panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS e ristorante/bar/caffè distinti (difetto 59, sezione in fondo a `docs/studio-app.md`). Le mappe si pubblicano con `node scripts/publish-map.mjs mappe-AAAA-MM-GG <file>` (release non «latest»), poi indirizzo e dimensione in `services/appShared.ts`.
 - **Scala delle distanze stile Mapy (1.2.26):** il proprietario per «barra di stato dello zoom» intendeva la scala, non i pulsanti (chiarito il 21/12/2026). Ora la scala è un righello a due tratti (bianco e scuro) con «0 – metà – totale» sopra, senza riquadro, in basso a sinistra sotto il meteo, col fondo allineato all'ultimo pulsante a destra (`components/ScaleBar.tsx`, al posto dello ScaleControl di MapLibre). La barra ▲▼ della 1.2.24–1.2.25 è stata tolta: tornati + e − (scelta del proprietario).
-- **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
+- **Ricerca compatta (1.2.27):** difetto 57 fatto, righe stile Mapy in `components/SearchOverlay.tsx`; con la tastiera aperta 6 righe (prima 2–3). Il pulsante tondo della mappa copre in parte il «+» della sesta riga.
+- **Prossimo passo:** nomi delle stazioni degli impianti sulla mappa e icona dei laghetti, come Mapy.
 - **Richieste aperte del proprietario:**
   - Difetto 57 (righe compatte della ricerca).
   - Nomi delle stazioni degli impianti sulla mappa e icona dei laghetti, come Mapy. Percorsi MTB: per ora no.
