@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest';
+import { matchesPoiFilter, type PoiFilter } from '../utils/poiFilter';
+import { Exposure, POIType, type POI } from '../types';
+
+const poi = (p: Partial<POI> = {}) => ({
+  id: '1', name: 'Bivacco', type: POIType.BIVOUAC, altitude: 2500, exposure: Exposure.SOUTH,
+  hasWater: false, hasRoof: true, hasFireplace: false, ...p,
+}) as POI;
+const all: PoiFilter = {
+  types: [POIType.BIVOUAC], minAltitude: 0, maxAltitude: 5000, exposures: [], water: false, roof: false,
+  minCapacity: 0, fireplace: false, fee: false, open: false,
+};
+const ok = (p: Partial<POI>, f: Partial<PoiFilter>) => matchesPoiFilter(poi(p), { ...all, ...f });
+
+describe('filtri dei punti', () => {
+  it('nessun tipo scelto = nessun punto', () => {
+    expect(ok({}, {})).toBe(true);
+    expect(ok({}, { types: [] })).toBe(false);
+    expect(ok({}, { types: [POIType.REFUGE] })).toBe(false);
+  });
+  it('quota: estremi compresi', () => {
+    expect(ok({ altitude: 2500 }, { minAltitude: 2500, maxAltitude: 2500 })).toBe(true);
+    expect(ok({ altitude: 2499 }, { minAltitude: 2500 })).toBe(false);
+    expect(ok({ altitude: 2501 }, { maxAltitude: 2500 })).toBe(false);
+  });
+  it('esposizione: nessuna scelta = tutte', () => {
+    expect(ok({}, { exposures: [Exposure.NORTH] })).toBe(false);
+    expect(ok({}, { exposures: [Exposure.NORTH, Exposure.SOUTH] })).toBe(true);
+  });
+  it('dotazioni', () => {
+    expect(ok({}, { water: true })).toBe(false);
+    expect(ok({ hasWater: true }, { water: true })).toBe(true);
+    expect(ok({ hasRoof: false }, { roof: true })).toBe(false);
+    expect(ok({}, { fireplace: true })).toBe(false);
+  });
+  it('posti letto: chi non li dichiara è escluso solo se il filtro è acceso', () => {
+    expect(ok({}, { minCapacity: 0 })).toBe(true);
+    expect(ok({}, { minCapacity: 4 })).toBe(false);
+    expect(ok({ capacity: 4 }, { minCapacity: 4 })).toBe(true);
+  });
+  it('gratuito e accesso libero', () => {
+    expect(ok({ fee: true }, { fee: true })).toBe(false);
+    expect(ok({}, { fee: true })).toBe(true);
+    expect(ok({ access: 'private' }, { open: true })).toBe(false);
+    expect(ok({ access: 'yes' }, { open: true })).toBe(true);
+  });
+});

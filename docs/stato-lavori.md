@@ -17,6 +17,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Satellite unico (1.2.35, 21/12/2026):** il proprietario ha confermato tre mappe (Montagna, Satellite, Invernale) e l'elenco «Cosa mostrare» (`docs/stili-mappe.md`). Fatto il Satellite: foto con sopra i nostri sentieri, punti, strade, nomi, impianti e curve, ognuno con il suo interruttore; «Ibrida» tolta. Dove la foto manca si vede il fondo di Montagna. Provato nel browser e sul telefono.
 - **App di prova (21/12/2026, richiesta del proprietario):** «Pro Explorer Test», icona arancione, installata accanto all'app vera. Le prove sul telefono non richiedono più la pubblicazione. Vedi «Come si prova sul telefono».
 - **Prossimo passo:** Invernale dai nostri dati, con piste e scialpinismo più visibili (passo 2 di `docs/stili-mappe.md`, con gli appunti tecnici in fondo al file). Il proprietario non ha ancora dato il via: ha chiuso la sessione del 21/12/2026 dopo l'app di prova.
+- **Lavoro notturno (deciso il 21/12/2026):** prompt e limiti in `docs/prompt-notte.md`. Test automatici, prove difficili sul telefono, difetti minori, poi Invernale sul ramo `invernale`. Quella notte si pubblicano solo le correzioni provate, non l'Invernale. Esito in `docs/rapporto-notte.md`.
 - **Non ancora pubblicato:** solo il controllo che spegne gli aggiornamenti nell'app di prova (nessun effetto sull'app vera); uscirà con la prossima versione.
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.

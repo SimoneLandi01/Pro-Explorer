@@ -223,6 +223,7 @@ import SearchOverlay from './components/SearchOverlay.tsx';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, computeCaiWalkingEstimate } from './utils/geo.ts';
+import { matchesPoiFilter } from './utils/poiFilter';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
@@ -3166,17 +3167,10 @@ ${trkptsXml}
           isPointNearPolyline(p.coordinates, sh.line, trackBuffer));
         if (!isNearAny) return false; 
       } 
-      // Se nessun tipo è selezionato, nessun punto corrisponde ("come nessuno")
-      const t = selectedTypes.includes(p.type); 
-      const a = p.altitude >= minAltitude && p.altitude <= maxAltitude; 
-      const e = selectedExposures.length === 0 || selectedExposures.includes(p.exposure); 
-      const w = !filterWater || p.hasWater; 
-      const r = !filterRoof || p.hasRoof; 
-      const cap = minCapacity === 0 || (p.capacity !== undefined && p.capacity >= minCapacity); 
-      const fp = !filterFireplace || p.hasFireplace; 
-      const fee = !filterFee || (!p.fee); 
-      const op = !filterOpen || (p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || !p.access); 
-      return t && a && e && w && r && cap && fp && fee && op; 
+      return matchesPoiFilter(p, {
+        types: selectedTypes, minAltitude, maxAltitude, exposures: selectedExposures,
+        water: filterWater, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
+      });
     }); 
   }, [allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 

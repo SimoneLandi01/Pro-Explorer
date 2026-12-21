@@ -1,0 +1,86 @@
+// Il lettore GPX sta in App.tsx ed è marcato «LOCKED FEATURE»: non va spostato senza il permesso del proprietario.
+// Il test prende quella riga così com'è e la esegue con un ambiente finto, quindi prova il codice vero.
+import { readFileSync } from 'node:fs';
+import { DOMParser } from '@xmldom/xmldom';
+import { transformSync } from 'esbuild';
+import { describe, expect, it } from 'vitest';
+import { getDistance } from '../utils/geo';
+import type { LoadedTrack } from '../services/trackTypes';
+import { KM_PER_DEG } from './helpers';
+
+const line = readFileSync('App.tsx', 'utf8').split(/\r?\n/).find(l => l.includes('const handleGpxUpload ='))!;
+const code = transformSync(line, { loader: 'ts' }).code;
+
+// xmldom non ha querySelector: basta la ricerca per nome locale, come fa il browser con «hr» su <gpxtpx:hr>
+class Parser {
+  parseFromString(text: string) {
+    const doc: any = new DOMParser({ onError: () => {} } as any).parseFromString(text, 'text/xml');
+    for (const el of Array.from(doc.getElementsByTagName('extensions')) as any[]) {
+      el.querySelector = (sel: string) => {
+        const names = sel.split(',').map(s => s.trim()).filter(s => !s.startsWith('*'));
+        return (Array.from(el.getElementsByTagName('*')) as any[]).find(n => names.includes(n.localName)) ?? null;
+      };
+    }
+    return doc;
+  }
+}
+
+const read = (text: string, name = 'giro.gpx') => {
+  let tracks: LoadedTrack[] = [];
+  const toasts: string[] = [];
+  const nop = () => {};
+  const env: Record<string, unknown> = {
+    DOMParser: Parser, getDistance, showToast: (m: string) => toasts.push(m), tracks: [], TRACK_COLORS: ['#f00'],
+    userSettingsRef: { current: { horizSpeedKmh: 4, ascentSpeedMh: 300 } },
+    setTracks: (f: (p: LoadedTrack[]) => LoadedTrack[]) => { tracks = f(tracks); },
+    FileReader: class { onload: any; readAsText(f: any) { this.onload({ target: { result: f.text } }); } },
+    console: { error: nop },
+    ...Object.fromEntries(['setFocusedTrackId', 'setFilterByTrack', 'setIsTrackPanelOpen', 'setIsTrackPanelExpanded',
+      'setIsTrailsMenuOpen', 'setIsSidebarOpen', 'setIsDetailPanelOpen', 'centerOnTrack'].map(k => [k, nop])),
+  };
+  const fn = new Function(...Object.keys(env), `${code}\nreturn handleGpxUpload;`)(...Object.values(env));
+  fn({ target: { files: [{ name, text }], value: 'x' } });
+  return { track: tracks[0], toasts };
+};
+const gpx = (pts: string) => `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://t"><trk><trkseg>${pts}</trkseg></trk></gpx>`;
+const pt = (lat: number, ele: number | string, extra = '') => `<trkpt lat="${lat}" lon="11"><ele>${ele}</ele>${extra}</trkpt>`;
+
+describe('lettura GPX', () => {
+  it('distanza, salita, discesa, quote e nome senza estensione', () => {
+    const { track: t } = read(gpx(pt(46, 1000) + pt(46.01, 1200) + pt(46.02, 1100)), 'Giro del Sella.GPX');
+    expect(t.name).toBe('Giro del Sella');
+    expect(t.latlngs).toEqual([[46, 11], [46.01, 11], [46.02, 11]]);
+    expect(t.eles).toEqual([1000, 1200, 1100]);
+    expect(t.stats.totalDistance).toBeCloseTo(0.02 * KM_PER_DEG, 4);
+    expect([t.stats.elevationGain, t.stats.elevationLoss, t.stats.maxElevation]).toEqual([200, 100, 1200]);
+  });
+  it('con le ore usa il tempo vero, senza lo stima', () => {
+    const at = (h: string) => `<time>2026-07-01T${h}:00Z</time>`;
+    const timed = read(gpx(pt(46, 1000, at('08:00')) + pt(46.01, 1300, at('09:30')))).track;
+    expect(timed.stats.totalTimeSeconds).toBe(5400);
+    expect(timed.stats.isEstimatedTime).toBe(false);
+    const est = read(gpx(pt(46, 1000) + pt(46.01, 1300))).track;
+    expect(est.stats.isEstimatedTime).toBe(true);
+    expect(est.stats.totalTimeSeconds).toBeCloseTo((0.01 * KM_PER_DEG / 4 + 1) * 3600, 1);
+  });
+  it('legge battito dalle estensioni e quote con la virgola', () => {
+    const hr = (n: number) => `<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>${n}</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>`;
+    const { track: t } = read(gpx(pt(46, '1000,5', hr(120)) + pt(46.01, 1100, hr(140))));
+    expect([t.stats.avgHr, t.stats.maxHr]).toEqual([130, 140]);
+    expect(t.eles![0]).toBe(1000.5);
+  });
+  it('traccia lunga: tiene tutti i punti e riduce solo il profilo', () => {
+    const { track: t } = read(gpx(Array.from({ length: 5000 }, (_, i) => pt(46 + i * 1e-5, 1000 + (i === 2501 ? 900 : 0))).join('')));
+    expect(t.latlngs.length).toBe(5000);
+    expect(t.points.length).toBeLessThanOrEqual(404);
+    expect(Math.max(...t.points.map(p => p.ele))).toBe(1900); // la cima non si perde nel profilo
+  });
+  it('senza punti o non XML: messaggio e nessuna traccia', () => {
+    const empty = read(gpx(''));
+    expect(empty.track).toBeUndefined();
+    expect(empty.toasts).toHaveLength(1);
+    const broken = read('questo non è un gpx');
+    expect(broken.track).toBeUndefined();
+    expect(broken.toasts).toHaveLength(1);
+  });
+});
