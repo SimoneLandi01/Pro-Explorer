@@ -5,13 +5,6 @@ import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
 
-// Overpass instances for area downloads (Failover support)
-const OVERPASS_INSTANCES = [
-  'https://overpass-api.de/api/interpreter',
-  'https://overpass.kumi.systems/api/interpreter',
-  'https://overpass.private.coffee/api/interpreter'
-];
-
 // Nominatim for text search (Standard OSM Search)
 const NOMINATIM_API_URL = 'https://nominatim.openstreetmap.org/search';
 
@@ -106,52 +99,77 @@ export const estimateOfflineAltitude = (lat: number, lng: number): number | null
   }
   return closestEle;
 };
-const fetchOverpassData = async (query: string, signal?: AbortSignal) => {
-  let lastError;
+// --- Overpass: un solo modo di chiamare i server (piano Overpass, punto 3, 21/12/2026) ---
+// I server pubblici sono spesso sovraccarichi (1 successo su 8 nelle prove). Regole:
+// - prima il server che ha risposto bene l'ultima volta (ricordato tra un'apertura e l'altra);
+// - un server appena fallito va in fondo alla fila per 5 minuti;
+// - le pagine d'errore (XML/HTML, anche con HTTP 200) e le risposte JSON con solo un errore contano come fallimento;
+// - ogni tentativo ha un tempo massimo, così niente resta appeso.
+const OVERPASS_SERVERS = [
+  'https://overpass-api.de/api/interpreter',
+  'https://overpass.kumi.systems/api/interpreter',
+  'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
+  'https://overpass.private.coffee/api/interpreter',
+];
+const OVERPASS_GOOD_KEY = 'proexplorer_overpass_good_v1';
+const OVERPASS_COOLDOWN_MS = 5 * 60 * 1000;
+const overpassFailedAt = new Map<string, number>();
 
-  for (const url of OVERPASS_INSTANCES) {
+const overpassServerOrder = (): string[] => {
+  let good: string | null = null;
+  try { good = localStorage.getItem(OVERPASS_GOOD_KEY); } catch { /* niente localStorage */ }
+  const now = Date.now();
+  const cooling = (u: string) => now - (overpassFailedAt.get(u) ?? 0) < OVERPASS_COOLDOWN_MS;
+  const list = good && OVERPASS_SERVERS.includes(good) ? [good, ...OVERPASS_SERVERS.filter(u => u !== good)] : [...OVERPASS_SERVERS];
+  return [...list.filter(u => !cooling(u)), ...list.filter(cooling)];
+};
+
+/** Chiede a Overpass, provando i server in ordine. Restituisce il JSON oppure null se nessuno risponde bene. */
+export const overpassRequest = async (
+  query: string,
+  opts?: { perTryMs?: number; maxTries?: number; signal?: AbortSignal }
+): Promise<any | null> => {
+  const servers = overpassServerOrder().slice(0, opts?.maxTries ?? 3);
+  for (const url of servers) {
+    if (opts?.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const controller = new AbortController();
+    const stop = () => controller.abort();
+    opts?.signal?.addEventListener('abort', stop);
+    const timer = setTimeout(stop, opts?.perTryMs ?? 12000);
     try {
-      const formData = new URLSearchParams();
-      formData.append('data', query);
-
-      const response = await fetch(url, {
+      const body = new URLSearchParams();
+      body.append('data', query);
+      const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-        body: formData,
-        signal: signal
+        body,
+        signal: controller.signal,
       });
-
-      if (!response.ok) {
-        console.warn(`Overpass instance ${url} failed with status ${response.status}. Trying next...`);
-        lastError = new Error(`Server ${url} responded with ${response.status}`);
-        continue;
+      const text = res.ok ? await res.text() : '';
+      const parsed = text && !text.trimStart().startsWith('<') ? JSON.parse(text) : null;
+      const onlyError = parsed && (!Array.isArray(parsed.elements) || (parsed.elements.length === 0 && /error/i.test(String(parsed.remark || ''))));
+      if (parsed && !onlyError) {
+        overpassFailedAt.delete(url);
+        try { localStorage.setItem(OVERPASS_GOOD_KEY, url); } catch { /* niente localStorage */ }
+        return parsed;
       }
-
-      const text = await response.text();
-      
-      if (text.trim().startsWith('<') && !text.includes('<osm')) {
-         if (text.includes('timeout') || text.includes('error')) {
-            console.warn(`Overpass instance ${url} returned an error body. Trying next...`);
-            lastError = new Error(`Server returned error body: ${text.substring(0, 100)}...`);
-            continue;
-         }
-      }
-
-      try {
-        return JSON.parse(text);
-      } catch (jsonError) {
-        console.warn(`Failed to parse JSON from ${url}. Body was not JSON.`);
-        lastError = new Error("Invalid JSON response");
-        continue;
-      }
-
+      console.warn(`Overpass ${url}: risposta non valida (HTTP ${res.status})`);
     } catch (e: any) {
-      if (e.name === 'AbortError') throw e;
-      console.warn(`Connection error with ${url}:`, e);
-      lastError = e;
+      if (opts?.signal?.aborted) throw e;
+      console.warn(`Overpass ${url}: nessuna risposta`, e?.name || e);
+    } finally {
+      clearTimeout(timer);
+      opts?.signal?.removeEventListener('abort', stop);
     }
+    overpassFailedAt.set(url, Date.now());
   }
-  throw lastError || new Error("All Overpass instances failed.");
+  return null;
+};
+
+const fetchOverpassData = async (query: string, signal?: AbortSignal) => {
+  const data = await overpassRequest(query, { signal, perTryMs: 15000, maxTries: 3 });
+  if (!data) throw new Error('Nessun server Overpass ha risposto.');
+  return data;
 };
 
 // --- HELPER: Type Mapping ---
@@ -1506,46 +1524,10 @@ export interface GpxTrailAnalysisResult {
   osmMatchedSegmentsPct?: number;
 }
 
-const fetchTrailOverpassData = async (
+const fetchTrailOverpassData = (
   query: string,
   opts?: { perTryMs?: number; maxTries?: number }
-): Promise<any> => {
-  // Ordine server dedicato (Kumi / Mail.ru prioritari) per non entrare in collisione 429 con fetchOsmPois su overpass-api.de
-  const instances = [
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass-api.de/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter',
-  ].slice(0, opts?.maxTries ?? 4);
-
-  for (const url of instances) {
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), opts?.perTryMs ?? 9500);
-    try {
-      const formData = new URLSearchParams();
-      formData.append('data', query);
-
-      const response = await fetch(url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8' },
-        body: formData,
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-
-      if (!response.ok) continue;
-      const text = await response.text();
-      if (text.trim().startsWith('<')) continue;
-      const parsed = JSON.parse(text);
-      if (parsed && Array.isArray(parsed.elements)) {
-        return parsed;
-      }
-    } catch {
-      clearTimeout(timer);
-    }
-  }
-  return null;
-};
+): Promise<any> => overpassRequest(query, { perTryMs: opts?.perTryMs ?? 9500, maxTries: opts?.maxTries ?? 4 });
 
 const parseOsmElevationTag = (rawEle: string | number | undefined): number | null => {
   if (rawEle === undefined || rawEle === null) return null;

@@ -80,7 +80,7 @@ Uscita dalla Parte B («solida»): `npm run verifica` verde, tutti gli scenari p
 **Piano, in ordine:**
 1. **File dei punti dentro l'app**, come `sentieri-nordest`: rifugi, bivacchi, fontane, picnic, panchine, cime, passi del Nord-Est, generato da OSM (Planetiler o estratto) e aggiornato ogni tanto. Senza rete, istantaneo, niente server.
 2. **Ricerca senza Overpass:** file dei punti + Photon + Nominatim.
-3. **Overpass solo come aggiunta:** ricordare l'ultimo server che ha funzionato e provarlo per primo, riconoscere subito le pagine d'errore (anche con HTTP 200), tempi d'attesa corti.
+3. **Overpass solo come aggiunta** — **fatto il 21/12/2026 (1.2.32):** una sola funzione `overpassRequest` in `services/osmService.ts` per punti per area, ricerca e analisi delle tracce. Prima il server che ha risposto bene l ultima volta (`localStorage` `proexplorer_overpass_good_v1`), un server fallito va in fondo per 5 minuti, pagine d errore anche con HTTP 200 e JSON con solo un errore contano come fallimento, tempo massimo per tentativo. Provato: sera del 21/12 tutti e 4 i server in errore (overpass-api.de 502, kumi e private.coffee pagina d errore con HTTP 200 in 0,2 s, mail.ru nessuna risposta in 12 s); la ricerca «Fedaia» sul telefono dà comunque 16 risultati da Photon e Nominatim. Testo originale: ricordare l'ultimo server che ha funzionato e provarlo per primo, riconoscere subito le pagine d'errore (anche con HTTP 200), tempi d'attesa corti.
 4. **Server Overpass nostro:** scartato per ora (costi).
 
 ## Richieste del proprietario del 21/12/2026 (sera)
