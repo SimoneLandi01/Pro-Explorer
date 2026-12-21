@@ -5141,7 +5141,7 @@ ${trkptsXml}
                          el.appendChild(attributionElRef.current);
                        }
                      }}
-                     className="pointer-events-auto max-w-[60vw]"
+                     className="pointer-events-auto max-w-[60vw] empty:hidden"
                    />
                  </div>
              )}
