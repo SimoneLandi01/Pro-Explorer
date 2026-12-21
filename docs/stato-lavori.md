@@ -110,6 +110,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 1. Aumentare `version` in `package.json`.
 2. `npm run build`.
 3. `node scripts/publish-update.mjs "Cosa cambia"`.
+4. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
 
 Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`.
 Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.

@@ -17,6 +17,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`; build `npm run build`.
 - Pubblicare solo con il via libera del proprietario (`node scripts/publish-update.mjs "..."`).
+- Quando il proprietario dice «pubblica»: versione in `package.json`, build, `publish-update.mjs`, commit e `git push` su `main`, tutto senza chiedere altro.
 
 ## Regole
 - Mai PIN, password, chiavi di firma, token. Mai luoghi o coordinate del proprietario (Canazei e Pordoi sì, per le prove).
