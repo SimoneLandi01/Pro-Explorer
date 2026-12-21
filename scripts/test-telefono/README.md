@@ -46,3 +46,16 @@ MSYS_NO_PATHCONV=1 adb push maps-build/out/montagna-nordest.pmtiles /sdcard/Andr
 node setfile.mjs 'input[accept^=".pmtiles"]' /sdcard/Android/data/it.mountpro.explorer/files/montagna-nordest.pmtiles
 # a importazione finita cancellare la copia e riavviare l'app (am force-stop + avvio) per vedere la mappa nuova
 ```
+
+## Metodo che funziona per provare una mappa (21/12/2026)
+
+Il campo file con `setfile.mjs` ora riceve un file vuoto (dimensione 0): l'importazione non parte. Copiare la mappa nella cartella privata dell'app e da lì nella memoria della pagina:
+
+```bash
+MSYS_NO_PATHCONV=1 adb push maps-build/out/<mappa>.pmtiles /data/local/tmp/m.pmtiles
+MSYS_NO_PATHCONV=1 adb shell "run-as it.mountpro.explorer cp /data/local/tmp/m.pmtiles files/m.pmtiles; rm /data/local/tmp/m.pmtiles"
+node cdp.mjs "const r=await fetch(Capacitor.convertFileSrc('/data/user/0/it.mountpro.explorer/files/m.pmtiles')); const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); const h=await d.getFileHandle('montagna-nordest.pmtiles'); const w=await h.createWritable(); await r.body.pipeTo(w); return (await h.getFile()).size"
+MSYS_NO_PATHCONV=1 adb shell "run-as it.mountpro.explorer rm files/m.pmtiles"
+```
+
+Poi riavviare l'app. Compare l'avviso «Mappa aggiornata disponibile»: toccare «Più tardi».

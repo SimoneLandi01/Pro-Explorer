@@ -12,7 +12,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Prossimo passo:** pubblicare la mappa con i laghi (dopo il via libera), poi rivedere gli stili delle mappe.
 - **Richieste aperte del proprietario:**
   - Difetto 57 (righe compatte della ricerca).
-  - Nomi delle stazioni degli impianti sulla mappa e icona dei laghetti, come Mapy. Percorsi MTB: per ora no.
+  - Percorsi MTB: per ora no.
   - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
   - Overpass inaffidabile (1 successo su 8): piano in `docs/piano-qualita.md`, sezione «Overpass» (file dei punti nell'app, ricerca senza Overpass, Overpass solo come aggiunta; niente server nostro per ora).
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
