@@ -295,7 +295,10 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                    </div>
 
                    {/* 3. Lista Risultati a Tutta Larghezza con 3 Righe Pulite Stile OsmAnd */}
-                   <div className="flex-1 overflow-y-auto divide-y divide-zinc-800/70 bg-[#18191c] pb-24">
+                   <div
+                     // Come in Mapy: scorrendo la lista la tastiera si chiude e si vedono più risultati
+                     onTouchMove={() => { const el = document.activeElement as HTMLElement | null; if (el && el.tagName === 'INPUT') el.blur(); }}
+                     className="flex-1 overflow-y-auto divide-y divide-zinc-800/70 bg-[#18191c] pb-24">
                      {displayList.length === 0 ? (
                        <div className="px-6 py-14 text-center space-y-2">
                          <div className="text-base font-medium text-zinc-300">

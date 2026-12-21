@@ -2082,6 +2082,11 @@ ${wptsXml}
         if (searchSortMode === 'distance' || searchCategoryFilter === 'nearby') return a.distKm - b.distKm;
         return b.score - a.score;
       })
+      // Lo stesso punto salvato più volte (scelto da ricerche diverse) compare una volta sola (difetto 55)
+      .filter((item, idx, arr) => !arr.slice(0, idx).some(prev =>
+        normalizeSearchText(prev.poi.name) === normalizeSearchText(item.poi.name) &&
+        (prev.poi.osmSubkind || 'place') === (item.poi.osmSubkind || 'place') &&
+        getDistance(prev.poi.coordinates.lat, prev.poi.coordinates.lng, item.poi.coordinates.lat, item.poi.coordinates.lng) < 0.35))
       .slice(0, 14)
       .map(item => item.poi);
 
@@ -4743,6 +4748,7 @@ ${trkptsXml}
     isTourPlannerOpen ||
     isDrawingTour ||
     !!inspectedLocation ||
+    !!selectedPoi ||
     viewMode === 'list';
   const backGuardPushedRef = useRef(false);
   const ignoreNextPopRef = useRef(false);
@@ -4783,6 +4789,8 @@ ${trkptsXml}
     if (isLayersMenuOpen || isTrailsMenuOpen) { setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); return true; }
     // Scheda del punto tenuto premuto: si chiude con la X o con Indietro (docs/regole-interazione.md)
     if (inspectedLocation) { clearInspectedLocation(); return true; }
+    // Scheda del punto sulla mappa (es. scelto dalla ricerca): Indietro la chiude, non chiede di uscire (difetto 54)
+    if (selectedPoi) { setSelectedPoi(null); return true; }
     // Disegno del percorso: Indietro chiude il disegno (come «Fine»), non l'app
     if (isDrawingTour) { finishDrawingTour(); return true; }
     if (isTourPlannerOpen) { setIsTourPlannerOpen(false); return true; }

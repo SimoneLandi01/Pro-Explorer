@@ -1332,11 +1332,19 @@ export const searchOsmPoisByName = async (
         /* un risultato parziale sbagliato non deve fermare la ricerca */
       }
     };
-    await Promise.all([
-      fetchOverpassRegexMatches().then(r => { overpassRes = r; emitPartial(); }),
+    const overpassDone = fetchOverpassRegexMatches().then(r => { overpassRes = r; emitPartial(); });
+    const fastDone = Promise.all([
       fetchPhotonMatches().then(r => { photonRes = r; emitPartial(); }),
       fetchNominatimMatches().then(r => { nominatimRes = r; emitPartial(); }),
     ]);
+    if (fastMode && onPartial) {
+      // Suggerimenti: arrivati Photon e Nominatim, Overpass (spesso lento o giù) ha al massimo 2,5 s;
+      // se risponde dopo, onPartial aggiorna comunque la lista
+      await fastDone;
+      await Promise.race([overpassDone, new Promise(r => setTimeout(r, 2500))]);
+    } else {
+      await Promise.all([overpassDone, fastDone]);
+    }
 
     const filteredByDistance = combine([...overpassRes, ...nominatimRes, ...photonRes]);
     if (filteredByDistance.length === 0) return [];
