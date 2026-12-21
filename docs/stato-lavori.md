@@ -15,6 +15,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Ricerca offline (1.2.33, 21/12/2026):** pubblicata e provata nel browser e sul telefono (rete assente simulata dentro l'app); Overpass tolto dalla ricerca. Elenco di 110.311 nomi (4,7 MB) in `public/data/nomi-nordest.json`, creato da `scripts/build-names.mjs` e letto da `services/nameIndex.ts`. Dettagli in `docs/offline-online.md`. Sul telefono le prime righe arrivano in 0,5–0,7 s (240 ms sono l'attesa dopo la digitazione). **Restano:** una prova in modalità aereo vera (è un'impostazione di sistema, la attiva il proprietario) e il confronto con Mapy.
 - **Meteo e valanghe senza rete (1.2.34, 21/12/2026):** approvato dal proprietario («Sì, salvali»). Provato nel browser e sul telefono (senza rete simulata, anche 20 ore dopo con bollettino scaduto). Regole in `docs/offline-online.md`, sezione «Meteo e valanghe salvati».
 - **Satellite unico (1.2.35, 21/12/2026):** il proprietario ha confermato tre mappe (Montagna, Satellite, Invernale) e l'elenco «Cosa mostrare» (`docs/stili-mappe.md`). Fatto il Satellite: foto con sopra i nostri sentieri, punti, strade, nomi, impianti e curve, ognuno con il suo interruttore; «Ibrida» tolta. Dove la foto manca si vede il fondo di Montagna. Provato nel browser e sul telefono.
+- **App di prova (21/12/2026, richiesta del proprietario):** «Pro Explorer Test», icona arancione, installata accanto all'app vera. Le prove sul telefono non richiedono più la pubblicazione. Vedi «Come si prova sul telefono».
 - **Prossimo passo:** Invernale dai nostri dati, con piste e scialpinismo più visibili (passo 2 di `docs/stili-mappe.md`).
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.
@@ -43,7 +44,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - Le chat costano: usare pochi token, schermate ridotte, e aprire chat nuove partendo da questo file.
 - Salvare nei file del progetto tutto ciò che serve (decisioni, richieste, proposte, stato) dopo ogni passo, non solo alla fine.
 - Si possono aprire e usare sul telefono Mapy, OsmAnd, Komoot e PeakVisor per confronti, senza cambiare i suoi dati.
-- **Pubblicare senza chiedere (decisione del 21/12/2026):** dopo qualche modifica e i test, pubblicare subito (`publish-update.mjs`, commit, push) senza chiedere il permesso. Poi provare sul telefono la versione pubblicata.
+- **Pubblicare senza chiedere (decisione del 21/12/2026):** dopo qualche modifica e i test, pubblicare (`publish-update.mjs`, commit, push) senza chiedere il permesso. Le prove sul telefono si fanno prima, con l'app di prova; si pubblica a lavoro finito.
 - **Test da utente vero (21/12/2026):** non basta misurare. Provare come farebbe un utente: cercare, scegliere il punto, vederlo sulla mappa, aprire la scheda, chiudere, tornare indietro, cambiare filtri, ripetere in fretta (test sotto stress). Confrontare sempre con Mapy e OsmAnd sul telefono.
 - **Docs sempre aggiornati (21/12/2026):** ogni decisione o richiesta del proprietario va scritta subito qui o nei file `docs/`, così non deve ripeterla in un'altra chat.
 
@@ -72,6 +73,7 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 
 ## Come si prova sul telefono
 
+- **App di prova (dal 21/12/2026, metodo normale):** `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`, build debug) in circa un minuto e apre la porta 9333. Ha dati, impostazioni e mappe separati dall'app vera, e gli aggiornamenti automatici sono spenti (`isTestApp` in `services/appUpdater.ts`). Mappe copiate via cavo con `bash scripts/test-telefono/mappe.sh`: serve solo la prima volta o quando cambiano. Le note sotto su `CapacitorUpdater.reset()` e sui pacchetti scaricati valgono solo per l'app vera.
 - **Tailwind** legge le classi da `App.tsx`, `services/` e `components/` (`tailwind.config.js`): un file con classi in un'altra cartella va aggiunto lì, altrimenti le classi mancano (es. pannello sotto i pulsanti).
 - **Tasto Indietro nelle prove:** i clic fatti via CDP (`el.click()`) non contano come tocchi veri, e Android non torna alla voce di cronologia del pannello: l'Indietro chiude l'app. Per provare l'Indietro aprire il pannello con un tocco vero (`input tap`). Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`), per non toccare altre app.
 

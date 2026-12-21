@@ -1,0 +1,6 @@
+<?xml version='1.0' encoding='utf-8'?>
+<!-- App di prova: nome diverso dall'app vera (docs/stato-lavori.md, «Come si prova sul telefono») -->
+<resources>
+    <string name="app_name">Pro Explorer Test</string>
+    <string name="title_activity_main">Pro Explorer Test</string>
+</resources>

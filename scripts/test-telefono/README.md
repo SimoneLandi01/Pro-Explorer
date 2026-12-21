@@ -2,7 +2,11 @@
 
 Servono a provare Pro Explorer sul telefono vero come farebbe un utente: leggere la pagina dell'app, misurare i tempi, toccare gli elementi per testo. Usati per la prima volta il 21/12/2026 (test della ricerca, versioni 1.2.16–1.2.19).
 
-## Collegarsi all'app
+## App di prova (metodo normale)
+
+`bash prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) senza pubblicare e apre la porta 9333. `bash mappe.sh` ci copia le mappe via cavo (solo la prima volta o quando cambiano). L'app vera e i suoi dati non vengono toccati.
+
+## Collegarsi all'app vera
 
 La WebView dell'app si può ispezionare. Con l'app aperta sul telefono (cavo USB):
 

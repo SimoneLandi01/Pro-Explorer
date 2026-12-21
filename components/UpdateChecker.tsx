@@ -3,7 +3,7 @@
 import React, { useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RefreshCw } from 'lucide-react';
-import { applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from '../services/appUpdater.ts';
+import { applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isTestApp } from '../services/appUpdater.ts';
 
 type State =
   | { kind: 'idle' }
@@ -18,6 +18,10 @@ export default function UpdateChecker() {
   const check = async () => {
     if (!Capacitor.isNativePlatform()) {
       setSt({ kind: 'msg', text: 'Gli aggiornamenti si controllano solo nell\'app sul telefono.' });
+      return;
+    }
+    if (await isTestApp()) {
+      setSt({ kind: 'msg', text: 'App di prova: gli aggiornamenti sono spenti.' });
       return;
     }
     if (!navigator.onLine) {

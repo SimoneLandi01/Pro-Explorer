@@ -37,6 +37,11 @@ android {
         }
     }
     buildTypes {
+        // App di prova «Pro Explorer Test»: si installa accanto a quella vera, con dati suoi
+        debug {
+            applicationIdSuffix ".test"
+            versionNameSuffix "-test"
+        }
         release {
             if (keystorePropsFile.exists()) signingConfig signingConfigs.release
             minifyEnabled true

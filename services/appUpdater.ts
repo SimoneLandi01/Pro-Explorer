@@ -64,6 +64,13 @@ export const confirmAppStarted = async () => {
   }
 };
 
+/** «Pro Explorer Test» (build di prova): niente aggiornamenti, altrimenti la versione pubblicata la sostituirebbe. */
+export const isTestApp = async (): Promise<boolean> => {
+  if (!Capacitor.isNativePlatform()) return false;
+  const { App } = await import('@capacitor/app');
+  return (await App.getInfo()).id.endsWith('.test');
+};
+
 const installedApkBuild = async (): Promise<number> => {
   const { App } = await import('@capacitor/app');
   const info = await App.getInfo();
@@ -102,6 +109,7 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   if (!Capacitor.isNativePlatform() || !navigator.onLine) return none;
   const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0);
   if (!opts.force && Date.now() - last < MIN_CHECK_INTERVAL_MS) return none;
+  if (await isTestApp()) return none;
   const manifest = await fetchManifest();
   if (!manifest) return none;
   // Solo dopo una risposta valida: un controllo fallito (rete, release in caricamento) si ripete

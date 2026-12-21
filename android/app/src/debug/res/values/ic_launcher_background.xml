@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App di prova: sfondo arancione per distinguere l'icona -->
+<resources>
+    <color name="ic_launcher_background">#F97316</color>
+</resources>

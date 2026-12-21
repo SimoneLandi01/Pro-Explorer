@@ -16,7 +16,8 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 ## Comandi
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN`
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`; build `npm run build`.
-- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, build, `node scripts/publish-update.mjs "..."`, commit e `git push` su `main`, senza chiedere. Poi provare sul telefono.
+- Provare sul telefono **senza pubblicare**: `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) accanto all'app vera. Si pubblica solo a lavoro finito e provato lì.
+- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, build, `node scripts/publish-update.mjs "..."`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
 - Mai PIN, password, chiavi di firma, token. Mai luoghi o coordinate del proprietario (Canazei e Pordoi sì, per le prove).
