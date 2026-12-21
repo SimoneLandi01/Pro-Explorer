@@ -11,7 +11,8 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Stazioni e laghi (1.2.28–1.2.30):** nomi delle stazioni degli impianti da zoom app 15 (prima 17), in grassetto. Laghi e laghetti con nome: nuova voce in `maps-build/montagna.yml` (tipo `lake`, punto dentro il lago), livello `poi-lake` (tondo blu con onde bianche e nome in corsivo blu, da zoom app 14), pressione lunga mostra «Lago». Provato sul telefono al Lago di Fedaia. Mappa pubblicata con il via libera del proprietario sulla release `mappe-2026-12-21-laghi` (1.2.30): chi ha la mappa vecchia vede l avviso «Mappa aggiornata disponibile».
 - **Difetto 60 (1.2.31):** la X della ricerca ora toglie dalla mappa i punti rossi dei risultati.
 - **Overpass più robusto (1.2.32):** punto 3 del piano Overpass fatto (vedi `docs/piano-qualita.md`). Restano i punti 1 (file dei punti nell app) e 2 (ricerca senza Overpass).
-- **Prossimo passo:** rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
+- **Offline e online (21/12/2026, sera):** il proprietario ha approvato la ricerca offline e ha deciso di **togliere Overpass dalla ricerca**. Divisione tra ciò che è sempre offline e ciò che è online, con il piano passo per passo, in `docs/offline-online.md` (bozza da confermare con lui all inizio della prossima chat).
+- **Prossimo passo:** confermare `docs/offline-online.md` col proprietario, poi elenco dei nomi offline e ricerca senza Overpass (piano lì). Dopo: rivedere gli stili delle mappe.
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.
   - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
@@ -108,6 +109,7 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `maps-build/` | Come si rigenera il file della mappa (`montagna.yml`, Planetiler) |
 | `scripts/publish-update.mjs` | Pubblica un aggiornamento (release GitHub «latest») |
 | `docs/problemi-minori.md` | Problemi trovati dal proprietario, ancora aperti |
+| `docs/offline-online.md` | Cosa funziona sempre offline e cosa solo online; piano della ricerca offline |
 | `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
 
 Zoom: MapLibre usa tessere da 512 px, quindi zoom MapLibre = zoom app − 1.
