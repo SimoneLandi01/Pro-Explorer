@@ -184,3 +184,21 @@ Le foto e le recensioni di Mapy sono contenuti loro: non si possono copiare. Noi
   Le icone sono in `services/mapImages.ts`. Gli orari OSM sono tradotti in italiano (`italianHours`).
 - **Mappa nuova:** `maps-build/out/v2/montagna-nordest.pmtiles` (317 MB). Provata sul telefono importandola. Per gli utenti serve una nuova release GitHub dei file mappa e il nuovo indirizzo in `OUTDOOR_RELEASE` (`App.tsx`). Senza la mappa nuova, A, B, C e F funzionano lo stesso: mancano solo i dati e i punti nuovi.
 - Nella zona di prova le ferrate non hanno il grado in OSM: la scheda mostra il grado solo quando c'è.
+
+
+## Confronto icone con Mapy (21/12/2026, Passo Pordoi, sul telefono)
+
+Richiesta del proprietario: «confronta bene con Mapy, anche per le icone differenziate», guardando le schermate attuali delle due app, poi rigenerare le mappe.
+
+**Mapy** (zoom dal più vicino, scala 50 m, al più lontano, scala 400 m):
+- Da vicino: panchine (simbolo panchina), ristorante (forchetta e coltello), bar (bicchiere da vino), albergo (letto), parcheggio (P), antenna, cartelli dei sentieri, fermate bus, croci lungo i sentieri, stazioni e linee degli impianti con nome, percorsi MTB in rosa.
+- Allontanandosi spariscono prima panchine e ristoro; a scala 400 m restano cartelli, antenne, rifugi, laghetti, cime e impianti.
+- Icone piccole, solo simbolo colorato senza fondo; una per tipo (ristorante, bar e caffè diversi).
+
+**Pro Explorer prima** (mappa `mappe-2026-12-17`): parcheggi, fermate, cartelli, impianti, un'unica icona «ristoro» per ristorante/bar/caffè, tavoli picnic con l'icona delle posate. Mancavano panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni di emergenza.
+
+**Fatto** (mappa `mappe-2026-12-21`, app 1.2.20–1.2.21):
+- `maps-build/montagna.yml`: nuovi tipi `bench`, `toilets`, `board` (bacheche e cartine), `church` (luoghi di culto), `cross` (croci e capitelli), `tower` (antenne), `sos` (telefoni di emergenza), `hotel` (alberghi, B&B, ostelli, chalet, appartamenti); `food` diviso in `restaurant`, `cafe`, `bar` (anche pub e birrerie). `food` resta nello stile per chi ha la mappa vecchia.
+- Icone (`services/mapImages.ts`): letto, tazzina, bicchiere, bagno, chiesa, antenna, telefono da lucide; tavolo picnic, panchina, croce e bacheca disegnati a mano.
+- Zoom (`services/maplibreStyle.ts`): panchine, bagni e bacheche nel livello `poi-detail` da zoom MapLibre 16, sotto gli altri punti (cedono lo spazio); ristoro, alberghi, chiese, croci, antenne in `poi-minor` da 15; telefoni SOS in `poi-main` da 14. Gli alberghi con «rifug» nel nome non compaiono (sono già rifugi dell'app).
+- Ancora diversi da Mapy: niente percorsi MTB, niente nomi delle stazioni degli impianti sulla mappa, niente icona dei laghetti.

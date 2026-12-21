@@ -33,3 +33,16 @@ Dopo «Riavvia ora» o un riavvio dell'app il `pid` cambia: rifare il `forward`.
 - Prima di cambiare filtri o impostazioni dell'app, salvare quelli del proprietario e rimetterli alla fine (`localStorage` `mountpro_startup_filters_v1`).
 - Non descrivere la posizione del proprietario vista sulla mappa (Canazei e Pordoi sì).
 - Le altre app (Mapy, OsmAnd…) si usano solo per confronti, senza cambiarne i dati.
+
+## Attenzione: percorsi del telefono in Git Bash
+
+Git Bash trasforma i percorsi che iniziano con `/` (es. `/sdcard/...`) in percorsi di Windows anche dentro `adb push` e `adb shell`: il file finisce altrove senza errore. Mettere `MSYS_NO_PATHCONV=1` davanti al comando adb (non davanti a `node`/`js`).
+
+## Provare una mappa nuova senza scaricarla
+
+```bash
+MSYS_NO_PATHCONV=1 adb push maps-build/out/montagna-nordest.pmtiles /sdcard/Android/data/it.mountpro.explorer/files/montagna-nordest.pmtiles
+# Centro Mappe aperto nell'app, poi:
+node setfile.mjs 'input[accept^=".pmtiles"]' /sdcard/Android/data/it.mountpro.explorer/files/montagna-nordest.pmtiles
+# a importazione finita cancellare la copia e riavviare l'app (am force-stop + avvio) per vedere la mappa nuova
+```

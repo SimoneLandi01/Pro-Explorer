@@ -4,11 +4,10 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 
 ## Stato attuale
 
-- **Versione:** web 1.2.19 (release `v1.2.19`, 21/12/2026), APK 1.1.6 (versionCode 8). Sul telefono del proprietario gira la 1.2.19 sopra l'APK di release 1.1.6.
-- **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì).
+- **Versione:** web 1.2.21 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.21 con la mappa nuova importata.
+- **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì); confronto icone con Mapy e mappa rigenerata con panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS e ristorante/bar/caffè distinti (difetto 59, sezione in fondo a `docs/studio-app.md`). Le mappe si pubblicano con `node scripts/publish-map.mjs mappe-AAAA-MM-GG <file>` (release non «latest»), poi indirizzo e dimensione in `services/appShared.ts`.
 - **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
 - **Richieste aperte del proprietario:**
-  - Panchine e icone differenziate come in Mapy (difetto 59). **Decisione del proprietario (21/12/2026): prima confrontare bene con Mapy (anche icone differenziate) guardando le schermate attuali delle due app sul telefono, poi rigenerare e ripubblicare le mappe offline** (approvato: nuova release mappe; chi le ha scaricate dovrà riscaricarle). In corso.
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
   - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto).
   - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
@@ -118,6 +117,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 
 ## Decisioni prese (in ordine di tempo)
 
+- **Mappe con i dettagli di Mapy (21/12/2026, proprietario):** confrontare bene con Mapy (anche icone differenziate) guardando le schermate delle due app, poi rigenerare le mappe. Fatto: release `mappe-2026-12-21`. Pubblicare nuove release di mappe richiede ancora il via libera, caso per caso.
 - **Distribuzione (21/12/2026, decisione del proprietario):** niente Play Store per ora. L'app resta privata per lui e pochi amici: APK + aggiornamenti da GitHub (`publish-update.mjs`). In futuro forse un test interno di Play solo su invito.
 
 - **Richieste del 21/12/2026 (sera), da fare:**

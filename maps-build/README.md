@@ -40,6 +40,6 @@ Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I col
 ## Mettere i file sul telefono
 
 - **Importa file**: copia i due `.pmtiles` nel telefono (Google Drive, USB…), poi Centro Mappe Offline, "Importa file .pmtiles", e selezionali entrambi.
-- **Scarica**: l'app scarica la mappa dalla release GitHub `mappe-2026-12-17` (`OUTDOOR_VECTOR_RELEASE` in `App.tsx`), rilievo e rete sentieri dalla `mappe-2026-12-16` (`OUTDOOR_RELEASE`). Per aggiornarli: nuova release con i file e nuovo indirizzo.
+- **Scarica**: l'app scarica la mappa dalla release GitHub `mappe-2026-12-21` (prima `mappe-2026-12-17`) (`OUTDOOR_VECTOR_RELEASE` in `App.tsx`), rilievo e rete sentieri dalla `mappe-2026-12-16` (`OUTDOOR_RELEASE`). Per aggiornarli: nuova release con i file e nuovo indirizzo.
 
 Per le prove dal PC: `npm run maps:serve` serve `out/` su <http://localhost:8090> con CORS. Va bene nel browser. Nell'APK no, perché Android blocca `http`.

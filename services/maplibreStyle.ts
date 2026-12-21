@@ -332,7 +332,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       {
         id: 'poi-detail', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 16,
         filter: kind('bench', 'toilets', 'board'),
-        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[16, 0.65], [18, 0.85]]), 'icon-padding': 1 },
+        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[16, 0.75], [18, 0.95]]), 'icon-padding': 1 },
       },
       {
         id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
