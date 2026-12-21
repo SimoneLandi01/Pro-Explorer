@@ -327,21 +327,32 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       // --- Punti utili: sopra i nomi di strade, sentieri e impianti, sotto cime e paesi ---
       // I punti minori stanno sotto i principali: nella gara per lo spazio vince il livello più in alto,
       // così acqua, sorgenti e cartelli non spariscono dietro un parcheggio o una fermata del bus.
+      // Dettagli da vicino, come Mapy (21/12/2026): panchine, bagni, bacheche. Livello più basso: cedono
+      // lo spazio a tutti gli altri punti.
+      {
+        id: 'poi-detail', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 16,
+        filter: kind('bench', 'toilets', 'board'),
+        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[16, 0.65], [18, 0.85]]), 'icon-padding': 1 },
+      },
       {
         id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
-        filter: kind('bus', 'picnic', 'parking', 'food', 'info'),
+        // Alberghi: niente doppioni dei rifugi (alcuni rifugi in OSM sono segnati come albergo)
+        filter: ['all',
+          kind('bus', 'picnic', 'parking', 'food', 'info', 'restaurant', 'cafe', 'bar', 'hotel', 'church', 'cross', 'tower'),
+          ['any', ['!=', ['get', 'kind'], 'hotel'], ['!', ['in', 'rifug', ['downcase', ['coalesce', ['get', 'name'], '']]]]],
+        ],
         layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
       },
 
       {
         id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
-        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter'),
+        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter', 'sos'),
         layout: {
           'icon-image': ['concat', 'poi-', ['get', 'kind']],
           'icon-size': lin([[14, 0.75], [17, 1]]),
           'icon-padding': 1,
           // A parità di spazio: prima acqua e sorgenti, poi gli altri
-          'symbol-sort-key': ['match', ['get', 'kind'], ['water', 'spring'], 0, ['guidepost', 'shelter'], 1, 2],
+          'symbol-sort-key': ['match', ['get', 'kind'], ['water', 'spring', 'sos'], 0, ['guidepost', 'shelter'], 1, 2],
           'text-field': ['step', ['zoom'], '', 16, ['coalesce', ['get', 'name'], '']],
           'text-font': REG, 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
           'text-max-width': 8,

@@ -8,7 +8,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì).
 - **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
 - **Richieste aperte del proprietario:**
-  - Panchine sulla mappa come in Mapy/OsmAnd (difetto 59): serve rigenerare e ripubblicare le mappe offline; chiesto al proprietario se procedere (chi le ha scaricate dovrà riscaricarle).
+  - Panchine e icone differenziate come in Mapy (difetto 59). **Decisione del proprietario (21/12/2026): prima confrontare bene con Mapy (anche icone differenziate) guardando le schermate attuali delle due app sul telefono, poi rigenerare e ripubblicare le mappe offline** (approvato: nuova release mappe; chi le ha scaricate dovrà riscaricarle). In corso.
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
   - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto).
   - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).

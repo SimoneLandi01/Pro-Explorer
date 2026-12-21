@@ -5330,7 +5330,7 @@ ${trkptsXml}
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
           <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
             {tapChoices.map(c => {
-              const Icon = c.kind === 'rifugio' || c.kind === 'food' ? Home : c.kind === 'bivacco' || c.kind === 'camp' || c.kind === 'shelter' ? Tent
+              const Icon = c.kind === 'rifugio' || c.kind === 'food' || c.kind === 'restaurant' || c.kind === 'cafe' || c.kind === 'bar' || c.kind === 'hotel' ? Home : c.kind === 'bivacco' || c.kind === 'camp' || c.kind === 'shelter' ? Tent
                 : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye
                 : c.kind === 'peak' || c.kind === 'saddle' || c.kind === 'climbing' ? Mountain
                 : c.kind === 'path' || c.kind === 'track' || c.kind === 'ferrata' ? Footprints

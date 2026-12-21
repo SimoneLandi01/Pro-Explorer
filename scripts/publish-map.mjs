@@ -1,0 +1,51 @@
+// Pubblica file di mappa (pmtiles, bin.gz) su una release GitHub a parte, NON «latest»:
+// la release «latest» deve restare quella dell'app, da cui i telefoni leggono update.json.
+// Uso: node scripts/publish-map.mjs <tag, es. mappe-2026-12-21> <file...> [--note "testo"]
+// Il token si legge con `git credential fill` e non viene mai stampato.
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+
+const REPO = 'SimoneLandi01/Pro-Explorer';
+const args = process.argv.slice(2);
+const noteIdx = args.indexOf('--note');
+const note = noteIdx >= 0 ? args.splice(noteIdx, 2)[1] : '';
+const [tag, ...files] = args;
+const fail = (m) => { console.error('ERRORE: ' + m); process.exit(1); };
+if (!tag || !/^mappe-/.test(tag) || files.length === 0) fail('uso: node scripts/publish-map.mjs mappe-AAAA-MM-GG <file...>');
+for (const f of files) if (!fs.existsSync(f)) fail(`manca ${f}`);
+
+const cred = execFileSync('git', ['credential', 'fill'], { input: 'protocol=https\nhost=github.com\n\n', encoding: 'utf8' });
+const token = /password=(.*)/.exec(cred)?.[1]?.trim();
+if (!token) fail('nessuna credenziale GitHub in git');
+const H = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'User-Agent': 'pro-explorer-publish' };
+
+const existing = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`, { headers: H });
+if (existing.status === 200) fail(`la release ${tag} esiste già`);
+const relRes = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
+  method: 'POST',
+  headers: H,
+  body: JSON.stringify({
+    tag_name: tag,
+    target_commitish: 'main',
+    name: `Mappe ${tag.replace(/^mappe-/, '')}`,
+    make_latest: 'false',
+    body: (note ? note + '\n\n' : '') + 'File delle mappe offline di Pro Explorer. Dati © OpenStreetMap contributors (ODbL).',
+  }),
+});
+const rel = await relRes.json();
+if (!rel.upload_url) fail(`creazione release: ${relRes.status} ${rel.message}`);
+for (const f of files) {
+  const name = path.basename(f);
+  const size = fs.statSync(f).size;
+  const up = await fetch(`${rel.upload_url.replace(/\{.*\}$/, '')}?name=${encodeURIComponent(name)}`, {
+    method: 'POST',
+    headers: { ...H, 'Content-Type': 'application/octet-stream', 'Content-Length': String(size) },
+    body: fs.createReadStream(f),
+    duplex: 'half',
+  });
+  const j = await up.json();
+  if (!up.ok) fail(`upload ${name}: ${up.status} ${j.message}`);
+  console.log(`caricato ${name} (${size} byte)`);
+}
+console.log(`Pubblicato: ${rel.html_url}`);

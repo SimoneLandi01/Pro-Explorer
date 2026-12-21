@@ -249,7 +249,8 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   const below = hutsBelow(map);
   if (below && map.getLayer('ov-huts')) map.moveLayer('ov-huts', below);
   // L'alone dell'icona scelta va subito sotto le icone dei punti, sopra strade e sentieri
-  if (map.getLayer('ov-highlight-point') && map.getLayer('poi-minor')) map.moveLayer('ov-highlight-point', 'poi-minor');
+  const firstPoi = ['poi-detail', 'poi-minor'].find(id => map.getLayer(id));
+  if (map.getLayer('ov-highlight-point') && firstPoi) map.moveLayer('ov-highlight-point', firstPoi);
 }
 
 // --- Rifugi e bivacchi sempre sulla mappa (dai dati dei punti dell'app, anche offline) ---
@@ -297,7 +298,7 @@ export function featureAt(map: maplibregl.Map, point: maplibregl.Point, layers: 
 }
 
 /** Punti della mappa Montagna che si possono toccare (acqua, sorgenti, campeggi, panorami, impianti...). */
-export const BASE_POI_LAYERS = ['poi-main', 'poi-minor'];
+export const BASE_POI_LAYERS = ['poi-main', 'poi-minor', 'poi-detail'];
 
 /** Tutti gli elementi sotto il dito tra i livelli indicati, dal più vicino al punto toccato. */
 export function featuresAt(map: maplibregl.Map, point: maplibregl.Point, layers: string[], tolerance = 16) {

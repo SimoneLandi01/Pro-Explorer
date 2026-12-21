@@ -431,20 +431,24 @@ layers:
           tourism: [ camp_site, caravan_site, viewpoint ]
     include_when:
       natural: [ spring, valley, cave_entrance ]
-      tourism: [ picnic_site, camp_site, caravan_site, viewpoint ]
+      tourism: [ picnic_site, camp_site, caravan_site, viewpoint, hotel, guest_house, hostel, chalet, apartment ]
       leisure: [ picnic_table ]
       highway: [ bus_stop ]
       aerialway: [ station ]
       # Come Mapy: cartelli dei sentieri, uffici turistici, falesie, decolli parapendio, parcheggi, ristori, ripari
-      information: [ guidepost, office ]
+      information: [ guidepost, office, board, map ]
       sport: [ climbing ]
       climbing: [ crag, area ]
       free_flying:site: [ takeoff ]
-      amenity: [ drinking_water, fountain, parking, restaurant, cafe, bar, shelter ]
+      # Come Mapy (21/12/2026): panchine, bagni, chiesette, ristorante / bar / caffè distinti
+      amenity: [ drinking_water, fountain, parking, restaurant, cafe, bar, pub, biergarten, shelter, bench, toilets, place_of_worship ]
+      historic: [ wayside_cross, wayside_shrine ]
+      man_made: [ cross, mast, communications_tower ]
+      emergency: [ phone ]
     exclude_when:
       access: [ private, no ]
-      # I rifugi arrivano già dai punti dell'app (livello ov-huts): niente doppioni come ristoro
-      tourism: [ alpine_hut, wilderness_hut, hotel, guest_house ]
+      # I rifugi arrivano già dai punti dell'app (livello ov-huts): niente doppioni come ristoro o albergo
+      tourism: [ alpine_hut, wilderness_hut ]
     attributes:
     - &poikind
       key: kind
@@ -481,10 +485,31 @@ layers:
             free_flying:site: takeoff
           parking:
             amenity: parking
-          food:
-            amenity: [ restaurant, cafe, bar ]
+          restaurant:
+            amenity: restaurant
+          cafe:
+            amenity: cafe
+          bar:
+            amenity: [ bar, pub, biergarten ]
           shelter:
             amenity: shelter
+          bench:
+            amenity: bench
+          toilets:
+            amenity: toilets
+          church:
+            amenity: place_of_worship
+          cross:
+            historic: [ wayside_cross, wayside_shrine ]
+            man_made: cross
+          tower:
+            man_made: [ mast, communications_tower ]
+          sos:
+            emergency: phone
+          board:
+            information: [ board, map ]
+          hotel:
+            tourism: [ hotel, guest_house, hostel, chalet, apartment ]
     - *name
     - &poidetails_ele
       key: ele
@@ -504,12 +529,12 @@ layers:
     geometry: polygon_point_on_surface
     min_zoom: 14
     include_when:
-      tourism: [ picnic_site, camp_site, caravan_site ]
+      tourism: [ picnic_site, camp_site, caravan_site, hotel, guest_house, hostel, chalet, apartment ]
       aerialway: [ station ]
-      amenity: [ parking, restaurant, cafe, bar, shelter ]
+      amenity: [ parking, restaurant, cafe, bar, pub, biergarten, shelter, toilets, place_of_worship ]
     exclude_when:
       access: [ private, no ]
-      tourism: [ alpine_hut, wilderness_hut, hotel, guest_house ]
+      tourism: [ alpine_hut, wilderness_hut ]
       parking: [ underground, multi-storey ]
     attributes:
     - *poikind

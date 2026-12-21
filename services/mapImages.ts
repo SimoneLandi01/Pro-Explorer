@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Utensils, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info } from 'lucide-react';
+import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
@@ -11,7 +11,6 @@ type ImageSource = HTMLImageElement | ImageData;
 const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-water': { icon: Droplet, color: '#1e88e5' },
   'poi-spring': { icon: Droplets, color: '#0b7fa8' },
-  'poi-picnic': { icon: Utensils, color: '#6d8b2f' },
   'poi-camp': { icon: Tent, color: '#2e7d32' },
   'poi-viewpoint': { icon: Binoculars, color: '#8e5b2b' },
   'poi-bus': { icon: Bus, color: '#2f5fb3' },
@@ -25,6 +24,27 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-food': { icon: UtensilsCrossed, color: '#c0392b' },
   'poi-shelter': { icon: Umbrella, color: '#795548' },
   'poi-info': { icon: Info, color: '#2f5fb3' },
+  // Come Mapy (21/12/2026): ristorante, caffè e bar distinti ('food' resta per le mappe vecchie)
+  'poi-restaurant': { icon: UtensilsCrossed, color: '#c0392b' },
+  'poi-cafe': { icon: Coffee, color: '#c0392b' },
+  'poi-bar': { icon: Wine, color: '#c0392b' },
+  'poi-hotel': { icon: Bed, color: '#3949ab' },
+  'poi-toilets': { icon: Toilet, color: '#546e7a' },
+  'poi-church': { icon: Church, color: '#5d4037' },
+  'poi-tower': { icon: RadioTower, color: '#616161' },
+  'poi-sos': { icon: Phone, color: '#d32f2f' },
+};
+
+// Simboli disegnati a mano (lucide non li ha): stile come Mapy
+const POI_GLYPHS: Record<string, { color: string; paths: string }> = {
+  // Tavolo da picnic: piano, gambe a A, panca
+  'poi-picnic': { color: '#6d8b2f', paths: '<path d="M3 7h18"/><path d="M8 7 5 20"/><path d="M16 7l3 13"/><path d="M4 14h16"/>' },
+  // Panchina: schienale, seduta, gambe
+  'poi-bench': { color: '#6d8b2f', paths: '<path d="M5 6h14"/><path d="M5 6v6"/><path d="M19 6v6"/><path d="M3 12h18"/><path d="M6 12v7"/><path d="M18 12v7"/>' },
+  // Croce o capitello
+  'poi-cross': { color: '#5d4037', paths: '<path d="M12 3v18"/><path d="M7 8h10"/>' },
+  // Bacheca o cartina dei sentieri
+  'poi-board': { color: '#8d6e63', paths: '<rect x="4" y="4" width="16" height="10" rx="1"/><path d="M8 14v6"/><path d="M16 14v6"/>' },
 };
 
 // Rifugi e bivacchi: stesso simbolo dei filtri
@@ -104,7 +124,7 @@ export const prepareMapImages = (): Promise<void> => {
       await Promise.all(Object.entries(POI_ICONS).map(async ([id, { icon, color }]) => {
         cache.set(id, await loadSvg(svgIcon(icon, color)));
       }));
-      await Promise.all(Object.entries(HUT_GLYPHS).map(async ([id, { color, paths }]) => {
+      await Promise.all(Object.entries({ ...HUT_GLYPHS, ...POI_GLYPHS }).map(async ([id, { color, paths }]) => {
         cache.set(id, await loadSvg(glyphIcon(paths, color)));
       }));
     })();
