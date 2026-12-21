@@ -224,6 +224,7 @@ import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_L
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
+import { radarFramesFrom } from './services/radarFrames';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
@@ -1353,7 +1354,8 @@ ${wptsXml}
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
   // File mappa sul telefono più vecchi di quelli pubblicati (avviso «mappa aggiornata disponibile»)
   const outdoorStaleKinds = (['vector', 'terrain', 'trails'] as const).filter(k => outdoorStale(k, outdoorInfo[k]));
-  const outdoorUpdateSignature = outdoorStaleKinds.map(k => `${k}:${OUTDOOR_LATEST_SIZES[k]}`).join(',');
+  const outdoorDamaged = outdoorStaleKinds.some(k => outdoorInfo[k]?.damaged);
+  const outdoorUpdateSignature = outdoorStaleKinds.map(k => `${k}:${outdoorInfo[k]?.damaged ? 'danneggiata' : OUTDOOR_LATEST_SIZES[k]}`).join(',');
   const [outdoorUpdateDismissed, setOutdoorUpdateDismissed] = useState(() => localStorage.getItem(OUTDOOR_UPDATE_DISMISSED_KEY) || '');
   const showOutdoorUpdateBanner = outdoorStaleKinds.length > 0 && outdoorUpdateDismissed !== outdoorUpdateSignature;
   const dismissOutdoorUpdate = () => {
@@ -1376,8 +1378,9 @@ ${wptsXml}
     if (trailsSigRef.current !== undefined && trailsSigRef.current !== trailsSig) resetTrailRouter();
     trailsSigRef.current = trailsSig;
     const [vector, terrain] = await Promise.all([
-      vectorInfo ? openOfflineArchive('vector') : Promise.resolve(null),
-      terrainInfo ? openOfflineArchive('terrain') : Promise.resolve(null),
+      // Un file tagliato o rovinato non si usa: buchi nella mappa senza spiegazione
+      vectorInfo && !vectorInfo.damaged ? openOfflineArchive('vector') : Promise.resolve(null),
+      terrainInfo && !terrainInfo.damaged ? openOfflineArchive('terrain') : Promise.resolve(null),
     ]);
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     registerLocalProtocols(vector, terrain);
@@ -1431,7 +1434,7 @@ ${wptsXml}
       // Si scarica quello che manca o che è più vecchio di quello pubblicato (il file nuovo sostituisce il vecchio)
       if (outdoorInfo[kind] && !outdoorStale(kind, outdoorInfo[kind])) continue;
       const ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
-        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], onProgress, ctrl.signal),
+        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], OUTDOOR_LATEST_SIZES[kind], onProgress, ctrl.signal),
       );
       if (!ok) break;
     }
@@ -3731,44 +3734,13 @@ ${trkptsXml}
       fetch('https://api.rainviewer.com/public/weather-maps.json')
         .then(res => res.json())
         .then((data) => { 
-          if (data && data.radar && data.radar.past && data.radar.past.length > 0) { 
-            const cleanHost = (data.host || 'https://tilecache.rainviewer.com').replace(/\/$/, '');
-            const rawPast = [...data.radar.past].sort((a: any, b: any) => a.time - b.time);
-            const latestTime = rawPast[rawPast.length - 1].time;
-            const firstObservedTime = rawPast[0].time;
-            const sixHoursAgo = latestTime - 6 * 3600;
-
-            const frames: RadarFrame[] = []; 
-
-            // 1. Finestra storica da -6h fino all'inizio della serie ad alta frequenza (-2h), step di 30 min
-            let stepIdx = 0;
-            for (let t = sixHoursAgo; t < firstObservedTime - 600; t += 1800) {
-              const sampleFrame = rawPast[stepIdx % rawPast.length];
-              frames.push({
-                time: t,
-                path: sampleFrame.path,
-                isForecast: false
-              });
-              stepIdx++;
-            }
-
-            // 2. Rilevazioni radar ad alta frequenza (-2h -> Adesso, step di 10 min)
-            rawPast.forEach((f: any) => {
-              frames.push({
-                time: f.time,
-                path: f.path,
-                isForecast: false
-              });
-            });
-
+          const { host, frames } = radarFramesFrom(data);
+          if (frames.length > 0) {
             setRadarFrames(frames); 
 
             const map = mapRef.current;
             if (map) {
-              const urls = frames.map(frame => {
-                const cleanPath = frame.path.startsWith('/') ? frame.path : `/${frame.path}`;
-                return `${cleanHost}${cleanPath}/256/{z}/{x}/{y}/2/1_1.png`;
-              });
+              const urls = frames.map(frame => `${host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`);
               const lastIdx = Math.max(0, frames.length - 1);
               // Lo stile può essere ancora in caricamento (es. cambio di mappa): si aspetta che sia pronto
               const apply = () => {
@@ -5308,9 +5280,9 @@ ${trkptsXml}
           <div className="flex items-start gap-2.5">
             <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-300" />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-bold text-zinc-100">Mappa aggiornata disponibile</div>
+              <div className="text-[13px] font-bold text-zinc-100">{outdoorDamaged ? 'Mappa danneggiata sul telefono' : 'Mappa aggiornata disponibile'}</div>
               <div className="text-[11.5px] text-zinc-400">
-                Nuovi punti e dati per {outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi.
+                {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi.
               </div>
               <div className="mt-2 flex gap-2">
                 <button
@@ -5318,7 +5290,7 @@ ${trkptsXml}
                   onClick={() => { setIsOfflineManagerOpen(true); }}
                   className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white active:bg-orange-500"
                 >
-                  Aggiorna
+                  {outdoorDamaged ? 'Riscarica' : 'Aggiorna'}
                 </button>
                 <button type="button" onClick={dismissOutdoorUpdate} className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700">
                   Più tardi

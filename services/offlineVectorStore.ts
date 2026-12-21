@@ -27,7 +27,16 @@ export interface OfflineArchiveInfo {
   bounds?: [number, number, number, number]; // ovest, sud, est, nord
   minZoom?: number;
   maxZoom?: number;
+  /** Il file è tagliato o rovinato: non si usa e va scaricato di nuovo */
+  damaged?: boolean;
 }
+
+/** Dall'intestazione PMTiles: il file contiene tutte le parti che dichiara? */
+export const isArchiveComplete = (
+  h: { tileDataOffset: number; tileDataLength?: number; rootDirectoryOffset: number; rootDirectoryLength: number },
+  sizeBytes: number,
+): boolean =>
+  sizeBytes >= h.rootDirectoryOffset + h.rootDirectoryLength && sizeBytes >= h.tileDataOffset + (h.tileDataLength ?? 0);
 
 export const isOpfsSupported = (): boolean =>
   typeof navigator !== 'undefined' && !!navigator.storage && typeof navigator.storage.getDirectory === 'function';
@@ -74,6 +83,7 @@ export const getOfflineArchiveInfo = async (kind: OfflineArchiveKind): Promise<O
     const archive = await openOfflineArchive(kind);
     if (archive) {
       const h = await archive.getHeader();
+      if (!isArchiveComplete(h, file.size)) info.damaged = true;
       info.bounds = [h.minLon, h.minLat, h.maxLon, h.maxLat];
       info.minZoom = h.minZoom;
       info.maxZoom = h.maxZoom;
@@ -82,7 +92,7 @@ export const getOfflineArchiveInfo = async (kind: OfflineArchiveKind): Promise<O
       if (typeof date === 'string') info.dataDate = date;
     }
   } catch {
-    // file danneggiato: lo intercetta la verifica in saveStream
+    info.damaged = true; // intestazione illeggibile
   }
   return info;
 };
@@ -108,6 +118,21 @@ export const readTrailGraphFile = async (): Promise<ArrayBuffer | null> => {
 
 export type ProgressFn = (loadedBytes: number, totalBytes: number | null) => void;
 
+/** Come la promessa, ma «Annulla» la interrompe subito anche se la rete non risponde. */
+export const untilAborted = <T>(task: Promise<T>, signal?: AbortSignal): Promise<T> => {
+  if (!signal) return task;
+  return new Promise<T>((resolve, reject) => {
+    const stop = () => reject(new DOMException('Download annullato', 'AbortError'));
+    if (signal.aborted) { task.catch(() => {}); stop(); return; }
+    signal.addEventListener('abort', stop, { once: true });
+    task.then(resolve, reject).finally(() => signal.removeEventListener('abort', stop));
+  });
+};
+
+/** Pezzi da scaricare: [primo byte, ultimo byte], compresi. */
+export const downloadRanges = (total: number, chunk: number): [number, number][] =>
+  Array.from({ length: Math.ceil(total / chunk) }, (_, i) => [i * chunk, Math.min(total, (i + 1) * chunk) - 1]);
+
 /** Scrive uno stream in un file temporaneo e, se è valido, lo sostituisce a quello attuale. */
 const saveStream = async (
   kind: OfflineArchiveKind,
@@ -128,7 +153,7 @@ const saveStream = async (
   try {
     for (;;) {
       if (signal?.aborted) throw new DOMException('Download annullato', 'AbortError');
-      const { done, value } = await reader.read();
+      const { done, value } = await untilAborted(reader.read(), signal);
       if (done) break;
       await writable.write(value);
       loaded += value.byteLength;
@@ -136,7 +161,7 @@ const saveStream = async (
     }
     await writable.close();
   } catch (e) {
-    try { await reader.cancel(); } catch {}
+    reader.cancel().catch(() => {}); // senza aspettare: il pezzo in arrivo può metterci qualche secondo
     try { await writable.abort(); } catch {}
     try { await dir.removeEntry(tempName); } catch {}
     throw e;
@@ -167,14 +192,17 @@ const saveStream = async (
   return info;
 };
 
+const CHUNK_BYTES = 8 * 1024 * 1024;
+
 /**
  * Nell'APK il download lo fa Android (plugin File Transfer): niente limiti CORS (le release di
- * GitHub non li consentono) e niente file in memoria. Il file scaricato viene poi copiato,
- * a flusso, nella memoria dell'app letta dalla mappa e infine cancellato.
+ * GitHub non li consentono) e niente file intero in memoria. Il plugin non sa interrompere un
+ * download, quindi si chiede il file a pezzi: con «Annulla» non ne parte più nessuno.
  */
 const downloadNative = async (
   kind: OfflineArchiveKind,
   url: string,
+  total: number,
   onProgress?: ProgressFn,
   signal?: AbortSignal,
 ): Promise<OfflineArchiveInfo> => {
@@ -182,38 +210,47 @@ const downloadNative = async (
     import('@capacitor/file-transfer'),
     import('@capacitor/filesystem'),
   ]);
-  const tmpPath = `download-${ARCHIVE_FILE_NAMES[kind]}`;
+  const tmpPath = `download-${ARCHIVE_FILE_NAMES[kind]}-${Date.now()}`; // nome nuovo: un pezzo annullato può ancora arrivare
   const { uri } = await Filesystem.getUri({ directory: Directory.Cache, path: tmpPath });
   const cleanup = () => Filesystem.deleteFile({ directory: Directory.Cache, path: tmpPath }).catch(() => {});
-  // La copia finale vale circa metà del tempo: il download riempie la prima metà della barra
-  let downloadTotal: number | null = null;
-  const listener = await FileTransfer.addListener('progress', p => {
-    if (p.url !== url) return;
-    downloadTotal = p.lengthComputable ? p.contentLength : null;
-    onProgress?.(p.bytes, downloadTotal);
-  });
-  try {
-    if (signal?.aborted) throw new DOMException('Download annullato', 'AbortError');
-    await FileTransfer.downloadFile({ url, path: uri, progress: true });
-    if (signal?.aborted) throw new DOMException('Download annullato', 'AbortError');
-    const res = await fetch(Capacitor.convertFileSrc(uri));
-    if (!res.ok || !res.body) throw new Error('File scaricato non leggibile.');
-    const len = Number(res.headers.get('content-length')) || downloadTotal;
-    return await saveStream(kind, res.body, len || null, onProgress, signal);
-  } finally {
-    await listener.remove();
-    await cleanup();
-  }
+  const fetchPiece = async (from: number, to: number): Promise<Uint8Array> => {
+    for (let attempt = 1; ; attempt++) {
+      try {
+        await FileTransfer.downloadFile({ url, path: uri, headers: { Range: `bytes=${from}-${to}` } });
+        const res = await fetch(Capacitor.convertFileSrc(uri));
+        if (!res.ok) throw new Error('File scaricato non leggibile.');
+        const piece = new Uint8Array(await res.arrayBuffer());
+        if (piece.byteLength !== to - from + 1) throw new Error('Download incompleto: riprova con una connessione stabile.');
+        return piece;
+      } catch (e) {
+        if (attempt >= 3 || signal?.aborted) throw e;
+        await new Promise(r => setTimeout(r, 1000 * attempt));
+      } finally {
+        await cleanup();
+      }
+    }
+  };
+  const ranges = downloadRanges(total, CHUNK_BYTES);
+  let next = 0;
+  const stream = new ReadableStream<Uint8Array>({
+    async pull(ctrl) {
+      if (signal?.aborted || next >= ranges.length) { ctrl.close(); return; }
+      ctrl.enqueue(await fetchPiece(...ranges[next++]));
+    },
+  }, { highWaterMark: 1 });
+  return saveStream(kind, stream, total, onProgress, signal);
 };
 
 /** Scarica un archivio da un indirizzo web e lo salva sul telefono. */
 export const downloadOfflineArchive = async (
   kind: OfflineArchiveKind,
   url: string,
+  /** dimensione esatta del file pubblicato */
+  total: number,
   onProgress?: ProgressFn,
   signal?: AbortSignal,
 ) => {
-  if (Capacitor.isNativePlatform()) return downloadNative(kind, url, onProgress, signal);
+  if (Capacitor.isNativePlatform()) return downloadNative(kind, url, total, onProgress, signal);
   const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error(`Download non riuscito (HTTP ${res.status}).`);
   const len = Number(res.headers.get('content-length'));

@@ -23,7 +23,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
             {isRadarLoading ? (
               <div className="flex items-center justify-center gap-2 text-xs font-semibold text-zinc-300 py-1 px-2">
                 <Loader2 size={16} className="animate-spin text-blue-400" />
-                <span>Caricamento radar (-6h)...</span>
+                <span>Caricamento radar (-2h)...</span>
               </div>
             ) : radarFrames.length > 0 ? (
               <>
@@ -62,7 +62,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[9px] text-zinc-400 font-medium">Storico Radar (-6h → Adesso)</span>
+                      <span className="text-[9px] text-zinc-400 font-medium">Storico Radar (-2h → Adesso)</span>
                     </div>
                   </div>
 
@@ -80,7 +80,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                   </div>
                 </div>
 
-                {/* Scroller Slider + Clickable dots (-6h to Adesso) */}
+                {/* Scroller Slider + Clickable dots (-2h to Adesso) */}
                 <div className="flex flex-col gap-1 w-full pt-0.5">
                   <input
                     type="range"
@@ -93,7 +93,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                       setCurrentFrameIndex(Number(e.target.value));
                     }}
                     className="radar-slider w-full h-4"
-                    title="Scorri il radar da 6 ore fa ad adesso"
+                    title="Scorri il radar da 2 ore fa ad adesso"
                   />
 
                   {/* Interactive timeline step dots */}
@@ -117,11 +117,10 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                     ))}
                   </div>
 
-                  {/* -6h to Adesso timeline labels */}
+                  {/* -2h to Adesso timeline labels */}
                   <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500 px-0.5 pt-0.5">
-                    <span>-6h</span>
-                    <span>-4h</span>
                     <span>-2h</span>
+                    <span>-1h</span>
                     <span className="text-emerald-400/90 font-bold">● Adesso</span>
                   </div>
                 </div>

@@ -6,6 +6,25 @@ Servono a provare Pro Explorer sul telefono vero come farebbe un utente: leggere
 
 `bash prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) senza pubblicare e apre la porta 9333. `bash mappe.sh` ci copia le mappe via cavo (solo la prima volta o quando cambiano). L'app vera e i suoi dati non vengono toccati.
 
+## Prove ripetibili (scenari)
+
+Con «Pro Explorer Test» installata da `prova.sh` e il telefono sbloccato:
+
+```bash
+node scenari.mjs                    # tutti, circa 6 minuti
+node scenari.mjs gpx-rotto radar    # solo quelli indicati
+node misure.mjs                     # fluidità della mappa
+node misure.mjs 10                  # fluidità e memoria dopo 10 minuti d'uso
+```
+
+Scenari: `avvio`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gpx-enorme`, `mappa-offline`, `mappa-incompleta`, `rete-assente`, `meteo-scaduto`, `gps`, `chiusura-forzata`, `indietro`, `tocchi-veloci`, `annulla-download`, `centro-mappe`, `radar`. Ogni riga dice PASSATO o FALLITO col motivo; ogni scenario ha un tempo massimo.
+
+- Lavorano solo sull'app di prova. Alla fine rimettono impostazioni e tracce com'erano; se si interrompono a metà, questo non succede.
+- La rete assente è simulata nella pagina: nessuna modalità aereo.
+- Uno alla volta: il telefono è uno solo. Non installare una build nuova mentre girano.
+- `telefono.mjs` contiene le funzioni comuni (collegamento alla pagina, tocchi, avvio dell'app).
+- `gpx-rotto` fallisce finché il lettore GPX bloccato non viene corretto (vedi `docs/problemi-minori.md`).
+
 ## Collegarsi all'app vera
 
 La WebView dell'app si può ispezionare. Con l'app aperta sul telefono (cavo USB):

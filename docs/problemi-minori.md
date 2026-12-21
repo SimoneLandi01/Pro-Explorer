@@ -22,13 +22,9 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succede | Come riprodurlo | Priorità | Data |
 |---|------|--------------|-----------------|----------|------|
-| 4 | Mappa OSM Montagna | Alcune etichette si sovrappongono (nomi dei paesi e quote delle curve di livello) | Zoom intorno a 13 vicino ai paesi | bassa | 2026-12-16 |
 | 5 | Mappa OSM Montagna | Il mare (Adriatico) è colorato come la terraferma: c'è solo la linea di costa | Zoom sulla laguna di Venezia | bassa | 2026-12-16 |
 | 6 | Mappa OSM Montagna | La mappa finisce al confine: Austria e Svizzera restano vuote (l'estratto OSM è solo del Nord-Est italiano) | Spostarsi a nord del Brennero | media | 2026-12-16 |
-| 10 | Centro Mappe Offline | "Annulla" non ferma il download già partito: si ferma solo alla fine del file in corso | Tocca Annulla durante "Scarica" | bassa | 2026-12-16 |
 | 8 | Centro Mappe Offline | Android non garantisce che la memoria dell'app sia "persistente": in casi rari (memoria piena) potrebbe cancellare la mappa. Valutare di salvarla con il plugin Filesystem | – | media | 2026-12-16 |
-| 9 | Centro Mappe Offline | I vecchi pacchetti a tessere (OSM, OpenTopoMap, satellite) scaricano in blocco da server che lo vietano: da togliere o limitare ora che c'è OSM Montagna | Scheda "Regioni & Zone Alpine" | media | 2026-12-16 |
-| 18 | Radar | I fotogrammi tra −6 h e −2 h usano indirizzi che RainViewer non ha più: alcune tessere danno errore (le ultime 2 ore funzionano) | Accendere il radar e guardare la console | bassa | 2026-12-17 |
 | 19 | Pianificatore | Il tasto Indietro di Android chiude l'app invece di chiudere il pianificatore (vedi anche nota prove con Indietro in `stato-lavori.md`) | Aprire il pianificatore con un tocco vero e premere Indietro | alta | 2026-12-21 — **corretto e provato il 21/12/2026** (modalità disegno ora conta come pannello aperto) |
 | 20 | Menu in generale | Molte sezioni e menu hanno tutto insieme: confusione. Servono sottomenu per avere menu sempre puliti e ordinati (modello: menu Mappe) | Aprire filtri, livelli, tracce, impostazioni | alta | 2026-12-21 — **fatto e provato il 21/12/2026** (A4.3, gruppi che si aprono) |
 | 21 | Mappa | In alcuni usi (disegno, navigazione, tenere premuto) i pulsanti dovrebbero sparire per lasciare più mappa | Disegnare un percorso e guardare quanto resta libero | media | 2026-12-21 — **fatto il 21/12/2026** (A4.4) |
@@ -71,12 +67,21 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 58 | Aggiornamenti | Il primo tocco su «Riavvia ora» a volte non riavvia (succede 2 volte su 4; il tocco arriva al pulsante, ma la libreria degli aggiornamenti non riavvia e non scrive errori), il secondo sì | Avviso dopo un aggiornamento | bassa | 2026-12-21 — **mitigato**: il pulsante riprova da solo dopo 2,5 s se l'app non si è riavviata. Pubblicato 1.2.22 |
 | 59 | Mappa | Panchine assenti e icone poco differenziate rispetto a Mapy (un'unica icona «ristoro» per ristorante, bar e caffè; niente alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS) | Ingrandire vicino a un passo | media | 2026-12-21 — **fatto**: confronto sul telefono con Mapy al Passo Pordoi (zoom da 15 a 18), mappa rigenerata e pubblicata sulla release `mappe-2026-12-21` (319 MB) con i tipi nuovi; icone in `services/mapImages.ts` (tavolo picnic e panchina disegnati come Mapy), livello `poi-detail` da zoom 16 per panchine, bagni, bacheche. Pubblicato 1.2.20–1.2.21; in quelle due versioni panchine, bagni e bacheche non comparivano (livello con minzoom 16 scartato perché le tessere si fermano allo zoom 15), corretto in 1.2.23. Provato sul telefono: panchine, bagni, caffè, albergo, chiesetta visibili; tenendo premuto su una panchina si apre «Panchina» |
 | 60 | Ricerca | Dopo il pulsante mappa della ricerca (tutti i risultati sulla mappa), chiudendo la ricerca con la X i punti rossi dei risultati restavano sulla mappa | Cercare «Pordoi», pulsante mappa, poi X | media | 2026-12-21 — **fatto** in 1.2.31: quando la ricerca si svuota, App.tsx svuota il livello `ov-highlight` (se non c è un punto ispezionato aperto). Provato sul telefono: 9 punti, dopo la X 0 |
+| 61 | Tracce GPX | Un file GPX tagliato a metà viene caricato in parte senza dirlo (192 punti su un file rotto) | Importare un GPX interrotto. Scenario `gpx-rotto`. Il lettore GPX in `App.tsx` è codice bloccato: serve il permesso del proprietario | media | 2026-12-22 |
+| 62 | Tracce GPX | Una quota non numerica nel file rende non validi i dislivelli | Come sopra, stesso codice bloccato | bassa | 2026-12-22 |
+| 63 | Tracce GPX | Un punto senza coordinate finisce a 0,0 (in mezzo al mare) | Come sopra, stesso codice bloccato | bassa | 2026-12-22 |
+| 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
 |   |      |              |                 |          |      |
 
 ## Risolti
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 4 | Mappa OSM Montagna | Quote delle curve sopra i nomi dei paesi: più spazio attorno a quote e nomi, quote più rade. Confronto a Canazei: nessuna sovrapposizione, quote da 20 a 13 allo zoom 15 dell'app | 2026-12-22 |
+| 9 | Centro Mappe Offline | Tolto il download dei vecchi pacchetti a tessere (anche «Ibrida»). Quelli già scaricati restano: si aprono e si eliminano | 2026-12-22 |
+| 10 | Centro Mappe Offline | «Annulla» ferma subito il download (78 ms sul telefono), senza lasciare pezzi. Il file si scarica ora a blocchi di 8 MB | 2026-12-22 |
+| 18 | Radar | Si mostrano solo i fotogrammi che RainViewer ha davvero (13, circa 2 ore). Prima da −6 h a −2 h comparivano immagini recenti con un orario sbagliato | 2026-12-22 |
+| 65 | Mappa offline | Con il file della mappa incompleto o rovinato l'app proponeva «Mappa aggiornata disponibile». Ora dice «Mappa danneggiata sul telefono» e fa riscaricare il file | 2026-12-22 |
 | 7 | Centro Mappe Offline | Il pulsante "Scarica" non funzionava: mancava un indirizzo dove pubblicare i file | 2026-12-16 |
 | 11 | Mappa (rotazione) | Da 350° il tasto bussola tornava a 0° girando quasi un giro intero: ora fa la strada più corta | 2026-12-16 |
 | 14 | Mappa (gesti) | Scatti a fine gesto e dopo lo zoom: ora si caricano solo le tessere visibili (circa un terzo), il lavoro di fine movimento parte dopo il primo fotogramma e le tessere non hanno più la dissolvenza | 2026-12-16 |

@@ -1,0 +1,277 @@
+// Prove ripetibili su «Pro Explorer Test» (app vera mai toccata). Uso: node scenari.mjs [nome ...]
+// Senza nomi le fa tutte. Alla fine rimette filtri, impostazioni e tracce com'erano. Vedi README.md.
+import fs from 'node:fs';
+import { Page, adb, back, inFront, launch, PKG, sleep } from './telefono.mjs';
+
+const CANAZEI = [11.7706, 46.4769];
+const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
+  window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
+  if(/^https?:/.test(s)&&new URL(s).hostname!=='localhost'){ window.__bloccate.push(s); return Promise.reject(new TypeError('Failed to fetch')); } return f.call(window,u,o); }; }`;
+const ok = (cond, what) => { if (!cond) throw new Error(what); };
+const db = body => `const db=await new Promise((s,n)=>{const r=indexedDB.open('MountProDB');r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); const st=m=>db.transaction(['offline_state'],m).objectStore('offline_state'); const q=r=>new Promise((s,n)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); ${body}`;
+const getTracks = db(`const r=await q(st('readonly').get('active_gpx_tracks_v1')); return (r?.value||[]).map(t=>({name:t.name,n:t.latlngs.length,bad:t.latlngs.filter(p=>!p[0]||!p[1]).length,stats:t.stats}))`);
+const setTracks = v => db(`await q(st('readwrite').put({key:'active_gpx_tracks_v1',value:${JSON.stringify(v)},updatedAt:Date.now()}))`);
+const GPX = '.gpx';
+/** GPX di n punti a nord-est di Canazei, scritto dentro la pagina */
+const gpx = (n, extra = '') => `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<${n};i++)s+='<trkpt lat="'+(46.4769+Math.sin(i/500)*0.02+i*1e-7).toFixed(6)+'" lon="'+(11.7706+i*2e-6).toFixed(6)+'"><ele>'+(1465+Math.round(200*Math.sin(i/900)))+'</ele></trkpt>';return s+${JSON.stringify(extra)}+'</trkseg></trk></gpx>'}`;
+const load = (p, name, make) => p.file(`input[accept="${GPX}"]`, name, make);
+const go = (p, [lng, lat], zoom = 13) => p.js(`__mlMap.jumpTo({center:[${lng},${lat}],zoom:${zoom},pitch:0,bearing:0})`);
+const drawn = p => p.js('return __mlMap.queryRenderedFeatures().length');
+const press = async (p, x, y) => { await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
+const opfs = body => `const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); ${body}`;
+
+const S = {
+  async avvio(p, ctx) {
+    const t = [];
+    for (let i = 0; i < 3; i++) {
+      p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(500);
+      const t0 = Date.now(); await launch(); ctx.p = p = await Page.open(); await p.ready(); t.push(Date.now() - t0);
+    }
+    t.sort((a, b) => a - b);
+    ok(t[1] < 8000, `avvio lento: ${t} ms`);
+    return `mappa pronta in ${(t[1] / 1000).toFixed(1)} s (mediana di 3: ${t.join(', ')} ms)`;
+  },
+  async ricerca(p) {
+    await go(p, CANAZEI); await p.tap('[data-tour="search"]');
+    await p.until('document.activeElement?.tagName==="INPUT"', 4000, 'casella attiva');
+    await p.send('Input.insertText', { text: 'marmolada' });
+    const ms = await p.until('/Punta Penia/i.test(document.body.innerText)', 8000, 'risultato Marmolada');
+    await p.tap('Marmolada - Punta Penia'); await sleep(2500);
+    const c = await p.js('const c=__mlMap.getCenter();return [c.lat,c.lng]');
+    ok(Math.abs(c[0] - 46.434) < 0.03 && Math.abs(c[1] - 11.85) < 0.03, `mappa non portata sulla Marmolada (${c})`);
+    return `primo risultato in ${ms} ms, mappa sul punto`;
+  },
+  async filtri(p) {
+    await p.tap('[data-tour="filters"]'); await sleep(400);
+    await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500);
+    const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
+    const n = await count(); ok(n > 100, `solo ${n} rifugi`);
+    await p.tap('Applica e mostra'); await sleep(500); await p.reload(); await sleep(800);
+    ok(await count() === n, 'il filtro non è rimasto dopo il riavvio');
+    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(400);
+    ok(await count() === 0, '«Nessuno» lascia dei punti');
+    return `${n} rifugi, scelta ricordata, «Nessuno» = 0`;
+  },
+  async disegno(p) {
+    await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
+    await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
+    await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
+    const ms = await p.until('/\\d+ min/.test(document.body.innerText)&&/tieni premuto sul profilo/.test(document.body.innerText)', 15000, 'percorso calcolato');
+    await p.tap('[data-tour="draw-done"]'); await sleep(500);
+    const wps = await p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`));
+    ok(wps === 2, `tappe salvate: ${wps}`);
+    await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+    return `2 tappe, percorso in ${ms} ms, tappe salvate`;
+  },
+  async 'gpx-valido'(p) {
+    await load(p, 'valida.gpx', gpx(3000)); await p.until('/valida/i.test(document.body.innerText)', 8000, 'traccia in elenco'); await sleep(600);
+    const [t] = (await p.js(getTracks)).filter(t => t.name === 'valida');
+    ok(t?.n === 3000 && Object.values(t.stats).every(v => typeof v !== 'number' || Number.isFinite(v)), JSON.stringify(t));
+    await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
+    return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
+  },
+  async 'gpx-rotto'(p) {
+    const cases = {
+      vuoto: `()=>''`, 'non xml': `()=>'\\x00\\x01ciao'`, 'html': `()=>'<html><body>404</body></html>'`,
+      'tagliato a metà': `()=>(${gpx(400)})().slice(0,12000)`,
+      'quota non numerica': `()=>(${gpx(50)})().replace(/<ele>\\d+/,'<ele>abc')`,
+      'punto senza coordinate': `()=>(${gpx(50, '<trkpt><ele>1</ele></trkpt>')})()`,
+    };
+    const bad = [], fine = [];
+    for (const [name, make] of Object.entries(cases)) {
+      await p.js(setTracks([])); await p.reload(); p.errors.length = 0;
+      await load(p, `${name}.gpx`, make); await sleep(500);
+      const msg = await p.js('return (document.body.innerText.match(/Nessuna traccia valida trovata|Errore nel caricamento[^\\n]*|incomplet[^\\n]*|danneggiat[^\\n]*/i)||[])[0]||null');
+      await sleep(400);
+      const t = (await p.js(getTracks))[0];
+      const nan = t && Object.entries(t.stats).filter(([k, v]) => ['totalDistance', 'elevationGain', 'elevationLoss', 'totalTimeSeconds'].includes(k) && !Number.isFinite(v)).map(([k]) => k);
+      if (p.errors.length) bad.push(`${name}: ${p.errors[0]}`);
+      else if (t && (nan.length || t.bad)) bad.push(`${name}: ${nan.length ? 'valori non validi ' + nan : t.bad + ' punti a 0,0'}`);
+      else if (!msg) bad.push(`${name}: ${t ? `caricati ${t.n} punti` : 'nessuna traccia'} senza avviso`);
+      else fine.push(name);
+    }
+    ok(!bad.length, `${bad.join('; ')} (a posto: ${fine.join(', ')})`);
+    return `messaggio chiaro in tutti i ${fine.length} casi`;
+  },
+  async 'gpx-enorme'(p) {
+    const N = 150000;
+    await p.js('window.__max=0; let l=performance.now(); (function f(){const n=performance.now(); __max=Math.max(__max,n-l); l=n; requestAnimationFrame(f)})()');
+    const t0 = Date.now(); await load(p, 'enorme.gpx', gpx(N));
+    await p.until('/enorme/i.test(document.body.innerText)', 60000, 'traccia enorme caricata');
+    const ms = Date.now() - t0; await sleep(4000);
+    const block = Math.round(await p.js('return __max'));
+    const t = (await p.js(getTracks)).find(t => t.name === 'enorme'); ok(t?.n === N, 'non salvata intera');
+    const r0 = Date.now(); await p.reload(); const re = Date.now() - r0;
+    ok(ms < 15000, `caricamento in ${ms} ms, blocco massimo ${block} ms`);
+    return `${N} punti in ${ms} ms, blocco più lungo ${block} ms, riapertura ${re} ms`;
+  },
+  async 'mappa-offline'(p) {
+    await p.reload(SENZA_RETE); await go(p, CANAZEI, 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere caricate'); await sleep(500);
+    const n = await drawn(p); ok(n > 200, `solo ${n} elementi disegnati`);
+    const names = await p.js("return __mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))");
+    ok(names, 'manca il nome Canazei');
+    return `${n} elementi disegnati a Canazei senza rete`;
+  },
+  async 'mappa-incompleta'(p) {
+    const F = 'montagna-nordest.pmtiles', out = [];
+    await p.js(opfs(`const h=await d.getFileHandle('${F}'); await h.move(d,'${F}.buona')`));
+    try {
+      for (const [name, body] of [['tagliata a 60 MB', `src.slice(0,60e6)`], ['rovinata', `new Blob([new Uint8Array(1e6)])`]]) {
+        await p.js(opfs(`const src=await (await d.getFileHandle('${F}.buona')).getFile(); const h=await d.getFileHandle('${F}',{create:true}); await (${body}).stream().pipeTo(await h.createWritable())`));
+        p.errors.length = 0;
+        let stato = 'mappa pronta';
+        await p.reload().catch(e => { stato = e.message; });
+        await go(p, CANAZEI, 13).catch(() => {}); await sleep(3000);
+        const txt = await p.text();
+        const msg = /Mappa danneggiata sul telefono|Mappa aggiornata disponibile/i.exec(txt)?.[0] ?? 'NESSUN AVVISO';
+        out.push({ name, stato, msg, n: await drawn(p).catch(() => 0), err: p.errors[0] });
+      }
+    } finally {
+      await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`));
+      await p.reload();
+    }
+    const txt = out.map(o => `${o.name}: ${o.stato}, avviso «${o.msg}», ${o.n} elementi${o.err ? ', ' + o.err : ''}`).join(' | ');
+    ok(out.every(o => o.stato === 'mappa pronta' && !o.err && /danneggiat/i.test(o.msg)), txt);
+    return txt;
+  },
+  async 'rete-assente'(p) {
+    await p.reload(SENZA_RETE); p.errors.length = 0;
+    await p.tap('[data-tour="search"]'); await sleep(500); await p.send('Input.insertText', { text: 'pordoi' });
+    const ms = await p.until('/Passo Pordoi/i.test(document.body.innerText)', 6000, 'ricerca senza rete');
+    ok(!p.errors.length, p.errors[0]);
+    const calls = await p.js('return [...new Set(__bloccate.map(u=>new URL(u).hostname))]');
+    return `«pordoi» trovato in ${ms} ms, nessun errore; richieste tentate: ${calls.join(', ') || 'nessuna'}`;
+  },
+  async 'meteo-scaduto'(p) {
+    const old = Date.now() - 6 * 864e5, day = new Date(old).toISOString().slice(0, 10);
+    const h = { time: Array.from({ length: 24 }, (_, i) => `${day}T${String(i).padStart(2, '0')}:00`), temperature_2m: Array(24).fill(77) };
+    await p.js(`localStorage.setItem('mountpro_geo_analysis_cache_v2', ${JSON.stringify(JSON.stringify({ '46.477,11.771': { ts: old, aqi: 0, physics: null, forecast: { hourly: h, daily: {} } } }))})`);
+    await p.reload(SENZA_RETE); await go(p, CANAZEI, 15); await sleep(800);
+    const [x, y] = await p.js('const r=__mlMap.getCanvas().getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
+    await press(p, x, y); await sleep(1200);
+    await p.js("[...document.querySelectorAll('button')].find(b=>b.querySelector('.lucide-chevron-up')&&b.getBoundingClientRect().top>300)?.click()"); await sleep(700);
+    await p.tap('[title="Apri meteo completo del punto"]'); await sleep(1800);
+    const txt = await p.text(); await p.js("localStorage.removeItem('mountpro_geo_analysis_cache_v2')");
+    ok(!/77 ?°/.test(txt), 'mostra la temperatura scaduta');
+    const m = /[^\n]*(scadut|troppo vecchia|non disponibil)[^\n]*/i.exec(txt)?.[0]; ok(m, 'nessun avviso di meteo scaduto');
+    return `temperatura vecchia nascosta, avviso: «${m.trim().slice(0, 90)}»`;
+  },
+  async gps(p) {
+    ok(adb('shell', 'settings', 'get', 'secure', 'location_mode') === '0', 'la posizione del telefono è accesa: prova saltata per non mostrare dove si trova');
+    await p.tap('[data-tour="locate"]'); await sleep(2000);
+    if (!inFront()) { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1000); } // chiude la finestra «Attivare la posizione?» senza accettare
+    ok(inFront(), 'l\'app non è tornata davanti');
+    await p.until('/posizione|gps/i.test(document.body.innerText)', 3000, 'avviso posizione');
+    const m = /[^\n]*(posizione|gps)[^\n]*(spent|disponibil|attiv|debole)[^\n]*/i.exec(await p.text())?.[0];
+    ok(m, 'nessun messaggio dopo il no'); ok(adb('shell', 'settings', 'get', 'secure', 'location_mode') === '0', 'posizione accesa dalla prova!');
+    return `messaggio: «${m.trim().slice(0, 90)}», posizione rimasta spenta`;
+  },
+  async 'chiusura-forzata'(p, ctx) {
+    await p.js(setTracks([])); await p.reload(); await load(p, 'prima.gpx', gpx(2000)); await sleep(1200);
+    const res = [];
+    for (const wait of [300, 1000, 2500]) {
+      await load(p, `seconda${wait}.gpx`, gpx(60000)); await sleep(wait);
+      p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(400);
+      await launch(); ctx.p = p = await Page.open(); await p.ready();
+      const t = await p.js(getTracks); const first = t.find(x => x.name === 'prima'), second = t.find(x => x.name === `seconda${wait}`);
+      ok(first?.n === 2000, `chiusura dopo ${wait} ms: traccia già salvata persa`);
+      ok(!second || second.n === 60000, `chiusura dopo ${wait} ms: traccia salvata a metà`);
+      res.push(`${wait} ms: nuova ${second ? 'salvata intera' : 'non salvata'}`);
+    }
+    return `traccia già salvata sempre intatta (${res.join(', ')})`;
+  },
+  async indietro(p, ctx) {
+    // App appena aperta: i ricaricamenti delle altre prove lasciano voci di cronologia che un utente non ha
+    p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(400); await launch(); ctx.p = p = await Page.open(); await p.ready(); await sleep(1000);
+    const open = { layers: '/Satellite/.test(t)', trails: '/Le mie tracce/i.test(t)', offline: '/Mappe offline/i.test(t)', profile: '/Dati e backup/i.test(t)' };
+    for (const [k, c] of Object.entries(open)) {
+      const is = `(()=>{const t=document.body.innerText;return ${c}})()`;
+      await p.tap(`[data-tour="${k}"]`); await p.until(is, 4000, `aperto ${k}`); await sleep(300);
+      back(); await p.until(`!${is}`, 4000, `Indietro chiude ${k}`); ok(inFront(), `Indietro su ${k} ha chiuso l'app`);
+    }
+    back(); await p.until('/Uscire da Pro Explorer/.test(document.body.innerText)', 4000, 'domanda di uscita');
+    back(); await sleep(500); ok(inFront(), 'uscita senza conferma');
+    return 'chiude un pannello alla volta, poi chiede prima di uscire';
+  },
+  async 'tocchi-veloci'(p) {
+    const at = await p.js("return ['layers','trails','filters','list','layers'].map(k=>{const r=document.querySelector('[data-tour=\"'+k+'\"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})");
+    p.errors.length = 0;
+    for (let i = 0; i < 80; i++) { await p.tapXY(...at[i % at.length]); if (i % 7 === 0) await p.tapXY(180, 400); await sleep(25); }
+    await sleep(1500); ok(!p.errors.length, p.errors[0]); ok(inFront(), 'app uscita');
+    const t0 = Date.now(); await p.js('await new Promise(r=>requestAnimationFrame(r))'); const lag = Date.now() - t0;
+    ok(lag < 500, `risponde in ${lag} ms`); await p.reload();
+    return `90 tocchi in pochi secondi, nessun errore, risposta in ${lag} ms`;
+  },
+  async 'annulla-download'(p) {
+    // Toglie dalla vista la rete dei sentieri (42 MB, il file più piccolo), la scarica e annulla, poi la scarica tutta e la confronta
+    const F = 'sentieri-nordest.bin.gz';
+    const sha = n => opfs(`const b=await (await (await d.getFileHandle('${n}')).getFile()).arrayBuffer(); return b.byteLength+' '+[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].slice(0,8).join('.')`);
+    const good = await p.js(sha(F));
+    await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
+    try {
+      await p.reload(); await p.tap('[data-tour="offline"]'); await sleep(500); await p.tap('Scarica quello che manca');
+      await p.until('/[1-9]\\d* MB \\/ /.test(document.body.innerText)', 20000, 'download partito');
+      const busy = "[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Annulla'&&b.offsetParent)";
+      await p.tap('Annulla'); const ms = await p.until(`!${busy}`, 5000, 'download fermato'); await sleep(2500);
+      const left = await p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return f.filter(n=>n==='${F}'||n.endsWith('.part'))`));
+      ok(!left.length, `restano pezzi: ${left}`); ok(ms < 1000, `fermato solo dopo ${ms} ms`);
+      const t0 = Date.now(); await p.tap('Scarica quello che manca'); await p.until(busy, 3000, 'secondo download'); await p.until(`!${busy}`, 60000, 'download finito');
+      const again = await p.js(sha(F)).catch(() => 'assente'); ok(again === good, `file scaricato diverso: ${again} / ${good}`);
+      return `fermato in ${ms} ms senza resti; poi scaricato intero in ${((Date.now() - t0) / 1000).toFixed(0)} s, identico all'originale`;
+    } finally { await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`)); }
+  },
+  async 'centro-mappe'(p) {
+    await p.tap('[data-tour="offline"]'); await sleep(600); const txt = await p.text();
+    ok(/Mappa OSM Montagna/.test(txt), 'manca la mappa Montagna');
+    const old = /Regioni & Zone Alpine|Riquadro Manuale|Ibrida|Altri formati|Sfoglia Regioni/i.exec(txt); ok(!old, `c'è ancora «${old?.[0]}»`);
+    // Un vecchio pacchetto già scaricato resta visibile, senza pulsanti per scaricare
+    const pkg = { id: 'prova__hybrid', baseRegionId: 'prova', name: 'Pacchetto di prova', subtitle: 'x', regionGroup: 'x', mapStyle: 'hybrid', bounds: { south: 46.4, west: 11.7, north: 46.5, east: 11.8 }, sizeBytes: 1e6, tileCount: 1, poiCount: 0, areaKm2: 1, minZoom: 9, maxNativeZoom: 16, downloadedAt: Date.now() };
+    const KEY = 'offline_map_packages_v1';
+    const before = await p.js(db(`return (await q(st('readonly').get('${KEY}')))?.value??null`));
+    await p.js(db(`await q(st('readwrite').put({key:'${KEY}',value:${JSON.stringify([pkg])},updatedAt:Date.now()}))`));
+    try {
+      await p.reload(); await p.tap('[data-tour="offline"]'); await sleep(700); const t = await p.text();
+      ok(/Pacchetto di prova/.test(t), 'il vecchio pacchetto non si vede più'); ok(!/\+ Scarica/.test(t), 'propone ancora di scaricare altri formati');
+    } finally {
+      await p.js(db(before === null ? `await q(st('readwrite').delete('${KEY}'))` : `await q(st('readwrite').put({key:'${KEY}',value:${JSON.stringify(before)},updatedAt:Date.now()}))`));
+    }
+    return 'solo la mappa Montagna da scaricare; i vecchi pacchetti restano visibili';
+  },
+  async radar(p) {
+    const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");
+    await p.send('Network.enable'); const bad = [], old = p.ws.onmessage;
+    p.ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.method === 'Network.responseReceived' && /rainviewer/.test(m.params.response.url) && m.params.response.status >= 400) bad.push(m.params.response.status); old(ev); };
+    await go(p, CANAZEI, 7); await p.tap('[data-tour="layers"]'); await sleep(500); await p.tap('Strati sulla mappa'); await sleep(400); await p.tap('Radar precipitazioni');
+    await p.until("__mlMap.getStyle().layers.some(l=>l.id.startsWith('radar-'))", 10000, 'radar acceso'); await sleep(9000);
+    const n = await p.js("return __mlMap.getStyle().layers.filter(l=>l.id.startsWith('radar-')).length");
+    await p.send('Network.disable'); ok(n === real, `${n} fotogrammi, RainViewer ne ha ${real}`); ok(!bad.length, `${bad.length} immagini in errore (${[...new Set(bad)]})`);
+    return `${n} fotogrammi, tutti veri, nessuna immagine in errore`;
+  },
+};
+
+// Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60 };
+const want = process.argv.slice(2);
+if (!inFront()) await launch();
+const ctx = { p: await Page.open() };
+const saved = await ctx.p.js('return JSON.stringify(localStorage)');
+const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
+// La guida che si apre alla prima visita di un menu coprirebbe i pulsanti: la si segna come già vista
+const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
+const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))})`;
+let failed = 0;
+for (const name of want.length ? want : Object.keys(S)) {
+  const t0 = Date.now(); let res;
+  try {
+    if (name !== 'avvio') { await ctx.p.js(setTracks([])); await ctx.p.js(seen); await ctx.p.reload(); }
+    const limit = (LIMITE[name] ?? 40) * 1000; let timer;
+    const detail = await Promise.race([S[name](ctx.p, ctx), new Promise((_, ko) => { timer = setTimeout(() => ko(new Error(`oltre ${limit / 1000} s`)), limit); })]).finally(() => clearTimeout(timer));
+    res = `PASSATO  ${name}: ${detail}`;
+  } catch (e) { failed++; res = `FALLITO  ${name}: ${e.message}`; ctx.p.close(); if (!inFront()) await launch(); ctx.p = await Page.open().catch(async () => { await launch(); return Page.open(); }); }
+  console.log(`${res} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
+}
+await ctx.p.js(setTracks(tracks));
+await ctx.p.reload(`if(!sessionStorage.__rimesso){sessionStorage.__rimesso=1;localStorage.clear();for(const [k,v] of Object.entries(${saved}))localStorage.setItem(k,v)}`).catch(e => console.log('ripristino:', e.message));
+await ctx.p.js('sessionStorage.removeItem("__rimesso")');
+ctx.p.close();
+process.exit(failed ? 1 : 0);

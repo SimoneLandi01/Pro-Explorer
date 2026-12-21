@@ -139,6 +139,8 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           layout: {
             'symbol-placement': 'line' as const, 'text-field': ['concat', ['to-string', ['get', 'ele']], ''] as ExpressionSpecification,
             'text-font': REG, 'text-size': 9.5,
+            // Spazio attorno alle quote: vicino ai paesi si accavallavano ai nomi (difetto 4)
+            'text-padding': 12, 'symbol-spacing': 350,
           },
           paint: { 'text-color': '#8a6640', 'text-halo-color': '#f5f1ea', 'text-halo-width': 1.2 },
         },
@@ -398,12 +400,12 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       },
       {
         id: 'label-hamlet', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('hamlet', 'locality', 'isolated_dwelling'),
-        layout: { 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 11 },
+        layout: { 'text-field': ['get', 'name'], 'text-font': ITA, 'text-size': 11, 'text-padding': 5 },
         paint: { 'text-color': '#4a4a4a', ...halo },
       },
       {
         id: 'label-village', type: 'symbol', source: src, 'source-layer': 'places', filter: kind('village'),
-        layout: { 'text-field': ['get', 'name'], 'text-font': MED, 'text-size': lin([[12, 11], [13, 13]]) },
+        layout: { 'text-field': ['get', 'name'], 'text-font': MED, 'text-size': lin([[12, 11], [13, 13]]), 'text-padding': 5 },
         paint: { 'text-color': '#333333', ...halo },
       },
       {

@@ -96,8 +96,6 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Il pacchetto consigliato: mappa, rilievo e rete sentieri. Si scarica una volta (meglio in Wi-Fi). Quando esce una versione nuova compare «Aggiorna».' },
     { id: 'offline.import', since: V, target: 'text:Importa file', title: 'Importa un file',
       text: 'Se hai già il file .pmtiles (per esempio copiato dal computer) lo carichi da qui senza scaricarlo.' },
-    { id: 'offline.box', since: V, target: 'text:Riquadro Manuale', title: 'Area su misura',
-      text: 'Disegna un riquadro sulla mappa e scarica solo quella zona, con i livelli di zoom che vuoi.' },
   ],
   planner: [
     { id: 'planner.add', since: V, title: 'Pianificatore',

@@ -17,9 +17,9 @@ Il proprietario dà pieno controllo per usare sul telefono Komoot, OsmAnd, PeakV
 
 ## Parte A: chiudere il piano attuale (solo consolidamento)
 
-Niente funzioni nuove. Il pulsante 3D nella mappa principale (punto 3 di «Prossimi lavori») è congelato fino alla fine della Parte B.
+Niente funzioni nuove. Il 3D nella mappa principale, congelato all'inizio, è stato poi fatto nella 1.2.15 su decisione del proprietario.
 
-- [ ] A1. Allineare i documenti: `stato-lavori.md` (Prossimi lavori: punti 5 e 6 sono fatti, il punto 4 è chiuso, il punto 3 è congelato) e `piano-planner.md` (la riga «Manca» è superata).
+- [x] A1. (fatto il 22/12/2026) Allineare i documenti: `stato-lavori.md` (Prossimi lavori: punti 5 e 6 sono fatti, il punto 4 è chiuso, il punto 3 è congelato) e `piano-planner.md` (la riga «Manca» è superata).
 - [ ] A2. Controllo di fine piano: `npm run build` senza errori, controllo dei tipi TypeScript, versione 1.2.8 sul telefono, giro rapido di tutte le schermate senza errori in console.
 - [ ] A3. Tempi in salita: la formula DIN risulta più lunga dei cartelli. Confrontare con 5–10 tratti noti e decidere se tarare (serve il proprietario sul campo o i suoi dati).
 - [ ] A4. Difetti segnalati dal proprietario il 21/12/2026 (problemi 19–22 in `docs/problemi-minori.md`), in quest'ordine:
@@ -95,3 +95,30 @@ Uscita dalla Parte B («solida»): `npm run verifica` verde, tutti gli scenari p
 - Ordine dei punti 1–8 (proposta: 1, 2, 3, 4, poi 5–6, poi 7, poi 8).
 - Quante uscite sul campo e quando.
 - Cosa vuol dire «superare le altre» per lui: cosa conta di più (affidabilità offline? sentieri? velocità?).
+
+## Esiti delle prove difficili (22/12/2026, Galaxy S20, «Pro Explorer Test»)
+
+Si ripetono con `node scripts/test-telefono/scenari.mjs` (istruzioni nel README della cartella).
+
+| Scenario | Esito |
+|---|---|
+| Apertura | passato: mappa pronta in 4,1 s (mediana di 3 avvii) |
+| Ricerca | passato: primo risultato in 0,1–0,9 s |
+| Filtri | passato: scelta ricordata dopo il riavvio |
+| Disegno | passato: percorso in 2,4 s, tappe salvate |
+| GPX valido | passato |
+| GPX rotto | **aperto**: tre difetti nel lettore GPX, che è codice bloccato |
+| GPX enorme (150.000 punti) | passato: 2,6 s; la mappa resta ferma 2,2 s |
+| Mappa offline | passato |
+| File della mappa incompleto o rovinato | corretto: avviso chiaro e «Riscarica» |
+| Rete assente (simulata) | passato |
+| Meteo scaduto | passato: temperatura vecchia nascosta |
+| GPS non disponibile | passato |
+| Chiusura forzata durante il salvataggio | passato: le tracce già salvate restano intatte |
+| Tasto Indietro | passato |
+| Tocchi veloci ripetuti | passato: 90 tocchi, nessun errore |
+| «Annulla» durante il download | corretto: fermo in 78 ms |
+| Centro Mappe senza vecchi pacchetti | corretto |
+| Radar | corretto: solo immagini esistenti |
+
+Misure: fluidità 58–60 immagini al secondo, nessuna pausa sopra 50 ms. Memoria 323 MB all'avvio, 500–570 MB durante 10 minuti d'uso, 518 MB alla fine: non cresce, ma supera l'obiettivo di 400 MB.

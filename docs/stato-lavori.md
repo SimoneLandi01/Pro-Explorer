@@ -178,8 +178,8 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 3. Mappe offline: fatto.
 4. Meteo e sicurezza: fatto.
 5. Prova sul campo: la fa il proprietario, più avanti.
-6. MapLibre e 3D: mappa principale fatta. Il 3D è solo nella pagina di prova `?maplibre=1`.
-7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo non ancora pubblicati). Dettagli in `docs/piano-planner.md`.
+6. MapLibre e 3D: mappa principale fatta. Il 3D è nella mappa principale dalla 1.2.15.
+7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo nella 1.2.8). Dettagli in `docs/piano-planner.md`.
    - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
    - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
    - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
@@ -199,10 +199,10 @@ Basta nuove funzioni. Si chiude il piano attuale solo con correzioni e consolida
 - **Niente mirino:** l'elemento scelto si evidenzia sulla mappa. Icona: alone rosso sotto l'icona. Linea: tratto rosso. Punto vuoto: piccolo cerchio rosso. Tutto nel livello `ov-highlight-point` / `ov-highlight-line` (sorgente `OVERLAY.highlight`) in `services/mainMap.ts`. `handleSelectMapPoint` non crea più il marker HTML.
 - **Avviso «Mappa aggiornata disponibile»:** `OUTDOOR_LATEST_SIZES` in `App.tsx` tiene le dimensioni dei file pubblicati e va aggiornato a ogni nuova mappa. Se il file sul telefono ha un'altra dimensione: un riquadro sulla mappa con «Aggiorna» (apre il Centro Mappe) e «Più tardi» (non lo mostra più per quella versione, chiave `proexplorer_map_update_dismissed_v1`); nel Centro Mappe la riga dice «Aggiornamento disponibile» e il pulsante «Aggiorna». Il file nuovo sostituisce il vecchio.
 - **Difetto trovato e corretto:** dopo aver importato o scaricato una mappa lo schermo diventava nero. `applyBaseVisibility` leggeva `map.getStyle().layers` durante il cambio di stile, quando lo stile non c'è ancora. Ora in `services/mainMap.ts` gli accessi passano da `styleLayers` / `styleSources`, che danno liste vuote in quel momento. Per provare una mappa senza il selettore di file: `adb push` in `/sdcard/Android/data/it.mountpro.explorer/files/`, poi CDP `DOM.setFileInputFiles` sul campo `.pmtiles` del Centro Mappe (script `setfile.mjs` nello scratchpad).
-3. Pulsante 3D nella mappa principale (`setTerrain` e inclinazione con due dita).
-4. Planner (passo 7): disegno sulla mappa e calcolo senza rete fatti e provati sul telefono il 20/12/2026 (non pubblicati, sul telefono c'è la versione di prova) (vedi `docs/piano-planner.md`, ultima sezione). Poi: profilo da tenere premuto, quote dal rilievo, mirino per i guanti, modifica GPX.
-5. Il telefono non scarica di nuovo un file mappa già presente: serve un avviso «aggiornamento mappa disponibile».
-6. Dividere `App.tsx`.
+3. 3D nella mappa principale: **fatto** nella 1.2.15 (interruttore «Rilievo 3D» in Mappa e Livelli).
+4. Planner (passo 7): **chiuso**, pubblicato tra la 1.2.6 e la 1.2.8. Storia: disegno sulla mappa e calcolo senza rete fatti e provati sul telefono il 20/12/2026 (non pubblicati, sul telefono c'è la versione di prova) (vedi `docs/piano-planner.md`, ultima sezione). Poi: profilo da tenere premuto, quote dal rilievo, mirino per i guanti, modifica GPX.
+5. Avviso «Mappa aggiornata disponibile»: **fatto** nella 1.2.4.
+6. Dividere `App.tsx`: **fatto** il 20/12/2026 (pannelli in `components/`).
 
 
 ## Guida dell'app (tour) — pubblicata come 1.2.5 il 17/12/2026

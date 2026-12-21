@@ -1,8 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { formatDataDate } from '../services/poiBundle.ts';
-import { PREDEFINED_ALPINE_REGIONS, PredefinedAlpineRegion, AlpineMacroZone, getOfflineMapStyleMeta, buildRegionPackageId, estimateOfflinePackageStats } from '../services/offlineMapService.ts';
-import { Map as MapIcon, Mountain, Navigation, ChevronLeft, Loader2, Search, Download, CheckCircle2, RefreshCw, X, Trash2, Maximize2 } from 'lucide-react';
-import { toMapZoom } from '../services/mainMap.ts';
+import { getOfflineMapStyleMeta } from '../services/offlineMapService.ts';
+import { Map as MapIcon, Mountain, Navigation, ChevronLeft, Loader2, Download, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
 import { formatBytes, isOpfsSupported } from '../services/offlineVectorStore.ts';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_LATEST_SIZES, outdoorStale } from '../services/appShared.ts';
 import { POI } from '../types.ts';
@@ -162,48 +161,9 @@ export default function OfflineManager(props: OfflineManagerProps) {
               </div>
             )}
 
-            {/* Sotto-barra Schede Pagina (Scaricate / Regioni & Zone Alpine / Seleziona Riquadro) */}
+            {savedOfflinePackages.length > 0 && (
             <div className="border-t border-zinc-800/80 bg-zinc-950/90">
               <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 overflow-x-auto no-scrollbar">
-                  <button
-                    type="button"
-                    onClick={() => setOfflineManagerTab('downloaded')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                      offlineManagerTab === 'downloaded'
-                        ? 'bg-zinc-800 text-white border border-zinc-700 shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-                    }`}
-                  >
-                    <CheckCircle2 size={15} className="text-emerald-400" />
-                    <span>Mappe Scaricate ({totalMapsCount})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOfflineManagerTab('regions')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                      offlineManagerTab === 'regions'
-                        ? 'bg-zinc-800 text-white border border-zinc-700 shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-                    }`}
-                  >
-                    <Mountain size={15} className="text-orange-400" />
-                    <span>Regioni & Zone Alpine ({PREDEFINED_ALPINE_REGIONS.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setOfflineManagerTab('custom')}
-                    className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer whitespace-nowrap flex items-center gap-2 ${
-                      offlineManagerTab === 'custom'
-                        ? 'bg-zinc-800 text-white border border-zinc-700 shadow-sm'
-                        : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900'
-                    }`}
-                  >
-                    <Maximize2 size={15} className="text-sky-400" />
-                    <span>Riquadro Manuale su Mappa</span>
-                  </button>
-                </div>
-
                 <button
                   type="button"
                   onClick={() => setShowOfflineBoundsOnMap(prev => !prev)}
@@ -218,6 +178,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                 </button>
               </div>
             </div>
+            )}
           </header>
 
           {/* Corpo Principale Scorrevole a Pagina Intera */}
@@ -262,7 +223,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                               : 'Non presente sul telefono'}
                           </div>
                           {outdoorStale(kind, info) && (
-                            <div className="text-[11px] font-bold text-orange-300">Aggiornamento disponibile ({formatBytes(OUTDOOR_LATEST_SIZES[kind])})</div>
+                            <div className="text-[11px] font-bold text-orange-300">{info?.damaged ? 'File danneggiato: va scaricato di nuovo' : 'Aggiornamento disponibile'} ({formatBytes(OUTDOOR_LATEST_SIZES[kind])})</div>
                           )}
                         </div>
                         {outdoorStale(kind, info) ? (
@@ -375,39 +336,9 @@ export default function OfflineManager(props: OfflineManagerProps) {
                 </div>
               </section>
 
-              {offlineManagerTab === 'downloaded' && (
+              {/* I vecchi pacchetti a tessere non si scaricano più (i server lo vietano): chi li ha può usarli o eliminarli */}
                 <>
-                  {savedOfflinePackages.length === 0 ? (
-                    <div className="py-20 px-6 text-center border border-dashed border-zinc-800 rounded-3xl bg-zinc-900/30 max-w-2xl mx-auto my-6">
-                      <Download size={42} className="mx-auto mb-3.5 text-zinc-600" />
-                      <h3 className="text-base font-bold text-zinc-100 mb-1.5">
-                        {outdoorCount ? 'Nessun altro pacchetto oltre alla mappa OSM Montagna' : 'Nessun pacchetto mappa scaricato'}
-                      </h3>
-                      <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto mb-6 leading-relaxed">
-                        Apri il catalogo delle Regioni e Zone Alpine per scaricare in pochi secondi la tua area in formato OSM Topografica, Satellite Puro o Ibrida + Sentieri CAI.
-                      </p>
-                      <div className="flex flex-wrap items-center justify-center gap-3">
-                        <button
-                          type="button"
-                          onClick={() => setOfflineManagerTab('regions')}
-                          className="px-5 py-2.5 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer shadow-md"
-                        >
-                          Sfoglia Regioni & Zone Alpine
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setIsOfflineManagerOpen(false);
-                            setViewMode('map');
-                            setCustomAreaSelecting(true);
-                          }}
-                          className="px-5 py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 border border-zinc-700 rounded-xl text-xs sm:text-sm font-bold transition-colors cursor-pointer"
-                        >
-                          Seleziona Riquadro su Mappa
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
+                  {savedOfflinePackages.length > 0 && (
                     <>
                       {/* Barra Filtro Rapido per Tipo di Mappa Scaricata */}
                       <div className="bg-zinc-900/70 border border-zinc-800 rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -513,46 +444,6 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                     </div>
                                   </div>
 
-                                  {/* Azione rapida per aggiungere anche gli altri stili mappa per la stessa zona */}
-                                  <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                                    <span className="text-[11px] text-zinc-500">Altri formati:</span>
-                                    {otherStyles.map(otherSt => {
-                                      const otherMeta = getOfflineMapStyleMeta(otherSt);
-                                      const otherPkgId = buildRegionPackageId(baseRegId, otherSt);
-                                      const alreadyHasOther = savedOfflinePackages.some(
-                                        item => item.id === otherPkgId
-                                      );
-                                      return alreadyHasOther ? (
-                                        <span
-                                          key={otherSt}
-                                          className="text-[11px] text-emerald-400 font-medium"
-                                        >
-                                          ✓ {otherMeta.shortLabel}
-                                        </span>
-                                      ) : (
-                                        <button
-                                          key={otherSt}
-                                          type="button"
-                                          disabled={isOffline || isDownloading}
-                                          onClick={() =>
-                                            startOfflinePackageDownload({
-                                              id: otherPkgId,
-                                              baseRegionId: baseRegId,
-                                              name: pkg.name,
-                                              subtitle: pkg.subtitle,
-                                              regionGroup: pkg.regionGroup,
-                                              bounds: pkg.bounds,
-                                              style: otherSt,
-                                              isCustomArea: pkg.isCustomArea,
-                                            })
-                                          }
-                                          className="text-[11px] font-semibold text-orange-400 hover:text-orange-300 underline underline-offset-2 disabled:opacity-40 cursor-pointer"
-                                        >
-                                          + Scarica {otherMeta.shortLabel}
-                                        </button>
-                                      );
-                                    })}
-                                  </div>
                                 </div>
 
                                 <div className="flex items-center gap-2 pt-2.5 border-t border-zinc-800/80">
@@ -562,26 +453,6 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                     className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                   >
                                     <MapIcon size={14} /> Apri ({styleMeta.shortLabel})
-                                  </button>
-                                  <button
-                                    type="button"
-                                    disabled={isOffline || isDownloading}
-                                    onClick={() =>
-                                      startOfflinePackageDownload({
-                                        id: pkg.id,
-                                        baseRegionId: baseRegId,
-                                        name: pkg.name,
-                                        subtitle: pkg.subtitle,
-                                        regionGroup: pkg.regionGroup,
-                                        bounds: pkg.bounds,
-                                        style: pkg.mapStyle,
-                                        isCustomArea: pkg.isCustomArea,
-                                      })
-                                    }
-                                    className="py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 text-zinc-200 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
-                                    title="Aggiorna tasselli e POI di questo pacchetto"
-                                  >
-                                    <RefreshCw size={14} />
                                   </button>
                                   <button
                                     type="button"
@@ -599,321 +470,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                     </>
                   )}
                 </>
-              )}
 
-              {offlineManagerTab === 'regions' && (
-                <div className="space-y-5">
-                  {/* Barra Filtri per Macro-Zona Alpina & Ricerca Valli/Gruppi */}
-                  <div className="bg-zinc-900/80 border border-zinc-800 rounded-2xl p-4 space-y-3">
-                    <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
-                      <div className="relative flex-1">
-                        <Search className="w-4 h-4 text-zinc-500 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                        <input
-                          type="text"
-                          value={regionSearchFilter}
-                          onChange={(e) => setRegionSearchFilter(e.target.value)}
-                          placeholder="Cerca zona, gruppo montuoso o cima (es. Tofane, Brenta, Lagorai, Pasubio, Ortles)..."
-                          className="w-full h-11 bg-zinc-950 border border-zinc-800 rounded-xl pl-10 pr-9 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 outline-none"
-                        />
-                        {regionSearchFilter && (
-                          <button
-                            type="button"
-                            onClick={() => setRegionSearchFilter('')}
-                            className="absolute right-3 top-1/2 -translate-y-1/2 text-zinc-400 hover:text-white cursor-pointer"
-                          >
-                            <X size={15} />
-                          </button>
-                        )}
-                      </div>
-
-                      <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
-                        {(
-                          [
-                            'Tutte',
-                            'Dolomiti & Veneto',
-                            'Trentino & Alto Adige',
-                            'Friuli & Est',
-                            'Lombardia & Ovest',
-                          ] as AlpineMacroZone[]
-                        ).map(zone => (
-                          <button
-                            key={zone}
-                            type="button"
-                            onClick={() => setSelectedMacroZone(zone)}
-                            className={`px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
-                              selectedMacroZone === zone
-                                ? 'bg-orange-600 text-white'
-                                : 'bg-zinc-950 text-zinc-400 hover:text-zinc-200 border border-zinc-800'
-                            }`}
-                          >
-                            {zone}
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Griglia a Pagina Intera (fino a 3 colonne su Desktop) per le Regioni e Zone Alpine */}
-                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                    {PREDEFINED_ALPINE_REGIONS.filter(reg => {
-                      const matchesZone =
-                        selectedMacroZone === 'Tutte' || reg.macroZone === selectedMacroZone;
-                      const q = regionSearchFilter.trim().toLowerCase();
-                      const matchesQuery =
-                        !q ||
-                        reg.name.toLowerCase().includes(q) ||
-                        reg.subtitle.toLowerCase().includes(q) ||
-                        reg.regionGroup.toLowerCase().includes(q) ||
-                        reg.maxPeakName.toLowerCase().includes(q);
-                      return matchesZone && matchesQuery;
-                    }).map((region: PredefinedAlpineRegion) => {
-                      const areaKm2 = estimateOfflinePackageStats(region.bounds, 'standard').areaKm2;
-                      const regionPackages = savedOfflinePackages.filter(
-                        p => p.baseRegionId === region.id || p.id === region.id || p.id.startsWith(`${region.id}__`)
-                      );
-
-                      return (
-                        <div
-                          key={region.id}
-                          className={`bg-zinc-900 border rounded-2xl p-4 flex flex-col justify-between gap-3.5 transition-colors ${
-                            regionPackages.length > 0
-                              ? 'border-emerald-500/40'
-                              : 'border-zinc-800 hover:border-zinc-700'
-                          }`}
-                        >
-                          <div>
-                            <div className="flex items-start justify-between gap-2 mb-1">
-                              <div>
-                                <div className="text-[11px] text-zinc-400 mb-0.5">
-                                  {region.regionGroup} · {region.maxPeakName} ({region.maxPeakElevation} m)
-                                </div>
-                                <h4 className="text-base font-bold text-white leading-snug">
-                                  {region.name}
-                                </h4>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setIsOfflineManagerOpen(false);
-                                  setViewMode('map');
-                                  setTimeout(() => {
-                                    if (!mapRef.current) return;
-                                    mapRef.current.fitBounds(
-                                      [
-                                        [region.bounds.west, region.bounds.south],
-                                        [region.bounds.east, region.bounds.north],
-                                      ],
-                                      { padding: 40, maxZoom: toMapZoom(13) }
-                                    );
-                                    showToast(`Inquadrata zona: ${region.name}`);
-                                  }, 80);
-                                }}
-                                className="px-2.5 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[11px] font-semibold text-zinc-300 hover:text-white shrink-0 cursor-pointer flex items-center gap-1"
-                                title="Visualizza quest'area sulla mappa"
-                              >
-                                <MapIcon size={12} className="text-orange-400" /> Vedi
-                              </button>
-                            </div>
-
-                            <p className="text-xs text-zinc-400 mb-2">{region.subtitle}</p>
-                            <div className="text-[11px] text-zinc-500 font-mono tabular-nums mb-3">
-                              Area ~{areaKm2} km² · Include Bivacchi/POI + Quote DEM + Sentieri CAI
-                            </div>
-
-                            {/* Matrice chiara dei 3 Tipi di Mappa disponibili per questa Regione */}
-                            <div className="space-y-2 pt-2.5 border-t border-zinc-800/80">
-                              <div className="text-[11px] font-semibold text-zinc-300">
-                                Scegli il tipo di mappa da scaricare:
-                              </div>
-
-                              {(['standard', 'winter', 'satellite', 'hybrid'] as const).map(styleKey => {
-                                const stMeta = getOfflineMapStyleMeta(styleKey);
-                                const stEst = estimateOfflinePackageStats(region.bounds, styleKey);
-                                const pkgId = buildRegionPackageId(region.id, styleKey);
-                                const savedForStyle = savedOfflinePackages.find(
-                                  p =>
-                                    p.id === pkgId ||
-                                    (p.id === region.id && p.mapStyle === styleKey)
-                                );
-                                const isDownloadingThis =
-                                  activeDownloadProgress?.packageId === pkgId ||
-                                  (activeDownloadProgress?.packageId === region.id &&
-                                    activeDownloadProgress?.mapStyle === styleKey);
-
-                                return (
-                                  <div
-                                    key={styleKey}
-                                    className={`rounded-xl border p-2.5 flex items-center justify-between gap-2 transition-colors ${
-                                      savedForStyle
-                                        ? 'bg-emerald-950/25 border-emerald-500/40'
-                                        : 'bg-zinc-950/80 border-zinc-800'
-                                    }`}
-                                  >
-                                    <div className="min-w-0">
-                                      <div className="flex items-center gap-1.5 flex-wrap">
-                                        <span className={`text-xs font-bold ${stMeta.accentText}`}>
-                                          {stMeta.shortLabel}
-                                        </span>
-                                        <span className="text-[11px] font-mono text-zinc-400 tabular-nums">
-                                          · ~{stEst.sizeMB} MB ({stEst.tileCount} tile)
-                                        </span>
-                                      </div>
-                                      <div className="text-[10px] text-zinc-400 truncate">
-                                        {styleKey === 'standard'
-                                          ? 'OSM Standard + Curve di livello (isoipse)'
-                                          : styleKey === 'winter'
-                                          ? 'Base Invernale / Neve + Curve + DEM Pendenze >30° + Piste OpenSnowMap'
-                                          : styleKey === 'satellite'
-                                          ? 'Ortofoto Satellitare pura + Toponimi vette'
-                                          : 'Ortofoto Satellitare + Tracciati Sentieri CAI'}
-                                      </div>
-                                    </div>
-
-                                    <div className="flex items-center gap-1.5 shrink-0">
-                                      {savedForStyle ? (
-                                        <>
-                                          <button
-                                            type="button"
-                                            onClick={() => focusOfflinePackageOnMap(savedForStyle)}
-                                            className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg text-[11px] font-bold flex items-center gap-1 cursor-pointer whitespace-nowrap"
-                                            title="Apri questa mappa sulla vista principale"
-                                          >
-                                            <CheckCircle2 size={12} /> Apri
-                                          </button>
-                                          <button
-                                            type="button"
-                                            onClick={() => handleDeleteOfflinePackage(savedForStyle)}
-                                            className="p-1.5 bg-zinc-900 hover:bg-red-950/60 text-zinc-400 hover:text-red-400 rounded-lg border border-zinc-800 cursor-pointer"
-                                            title="Rimuovi questo formato"
-                                          >
-                                            <Trash2 size={12} />
-                                          </button>
-                                        </>
-                                      ) : (
-                                        <button
-                                          type="button"
-                                          disabled={isOffline || isDownloading}
-                                          onClick={() =>
-                                            startOfflinePackageDownload({
-                                              id: pkgId,
-                                              baseRegionId: region.id,
-                                              name: region.name,
-                                              subtitle: region.subtitle,
-                                              regionGroup: region.regionGroup,
-                                              bounds: region.bounds,
-                                              style: styleKey,
-                                              isCustomArea: false,
-                                            })
-                                          }
-                                          className="px-3 py-1.5 bg-zinc-800 hover:bg-orange-600 disabled:opacity-40 text-zinc-100 hover:text-white border border-zinc-700 hover:border-orange-500 rounded-lg text-[11px] font-bold flex items-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
-                                        >
-                                          {isDownloadingThis ? (
-                                            <>
-                                              <Loader2 size={12} className="animate-spin text-orange-400" />
-                                              <span>{activeDownloadProgress?.percent}%</span>
-                                            </>
-                                          ) : (
-                                            <>
-                                              <Download size={12} />
-                                              <span>Scarica</span>
-                                            </>
-                                          )}
-                                        </button>
-                                      )}
-                                    </div>
-                                  </div>
-                                );
-                              })}
-                            </div>
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-
-              {offlineManagerTab === 'custom' && (
-                <div className="bg-zinc-900 border border-zinc-800 rounded-2xl p-6 max-w-3xl mx-auto space-y-5">
-                  <div>
-                    <h3 className="text-base font-bold text-white mb-1">
-                      Selettore Riquadro su Mappa (Stile OsmAnd / Komoot)
-                    </h3>
-                    <p className="text-xs sm:text-sm text-zinc-400 leading-relaxed">
-                      Inquadra liberamente sulla mappa qualsiasi valle, parco naturale o gruppo montuoso. Il pacchetto includerà automaticamente i tasselli cartografici multi-zoom, tutti i Bivacchi, Rifugi e Fontane dell'area, le quote DEM e il grafo dei sentieri CAI per il calcolo itinerari offline.
-                    </p>
-                  </div>
-
-                  {(() => {
-                    const est = estimateOfflinePackageStats(currentViewportBounds, offlineDownloadStyle);
-                    return (
-                      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-4 grid grid-cols-2 sm:grid-cols-4 gap-3 text-center">
-                        <div>
-                          <div className="text-[11px] text-zinc-500">Estensione</div>
-                          <div className="text-sm font-mono font-bold text-white tabular-nums">
-                            ~{est.areaKm2} km²
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[11px] text-zinc-500">Tasselli Mappa</div>
-                          <div className="text-sm font-mono font-bold text-orange-400 tabular-nums">
-                            {est.tileCount} tile
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[11px] text-zinc-500">Livelli Zoom</div>
-                          <div className="text-sm font-mono font-bold text-sky-400 tabular-nums">
-                            Z{est.minZoom}–Z{est.maxNativeZoom} (+Z19)
-                          </div>
-                        </div>
-                        <div>
-                          <div className="text-[11px] text-zinc-500">Peso Stimato</div>
-                          <div className="text-sm font-mono font-bold text-emerald-400 tabular-nums">
-                            ~{est.sizeMB} MB
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })()}
-
-                  <div className="space-y-2">
-                    <label className="block text-xs font-semibold text-zinc-300">
-                      Nome personalizzato per l'area (opzionale)
-                    </label>
-                    <input
-                      type="text"
-                      value={customAreaNameDraft}
-                      onChange={(e) => setCustomAreaNameDraft(e.target.value)}
-                      placeholder="Es. Escursione Pale di San Martino / Val Canali"
-                      className="w-full h-11 bg-zinc-950 border border-zinc-800 rounded-xl px-3.5 text-xs sm:text-sm text-zinc-100 placeholder:text-zinc-500 focus:border-orange-500 outline-none"
-                    />
-                  </div>
-
-                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 pt-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setIsOfflineManagerOpen(false);
-                        setViewMode('map');
-                        setCustomAreaSelecting(true);
-                      }}
-                      className="flex-1 py-3 px-4 bg-zinc-800 hover:bg-zinc-700 text-white border border-zinc-700 rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                    >
-                      <Maximize2 size={15} className="text-orange-400" />
-                      Posiziona Mirino sulla Mappa
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isOffline || isDownloading}
-                      onClick={downloadMapArea}
-                      className="flex-1 py-3 px-4 bg-orange-600 hover:bg-orange-500 disabled:opacity-40 text-white rounded-xl text-xs sm:text-sm font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer shadow-lg"
-                    >
-                      <Download size={15} />
-                      Scarica Subito Inquadratura Attuale
-                    </button>
-                  </div>
-                </div>
-              )}
             </div>
           </div>
         </div>

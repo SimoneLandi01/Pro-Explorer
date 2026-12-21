@@ -20,7 +20,7 @@ export const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
   trails: 41657914,
 };
 export const OUTDOOR_UPDATE_DISMISSED_KEY = 'proexplorer_map_update_dismissed_v1';
-export const outdoorStale = (kind: OfflineArchiveKind, info?: OfflineArchiveInfo) => !!info && info.sizeBytes !== OUTDOOR_LATEST_SIZES[kind];
+export const outdoorStale = (kind: OfflineArchiveKind, info?: OfflineArchiveInfo) => !!info && (!!info.damaged || info.sizeBytes !== OUTDOOR_LATEST_SIZES[kind]);
 export const OUTDOOR_DOWNLOAD_URLS: Record<OfflineArchiveKind, string> = {
   vector: `${OUTDOOR_VECTOR_RELEASE}/montagna-nordest.pmtiles`,
   terrain: `${OUTDOOR_RELEASE}/rilievo-nordest.pmtiles`,

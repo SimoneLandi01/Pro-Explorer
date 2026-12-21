@@ -58,7 +58,7 @@ Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 - Tocco = tappa, tappe trascinabili, annulla, profilo escursionismo/alpinismo, totali, tipo, fondo,
   grado massimo e numeri dei sentieri.
 - Il profilo escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa ragionevole.
-- Manca: scaricare la rete dal Centro Mappe Offline (oggi la pagina la cerca in `/data`, solo per la
+- **Superato** (la rete si scarica dal Centro Mappe dal 20/12/2026). Allora mancava: scaricare la rete dal Centro Mappe Offline (oggi la pagina la cerca in `/data`, solo per la
   prova), profilo altimetrico, scheda "Parti da qui / Aggiungi tappa / Arriva qui", modifica GPX.
 - Da verificare sul campo: i tempi della formula DIN risultano più lunghi dei cartelli in salita.
 
@@ -79,7 +79,7 @@ Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 - Il planner della mappa principale funziona: tappe da «+Tour», percorso calcolato, linea sulla mappa, «Analizza Profilo & Meteo» con profilo e pendenze.
 - Il nuovo planner offline della pagina di prova non è ancora portato nella mappa principale.
 
-## Pianificatore nella mappa principale (20/12/2026, provato sul telefono, non pubblicato)
+## Pianificatore nella mappa principale (20/12/2026, pubblicato con la 1.2.6 e la 1.2.7)
 
 - **Calcolo senza rete nella mappa principale:** `services/trailRouting.ts` carica la «Rete sentieri» (file `trails` del Centro Mappe) nel worker `trailRouter.worker.ts` al primo percorso, e si azzera quando il file cambia (`trailsSigRef` in `refreshOutdoorArchives`, `App.tsx`). `computeHikingTourRoute` (`services/osmService.ts`) la prova per prima: se tutti i tratti sono sui sentieri non chiama più BRouter/OSRM e prende salita, discesa e tempi dai tratti (`routingSource: 'offline_trails'`). Tratti senza sentiero vicino: con rete si provano i router in rete, senza rete restano in linea retta (`gapLegs`).
 - **Disegna sulla mappa (come Komoot):** Tracce GPX → «Pianifica sulla mappa», oppure la matita nel pannello del pianificatore. Ogni tocco è una tappa (se tocchi un rifugio, una cima o una fonte prende il suo nome). Tappe trascinabili (`ProMarker` con `onDragEnd`), un tocco sulla tappa la toglie.
