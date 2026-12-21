@@ -176,6 +176,7 @@ import {
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
 import { resetTrailRouter } from './services/trailRouting';
+import ZoomBar from './components/ZoomBar.tsx';
 import RouteProfile from './components/RouteProfile';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
@@ -4057,8 +4058,6 @@ ${trkptsXml}
   }, [updateMapClusters]);
 
   const toggleExposure = (exp: Exposure) => { setSelectedExposures(prev => prev.includes(exp) ? prev.filter(e => e !== exp) : [...prev, exp]); };
-  const handleZoomIn = () => { mapRef.current?.zoomIn(); };
-  const handleZoomOut = () => { mapRef.current?.zoomOut(); };
   // --- GPS: watch unico; gli errori temporanei (timeout / segnale assente) non cancellano l'ultima posizione nota.
   // Il watch viene sospeso quando l'app va in background e ripreso al ritorno, per risparmiare batteria.
   const wantsLocationRef = useRef(false);
@@ -5272,10 +5271,8 @@ ${trkptsXml}
                 {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
 
-            <div className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
-               <button onClick={handleZoomIn} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 border-b border-zinc-800 cursor-pointer" title="Ingrandisci"><Plus size={21} /></button>
-               <button onClick={handleZoomOut} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 cursor-pointer" title="Riduci"><Minus size={21} /></button>
-            </div>
+            {/* Barra dello zoom stile Mapy (21/12/2026): tocco ▲/▼ o trascinamento */}
+            <ZoomBar mapRef={mapRef} />
           </div>
         )}
       </main>

@@ -202,3 +202,9 @@ Richiesta del proprietario: «confronta bene con Mapy, anche per le icone differ
 - Icone (`services/mapImages.ts`): letto, tazzina, bicchiere, bagno, chiesa, antenna, telefono da lucide; tavolo picnic, panchina, croce e bacheca disegnati a mano.
 - Zoom (`services/maplibreStyle.ts`): panchine, bagni e bacheche nel livello `poi-detail`, visibili da zoom MapLibre 16, sotto gli altri punti (cedono lo spazio). **Attenzione:** le tessere oltre lo zoom 15 sono quelle del 15 e un livello con `minzoom: 16` viene scartato del tutto (1.2.20–1.2.21 non mostravano le panchine): ora `minzoom: 15` e `icon-size` 0 fino a 15,9; il tocco prolungato ignora il livello sotto 16 (1.2.23); ristoro, alberghi, chiese, croci, antenne in `poi-minor` da 15; telefoni SOS in `poi-main` da 14. Gli alberghi con «rifug» nel nome non compaiono (sono già rifugi dell'app).
 - Ancora diversi da Mapy: niente nomi delle stazioni degli impianti sulla mappa, niente icona dei laghetti (da fare). Percorsi MTB: per ora no (decisione del proprietario, 21/12/2026).
+
+
+## Barra dello zoom di Mapy (21/12/2026, sul telefono)
+
+Mapy non ha + e −: sul bordo destro, a metà della mappa libera, c'è una linguetta bianca semitonda con ▲ ▼. Trascinando sulla linguetta verso il basso la mappa si ingrandisce, verso l'alto si rimpicciolisce, in modo continuo. Si sposta in su quando si apre la scheda in basso.
+Da noi (richiesta del proprietario: «barra di zoom in stile Mapy, allineata in basso con i pulsanti a destra»): stessa logica di trascinamento, più il tocco su ▲ / ▼ per un livello (più comodo con i guanti); sta in fondo alla colonna dei pulsanti a destra, larga come gli altri pulsanti (`components/ZoomBar.tsx`, 1.2.24).

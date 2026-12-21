@@ -4,11 +4,11 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 
 ## Stato attuale
 
-- **Versione:** web 1.2.23 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.23 con la mappa nuova importata.
+- **Versione:** web 1.2.24 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.24 con la mappa nuova importata.
 - **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì); confronto icone con Mapy e mappa rigenerata con panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS e ristorante/bar/caffè distinti (difetto 59, sezione in fondo a `docs/studio-app.md`). Le mappe si pubblicano con `node scripts/publish-map.mjs mappe-AAAA-MM-GG <file>` (release non «latest»), poi indirizzo e dimensione in `services/appShared.ts`.
+- **Barra dello zoom stile Mapy (1.2.24):** al posto di + e − una barra con ▲ ▼ in fondo ai pulsanti a destra (`components/ZoomBar.tsx`): tocco sulla metà alta ingrandisce, sulla bassa riduce; trascinando lo zoom cambia di continuo, come Mapy verso il basso ingrandisce (70 px per livello). Allineata in basso con la scala a sinistra.
 - **Prossimo passo:** difetto 57, righe dei risultati di ricerca compatte come in Mapy (con la tastiera aperta se ne vedono 2–3, Mapy 7).
 - **Richieste aperte del proprietario:**
-  - Barra dello zoom in stile Mapy, poi allineata in basso con i pulsanti a destra.
   - Difetto 57 (righe compatte della ricerca).
   - Nomi delle stazioni degli impianti sulla mappa e icona dei laghetti, come Mapy. Percorsi MTB: per ora no.
   - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
