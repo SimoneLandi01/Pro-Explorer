@@ -1,6 +1,8 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Route, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
+import type { Dispatch, SetStateAction } from 'react';
 import MenuGroup from './MenuGroup.tsx';
+import { MAP_CONTENT_ITEMS, type MapContent } from '../services/mapContent.ts';
 import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
 
 export interface LayersMenuProps {
@@ -41,10 +43,12 @@ export interface LayersMenuProps {
   is3dTerrain: boolean;
   setIs3dTerrain: (v: boolean) => void;
   hasTerrainFile: boolean;
+  satelliteContent: MapContent;
+  setSatelliteContent: Dispatch<SetStateAction<MapContent>>;
 }
 
 export default function LayersMenu(props: LayersMenuProps) {
-  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile } = props;
+  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent } = props;
   return (
     <>
       {isLayersMenuOpen && (
@@ -167,20 +171,32 @@ export default function LayersMenu(props: LayersMenuProps) {
                           : 'text-zinc-300 hover:bg-zinc-800/60 border border-transparent'
                       }`}
                     >
-                      <span>Satellite Puro</span>
+                      <span>Satellite</span>
                       {mapStyle === 'satellite' && <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />}
                     </button>
-                    <button
-                      onClick={() => setMapStyle('hybrid')}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                        mapStyle === 'hybrid'
-                          ? 'bg-orange-500/10 text-orange-400 border border-orange-500/30 font-medium'
-                          : 'text-zinc-300 hover:bg-zinc-800/60 border border-transparent'
-                      }`}
-                    >
-                      <span>Ibrida (Satellite + Sentieri)</span>
-                      {mapStyle === 'hybrid' && <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />}
-                    </button>
+                    {mapStyle === 'satellite' && (
+                      <div className="pl-3">
+                        <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Cosa mostrare</div>
+                        {MAP_CONTENT_ITEMS.map(({ id, label }) => {
+                          const on = satelliteContent[id];
+                          return (
+                            <button
+                              key={id}
+                              type="button"
+                              role="switch"
+                              aria-checked={on}
+                              onClick={() => setSatelliteContent(prev => ({ ...prev, [id]: !prev[id] }))}
+                              className="w-full flex items-center justify-between px-2 py-2 rounded-lg text-xs text-zinc-300 hover:bg-zinc-800/60 transition-colors cursor-pointer"
+                            >
+                              {label}
+                              <span className={`w-7 h-3.5 rounded-full relative transition-colors ${on ? 'bg-orange-500' : 'bg-zinc-700'}`}>
+                                <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${on ? 'left-4' : 'left-0.5'}`} />
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                   </div>
 
                   {/* Rilievo 3D per tutte le mappe (decisione del proprietario, 21/12/2026) */}

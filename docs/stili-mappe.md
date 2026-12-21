@@ -1,0 +1,61 @@
+# Stili delle mappe: analisi e proposta
+
+Scritto il 21/12/2026. Nessuna modifica al codice ancora fatta. La prima proposta (quattro mappe, con la Scura) è superata. Analisi fatta leggendo il codice, senza confronto visivo nel browser o sul telefono.
+
+## Com'è oggi
+
+| Voce nel menu | Da dove viene | Senza rete |
+|---|---|---|
+| Montagna | nostra mappa vettoriale (`services/maplibreStyle.ts`) | sì |
+| Standard | immagini OSM online con i colori invertiti (scura) | non garantita |
+| Invernale | le stesse immagini OSM online, più chiare e meno sature, con il rilievo | non garantita |
+| Satellite | foto Esri con i nomi Esri | non garantita |
+| Ibrida | foto Esri con nomi e strade Esri e sentieri Waymarked Trails | non garantita |
+
+«Non garantita»: si vedono solo le zone scaricate prima con i vecchi pacchetti a tessere, se ci sono.
+
+Perché sembrano diversi e poco coerenti: icone, nomi, sentieri e colori arrivano da quattro fornitori diversi. Solo Montagna usa la nostra grafica.
+
+Perché sembrano troppo simili: Standard e Invernale sono la stessa immagine ricolorata; Satellite e Ibrida sono la stessa foto.
+
+Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Montagna, «chiara» (tipo Mapy) e «topo» (tipo carta svizzera), ma si scelgono solo dalla pagina di prova.
+
+## Richieste del proprietario (21/12/2026)
+
+- Tre mappe: Montagna, Satellite, Invernale. **Via la versione scura.**
+- Passaggio automatico tra online e offline. Montagna online è la copia di quella offline, magari con più dati (da approfondire).
+- Montagna: curve di livello sì o no; chiede consigli su altre scelte.
+- Satellite: scegliere se vedere sentieri, punti, strade ecc.; stima accurata della neve.
+- Invernale: piste da sci più visibili, scialpinismo, scelta per curve e sentieri.
+- Icone di punti e sentieri: sempre quelle della mappa Montagna.
+- Accetta consigli su come suddividere diversamente.
+
+## Proposta 2 (da confermare)
+
+**Un solo elenco «Cosa mostrare», uguale per le tre mappe**, e ogni mappa ricorda le sue scelte: sentieri, punti, strade, curve di livello, impianti e piste, pendenze.
+
+| Mappa | Acceso di partenza | Senza rete |
+|---|---|---|
+| Montagna | sentieri, punti, strade, curve | tutto |
+| Satellite | sentieri, punti | sentieri, punti e nomi; al posto della foto il fondo di Montagna |
+| Invernale | piste, impianti, scialpinismo, curve; sentieri estivi spenti | tutto, tranne neve e bollettini nuovi |
+
+- **Montagna online:** stessa mappa e stessi dati. La rete aggiunge ciò che cambia (meteo, valanghe, neve) e la mappa OSM fuori zona o quando Montagna non è scaricata.
+- **Neve:** un livello unico, da accendere su Invernale e Satellite, sempre con la data del dato.
+
+## Verifiche del 21/12/2026
+
+- **Piste:** `downhill`, `nordic` e `skitour` sono già nella nostra mappa offline (`maps-build/montagna.yml`, tipo `piste`). Lo stile ha un livello per `downhill`; per gli altri due va controllato. Completezza degli itinerari di scialpinismo non verificata.
+- **Neve, copertura:** Copernicus «Fractional Snow Cover», 20 m, da Sentinel-2. Dice quanta parte del terreno è coperta, **non quanti cm**. L'indirizzo WMS trovato nel catalogo (`https://cryo.land.copernicus.eu/wms/FSC`) risponde 403 a una richiesta senza accesso: serve capire se basta una registrazione o se c'è un altro servizio.
+- **Neve, altezza:** non trovata una mappa giornaliera aperta per tutta la zona. Nell'app c'è già `snow_depth` nel meteo del punto (`services/analysisService.ts`): è un modello, quindi solo indicativo. Non chiamarla «accurata» e non usarla per decidere la sicurezza.
+- **Foto offline:** secondo una risposta nella comunità Esri, il servizio World Imagery normale non è pensato per l'uso offline. Alternativa: ortofoto provinciali. Alto Adige 2020 a 20 cm, CC BY 4.0; per il Trentino trovata solo la 2015; Veneto niente ancora. Licenze e peso dei file da verificare.
+
+## Passi
+
+1. Satellite unico (via Ibrida) con i nostri sentieri, punti, strade e nomi, e l'elenco «Cosa mostrare».
+2. Invernale dai nostri dati, con piste e scialpinismo più visibili.
+3. Montagna: stesso elenco, passaggio automatico online/offline, via Standard (scura). Menu e Impostazioni con tre nomi; le scelte salvate vecchie vanno convertite.
+4. Neve: trovare un servizio utilizzabile, poi il livello con la data.
+5. Foto offline: solo se licenze e peso lo permettono.
+
+Dopo ogni passo: prova nel browser, pubblicazione, prova sul telefono a Canazei/Pordoi e confronto con Mapy.

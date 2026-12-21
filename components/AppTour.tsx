@@ -75,7 +75,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   layers: [
     { id: 'layers.base', since: V, target: 'text:OSM Montagna', title: 'Tipo di mappa',
-      text: 'Montagna (la più ricca, anche offline), Standard, Invernale, Satellite o Ibrida con i sentieri sopra la foto.' },
+      text: 'Montagna (la più ricca, anche offline), Standard, Invernale o Satellite con i sentieri sopra la foto.' },
     { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
       text: 'Accendi o spegni le linee di quota.' },
     { id: 'layers.3d', since: '1.2.15', target: 'text:Rilievo 3D', title: 'Rilievo 3D',

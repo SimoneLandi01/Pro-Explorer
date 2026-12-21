@@ -183,6 +183,7 @@ import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pen
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
+import { loadSatelliteContent, saveSatelliteContent, type MapContent } from './services/mapContent.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
@@ -1189,7 +1190,7 @@ ${wptsXml}
   const [mapStyle, setMapStyle] = useState<'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid'>(() => {
     const initSettings = loadUserSettings();
     // Lo stile separato "topo" (OpenTopoMap) è stato sostituito dalle Curve di Livello integrate in OSM Standard
-    const normalize = (s: any) => (s === 'topo' || !s ? 'standard' : s);
+    const normalize = (s: any) => (s === 'topo' || !s ? 'standard' : s === 'hybrid' ? 'satellite' : s); // «Ibrida» unita al Satellite (21/12/2026)
     if (initSettings.autoSaveMapPosition) {
       const savedM = loadSavedMapStartupState();
       if (savedM?.mapStyle) return normalize(savedM.mapStyle);
@@ -1197,6 +1198,8 @@ ${wptsXml}
     return normalize(initSettings.defaultMapStyle);
   });
   // --- [MODULAR FEATURE 7 & 8] Curve di livello + Strati Invernali & Scialpinismo ---
+  const [satelliteContent, setSatelliteContent] = useState<MapContent>(loadSatelliteContent);
+  useEffect(() => saveSatelliteContent(satelliteContent), [satelliteContent]);
   const [showContours, setShowContours] = useState<boolean>(() => {
     try {
       return localStorage.getItem('mountpro_contours_v1') !== '0';
@@ -2944,8 +2947,9 @@ ${trkptsXml}
       if (viewMode !== 'map') {
         setViewMode('map');
       }
-      if (pkg.mapStyle && pkg.mapStyle !== mapStyle) {
-        setMapStyle(pkg.mapStyle);
+      const pkgStyle = pkg.mapStyle === 'hybrid' ? 'satellite' : pkg.mapStyle;
+      if (pkgStyle && pkgStyle !== mapStyle) {
+        setMapStyle(pkgStyle);
       }
       const stMeta = getOfflineMapStyleMeta(pkg.mapStyle);
       setTimeout(() => {
@@ -3848,8 +3852,9 @@ ${trkptsXml}
       slope: showSlopeAngles,
       aspect: showAspect,
       pistes: showSkiPistes,
+      satellite: satelliteContent,
     });
-  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, showSkiPistes, outdoorArchive, styleEpoch]);
+  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, showSkiPistes, satelliteContent, outdoorArchive, styleEpoch]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
@@ -5277,7 +5282,7 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile }} />
+               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent }} />
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             

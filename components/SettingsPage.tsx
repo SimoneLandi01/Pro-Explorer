@@ -730,8 +730,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                             { id: 'outdoor', label: 'OSM Montagna' },
                             { id: 'standard', label: 'OSM Standard' },
                             { id: 'winter', label: 'Invernale / Neve' },
-                            { id: 'satellite', label: 'Satellite Puro' },
-                            { id: 'hybrid', label: 'Ibrida (Satellite + Sentieri)' },
+                            { id: 'satellite', label: 'Satellite' },
                           ] as const
                         ).map(st => (
                           <button
@@ -742,7 +741,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                               setMapStyle(st.id);
                             }}
                             className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                              userSettings.defaultMapStyle === st.id
+                              (userSettings.defaultMapStyle === 'hybrid' ? 'satellite' : userSettings.defaultMapStyle) === st.id
                                 ? 'bg-orange-600 border-orange-500 text-white'
                                 : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                             }`}

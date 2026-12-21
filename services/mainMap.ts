@@ -8,6 +8,7 @@ import mlcontour from 'maplibre-contour';
 import { buildOutdoorStyle } from './maplibreStyle';
 import { applyMapTheme, MapTheme } from './mapThemes';
 import { getDemTile } from './maplibreProtocols';
+import { CONTENT_LAYERS, MapContent } from './mapContent';
 
 export type BaseMapStyle = 'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid';
 export type LatLngTuple = [number, number];
@@ -400,6 +401,19 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
     { id: 'base-osm', type: 'raster', source: 'osm', layout: hidden, paint: { 'raster-fade-duration': 0 } },
     { id: 'base-topo', type: 'raster', source: 'opentopo', layout: hidden, paint: { 'raster-fade-duration': 0 } },
   );
+  // La foto satellitare sta sopra colori del suolo e rilievo: dove manca (senza rete) si vede la mappa Montagna
+  const [photo] = layers.splice(at('satellite'), 1);
+  layers.splice(at('hillshade') + 1, 0, photo);
+  // Bordo chiaro sotto sentieri e strade forestali, per leggerli sulla foto (solo Satellite)
+  const casing = (id: string, over: string[], width: ExpressionSpecification): LayerSpecification => ({
+    id, type: 'line', source: 'outdoor', 'source-layer': 'roads', layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
+    filter: ['any', ...over.map(l => (layers.find(x => x.id === l) as any).filter)] as any,
+    paint: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': width },
+  });
+  layers.splice(at('road-casing'), 0,
+    casing('sat-track-casing', ['track', 'track-grade2', 'track-grade1'], ['interpolate', ['linear'], ['zoom'], 12, 1.8, 15, 3.6, 17, 5]),
+    casing('sat-path-casing', ['path-unknown', 'path-t1', 'path-t2-3', 'path-t4', 'ferrata'], ['interpolate', ['linear'], ['zoom'], 12, 2, 15, 3.8, 17, 5.4]),
+  );
   // Sentieri, strade, piste e pendenze sotto le scritte
   const firstLabel = layers.findIndex(l => l.type === 'symbol');
   layers.splice(firstLabel, 0,
@@ -421,7 +435,13 @@ export interface BaseVisibility {
   slope: boolean;
   aspect: boolean;
   pistes: boolean;
+  /** «Cosa mostrare» sopra la foto satellitare. */
+  satellite: MapContent;
 }
+
+// Disegni del terreno che sulla foto coprirebbero la realtà: con il Satellite passano sotto la foto,
+// così ricompaiono da soli dove la foto manca.
+const UNDER_PHOTO = ['water', 'river', 'stream', 'coastline', 'cliff', 'ridge', 'buildings'];
 
 // Colori originali dei livelli che le basi diverse ricolorano (curve di livello, rilievo)
 const savedPaint = new WeakMap<maplibregl.Map, Record<string, unknown>>();
@@ -439,24 +459,37 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   const vector = v.style === 'outdoor' && v.hasOutdoor;
   const osm = v.style === 'standard' || v.style === 'winter' || (v.style === 'outdoor' && !v.hasOutdoor);
   const sat = v.style === 'satellite' || v.style === 'hybrid';
+  const satVector = sat && v.hasOutdoor;
   const dark = v.style === 'standard' || (v.style === 'outdoor' && !v.hasOutdoor);
   const show = (id: string, on: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
   for (const l of styleLayers(map)) {
-    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector);
+    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector);
+  }
+  const order = map.getLayersOrder();
+  const terrainIsUnder = order.indexOf('water') < order.indexOf('satellite');
+  if (terrainIsUnder !== sat && map.getLayer('satellite') && map.getLayer('piste')) {
+    for (const id of UNDER_PHOTO) if (map.getLayer(id)) map.moveLayer(id, sat ? 'satellite' : 'piste');
+  }
+  for (const [key, ids] of Object.entries(CONTENT_LAYERS)) {
+    for (const id of ids) {
+      if (satVector) show(id, v.satellite[key as keyof typeof CONTENT_LAYERS]);
+      else if (id.startsWith('sat-')) show(id, false);
+      else if (id === 'ov-huts') show(id, !sat || v.satellite.points);
+    }
   }
   show('satellite', sat);
   show('base-osm', osm);
   show('base-topo', v.style === 'topo');
-  show('ovl-waymarked', v.style === 'topo' || v.style === 'hybrid');
-  show('ovl-esri-roads', v.style === 'hybrid');
-  show('ovl-esri-places', sat);
+  show('ovl-waymarked', v.style === 'topo' || (sat && !v.hasOutdoor && v.satellite.trails));
+  show('ovl-esri-roads', sat && !v.hasOutdoor && v.satellite.roads);
+  show('ovl-esri-places', sat && !v.hasOutdoor && v.satellite.names);
   show('ovl-pistes', v.pistes);
   show('ovl-slope', v.slope);
   show('ovl-aspect', v.aspect);
-  show('hillshade', vector || v.style === 'winter');
-  const contours = v.contours && (vector || osm);
+  show('hillshade', vector || satVector || v.style === 'winter');
+  const contours = sat ? v.satellite.contours : v.contours && (vector || osm);
   show('contour', contours);
   show('contour-label', contours);
 
@@ -468,11 +501,11 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
     map.setPaintProperty('base-osm', 'raster-saturation', dark ? -0.1 : -0.35);
     map.setPaintProperty('base-osm', 'raster-contrast', dark ? -0.05 : 0.03);
   }
-  // Tre varianti: scura (OSM Standard), neve, colori originali dello stile
+  // Tre varianti: chiara su fondo scuro (OSM Standard e foto), neve, colori originali dello stile
   const recolor = (layer: string, prop: string, darkValue: string, winterValue: string) => {
     if (!map.getLayer(layer)) return;
     const original = paintOf(map, layer, prop); // letto prima di cambiarlo, una volta sola
-    const value = dark ? darkValue : v.style === 'winter' ? winterValue : original;
+    const value = dark || (sat && layer !== 'hillshade') ? darkValue : v.style === 'winter' ? winterValue : original;
     map.setPaintProperty(layer, prop as any, value);
   };
   recolor('contour', 'line-color', '#d6d3d1', '#3b6fd6');
