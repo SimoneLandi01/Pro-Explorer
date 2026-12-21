@@ -436,6 +436,27 @@ export const classifyOsmSearchFeature = (
     };
   }
 
+  // 1b. Paesi, città e frazioni (difetto 49): prima delle parole nel nome,
+  // così «Malga Ciapela» (paese) non diventa «Pensilina o ricovero» e Pordenone non è «Luogo alpino»
+  const settlementLabel: Record<string, string> = {
+    city: 'Città',
+    town: 'Paese',
+    village: 'Paese',
+    suburb: 'Quartiere',
+    quarter: 'Quartiere',
+    neighbourhood: 'Quartiere',
+    hamlet: 'Frazione',
+    isolated_dwelling: 'Frazione',
+    farm: 'Frazione',
+    locality: 'Località',
+  };
+  if (place && settlementLabel[place] && !tourism && !amenity && !natural) {
+    return { poiType: POIType.VIEWPOINT, categoryLabel: settlementLabel[place], osmSubkind: 'place' };
+  }
+  if (boundary === 'administrative' && !tourism && !amenity && !natural) {
+    return { poiType: POIType.VIEWPOINT, categoryLabel: 'Comune', osmSubkind: 'place' };
+  }
+
   // 2. Bivacco
   if (
     tourism === 'wilderness_hut' ||
@@ -472,11 +493,16 @@ export const classifyOsmSearchFeature = (
     building === 'shelter' ||
     tourism === 'chalet' ||
     tags.abandoned === 'shelter' ||
-    nameLower.includes('malga') ||
-    nameLower.includes('casera') ||
-    nameLower.includes('baita') ||
-    nameLower.includes('ricovero') ||
-    nameLower.includes('capanna')
+    // Il nome decide solo se il punto non ha già un tipo preciso
+    // (es. «Malga Ciapela Hotel Roy» è un hotel, «Malga Ciapela» stazione è un impianto)
+    (!tourism && !amenity && !highway && !natural && !tags.aerialway && !tags.information &&
+      !tags.railway && !tags.public_transport && !tags.shop && !tags.aeroway && !tags.landuse &&
+      !leisure && !tags.historic && !tags.man_made && !tags.office && !tags.sport &&
+      (nameLower.includes('malga') ||
+        nameLower.includes('casera') ||
+        nameLower.includes('baita') ||
+        nameLower.includes('ricovero') ||
+        nameLower.includes('capanna')))
   ) {
     return {
       poiType: POIType.REFUGE,
@@ -556,7 +582,14 @@ export const classifyOsmSearchFeature = (
   ) {
     return {
       poiType: POIType.VIEWPOINT,
-      categoryLabel: natural === 'ridge' ? 'Cresta montuosa' : 'Valle',
+      categoryLabel:
+        natural === 'ridge' || natural === 'arete'
+          ? 'Cresta montuosa'
+          : natural === 'cliff'
+          ? 'Parete rocciosa'
+          : natural === 'gorge'
+          ? 'Gola'
+          : 'Valle',
       osmSubkind: 'valley',
     };
   }
@@ -588,6 +621,23 @@ export const classifyOsmSearchFeature = (
       poiType: POIType.FOUNTAIN,
       categoryLabel: 'Fontana / Sorgente',
       osmSubkind: 'fountain',
+    };
+  }
+
+  // 10b. Fermate di autobus, funivie e treni (prima erano «Strada»)
+  if (
+    highway === 'bus_stop' ||
+    tags.public_transport === 'platform' ||
+    tags.public_transport === 'stop_position' ||
+    osmClass === 'public_transport' ||
+    tags.railway === 'station' ||
+    tags.railway === 'halt' ||
+    tags.aerialway === 'station'
+  ) {
+    return {
+      poiType: POIType.VIEWPOINT,
+      categoryLabel: tags.aerialway === 'station' ? 'Stazione impianto' : tags.railway ? 'Stazione' : 'Fermata',
+      osmSubkind: 'place',
     };
   }
 
@@ -638,7 +688,7 @@ export const classifyOsmSearchFeature = (
 
   return {
     poiType: POIType.VIEWPOINT,
-    categoryLabel: 'Luogo alpino',
+    categoryLabel: 'Luogo',
     osmSubkind: 'place',
   };
 };
@@ -737,19 +787,26 @@ export const resolvePoiLocality = (
   lat: number,
   lng: number
 ): string => {
-  const direct =
-    tags['addr:city'] ||
-    tags['addr:municipality'] ||
-    tags['addr:village'] ||
-    tags['is_in:municipality'] ||
-    tags['is_in:city'] ||
-    tags['is_in:village'] ||
-    address.municipality ||
-    address.village ||
-    address.town ||
-    address.city ||
-    address.hamlet ||
-    address.county;
+  // In Italia il comune è town/village/city dell'indirizzo. «municipality» in Trentino è la
+  // Comunità di valle (es. «Comunità della Val di Fassa»): si scarta. village prima di city:
+  // per una frazione Nominatim mette in city un maso (es. «Verseil») e in village il comune.
+  const candidates = [
+    address.town,
+    address.village,
+    address.city,
+    tags['addr:city'],
+    tags['addr:municipality'],
+    tags['addr:village'],
+    tags['is_in:municipality'],
+    tags['is_in:city'],
+    tags['is_in:village'],
+    address.municipality,
+    address.hamlet,
+    address.county,
+  ];
+  const direct = candidates.find(
+    c => typeof c === 'string' && c.trim().length > 0 && !/^comunit/i.test(c.trim())
+  );
 
   if (direct && typeof direct === 'string' && direct.trim().length > 0) {
     return direct.trim().split(',')[0].trim();
@@ -932,7 +989,7 @@ export const searchOsmPoisByName = async (
     try {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), 4000);
-      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanedTerm)}&lat=${refCenter.lat.toFixed(4)}&lon=${refCenter.lng.toFixed(4)}&limit=18&lang=it`;
+      const url = `https://photon.komoot.io/api/?q=${encodeURIComponent(cleanedTerm)}&lat=${refCenter.lat.toFixed(4)}&lon=${refCenter.lng.toFixed(4)}&limit=18&lang=default`; // Photon non accetta lang=it (errore 400): default = nomi locali
       const res = await fetch(url, { signal: controller.signal });
       clearTimeout(timer);
       if (!res.ok) return [];
@@ -967,7 +1024,8 @@ export const searchOsmPoisByName = async (
             {
               city: props.city,
               town: props.town,
-              village: props.village || props.locality || props.district,
+              // solo il paese: «locality»/«district» di Photon danno nomi di masi o frazioni minori (es. «Rukepraun»)
+              village: props.village,
               county: props.county,
             },
             lat,
@@ -1018,7 +1076,7 @@ export const searchOsmPoisByName = async (
         addressdetails: '1',
         extratags: '1',
         namedetails: '1',
-        'accept-language': 'it,de,fr,en',
+        'accept-language': 'it', // solo italiano: con «de» il comune usciva in tedesco (Rocca Pietore → «Rukepraun»)
         viewbox: '6.4,47.2,18.6,36.5',
         bounded: '0',
       });
@@ -1119,6 +1177,9 @@ export const searchOsmPoisByName = async (
     }
   };
 
+  const normSearch = (t: string) =>
+    t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/['’`]/g, '').trim();
+
   // Unisce, deduplica e ordina i risultati arrivati finora (usata anche per i risultati parziali)
   const combine = (rawCombined: POI[]): POI[] => {
     if (rawCombined.length === 0) return [];
@@ -1161,12 +1222,18 @@ export const searchOsmPoisByName = async (
           .trim();
         const sameNameAndKind =
           normExName === normCandName && (ex.osmSubkind || 'place') === candSubkind;
-        const closeCoords =
-          Math.hypot(
-            ex.coordinates.lat - candidate.coordinates.lat,
-            ex.coordinates.lng - candidate.coordinates.lng
-          ) < 0.012; // ~1.2 km
-        return sameNameAndKind && closeCoords;
+        const gap = Math.hypot(
+          ex.coordinates.lat - candidate.coordinates.lat,
+          ex.coordinates.lng - candidate.coordinates.lng
+        );
+        const closeCoords = gap < 0.012; // ~1.2 km
+        // Stesso tipo a meno di ~150 m: è lo stesso punto con il nome in un'altra lingua
+        // (es. «Sasso Pordoi» e «Sas de Pordoi»). Le strade no: vie diverse possono incrociarsi
+        const sameKindSamePlace =
+          gap < 0.0015 &&
+          ['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(candSubkind) &&
+          (ex.osmSubkind || 'place') === candSubkind;
+        return (sameNameAndKind && closeCoords) || sameKindSamePlace;
       });
 
       if (existingIdx === -1) {
@@ -1191,6 +1258,9 @@ export const searchOsmPoisByName = async (
       : deduplicated;
 
     // Ordina per rilevanza OsmAnd (vicinanza + importanza escursionistica: Picco/Bivacco/Rifugio/Ruscello/Riserva/Valle/Ricovero prima delle singole strade)
+    const SETTLEMENTS = ['Città', 'Paese', 'Frazione', 'Comune', 'Località', 'Quartiere'];
+    const priorityOf = (p: POI): number =>
+      p.osmSubkind === 'place' && SETTLEMENTS.includes(p.categoryLabel || '') ? 4 : subkindPriority(p.osmSubkind);
     const subkindPriority = (sk?: POI['osmSubkind']): number => {
       switch (sk) {
         case 'bivouac':
@@ -1212,13 +1282,31 @@ export const searchOsmPoisByName = async (
       }
     };
 
+    // Le strade (es. «Via Pordoi» in un paese) vanno in fondo, salvo quelle entro 3 km:
+    // per l'escursionista vengono prima passi, cime e rifugi con lo stesso nome
+    const roadPenaltyKm = (p: POI) =>
+      p.osmSubkind === 'road' &&
+      distFromRefKm(p.coordinates.lat, p.coordinates.lng) > 3
+        ? 1000
+        : 0;
+    // Nome uguale a quello cercato prima di tutto, poi nome che inizia così (come Mapy)
+    const normQ = normSearch(cleanedTerm);
+    // (solo entro 60 km e non per le strade: una «Via Marmolada» a Torino non deve superare Punta Penia)
+    const nameTier = (p: POI) => {
+      const n = normSearch(p.name);
+      if (p.osmSubkind === 'road' || distFromRefKm(p.coordinates.lat, p.coordinates.lng) > 60) return 2;
+      return n === normQ ? 0 : n.startsWith(normQ) ? 1 : 2;
+    };
     filteredByDistance.sort((a, b) => {
-      const dA = distFromRefKm(a.coordinates.lat, a.coordinates.lng);
-      const dB = distFromRefKm(b.coordinates.lat, b.coordinates.lng);
+      const tA = nameTier(a);
+      const tB = nameTier(b);
+      if (tA !== tB && (tA === 0 || tB === 0)) return tA - tB;
+      const dA = distFromRefKm(a.coordinates.lat, a.coordinates.lng) + roadPenaltyKm(a);
+      const dB = distFromRefKm(b.coordinates.lat, b.coordinates.lng) + roadPenaltyKm(b);
       // Se due elementi sono nella stessa vallata (entro 6 km l'uno dall'altro), ordina per priorità escursionistica e poi distanza esatta (come OsmAnd!)
       if (Math.abs(dA - dB) < 6) {
-        const pA = subkindPriority(a.osmSubkind);
-        const pB = subkindPriority(b.osmSubkind);
+        const pA = priorityOf(a);
+        const pB = priorityOf(b);
         if (pA !== pB) return pB - pA;
       }
       return dA - dB;

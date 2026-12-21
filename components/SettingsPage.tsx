@@ -5,6 +5,7 @@ import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from 
 import { POIType } from '../types.ts';
 import SafeRange from './SafeRange.tsx';
 import { fmtNum } from '../utils/poiText.ts';
+import UpdateChecker from './UpdateChecker.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
 import { getLoadedBundlePois } from '../services/poiBundle.ts';
@@ -784,6 +785,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {/* Informazioni: versione (la prova della nuova mappa è stata tolta il 21/12/2026: il 3D ora è nella mappa principale) */}
                 {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
+                  <UpdateChecker />
 
                 </section>)}
               </div>

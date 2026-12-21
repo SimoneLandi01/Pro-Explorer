@@ -185,7 +185,7 @@ import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { cleanDescription } from './utils/poiText.ts';
-import { ApkUpdateInfo, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
+import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   openOfflineArchive,
@@ -1252,15 +1252,19 @@ ${wptsXml}
   const [apkUpdate, setApkUpdate] = useState<ApkUpdateInfo | null>(null);
   const [apkUpdateProgress, setApkUpdateProgress] = useState<number | null | undefined>(undefined);
   const [apkUpdateDismissed, setApkUpdateDismissed] = useState(false);
+  // Parte web nuova già scaricata: si può attivare subito con «Riavvia ora» (21/12/2026)
+  const [webUpdateReady, setWebUpdateReady] = useState<{ version: string; id: string } | null>(null);
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const run = () =>
       checkForUpdates()
         .then(r => {
           if (r.apk) setApkUpdate(r.apk);
+          if (r.webReady && r.webBundleId) setWebUpdateReady({ version: r.webReady, id: r.webBundleId });
         })
         .catch(err => console.warn('Controllo aggiornamenti:', err));
-    const first = setTimeout(run, 8000); // dopo l'avvio, per non rallentarlo
+    // A ogni apertura (decisione del proprietario, 21/12/2026): poco dopo l'avvio e al ritorno in primo piano
+    const first = setTimeout(run, 2500);
     let sub: { remove: () => void } | null = null;
     import('@capacitor/app').then(({ App: NativeApp }) =>
       NativeApp.addListener('resume', run).then(h => {
@@ -1433,6 +1437,8 @@ ${wptsXml}
     return initSettings.autoSaveFilters ? loadSavedFiltersStartupState() : null;
   }, []);
   const [selectedTypes, setSelectedTypes] = useState<POIType[]>(() => initialSavedFilters?.selectedTypes || []);
+  // Punto scelto dalla ricerca: resta visibile anche se i filtri lo escludono (difetto 40)
+  const [searchPinnedPoiId, setSearchPinnedPoiId] = useState<string | null>(null);
   const toggleType = (t: POIType) => {
     setSelectedTypes(prev => prev.includes(t) ? prev.filter(item => item !== t) : [...prev, t]);
   };
@@ -2076,7 +2082,8 @@ ${wptsXml}
 
     const initialList = syntheticCoordPoi ? [syntheticCoordPoi, ...scoredLocal] : scoredLocal;
 
-    if (isOffline) {
+    // Coordinate scritte a mano: niente ricerca online (dava lo stesso punto due volte)
+    if (isOffline || syntheticCoordPoi) {
       setIsRemoteAutocompleteLoading(false);
       setSearchSuggestions(initialList);
       return;
@@ -2088,17 +2095,37 @@ ${wptsXml}
     searchTimeoutRef.current = setTimeout(async () => {
       const showRemote = (remoteResults: POI[]) => {
         if (searchRunId !== searchRunIdRef.current) return; // ricerca già cambiata
+        // Se ci sono già risultati vicini, scarta gli omonimi lontanissimi (es. «pord» → luoghi in Polonia)
+        const hasNearby = initialList.length > 0 || remoteResults.some(p =>
+          getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) < 280
+        );
         const filteredRemote = remoteResults.filter(p =>
-          matchesSearchCategory(p, searchCategoryFilter)
+          matchesSearchCategory(p, searchCategoryFilter) &&
+          (!hasNearby || getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) < 400)
         );
         const mergedList: POI[] = [...initialList];
+        const refreshedLocal = new Set<number>();
         filteredRemote.forEach(p => {
-          const isDuplicateOfLocal = mergedList.some(
-            ex =>
-              normalizeSearchText(ex.name) === normalizeSearchText(p.name) &&
-              (ex.osmSubkind || 'place') === (p.osmSubkind || 'place') &&
-              getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng) < 0.35
-          );
+          // Copia salvata da una ricerca vecchia (etichetta o comune forse superati): vince quella online
+          // (solo voci della lista locale, ognuna una volta sola)
+          const staleIdx = mergedList.findIndex((ex, idx) =>
+            idx < initialList.length && !refreshedLocal.has(idx) &&
+            /^(osm|nom|pho)-/.test(ex.id) && !favorites.has(ex.id) && !ex.userNote &&
+            normalizeSearchText(ex.name) === normalizeSearchText(p.name) &&
+            (ex.osmSubkind || 'place') === (p.osmSubkind || 'place') &&
+            getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng) < 0.5);
+          if (staleIdx !== -1) {
+            refreshedLocal.add(staleIdx);
+            mergedList[staleIdx] = { ...p, altitude: p.altitude || mergedList[staleIdx].altitude };
+            return;
+          }
+          const isDuplicateOfLocal = mergedList.some(ex => {
+            const sameKind = (ex.osmSubkind || 'place') === (p.osmSubkind || 'place');
+            const km = getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng);
+            // stesso nome vicino, oppure stesso tipo a meno di 150 m (nome in un'altra lingua)
+            return sameKind && ((normalizeSearchText(ex.name) === normalizeSearchText(p.name) && km < 0.35) ||
+              (km < 0.15 && ['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(p.osmSubkind || '')));
+          });
           if (!isDuplicateOfLocal) {
             mergedList.push(p);
           }
@@ -2187,10 +2214,9 @@ ${wptsXml}
           return prev;
       });
 
-      // Se il filtro tipo corrente su Mappa o Lista escluderebbe il POI cercato, abilita automaticamente il suo tipo (stile OsmAnd)
-      if (!selectedTypes.includes(poi.type)) {
-          setSelectedTypes(prev => (prev.includes(poi.type) ? prev : [...prev, poi.type]));
-      }
+      // Difetto 40: il punto cercato resta visibile anche se i filtri lo escluderebbero,
+      // senza accendere da soli tutto il suo tipo (prima si attivavano i punti panoramici)
+      setSearchPinnedPoiId(poi.id);
       
       clearInspectedLocation();
       setSelectedPoi(poi);
@@ -2938,9 +2964,19 @@ ${trkptsXml}
       }
 
       setShowSuggestions(false);
-      
-      if (isOffline) { 
-          if (searchSuggestions.length > 0) { 
+
+      // Se la lista ha già un punto con esattamente il nome cercato, aprilo subito
+      // invece di rifare tutta la ricerca online (prima ~9 s per «Passo Pordoi»)
+      const exactSuggestion = searchSuggestions.find(
+        s => normalizeSearchText(s.name) === normalizeSearchText(query)
+      );
+      if (exactSuggestion) {
+          handleSuggestionClick(exactSuggestion);
+          return;
+      }
+
+      if (isOffline) {
+          if (searchSuggestions.length > 0) {
               handleSuggestionClick(searchSuggestions[0]);
           } else { 
               showToast("Nessun risultato offline trovato."); 
@@ -2962,9 +2998,7 @@ ${trkptsXml}
               saveToDb(combined); 
               return combined; 
           }); 
-          if (viewMode === 'list' && !selectedTypes.includes(target.type)) {
-              setSelectedTypes(prev => [...prev, target.type]);
-          }
+          setSearchPinnedPoiId(target.id); // difetto 40: niente filtri accesi da soli
           clearInspectedLocation();
           setSelectedPoi(target); 
           setIsDetailPanelOpen(false); 
@@ -3044,8 +3078,9 @@ ${trkptsXml}
   }, [filterByTrack, tracks, trackBuffer]);
 
   const filteredPois = useMemo(() => { 
-    return allPois.filter(p => { 
-      if (showFavoritesOnly && !favorites.has(p.id)) return false; 
+    return allPois.filter(p => {
+      if (searchPinnedPoiId && p.id === searchPinnedPoiId) return true; // punto scelto dalla ricerca
+      if (showFavoritesOnly && !favorites.has(p.id)) return false;
       if (filterByTrack && tracks.length > 0) { 
         const { lat, lng } = p.coordinates;
         const isNearAny = trackFilterShapes.some(sh =>
@@ -3065,7 +3100,7 @@ ${trkptsXml}
       const op = !filterOpen || (p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || !p.access); 
       return t && a && e && w && r && cap && fp && fee && op; 
     }); 
-  }, [allPois, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  }, [allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 
   // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
   // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
@@ -3358,14 +3393,8 @@ ${trkptsXml}
             scaleControlElRef.current = scaleEl;
             (scaleSlotRef.current || mapOuterWrapperRef.current)?.appendChild(scaleEl);
           }
-          const attributionCtrl = new maplibregl.AttributionControl({ compact: false });
-          map.addControl(attributionCtrl, 'bottom-left');
-          const attributionEl = (attributionCtrl as any)._container as HTMLElement | undefined;
-          if (attributionEl) {
-            attributionElRef.current = attributionEl;
-            attributionEl.classList.add('mountpro-attribution');
-            (attributionSlotRef.current || mapOuterWrapperRef.current)?.appendChild(attributionEl);
-          }
+          // Crediti OSM non più sulla mappa: sono in fondo a «Mappa e Livelli» (richiesta del proprietario, 21/12/2026)
+          const attributionEl: HTMLElement | undefined = undefined;
 
           // Bussola: segue la rotazione; vicino al Nord a fine gesto si allinea da sola
           let lastRotateEnd = 0;
@@ -4868,7 +4897,10 @@ ${trkptsXml}
                    className="w-full h-10 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
                  />
                  {isGlobalSearching || isRemoteAutocompleteLoading ? (
-                   <Loader2 className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500 animate-spin"/>
+                   // Il centraggio sta sul contenitore: animate-spin sovrascrive transform e la rotellina saliva e scendeva
+                   <span className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center pointer-events-none">
+                     <Loader2 className="w-4 h-4 text-orange-500 animate-spin"/>
+                   </span>
                  ) : searchQuery.length > 0 ? (
                    <button
                      type="button"
@@ -5328,6 +5360,28 @@ ${trkptsXml}
             Aggiorna
           </button>
           <button type="button" onClick={() => setApkUpdateDismissed(true)} className="p-1.5 text-zinc-400 hover:text-white cursor-pointer" aria-label="Più tardi">
+            <X size={16} />
+          </button>
+        </div>
+      )}
+
+      {webUpdateReady && !apkUpdate && (
+        <div className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+76px)] z-[8500] sm:left-auto sm:w-96 bg-zinc-900/95 backdrop-blur border border-emerald-500/50 rounded-2xl shadow-2xl p-3 flex items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold text-white">Aggiornamento {webUpdateReady.version} pronto</div>
+            <div className="text-[11px] text-zinc-400 leading-snug">Riavvia ora, oppure si attiva alla prossima apertura.</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => applyWebUpdateNow(webUpdateReady.id).catch(err => {
+              console.warn('Aggiornamento:', err);
+              showToast('Non riesco ad attivarlo ora: si attiverà alla prossima apertura.');
+            })}
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+          >
+            Riavvia ora
+          </button>
+          <button type="button" onClick={() => setWebUpdateReady(null)} className="p-1.5 text-zinc-400 hover:text-white cursor-pointer" aria-label="Più tardi">
             <X size={16} />
           </button>
         </div>

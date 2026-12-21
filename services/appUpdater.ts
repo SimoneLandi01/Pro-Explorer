@@ -14,7 +14,9 @@ import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
 const MANIFEST_URL = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/update.json';
 const LAST_CHECK_KEY = 'proexplorer_update_last_check_v2';
-const MIN_CHECK_INTERVAL_MS = 15 * 60 * 1000; // al massimo un controllo ogni 15 minuti
+// Decisione del proprietario (21/12/2026): controllare a ogni apertura dell'app.
+// Il minuto evita solo controlli doppi ravvicinati (avvio + ritorno in primo piano).
+const MIN_CHECK_INTERVAL_MS = 60 * 1000;
 
 export interface UpdateManifest {
   /** Versione della parte web (package.json). */
@@ -89,8 +91,14 @@ const fetchManifest = async (): Promise<UpdateManifest | null> => {
 export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   apk: ApkUpdateInfo | null;
   webReady: string | null;
+  /** id del pacchetto web pronto: serve ad applyWebUpdateNow per attivarlo subito */
+  webBundleId?: string;
+  /** versione pubblicata più recente (se il controllo è riuscito) */
+  latest?: string;
+  /** il controllo non è stato fatto (offline, troppo presto) o è fallito */
+  checked?: boolean;
 }> => {
-  const none = { apk: null, webReady: null };
+  const none = { apk: null, webReady: null, checked: false };
   if (!Capacitor.isNativePlatform() || !navigator.onLine) return none;
   const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0);
   if (!opts.force && Date.now() - last < MIN_CHECK_INTERVAL_MS) return none;
@@ -106,6 +114,7 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
       : null;
 
   let webReady: string | null = null;
+  let webBundleId: string | undefined;
   const webIsNewer = compareVersions(manifest.version, currentWebVersion()) > 0;
   // Un errore qui (rete, pacchetto scartato) non deve nascondere l'avviso del nuovo APK
   if (webIsNewer && build >= (manifest.minApkVersionCode || 0)) try {
@@ -123,10 +132,17 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
     // Si attiva quando l'app va in background o alla prossima apertura, senza interrompere l'uso
     await CapacitorUpdater.next({ id: bundle.id });
     webReady = manifest.version;
+    webBundleId = bundle.id;
   } catch (err) {
     console.warn('Aggiornamento contenuti:', err);
   }
-  return { apk, webReady };
+  return { apk, webReady, webBundleId, latest: manifest.version, checked: true };
+};
+
+/** Attiva subito il pacchetto web già scaricato: l'app si ricarica con la versione nuova. */
+export const applyWebUpdateNow = async (bundleId: string) => {
+  const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+  await CapacitorUpdater.set({ id: bundleId });
 };
 
 /** Scarica il nuovo APK e apre l'installatore di Android. */

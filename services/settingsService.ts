@@ -248,11 +248,11 @@ export const saveFiltersStartupState = (state: SavedStartupFiltersState): void =
 // Conversione di un singolo valore decimale in Gradi° Minuti' Secondi"
 const toDmsPart = (deg: number, isLat: boolean): string => {
   const dir = isLat ? (deg >= 0 ? 'N' : 'S') : deg >= 0 ? 'E' : 'W';
-  const abs = Math.abs(deg);
-  const d = Math.floor(abs);
-  const mFloat = (abs - d) * 60;
-  const m = Math.floor(mFloat);
-  const s = ((mFloat - m) * 60).toFixed(1);
+  // Arrotonda prima ai decimi di secondo, poi divide: evita «50'60.0"» al posto di «51'00.0"»
+  const tenths = Math.round(Math.abs(deg) * 36000);
+  const d = Math.floor(tenths / 36000);
+  const m = Math.floor((tenths % 36000) / 600);
+  const s = ((tenths % 600) / 10).toFixed(1);
   return `${d}°${String(m).padStart(2, '0')}'${String(s).padStart(4, '0')}"${dir}`;
 };
 

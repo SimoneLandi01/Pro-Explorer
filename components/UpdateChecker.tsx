@@ -1,0 +1,82 @@
+// Pulsante «Cerca aggiornamenti» (richiesta del proprietario, 21/12/2026):
+// forza il controllo, scarica la parte web nuova e permette di attivarla subito.
+import React, { useState } from 'react';
+import { Capacitor } from '@capacitor/core';
+import { RefreshCw } from 'lucide-react';
+import { applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from '../services/appUpdater.ts';
+
+type State =
+  | { kind: 'idle' }
+  | { kind: 'busy'; text: string }
+  | { kind: 'msg'; text: string }
+  | { kind: 'web'; version: string; id: string }
+  | { kind: 'apk'; versionName: string; url: string };
+
+export default function UpdateChecker() {
+  const [st, setSt] = useState<State>({ kind: 'idle' });
+
+  const check = async () => {
+    if (!Capacitor.isNativePlatform()) {
+      setSt({ kind: 'msg', text: 'Gli aggiornamenti si controllano solo nell\'app sul telefono.' });
+      return;
+    }
+    if (!navigator.onLine) {
+      setSt({ kind: 'msg', text: 'Serve la connessione a internet.' });
+      return;
+    }
+    setSt({ kind: 'busy', text: 'Cerco aggiornamenti…' });
+    try {
+      const r = await checkForUpdates({ force: true });
+      if (r.apk) setSt({ kind: 'apk', versionName: r.apk.versionName, url: r.apk.url });
+      else if (r.webReady && r.webBundleId) setSt({ kind: 'web', version: r.webReady, id: r.webBundleId });
+      else if (!r.checked) setSt({ kind: 'msg', text: 'Controllo non riuscito: riprova tra poco.' });
+      else setSt({ kind: 'msg', text: `Hai già l'ultima versione (${__WEB_VERSION__}).` });
+    } catch (err) {
+      console.warn('Cerca aggiornamenti:', err);
+      setSt({ kind: 'msg', text: 'Controllo non riuscito: riprova tra poco.' });
+    }
+  };
+
+  const btn = 'px-3 py-2 rounded-xl text-xs font-bold cursor-pointer';
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={check}
+        disabled={st.kind === 'busy'}
+        className={`${btn} w-full flex items-center justify-center gap-2 bg-zinc-800 border border-zinc-700 text-zinc-100 active:bg-zinc-700 disabled:opacity-60`}
+      >
+        <RefreshCw size={14} className={st.kind === 'busy' ? 'animate-spin' : ''} />
+        Cerca aggiornamenti
+      </button>
+      {(st.kind === 'busy' || st.kind === 'msg') && <p className="text-xs text-zinc-400">{st.text}</p>}
+      {st.kind === 'web' && (
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-xs text-zinc-300">Versione {st.version} scaricata.</p>
+          <button
+            type="button"
+            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
+            onClick={() => applyWebUpdateNow(st.id).catch(() => setSt({ kind: 'msg', text: 'Si attiverà alla prossima apertura dell\'app.' }))}
+          >
+            Riavvia ora
+          </button>
+        </div>
+      )}
+      {st.kind === 'apk' && (
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.</p>
+          <button
+            type="button"
+            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
+            onClick={() => {
+              setSt({ kind: 'busy', text: 'Scarico la nuova app…' });
+              downloadAndInstallApk(st.url).catch(() => setSt({ kind: 'msg', text: 'Download non riuscito: riprova con una connessione migliore.' }));
+            }}
+          >
+            Installa
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
