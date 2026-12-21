@@ -15,9 +15,11 @@ export interface TrackEditBarProps {
   onEditInPlanner: () => void;
   /** Taglia o unisci in corso: App nasconde gli altri pulsanti (A4.4) */
   onModeChange?: (active: boolean) => void;
+  /** Cambia valore per far uscire dal lavoro in corso (taglia/unisci) */
+  exitKey?: number;
 }
 
-export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canUndo, onReplace, onUndo, onEditInPlanner, onModeChange }: TrackEditBarProps) {
+export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canUndo, onReplace, onUndo, onEditInPlanner, onModeChange, exitKey }: TrackEditBarProps) {
   const [mode, setMode] = useState<null | 'cut' | 'join'>(null);
   const [cutIndex, setCutIndex] = useState<number | null>(null);
   // Il punto del taglio è l'ultimo toccato sul profilo
@@ -25,6 +27,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
   useEffect(() => { setMode(null); setCutIndex(null); }, [track.id]);
   useEffect(() => { onModeChange?.(mode !== null); }, [mode]);
   useEffect(() => () => onModeChange?.(false), []);
+  useEffect(() => { if (exitKey) { setMode(null); setCutIndex(null); } }, [exitKey]);
 
   const others = tracks.filter(t => t.id !== track.id);
   const btn = 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border text-[10px] font-bold';

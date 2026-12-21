@@ -238,6 +238,8 @@ export default function App() {
   // A4.4: pulsanti nascosti con un tocco su un punto vuoto della mappa (come Mapy)
   const [chromeHidden, setChromeHidden] = useState(false);
   const [trackEditActive, setTrackEditActive] = useState(false);
+  // Fa uscire la barra taglia/unisci dal lavoro in corso (Indietro, pannello chiuso)
+  const [trackEditExitKey, setTrackEditExitKey] = useState(0);
   const [profileTouching, setProfileTouching] = useState(false);
   // Sotto-pagina aperta nelle Impostazioni (null = elenco); si azzera quando le Impostazioni si chiudono
   const [settingsPage, setSettingsPage] = useState<SettingsSubPage | null>(null);
@@ -4542,6 +4544,7 @@ ${trkptsXml}
       onReplace={replaceTrack}
       onUndo={() => undoTrackEdit(currentStatsTrack.id)}
       onModeChange={setTrackEditActive}
+      exitKey={trackEditExitKey}
       onEditInPlanner={() => editTrackInPlanner(currentStatsTrack)}
     />
   ) : null;
@@ -4564,12 +4567,14 @@ ${trkptsXml}
   const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
   // Pulsanti della mappa: regole in docs/regole-interazione.md.
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
+  // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
+  useEffect(() => { if (!isTrackPanelOpen) setTrackEditExitKey(k => k + 1); }, [isTrackPanelOpen]);
   const hideTop = !showSuggestions && (chromeHidden || isDrawingTour || trackEditActive);
   // Scheda aperta (pressione lunga): la colonna a destra si nasconde da sola; un tocco sulla mappa la richiama
   const cardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   const [cardSideHidden, setCardSideHidden] = useState(false);
   useEffect(() => { setCardSideHidden(!!cardKey); }, [cardKey]);
-  const hideSide = hideTop || profileTouching || (isTrackPanelOpen && hoveredTrackIndex !== null) || (!!cardKey && cardSideHidden);
+  const hideSide = hideTop || profileTouching || (!!cardKey && cardSideHidden);
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
@@ -4630,6 +4635,8 @@ ${trkptsXml}
       return true;
     }
     if (isSidebarOpen) { setIsSidebarOpen(false); return true; }
+    // Taglia/unisci traccia: Indietro esce prima dal lavoro, poi chiude il pannello
+    if (isTrackPanelOpen && trackEditActive) { setTrackEditExitKey(k => k + 1); return true; }
     if (isTrackPanelOpen && tracks.length > 0) {
       if (isTrackPanelExpanded) setIsTrackPanelExpanded(false);
       else setIsTrackPanelOpen(false);
@@ -5196,7 +5203,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

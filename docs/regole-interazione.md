@@ -17,7 +17,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 1. **Tocco sulla mappa** (con nessun menu aperto): se qualche pulsante è nascosto, tornano **tutti**; se sono tutti visibili, spariscono **tutti**. Le schede aperte restano.
 2. **Si apre una scheda** (pressione lunga): la colonna a destra si nasconde da sola per lasciare mappa; un tocco sulla mappa la fa tornare (regola 1).
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
-4. **Situazioni di lavoro** (disegno del percorso, taglia/unisci traccia, dito sul profilo): i pulsanti spariscono da soli e tornano a lavoro finito; il tocco non li richiama perché serve al lavoro (es. mettere tappe).
+4. **Situazioni di lavoro** (disegno del percorso, taglia/unisci traccia, dito sul profilo): i pulsanti spariscono da soli e tornano a lavoro finito (dito sul profilo: tornano appena il dito si stacca); il tocco non li richiama perché serve al lavoro (es. mettere tappe).
 5. **Ricerca aperta**: la barra in alto è sempre visibile.
 
 ## Tocco e pressione lunga
@@ -34,4 +34,4 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 ## Tasto Indietro
 
-Chiude l'elemento più in alto, uno alla volta: pagina intera → menu → scheda → lista. In una sotto-pagina delle Impostazioni torna all'elenco. Nel disegno termina il disegno. Senza niente aperto manda l'app in background.
+Chiude l'elemento più in alto, uno alla volta: pagina intera → menu → scheda → lista. In una sotto-pagina delle Impostazioni torna all'elenco. Nel disegno termina il disegno. In taglia/unisci traccia esce dal lavoro (il pannello resta); chiudere il pannello della traccia esce sempre dal lavoro. Senza niente aperto manda l'app in background.

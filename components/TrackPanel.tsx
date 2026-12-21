@@ -40,6 +40,7 @@ export interface TrackPanelProps {
   setGpxWeatherDepartureDate: any;
   setGpxWeatherDepartureTime: any;
   setHoveredTrackIndex: any;
+  setProfileTouching: (v: boolean) => void;
   setIsTrackPanelExpanded: any;
   setIsTrackPanelOpen: any;
   slopeChartData: any;
@@ -49,7 +50,7 @@ export interface TrackPanelProps {
 }
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { setProfileTouching, trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate } = props;
   return (
     <>
       <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
@@ -212,6 +213,10 @@ export default function TrackPanel(props: TrackPanelProps) {
                    <div className={`w-full bg-zinc-900/50 rounded-xl border border-zinc-800 relative overflow-hidden select-none transition-all duration-300 ${isTrackPanelExpanded ? 'h-36' : 'h-20'}`}
                         onMouseMove={handleChartMouseMove}
                         onTouchMove={handleChartMouseMove}
+                        // Dito sul profilo: i pulsanti a destra spariscono e tornano quando il dito si stacca (docs/regole-interazione.md)
+                        onTouchStart={() => setProfileTouching(true)}
+                        onTouchEnd={() => setProfileTouching(false)}
+                        onTouchCancel={() => setProfileTouching(false)}
                         onMouseLeave={handleChartMouseLeave}
                    >
                       <svg className="w-full h-full" preserveAspectRatio="none" viewBox={`0 0 1000 200`}>
