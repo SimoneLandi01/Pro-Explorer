@@ -14,7 +14,7 @@
 | 1 | Test automatici | **fatto**: 42 test su tutte le aree chieste, `npm run verifica` (tipi, test, build) passa in 15 s |
 | 2 | Prove difficili sul telefono | **fatto**: 18 scenari ripetibili, 17 passati (4 dopo una correzione); aperto solo «GPX rotto» |
 | 3 | Difetti minori | **fatto**: 4, 9, 10, 18 corretti e provati sul telefono; documenti allineati |
-| 4 | Pubblicazione delle correzioni | da fare |
+| 4 | Pubblicazione delle correzioni | **fatto**: 1.2.36 pubblicata |
 | 5 | Mappa Invernale (ramo `invernale`) | da fare |
 
 ## Azioni bloccate
