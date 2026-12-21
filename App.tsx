@@ -3284,6 +3284,35 @@ ${trkptsXml}
     return () => cancelAnimationFrame(frame);
   }, [viewMode]);
 
+  // --- RILIEVO 3D (21/12/2026, portato dalla mappa di prova; interruttore in Mappa e Livelli) ---
+  // Terreno alzato dal file del rilievo (dem), vista inclinata, cielo e foschia all'orizzonte.
+  // Con il 3D acceso due dita inclinano la mappa; in 2D no. Dopo un cambio di stile si riapplica.
+  const [is3dTerrain, setIs3dTerrain] = useState(false);
+  const hasTerrainFile = !!outdoorInfo.terrain;
+  useEffect(() => {
+    const map = mapRef.current as maplibregl.Map | null;
+    if (!map || !isMapReady) return;
+    const apply = () => {
+      if (!map.getSource('dem')) return;
+      if (is3dTerrain && hasTerrainFile) {
+        map.setTerrain({ source: 'dem', exaggeration: 1.3 });
+        (map as any).setSky?.({
+          'sky-color': '#9cc3e6', 'horizon-color': '#e8eef3', 'fog-color': '#eef1f2',
+          'sky-horizon-blend': 0.6, 'horizon-fog-blend': 0.5, 'fog-ground-blend': 0.85,
+        });
+        map.touchPitch.enable();
+        if (map.getPitch() < 30) map.easeTo({ pitch: 60, duration: 800 });
+      } else {
+        if (map.getTerrain()) map.setTerrain(null);
+        map.touchPitch.disable();
+        if (map.getPitch() > 0) map.easeTo({ pitch: 0, duration: 600 });
+      }
+    };
+    apply();
+    map.on('style.load', apply);
+    return () => { map.off('style.load', apply); };
+  }, [is3dTerrain, hasTerrainFile, isMapReady]);
+
   // --- MAPPA PRINCIPALE (MapLibre GL) ---
   // Spostamento, zoom con due dita o con un dito (doppio tocco e trascina), rotazione e inclinazione sono
   // gesti nativi di MapLibre. Si crea quando si sa se c'è il file "OSM Montagna", per non mostrare
@@ -5144,7 +5173,7 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive }} />
+               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile }} />
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             

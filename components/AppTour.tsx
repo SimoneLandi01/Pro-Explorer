@@ -78,10 +78,12 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Montagna (la più ricca, anche offline), Standard, Invernale, Satellite o Ibrida con i sentieri sopra la foto.' },
     { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
       text: 'Accendi o spegni le linee di quota.' },
+    { id: 'layers.3d', since: '1.2.15', target: 'text:Rilievo 3D', title: 'Rilievo 3D',
+      text: 'Le montagne in rilievo e la vista inclinata. Con il 3D acceso inclini la mappa spostando in su o in giù due dita insieme. Serve il rilievo della mappa OSM Montagna.' },
     { id: 'layers.groups', since: V9, target: 'text:Strati sulla mappa', title: 'Strati sulla mappa',
       text: 'Tocca il titolo per aprire il gruppo: pendenze sopra 30° (gialle, arancio, rosse, viola), esposizione dei versanti e radar della pioggia. Il numero dice quanti strati sono accesi.' },
     { id: 'layers.winter', since: V9, target: 'text:Inverno e scialpinismo', title: 'Inverno e scialpinismo',
-      text: 'Modalità scialpinismo con un tocco, piste e itinerari di skitour e ciaspole, bollettino valanghe e controllo del pendio al centro della mappa.' },
+      text: 'Modalità scialpinismo, piste e itinerari di skitour e ciaspole, bollettino valanghe e controllo del pendio al centro della mappa.' },
   ],
   trails: [
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',

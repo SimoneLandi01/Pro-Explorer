@@ -18,7 +18,7 @@ const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; 
   { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
   { id: 'guide', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
-  { id: 'info', label: 'Informazioni', hint: 'Versione, prova della nuova mappa', Icon: Info, color: 'text-zinc-400' },
+  { id: 'info', label: 'Informazioni', hint: 'Versione dell\'app', Icon: Info, color: 'text-zinc-400' },
 ];
 
 export interface SettingsPageProps {
@@ -728,7 +728,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                             // Stessi nomi del pannello Mappa e Livelli (problema 31)
                             { id: 'outdoor', label: 'OSM Montagna' },
                             { id: 'standard', label: 'OSM Standard' },
-                            { id: 'winter', label: 'Invernale / Neve (3D)' },
+                            { id: 'winter', label: 'Invernale / Neve' },
                             { id: 'satellite', label: 'Satellite Puro' },
                             { id: 'hybrid', label: 'Ibrida (Satellite + Sentieri)' },
                           ] as const
@@ -781,17 +781,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </div>
                 </section>)}
 
-                {/* Informazioni: versione e pagina di prova della nuova mappa */}
+                {/* Informazioni: versione (la prova della nuova mappa è stata tolta il 21/12/2026: il 3D ora è nella mappa principale) */}
                 {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
-                  {/* Prova della nuova mappa MapLibre (GPU, 3D): pagina separata, non tocca la mappa attuale */}
-                  <button
-                    onClick={() => { window.location.href = `${window.location.pathname}?maplibre=1`; }}
-                    className="w-full py-2.5 px-3 bg-zinc-950 border border-emerald-700/60 hover:bg-zinc-900 text-emerald-300 rounded-xl text-xs font-bold flex items-center justify-between transition-colors cursor-pointer"
-                  >
-                    <span>Prova la nuova mappa (più fluida, con 3D)</span>
-                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">PROVA</span>
-                  </button>
 
                 </section>)}
               </div>

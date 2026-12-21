@@ -38,10 +38,13 @@ export interface LayersMenuProps {
   showSlopeAngles: any;
   showToast: (msg: string) => void;
   weatherOverlayActive: any;
+  is3dTerrain: boolean;
+  setIs3dTerrain: (v: boolean) => void;
+  hasTerrainFile: boolean;
 }
 
 export default function LayersMenu(props: LayersMenuProps) {
-  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive } = props;
+  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile } = props;
   return (
     <>
       {isLayersMenuOpen && (
@@ -137,7 +140,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                     >
                       <span className="flex items-center gap-1.5">
                         <Snowflake size={12} className="text-cyan-400" />
-                        Invernale / Neve (3D)
+                        Invernale / Neve
                       </span>
                       {mapStyle === 'winter' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />}
                     </button>
@@ -179,6 +182,28 @@ export default function LayersMenu(props: LayersMenuProps) {
                       {mapStyle === 'hybrid' && <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />}
                     </button>
                   </div>
+
+                  {/* Rilievo 3D per tutte le mappe (decisione del proprietario, 21/12/2026) */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (!hasTerrainFile) {
+                        showToast('Per il 3D serve il rilievo della mappa OSM Montagna: scaricalo nel Centro Mappe');
+                        return;
+                      }
+                      setIs3dTerrain(!is3dTerrain);
+                    }}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 mb-2.5 rounded-lg text-xs text-zinc-300 hover:bg-zinc-800/60 border border-zinc-800 transition-colors cursor-pointer"
+                    title="Terreno in rilievo e vista inclinata; con il 3D acceso due dita inclinano la mappa"
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <Mountain size={12} className={is3dTerrain ? 'text-orange-400' : 'text-zinc-500'} />
+                      Rilievo 3D
+                    </span>
+                    <span className={`w-7 h-3.5 rounded-full relative transition-colors ${is3dTerrain ? 'bg-orange-500' : 'bg-zinc-700'}`}>
+                      <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${is3dTerrain ? 'left-4' : 'left-0.5'}`} />
+                    </span>
+                  </button>
 
                   {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
                   <MenuGroup id="layers.overlays" title="Strati sulla mappa" icon={<Layers size={12} className="text-amber-400" />} badge={[showSlopeAngles, showAspect, weatherOverlayActive].filter(Boolean).length > 0 && <span className="text-[9px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-300">{[showSlopeAngles, showAspect, weatherOverlayActive].filter(Boolean).length} attivi</span>}>
@@ -293,7 +318,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                               setShowSlopeAngles(true);
                               setShowSkiPistes(true);
                               setShowAspect(false);
-                              showToast('Modalità Scialpinismo attiva: Neve 3D + Pendenze >30° + OpenSnowMap');
+                              showToast('Modalità Scialpinismo attiva: Invernale / Neve + Pendenze >30° + OpenSnowMap');
                             }
                           }}
                           className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between transition-all cursor-pointer ${

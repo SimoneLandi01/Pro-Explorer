@@ -762,7 +762,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                         {styleKey === 'standard'
                                           ? 'OSM Standard + Curve di livello (isoipse)'
                                           : styleKey === 'winter'
-                                          ? 'Base Neve 3D + Curve + DEM Pendenze >30° + Piste OpenSnowMap'
+                                          ? 'Base Invernale / Neve + Curve + DEM Pendenze >30° + Piste OpenSnowMap'
                                           : styleKey === 'satellite'
                                           ? 'Ortofoto Satellitare pura + Toponimi vette'
                                           : 'Ortofoto Satellitare + Tracciati Sentieri CAI'}
