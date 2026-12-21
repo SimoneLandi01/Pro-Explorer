@@ -374,7 +374,12 @@ export default function App() {
     }
   });
   const searchTimeoutRef = useRef<any>(null);
-  const searchRunIdRef = useRef(0);
+  // Ricerca online in corso o già fatta: riparte solo se cambiano parola o categoria,
+  // non a ogni posizione GPS o cambio della lista dei punti (prima i risultati tardavano 4+ s)
+  const remoteSearchRef = useRef<{ key: string; results: POI[] | null; pending: boolean; started: boolean }>({
+    key: '', results: null, pending: false, started: false,
+  });
+  const latestShowRemoteRef = useRef<(r: POI[]) => void>(() => {});
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const fullScreenSearchInputRef = useRef<HTMLInputElement>(null);
 
@@ -1969,8 +1974,8 @@ ${wptsXml}
   // Calcola suggerimenti intelligenti: multi-token, insensibile agli accenti, ordinato per rilevanza o distanza dal centro mappa/GPS
   useEffect(() => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
-    // Ogni nuova ricerca rende vecchie le risposte online ancora in arrivo
-    const searchRunId = ++searchRunIdRef.current;
+    // Ricerca online programmata ma mai partita (timer appena annullato): va rifatta
+    if (remoteSearchRef.current.pending && !remoteSearchRef.current.started) remoteSearchRef.current.key = '';
     setActiveSuggestionIndex(-1);
 
     const refOrigin = userLocation || mapViewState.current.center;
@@ -2089,12 +2094,8 @@ ${wptsXml}
       return;
     }
 
-    setSearchSuggestions(initialList);
-
-    setIsRemoteAutocompleteLoading(true);
-    searchTimeoutRef.current = setTimeout(async () => {
+    const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}`;
       const showRemote = (remoteResults: POI[]) => {
-        if (searchRunId !== searchRunIdRef.current) return; // ricerca già cambiata
         // Se ci sono già risultati vicini, scarta gli omonimi lontanissimi (es. «pord» → luoghi in Polonia)
         const hasNearby = initialList.length > 0 || remoteResults.some(p =>
           getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) < 280
@@ -2132,12 +2133,37 @@ ${wptsXml}
         });
         setSearchSuggestions(mergedList.slice(0, 22));
       };
+    latestShowRemoteRef.current = showRemote;
+
+    // Stessa parola e categoria: riusa i risultati online già arrivati (o attende quelli in arrivo)
+    const rs = remoteSearchRef.current;
+    if (rs.key === remoteKey) {
+      if (rs.results) showRemote(rs.results);
+      else setSearchSuggestions(initialList);
+      setIsRemoteAutocompleteLoading(rs.pending);
+      return;
+    }
+
+    remoteSearchRef.current = { key: remoteKey, results: null, pending: true, started: false };
+    setSearchSuggestions(initialList);
+    setIsRemoteAutocompleteLoading(true);
+    searchTimeoutRef.current = setTimeout(async () => {
+      const isCurrent = () => remoteSearchRef.current.key === remoteKey;
+      if (!isCurrent()) return;
+      remoteSearchRef.current.started = true;
+      const onResults = (r: POI[]) => {
+        if (!isCurrent()) return; // parola già cambiata
+        remoteSearchRef.current.results = r;
+        latestShowRemoteRef.current(r);
+      };
       try {
         // Difetto 37: i risultati parziali compaiono appena arriva il primo servizio online
-        const remoteResults = await searchOsmPoisByName(rawTrimmed, true, refOrigin, showRemote);
-        showRemote(remoteResults);
+        onResults(await searchOsmPoisByName(rawTrimmed, true, refOrigin, onResults));
       } finally {
-        if (searchRunId === searchRunIdRef.current) setIsRemoteAutocompleteLoading(false);
+        if (isCurrent()) {
+          remoteSearchRef.current.pending = false;
+          setIsRemoteAutocompleteLoading(false);
+        }
       }
     }, 240);
   }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation, normalizeSearchText, matchesSearchCategory, enrichPoiWithOsmAndMeta]);
@@ -2201,6 +2227,12 @@ ${wptsXml}
   const handleSuggestionClick = async (poi: POI, openFullSheet: boolean = false) => {
       setShowSuggestions(false);
       setActiveSuggestionIndex(-1);
+      // Il nome scelto va nella casella senza far partire un'altra ricerca online (la rotellina restava accesa)
+      remoteSearchRef.current = {
+        key: `${normalizeSearchText(poi.name.trim())}|${searchCategoryFilter}`,
+        results: [], pending: false, started: true,
+      };
+      setIsRemoteAutocompleteLoading(false);
       setSearchQuery(poi.name); 
       savePoiToRecentSearches(poi);
       
