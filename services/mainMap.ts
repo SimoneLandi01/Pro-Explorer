@@ -298,7 +298,7 @@ export function featureAt(map: maplibregl.Map, point: maplibregl.Point, layers: 
 }
 
 /** Punti della mappa Montagna che si possono toccare (acqua, sorgenti, campeggi, panorami, impianti...). */
-export const BASE_POI_LAYERS = ['poi-main', 'poi-minor', 'poi-detail'];
+export const BASE_POI_LAYERS = ['poi-main', 'poi-minor', 'poi-detail', 'poi-lake'];
 
 /** Tutti gli elementi sotto il dito tra i livelli indicati, dal più vicino al punto toccato. */
 export function featuresAt(map: maplibregl.Map, point: maplibregl.Point, layers: string[], tolerance = 16) {

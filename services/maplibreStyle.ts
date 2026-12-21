@@ -346,6 +346,17 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       },
 
       {
+        // Laghi e laghetti con nome, come Mapy (21/12/2026): icona a onde e nome in corsivo blu
+        id: 'poi-lake', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 13,
+        filter: kind('lake'),
+        layout: {
+          'icon-image': 'poi-lake', 'icon-size': lin([[13, 0.7], [16, 0.95]]), 'icon-padding': 1,
+          'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': ITA, 'text-size': 10,
+          'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true, 'text-max-width': 8,
+        },
+        paint: { 'text-color': '#2a6f9e', ...halo },
+      },
+      {
         id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
         filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter', 'sos'),
         layout: {
@@ -354,8 +365,12 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'icon-padding': 1,
           // A parità di spazio: prima acqua e sorgenti, poi gli altri
           'symbol-sort-key': ['match', ['get', 'kind'], ['water', 'spring', 'sos'], 0, ['guidepost', 'shelter'], 1, 2],
-          'text-field': ['step', ['zoom'], '', 16, ['coalesce', ['get', 'name'], '']],
-          'text-font': REG, 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
+          // Nomi delle stazioni degli impianti già da zoom 14 (app 15), come Mapy; gli altri nomi da 16
+          'text-field': ['step', ['zoom'], '',
+            14, ['case', ['==', ['get', 'kind'], 'lift'], ['coalesce', ['get', 'name'], ''], ''],
+            16, ['coalesce', ['get', 'name'], '']],
+          'text-font': ['case', ['==', ['get', 'kind'], 'lift'], ['literal', MED], ['literal', REG]] as ExpressionSpecification,
+          'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
           'text-max-width': 8,
         },
         paint: { 'text-color': '#4a4a4a', ...halo },

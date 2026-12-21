@@ -75,6 +75,13 @@ const lucideInner = (icon: typeof Droplet) =>
 
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 
+// Lago o laghetto, come Mapy: tondo blu con onde bianche, si vede anche sopra l acqua
+const LAKE_ICON =
+  `<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40" viewBox="0 0 40 40">`
+  + `<circle cx="20" cy="20" r="15" fill="#1e88e5" stroke="#ffffff" stroke-width="2.5"/>`
+  + `<g fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round">`
+  + `<path d="M11 16c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/><path d="M11 23c2-2 4-2 6 0s4 2 6 0 4-2 6 0"/></g></svg>`;
+
 const loadSvg = (svg: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const img = new Image(40, 40);
@@ -121,6 +128,7 @@ export const prepareMapImages = (): Promise<void> => {
   if (!ready) {
     ready = (async () => {
       makeTextures();
+      cache.set('poi-lake', await loadSvg(LAKE_ICON));
       await Promise.all(Object.entries(POI_ICONS).map(async ([id, { icon, color }]) => {
         cache.set(id, await loadSvg(svgIcon(icon, color)));
       }));

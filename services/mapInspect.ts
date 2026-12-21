@@ -45,7 +45,7 @@ export const MAP_POI_LABELS: Record<string, string> = {
   guidepost: 'Cartello sentieri', climbing: 'Falesia', takeoff: 'Decollo parapendio',
   parking: 'Parcheggio', food: 'Ristoro', shelter: 'Riparo', info: 'Punto informazioni',
   restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', hotel: 'Albergo', bench: 'Panchina', toilets: 'Bagni',
-  church: 'Chiesa o cappella', cross: 'Croce o capitello', tower: 'Antenna', sos: 'Telefono di emergenza', board: 'Bacheca',
+  church: 'Chiesa o cappella', cross: 'Croce o capitello', tower: 'Antenna', sos: 'Telefono di emergenza', board: 'Bacheca', lake: 'Lago',
 };
 
 const LIFT_LABELS: Record<string, string> = {

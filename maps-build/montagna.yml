@@ -543,3 +543,18 @@ layers:
     - *poidetails_hours
     - *poidetails_phone
     - *poidetails_web
+  # Laghi e laghetti con nome, come Mapy (21/12/2026): un punto dentro il lago per icona e nome
+  - source: osm
+    geometry: polygon_point_on_surface
+    min_zoom: 12
+    include_when:
+      __all__:
+        natural: water
+        name: __any__
+    exclude_when:
+      water: [ river, canal, stream, ditch, drain, wastewater, moat, lock, fish_pass, stream_pool ]
+    attributes:
+    - key: kind
+      value: lake
+    - *name
+    - *poidetails_ele
