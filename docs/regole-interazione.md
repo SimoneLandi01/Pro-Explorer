@@ -30,7 +30,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 - Aprire un menu (Livelli, Percorsi, Filtri): il menu si apre sopra, la scheda resta; chiuso il menu, la scheda è ancora lì.
 - Aprire una pagina intera (Impostazioni, Centro Mappe, SOS): copre tutto; tornando, la scheda è ancora lì.
-- La mia posizione e la barra dello zoom (▲ ▼, si tocca o si trascina come in Mapy, dal 21/12/2026 al posto di + e −): agiscono sulla mappa, la scheda resta.
+- La mia posizione, + e −: agiscono sulla mappa, la scheda resta.
 
 ## Tasto Indietro
 

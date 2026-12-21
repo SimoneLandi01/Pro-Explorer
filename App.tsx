@@ -176,7 +176,7 @@ import {
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
 import { resetTrailRouter } from './services/trailRouting';
-import ZoomBar from './components/ZoomBar.tsx';
+import ScaleBar from './components/ScaleBar.tsx';
 import RouteProfile from './components/RouteProfile';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
@@ -1853,11 +1853,9 @@ ${wptsXml}
   const [tapChoices, setTapChoices] = useState<TapChoice[] | null>(null);
   // Guida dell'app: tutta alla prima apertura, poi solo i passi nuovi dopo un aggiornamento
   const [tour, setTour] = useState<{ steps: TourStep[]; isNews: boolean; section?: TourSection } | null>(null);
-  const scaleSlotRef = useRef<HTMLDivElement | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
   const attributionElRef = useRef<HTMLElement | null>(null);
-  const scaleControlElRef = useRef<HTMLElement | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const layersMenuRef = useRef<HTMLDivElement>(null);
   const trailsMenuRef = useRef<HTMLDivElement>(null);
@@ -3423,14 +3421,7 @@ ${trkptsXml}
           (window as any).__mlMap = map;
           map.on('error', e => console.warn('MapLibre:', e.error?.message));
 
-          // Scala e crediti nell'HUD in basso a sinistra (non sopra la mappa)
-          const scaleCtrl = new maplibregl.ScaleControl({ unit: 'metric', maxWidth: 90 });
-          map.addControl(scaleCtrl, 'bottom-left');
-          const scaleEl = (scaleCtrl as any)._container as HTMLElement | undefined;
-          if (scaleEl) {
-            scaleControlElRef.current = scaleEl;
-            (scaleSlotRef.current || mapOuterWrapperRef.current)?.appendChild(scaleEl);
-          }
+          // Scala: componente ScaleBar nell'HUD in basso a sinistra (stile Mapy, 21/12/2026), non più ScaleControl
           // Crediti OSM non più sulla mappa: sono in fondo a «Mappa e Livelli» (richiesta del proprietario, 21/12/2026)
           const attributionEl: HTMLElement | undefined = undefined;
 
@@ -3646,10 +3637,8 @@ ${trkptsXml}
             mapEl.removeEventListener('mousemove', onMouseMove);
             mapEl.removeEventListener('mouseup', cancelLongPress);
             if (moveEndFrame !== null) cancelAnimationFrame(moveEndFrame);
-            scaleEl?.parentNode?.removeChild(scaleEl);
             attributionEl?.parentNode?.removeChild(attributionEl);
             // Dimentica gli elementi della mappa smontata: altrimenti l'HUD li riaggancia e scala/crediti compaiono doppi
-            if (scaleControlElRef.current === scaleEl) scaleControlElRef.current = null;
             if (attributionElRef.current === attributionEl) attributionElRef.current = null;
             try {
               const c = map.getCenter();
@@ -4114,6 +4103,8 @@ ${trkptsXml}
       stopLocationWatch();
     };
   }, [startLocationWatch, stopLocationWatch]);
+  const handleZoomIn = () => { mapRef.current?.zoomIn(); };
+  const handleZoomOut = () => { mapRef.current?.zoomOut(); };
   const handleLocateUser = async () => {
     if (!navigator.geolocation) { showToast("Geolocalizzazione non supportata."); return; }
     ensureCompassPermission();
@@ -5122,17 +5113,10 @@ ${trkptsXml}
                          <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{centerWeather.temp}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
-                   {/* Indicatore Scala Metrica allineato a sinistra sotto il meteo */}
-                   <div className={`bg-zinc-900/90 border border-zinc-700/50 rounded-xl px-2.5 py-1.5 shadow-xl flex items-center ${inspectedLocation ? 'hidden' : ''}`}>
-                     <div
-                       ref={(el) => {
-                         scaleSlotRef.current = el;
-                         if (el && scaleControlElRef.current && scaleControlElRef.current.parentElement !== el) {
-                           el.appendChild(scaleControlElRef.current);
-                         }
-                       }}
-                       className="flex items-center"
-                     />
+                   {/* Scala delle distanze stile Mapy (21/12/2026): righello senza riquadro, sotto il meteo,
+                       con il fondo allineato all'ultimo pulsante a destra (stesso bottom dei due contenitori) */}
+                   <div className={`pl-1 ${inspectedLocation ? 'hidden' : ''}`}>
+                     <ScaleBar mapRef={mapRef} />
                    </div>
                    <div
                      ref={(el) => {
@@ -5271,8 +5255,10 @@ ${trkptsXml}
                 {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
 
-            {/* Barra dello zoom stile Mapy (21/12/2026): tocco ▲/▼ o trascinamento */}
-            <ZoomBar mapRef={mapRef} />
+            <div className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
+               <button onClick={handleZoomIn} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 border-b border-zinc-800 cursor-pointer" title="Ingrandisci"><Plus size={21} /></button>
+               <button onClick={handleZoomOut} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 cursor-pointer" title="Riduci"><Minus size={21} /></button>
+            </div>
           </div>
         )}
       </main>
