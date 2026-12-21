@@ -1,6 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, X, Sunrise, Sunset, Clock, ThermometerSun, Gauge, Leaf, CloudSun } from 'lucide-react';
 import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface WeatherPanelProps {
   areaWeatherInfo: any;
@@ -80,7 +81,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                 </div>
                                 <div className="text-2xl font-bold text-blue-400">{areaWeatherInfo.weather.precipProb}% <span className="text-sm font-normal text-zinc-500">Prob.</span></div>
                                 {areaWeatherInfo.weather.snowDepth > 0 && (
-                                    <div className="text-xs text-zinc-500 mt-1">Neve: <span className="text-white">{areaWeatherInfo.weather.snowDepth}m</span></div>
+                                    <div className="text-xs text-zinc-500 mt-1">Neve: <span className="text-white">{areaWeatherInfo.weather.snowDepth} m</span></div>
                                 )}
                             </div>
 
@@ -90,7 +91,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                     <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><Gauge size={14}/> Atmosfera</span>
                                 </div>
                                 <div className="text-xl font-bold text-white">{areaWeatherInfo.weather.pressure} <span className="text-sm font-normal text-zinc-500">hPa</span></div>
-                                <div className="text-xs text-zinc-500 mt-1">Visibilità: <span className="text-zinc-300">{(areaWeatherInfo.weather.visibility / 1000).toFixed(1)} km</span></div>
+                                <div className="text-xs text-zinc-500 mt-1">Visibilità: <span className="text-zinc-300">{fmtNum((areaWeatherInfo.weather.visibility / 1000), 1)} km</span></div>
                             </div>
 
                             {/* Air (Hum + Dew) */}

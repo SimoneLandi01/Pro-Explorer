@@ -283,7 +283,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                           <div className="text-xs font-bold text-zinc-200 break-words" title={nearestShelterInfo.name}>
                             {nearestShelterInfo.name}{' '}
                             <span className="font-mono text-orange-400">
-                              ({nearestShelterInfo.distanceKm.toFixed(2)} km · {nearestShelterInfo.bearingCardinal})
+                              ({fmtNum(nearestShelterInfo.distanceKm, 2)} km · {nearestShelterInfo.bearingCardinal})
                             </span>
                           </div>
                         ) : (

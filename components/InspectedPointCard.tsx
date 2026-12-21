@@ -269,7 +269,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                        const wpId = `map-pt-${inspectedLocation.lat.toFixed(4)}-${inspectedLocation.lng.toFixed(4)}`;
                        toggleWaypointInTour({
                          id: wpId,
-                         name: inspectedLocation.title || `Punto ${inspectedLocation.altitude ? `${inspectedLocation.altitude}m` : 'Mappa'}`,
+                         name: inspectedLocation.title || `Punto ${inspectedLocation.altitude ? `${inspectedLocation.altitude} m` : 'Mappa'}`,
                          lat: inspectedLocation.lat,
                          lng: inspectedLocation.lng,
                          altitude: inspectedLocation.altitude,
@@ -288,7 +288,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                          lat: inspectedLocation.lat,
                          lng: inspectedLocation.lng,
                          altitude: inspectedLocation.altitude,
-                         name: `Quota ${inspectedLocation.altitude ? `${inspectedLocation.altitude}m` : 'Mappa'}`,
+                         name: `Quota ${inspectedLocation.altitude ? `${inspectedLocation.altitude} m` : 'Mappa'}`,
                        });
                        showToast("Tocca un altro punto sulla mappa per puntarlo!");
                      }}

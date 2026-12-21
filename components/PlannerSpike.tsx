@@ -5,6 +5,7 @@ import * as maplibregl from 'maplibre-gl';
 import { readTrailGraphFile } from '../services/offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from '../services/trailRouter.worker';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES, type RouteResult, type TrailProfile } from '../services/trailGraph';
+import { fmtNum } from '../utils/poiText.ts';
 
 
 type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
@@ -28,7 +29,7 @@ function useRouter() {
 }
 
 const fmtTime = (s: number) => { const m = Math.round(s / 60); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
-const fmtLen = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${(m / 1000).toFixed(1)} km`);
+const fmtLen = (m: number) => (m < 1000 ? `${Math.round(m)} m` : `${fmtNum((m / 1000), 1)} km`);
 
 export default function PlannerSpike({ map }: { map: maplibregl.Map }) {
   const call = useRouter();

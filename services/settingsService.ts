@@ -8,6 +8,7 @@ import { exportTextFile } from './fileExport';
 // 5. Esportazione e Ripristino Backup Completo (.JSON) di tutti i dati utente
 
 import { POI, POIType, Exposure } from '../types.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 export type UserPacePreset = 'relaxed' | 'standard' | 'fast' | 'trail_running' | 'custom';
 
@@ -400,14 +401,14 @@ export const buildSosEmergencyReport = (params: {
   const shelterLine = nearestShelter
     ? `• Punto noto più vicino: ${nearestShelter.name} a ${
         nearestShelter.distanceKm < 1
-          ? `${Math.round(nearestShelter.distanceKm * 1000)}m`
-          : `${nearestShelter.distanceKm.toFixed(2)}km`
+          ? `${Math.round(nearestShelter.distanceKm * 1000)} m`
+          : `${fmtNum(nearestShelter.distanceKm, 2)} km`
       } dir. ${nearestShelter.bearingCardinal}`
     : nearestPoi
     ? `• Punto noto più vicino: ${nearestPoi.name} (${nearestPoi.type}) a ${
         nearestPoi.distKm < 1
-          ? `${Math.round(nearestPoi.distKm * 1000)}m`
-          : `${nearestPoi.distKm.toFixed(2)}km`
+          ? `${Math.round(nearestPoi.distKm * 1000)} m`
+          : `${fmtNum(nearestPoi.distKm, 2)} km`
       } dir. ${nearestPoi.bearingDeg}° (${nearestPoi.cardinal})`
     : null;
 

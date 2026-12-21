@@ -794,7 +794,8 @@ const buildAccentInsensitiveOverpassRegex = (input: string): string => {
 export const searchOsmPoisByName = async (
   searchTerm: string,
   fastMode: boolean = false,
-  biasCenter?: { lat: number; lng: number }
+  biasCenter?: { lat: number; lng: number },
+  onPartial?: (partial: POI[]) => void
 ): Promise<POI[]> => {
   const cleanedTerm = searchTerm.trim();
   if (!cleanedTerm) return [];
@@ -854,7 +855,8 @@ export const searchOsmPoisByName = async (
     const query = `[out:json][timeout:6];nwr(around:${radiusMeters},${refCenter.lat.toFixed(4)},${refCenter.lng.toFixed(4)})["name"~"${regexPattern}",i];out center 40;`;
 
     try {
-      const data = await fetchTrailOverpassData(query);
+      // Difetto 37: al massimo 2 server da 7 s, così la ricerca non resta appesa per 30+ secondi
+      const data = await fetchTrailOverpassData(query, { perTryMs: 7000, maxTries: 2 });
       if (!data || !Array.isArray(data.elements)) return [];
 
       return data.elements
@@ -1021,7 +1023,12 @@ export const searchOsmPoisByName = async (
         bounded: '0',
       });
 
-      const response = await fetch(`${NOMINATIM_API_URL}?${params.toString()}`);
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), 7000);
+      const response = await fetch(`${NOMINATIM_API_URL}?${params.toString()}`, {
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
       if (!response.ok) return [];
       const results = await response.json();
       if (!Array.isArray(results)) return [];
@@ -1112,14 +1119,8 @@ export const searchOsmPoisByName = async (
     }
   };
 
-  try {
-    const [overpassRes, photonRes, nominatimRes] = await Promise.all([
-      fetchOverpassRegexMatches(),
-      fetchPhotonMatches(),
-      fetchNominatimMatches(),
-    ]);
-
-    const rawCombined = [...overpassRes, ...nominatimRes, ...photonRes];
+  // Unisce, deduplica e ordina i risultati arrivati finora (usata anche per i risultati parziali)
+  const combine = (rawCombined: POI[]): POI[] => {
     if (rawCombined.length === 0) return [];
 
     // Propaga il comune (es. "Castello Tesino") dai risultati con indirizzo esplicito agli elementi adiacenti (< 6 km)
@@ -1222,6 +1223,35 @@ export const searchOsmPoisByName = async (
       }
       return dA - dB;
     });
+
+    return filteredByDistance;
+  };
+
+  try {
+    // Difetto 37: ogni servizio mostra i suoi risultati appena arriva (onPartial), senza aspettare il più lento
+    let overpassRes: POI[] = [];
+    let photonRes: POI[] = [];
+    let nominatimRes: POI[] = [];
+    const emitPartial = () => {
+      if (!onPartial) return;
+      try {
+        // copie, perché combine modifica comune e descrizione
+        const partial = combine(
+          [...overpassRes, ...nominatimRes, ...photonRes].map(p => ({ ...p }))
+        );
+        onPartial(partial.slice(0, 20));
+      } catch {
+        /* un risultato parziale sbagliato non deve fermare la ricerca */
+      }
+    };
+    await Promise.all([
+      fetchOverpassRegexMatches().then(r => { overpassRes = r; emitPartial(); }),
+      fetchPhotonMatches().then(r => { photonRes = r; emitPartial(); }),
+      fetchNominatimMatches().then(r => { nominatimRes = r; emitPartial(); }),
+    ]);
+
+    const filteredByDistance = combine([...overpassRes, ...nominatimRes, ...photonRes]);
+    if (filteredByDistance.length === 0) return [];
 
     if (fastMode) return filteredByDistance.slice(0, 20);
 
@@ -1380,18 +1410,21 @@ export interface GpxTrailAnalysisResult {
   osmMatchedSegmentsPct?: number;
 }
 
-const fetchTrailOverpassData = async (query: string): Promise<any> => {
+const fetchTrailOverpassData = async (
+  query: string,
+  opts?: { perTryMs?: number; maxTries?: number }
+): Promise<any> => {
   // Ordine server dedicato (Kumi / Mail.ru prioritari) per non entrare in collisione 429 con fetchOsmPois su overpass-api.de
   const instances = [
     'https://overpass.kumi.systems/api/interpreter',
     'https://overpass-api.de/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
-  ];
+  ].slice(0, opts?.maxTries ?? 4);
 
   for (const url of instances) {
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 9500);
+    const timer = setTimeout(() => controller.abort(), opts?.perTryMs ?? 9500);
     try {
       const formData = new URLSearchParams();
       formData.append('data', query);

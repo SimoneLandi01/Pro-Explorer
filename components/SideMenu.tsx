@@ -109,7 +109,7 @@ export default function SideMenu(props: SideMenuProps) {
 
             {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
             <MenuGroup id="filters.alt" title="Quota" badge={(minAltitude > 0 || maxAltitude < 4810) && <span className="text-[10px] font-mono font-bold text-orange-500">{minAltitude}–{maxAltitude} m</span>}>
-              <div className="text-right text-xs font-mono font-bold text-orange-500">{minAltitude}m - {maxAltitude}m</div>
+              <div className="text-right text-xs font-mono font-bold text-orange-500">{minAltitude} m - {maxAltitude} m</div>
               <div className="relative h-8 px-1">
                 <div className="absolute top-1/2 left-0 w-full h-1 bg-zinc-800 rounded-full -translate-y-1/2"></div>
                 <div className="absolute top-1/2 h-1 bg-orange-600 rounded-full -translate-y-1/2 z-10 pointer-events-none" style={{ left: `${(minAltitude / 4810) * 100}%`, right: `${100 - (maxAltitude / 4810) * 100}%` }}></div>

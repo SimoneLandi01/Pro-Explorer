@@ -3,6 +3,7 @@
 // vede anche sulla mappa (onHover).
 import { useMemo, useRef, useState } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface ProfilePoint { lat: number; lng: number; ele: number; dist: number }
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -110,7 +111,7 @@ export default function RouteProfile({ points, segments, totalSeconds, height = 
       <div className="h-4 text-[11px] font-semibold text-zinc-200 truncate">
         {p ? (
           <>
-            {p.dist < 1 ? `${Math.round(p.dist * 1000)} m` : `${p.dist.toFixed(1)} km`} · {p.ele} m ·{' '}
+            {p.dist < 1 ? `${Math.round(p.dist * 1000)} m` : `${fmtNum(p.dist, 1)} km`} · {p.ele} m ·{' '}
             {data.grades[idx!] >= 0 ? '+' : ''}{Math.round(data.grades[idx!])}% · {fmtTime(data.secs[idx!])}
             {segText && <span className="text-zinc-400"> · {segText}</span>}
           </>

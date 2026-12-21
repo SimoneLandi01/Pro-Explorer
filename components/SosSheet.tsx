@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, Copy, Loader2, MessageSquare, Phone, X } from 'lucide-react';
 import { UserAppSettings, buildSosEmergencyReport, formatCoordinatesDms } from '../services/settingsService.ts';
 import { sampleTerrainAt } from '../services/contourLayer.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 // Scheda SOS a un tocco dalla mappa: posizione GPS fresca, quota, rifugio più vicino, chiamata al 112,
 // SMS con la posizione al contatto di emergenza e copia della scheda completa.
@@ -170,7 +171,7 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
           {nearest && (
             <div className="text-[12px] text-zinc-300 pt-1">
               Più vicino: <b>{nearest.name}</b> a{' '}
-              {nearest.distanceKm < 1 ? `${Math.round(nearest.distanceKm * 1000)} m` : `${nearest.distanceKm.toFixed(1)} km`} verso {nearest.bearingCardinal}
+              {nearest.distanceKm < 1 ? `${Math.round(nearest.distanceKm * 1000)} m` : `${fmtNum(nearest.distanceKm, 1)} km`} verso {nearest.bearingCardinal}
             </div>
           )}
         </div>

@@ -321,7 +321,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                       {hoveredTrackPoint && hoveredTrackIndex !== null && (
                           <div className="absolute top-2 left-2 bg-zinc-900/95 border border-zinc-700 px-2.5 py-1.5 rounded-lg text-[10px] font-mono shadow-xl pointer-events-none flex items-center gap-2.5">
                                <div>
-                                 <div className="text-white font-bold">{Math.round(hoveredTrackPoint.ele)}m</div>
+                                 <div className="text-white font-bold">{Math.round(hoveredTrackPoint.ele)} m</div>
                                  <div className="text-zinc-400">{fmtNum(hoveredTrackPoint.dist)} km</div>
                                </div>
                                {slopeChartData && (
@@ -461,7 +461,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                        }
                                      }}
                                      className="px-2.5 py-1.5 rounded-xl bg-zinc-900 hover:bg-zinc-800 border border-zinc-700/80 text-left transition-colors cursor-pointer flex items-center gap-2"
-                                     title={`Tocca per centrare ${pk.name} (${pk.ele}m) su mappa e profilo altimetrico`}
+                                     title={`Tocca per centrare ${pk.name} (${pk.ele} m) su mappa e profilo altimetrico`}
                                    >
                                      <span className={`text-xs font-bold ${pk.kind === 'peak' ? 'text-orange-400' : 'text-cyan-400'}`}>
                                        {pk.kind === 'peak' ? '▲' : '⛌'}
@@ -469,13 +469,13 @@ export default function TrackPanel(props: TrackPanelProps) {
                                      <div>
                                        <div className="text-[11px] font-bold text-white flex items-center gap-1.5">
                                          <span>{pk.name}</span>
-                                         <span className="font-mono text-orange-400">{pk.ele}m</span>
+                                         <span className="font-mono text-orange-400">{pk.ele} m</span>
                                        </div>
                                        <div className="text-[9px] font-mono text-zinc-400">
                                          km {pk.distKm.toFixed(1)}
                                          {Math.abs(pk.ele - pk.rawGpxEle) >= 3 && (
                                            <span className="text-zinc-500 ml-1">
-                                             (GPX grezzo: {pk.rawGpxEle}m → Mappa: {pk.ele}m)
+                                             (GPX grezzo: {pk.rawGpxEle} m → Mappa: {pk.ele} m)
                                            </span>
                                          )}
                                        </div>
@@ -496,47 +496,47 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  <div
                                    style={{ width: `${analysis.waytypes.alpinePathPct}%` }}
                                    className="bg-orange-500 h-full"
-                                   title={`Sentiero Alpino / Singletrack: ${analysis.waytypes.alpinePathPct}% (${analysis.waytypes.alpinePathKm} km)`}
+                                   title={`Sentiero Alpino / Singletrack: ${analysis.waytypes.alpinePathPct}% (${fmtNum(analysis.waytypes.alpinePathKm)} km)`}
                                  />
                                )}
                                {analysis.waytypes.hikingPathPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.waytypes.hikingPathPct}%` }}
                                    className="bg-emerald-500 h-full"
-                                   title={`Sentiero Escursionistico / Mulattiera: ${analysis.waytypes.hikingPathPct}% (${analysis.waytypes.hikingPathKm} km)`}
+                                   title={`Sentiero Escursionistico / Mulattiera: ${analysis.waytypes.hikingPathPct}% (${fmtNum(analysis.waytypes.hikingPathKm)} km)`}
                                  />
                                )}
                                {analysis.waytypes.forestTrackPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.waytypes.forestTrackPct}%` }}
                                    className="bg-amber-500 h-full"
-                                   title={`Strada Forestale / Carrareccia: ${analysis.waytypes.forestTrackPct}% (${analysis.waytypes.forestTrackKm} km)`}
+                                   title={`Strada Forestale / Carrareccia: ${analysis.waytypes.forestTrackPct}% (${fmtNum(analysis.waytypes.forestTrackKm)} km)`}
                                  />
                                )}
                                {analysis.waytypes.pavedRoadPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.waytypes.pavedRoadPct}%` }}
                                    className="bg-sky-500 h-full"
-                                   title={`Strada Asfaltata / Secondaria: ${analysis.waytypes.pavedRoadPct}% (${analysis.waytypes.pavedRoadKm} km)`}
+                                   title={`Strada Asfaltata / Secondaria: ${analysis.waytypes.pavedRoadPct}% (${fmtNum(analysis.waytypes.pavedRoadKm)} km)`}
                                  />
                                )}
                              </div>
                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[9px] font-mono text-zinc-300">
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                                 <span className="truncate">Sent. Alpino {analysis.waytypes.alpinePathPct}% ({analysis.waytypes.alpinePathKm}km)</span>
+                                 <span className="truncate">Sent. Alpino {analysis.waytypes.alpinePathPct}% ({fmtNum(analysis.waytypes.alpinePathKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                                 <span className="truncate">Sentiero {analysis.waytypes.hikingPathPct}% ({analysis.waytypes.hikingPathKm}km)</span>
+                                 <span className="truncate">Sentiero {analysis.waytypes.hikingPathPct}% ({fmtNum(analysis.waytypes.hikingPathKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
-                                 <span className="truncate">Forestale {analysis.waytypes.forestTrackPct}% ({analysis.waytypes.forestTrackKm}km)</span>
+                                 <span className="truncate">Forestale {analysis.waytypes.forestTrackPct}% ({fmtNum(analysis.waytypes.forestTrackKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
-                                 <span className="truncate">Asfalto {analysis.waytypes.pavedRoadPct}% ({analysis.waytypes.pavedRoadKm}km)</span>
+                                 <span className="truncate">Asfalto {analysis.waytypes.pavedRoadPct}% ({fmtNum(analysis.waytypes.pavedRoadKm)} km)</span>
                                </div>
                              </div>
                            </div>
@@ -551,47 +551,47 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  <div
                                    style={{ width: `${analysis.surfaces.rockScreePct}%` }}
                                    className="bg-rose-500 h-full"
-                                   title={`Roccia / Pietraia / Ghiaione: ${analysis.surfaces.rockScreePct}% (${analysis.surfaces.rockScreeKm} km)`}
+                                   title={`Roccia / Pietraia / Ghiaione: ${analysis.surfaces.rockScreePct}% (${fmtNum(analysis.surfaces.rockScreeKm)} km)`}
                                  />
                                )}
                                {analysis.surfaces.naturalEarthPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.surfaces.naturalEarthPct}%` }}
                                    className="bg-emerald-500 h-full"
-                                   title={`Fondo Naturale / Terra & Radici: ${analysis.surfaces.naturalEarthPct}% (${analysis.surfaces.naturalEarthKm} km)`}
+                                   title={`Fondo Naturale / Terra & Radici: ${analysis.surfaces.naturalEarthPct}% (${fmtNum(analysis.surfaces.naturalEarthKm)} km)`}
                                  />
                                )}
                                {analysis.surfaces.gravelCompactedPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.surfaces.gravelCompactedPct}%` }}
                                    className="bg-yellow-500 h-full"
-                                   title={`Ghiaia / Sterrato Compatto: ${analysis.surfaces.gravelCompactedPct}% (${analysis.surfaces.gravelCompactedKm} km)`}
+                                   title={`Ghiaia / Sterrato Compatto: ${analysis.surfaces.gravelCompactedPct}% (${fmtNum(analysis.surfaces.gravelCompactedKm)} km)`}
                                  />
                                )}
                                {analysis.surfaces.asphaltPavedPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.surfaces.asphaltPavedPct}%` }}
                                    className="bg-indigo-400 h-full"
-                                   title={`Asfalto / Lastricato: ${analysis.surfaces.asphaltPavedPct}% (${analysis.surfaces.asphaltPavedKm} km)`}
+                                   title={`Asfalto / Lastricato: ${analysis.surfaces.asphaltPavedPct}% (${fmtNum(analysis.surfaces.asphaltPavedKm)} km)`}
                                  />
                                )}
                              </div>
                              <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[9px] font-mono text-zinc-300">
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
-                                 <span className="truncate">Roccia/Pietraia {analysis.surfaces.rockScreePct}% ({analysis.surfaces.rockScreeKm}km)</span>
+                                 <span className="truncate">Roccia/Pietraia {analysis.surfaces.rockScreePct}% ({fmtNum(analysis.surfaces.rockScreeKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                                 <span className="truncate">Terra/Sentiero {analysis.surfaces.naturalEarthPct}% ({analysis.surfaces.naturalEarthKm}km)</span>
+                                 <span className="truncate">Terra/Sentiero {analysis.surfaces.naturalEarthPct}% ({fmtNum(analysis.surfaces.naturalEarthKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-yellow-500 shrink-0" />
-                                 <span className="truncate">Sterrato/Ghiaia {analysis.surfaces.gravelCompactedPct}% ({analysis.surfaces.gravelCompactedKm}km)</span>
+                                 <span className="truncate">Sterrato/Ghiaia {analysis.surfaces.gravelCompactedPct}% ({fmtNum(analysis.surfaces.gravelCompactedKm)} km)</span>
                                </div>
                                <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
-                                 <span className="truncate">Asfalto/Pietra {analysis.surfaces.asphaltPavedPct}% ({analysis.surfaces.asphaltPavedKm}km)</span>
+                                 <span className="truncate">Asfalto/Pietra {analysis.surfaces.asphaltPavedPct}% ({fmtNum(analysis.surfaces.asphaltPavedKm)} km)</span>
                                </div>
                              </div>
                            </div>
@@ -620,7 +620,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                        </span>
                        {gpxWeatherWatch[currentStatsTrack.id] && (
                          <span className="text-[10px] font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
-                           0° Termico: {gpxWeatherWatch[currentStatsTrack.id].freezingLevel}m
+                           0° Termico: {gpxWeatherWatch[currentStatsTrack.id].freezingLevel} m
                          </span>
                        )}
                      </div>
@@ -743,7 +743,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  <span className="text-[9px] font-bold uppercase text-zinc-400 truncate">
                                    {cp.label}
                                  </span>
-                                 <span className="text-[9px] font-mono text-orange-400">{cp.ele}m</span>
+                                 <span className="text-[9px] font-mono text-orange-400">{cp.ele} m</span>
                                </div>
                                {cp.passageTime && (
                                  <div className="text-[9px] font-mono text-emerald-400/90 mb-1 flex items-center gap-1">
@@ -756,7 +756,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  <span className="text-xs font-bold text-white">{cp.temp}°C</span>
                                </div>
                                <div className="text-[9px] font-mono text-zinc-400 mt-1 flex items-center justify-between">
-                                 <span>Vento {cp.windGusts}km/h</span>
+                                 <span>Vento {cp.windGusts} km/h</span>
                                  {cp.precipProb > 0 && <span className="text-blue-400">{cp.precipProb}%</span>}
                                </div>
                              </button>

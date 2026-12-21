@@ -351,7 +351,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                 </div>
                                                 <div>
                                                     <span className="block text-lg font-bold text-zinc-100">{geoAnalysis.weather.description}</span>
-                                                    <span className="text-xs text-blue-300 font-bold">Meteo a quota {selectedPoi.altitude}m</span>
+                                                    <span className="text-xs text-blue-300 font-bold">Meteo a quota {selectedPoi.altitude} m</span>
                                                 </div>
                                             </div>
                                             <div className="text-3xl font-bold text-white">{Math.round(geoAnalysis.weather.temp)}°</div>
@@ -427,7 +427,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                             
                                             <div className={`bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50 ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'border-blue-500/30 bg-blue-900/10' : ''}`}>
                                                 <div className="text-[10px] text-zinc-500 uppercase mb-1">Zero Termico</div>
-                                                <div className={`text-sm font-bold ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'text-blue-300' : 'text-white'}`}>{geoAnalysis.weather.freezingLevel}m</div>
+                                                <div className={`text-sm font-bold ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'text-blue-300' : 'text-white'}`}>{geoAnalysis.weather.freezingLevel} m</div>
                                             </div>
                                         </div>
 

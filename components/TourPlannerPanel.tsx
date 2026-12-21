@@ -3,6 +3,7 @@ import { fetchAltitudeForCoordinate } from '../services/osmService.ts';
 import { Loader2, Download, RefreshCw, X, Trash2, Route, BarChart3, Locate, ChevronUp, ChevronDown, PenLine } from 'lucide-react';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import RouteProfile from './RouteProfile';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface TourPlannerPanelProps {
   clearTourPlanner: any;
@@ -71,12 +72,12 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                     {computedTourRoute ? (
                       <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-300 mt-0.5 flex-wrap">
                         <span className="text-emerald-400 font-bold">
-                          {computedTourRoute.stats.totalDistance.toFixed(1)} km
+                          {fmtNum(computedTourRoute.stats.totalDistance, 1)} km
                         </span>
                         <span>•</span>
-                        <span className="text-orange-400">+{computedTourRoute.stats.elevationGain}m</span>
+                        <span className="text-orange-400">+{computedTourRoute.stats.elevationGain} m</span>
                         <span>•</span>
-                        <span className="text-sky-400">-{computedTourRoute.stats.elevationLoss}m</span>
+                        <span className="text-sky-400">-{computedTourRoute.stats.elevationLoss} m</span>
                         <span>•</span>
                         <span className="text-zinc-300">
                           ~{Math.floor((computedTourRoute.stats.totalTimeSeconds || 0) / 3600)}h{' '}
@@ -271,7 +272,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                                 <div className="text-xs font-bold text-white truncate">{wp.name}</div>
                                 <div className="text-[9px] font-mono text-zinc-400">
                                   {wp.category ? `${wp.category} · ` : ''}
-                                  {wp.altitude ? `${wp.altitude}m` : `${wp.lat.toFixed(4)}, ${wp.lng.toFixed(4)}`}
+                                  {wp.altitude ? `${wp.altitude} m` : `${wp.lat.toFixed(4)}, ${wp.lng.toFixed(4)}`}
                                 </div>
                               </div>
                             </button>
@@ -310,11 +311,11 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                           {legAfter && (
                             <div className="pl-6 flex items-center gap-2 text-[9px] font-mono text-zinc-400">
                               <span className="text-emerald-500">↓</span>
-                              <span>{legAfter.distanceKm.toFixed(1)} km</span>
+                              <span>{fmtNum(legAfter.distanceKm, 1)} km</span>
                               <span>·</span>
-                              <span className="text-orange-400">+{legAfter.elevationGain}m</span>
+                              <span className="text-orange-400">+{legAfter.elevationGain} m</span>
                               <span>·</span>
-                              <span className="text-sky-400">-{legAfter.elevationLoss}m</span>
+                              <span className="text-sky-400">-{legAfter.elevationLoss} m</span>
                               <span>·</span>
                               <span>
                                 ~{Math.floor(legAfter.durationMinutes / 60) > 0 ? `${Math.floor(legAfter.durationMinutes / 60)}h ` : ''}

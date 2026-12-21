@@ -2,6 +2,7 @@
 import { Navigation, X } from 'lucide-react';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import { computeCaiWalkingEstimate } from '../utils/geo.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface TargetLockCardProps {
   currentStatsTrack: any;
@@ -74,7 +75,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                     </div>
                     <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-300 mt-0.5 flex-wrap">
                       <span className="text-cyan-400 font-bold">
-                        {cai.linearDistKm < 1 ? `${Math.round(cai.linearDistKm * 1000)}m` : `${cai.linearDistKm.toFixed(1)}km`}
+                        {cai.linearDistKm < 1 ? `${Math.round(cai.linearDistKm * 1000)} m` : `${fmtNum(cai.linearDistKm, 1)} km`}
                       </span>
                       <span>•</span>
                       <span>{cai.bearingDeg}° {cai.bearingCardinal}</span>
@@ -82,7 +83,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                         <>
                           <span>•</span>
                           <span className={cai.deltaH >= 0 ? 'text-emerald-400' : 'text-orange-400'}>
-                            {cai.deltaH >= 0 ? `+${cai.deltaH}m` : `${cai.deltaH}m`}
+                            {cai.deltaH >= 0 ? `+${cai.deltaH} m` : `${cai.deltaH} m`}
                           </span>
                         </>
                       ) : null}

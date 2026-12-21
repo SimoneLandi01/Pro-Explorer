@@ -374,6 +374,7 @@ export default function App() {
     }
   });
   const searchTimeoutRef = useRef<any>(null);
+  const searchRunIdRef = useRef(0);
   const searchContainerRef = useRef<HTMLDivElement>(null);
   const fullScreenSearchInputRef = useRef<HTMLInputElement>(null);
 
@@ -1962,6 +1963,8 @@ ${wptsXml}
   // Calcola suggerimenti intelligenti: multi-token, insensibile agli accenti, ordinato per rilevanza o distanza dal centro mappa/GPS
   useEffect(() => {
     if (searchTimeoutRef.current) clearTimeout(searchTimeoutRef.current);
+    // Ogni nuova ricerca rende vecchie le risposte online ancora in arrivo
+    const searchRunId = ++searchRunIdRef.current;
     setActiveSuggestionIndex(-1);
 
     const refOrigin = userLocation || mapViewState.current.center;
@@ -2083,8 +2086,8 @@ ${wptsXml}
 
     setIsRemoteAutocompleteLoading(true);
     searchTimeoutRef.current = setTimeout(async () => {
-      try {
-        const remoteResults = await searchOsmPoisByName(rawTrimmed, true, refOrigin);
+      const showRemote = (remoteResults: POI[]) => {
+        if (searchRunId !== searchRunIdRef.current) return; // ricerca già cambiata
         const filteredRemote = remoteResults.filter(p =>
           matchesSearchCategory(p, searchCategoryFilter)
         );
@@ -2101,8 +2104,13 @@ ${wptsXml}
           }
         });
         setSearchSuggestions(mergedList.slice(0, 22));
+      };
+      try {
+        // Difetto 37: i risultati parziali compaiono appena arriva il primo servizio online
+        const remoteResults = await searchOsmPoisByName(rawTrimmed, true, refOrigin, showRemote);
+        showRemote(remoteResults);
       } finally {
-        setIsRemoteAutocompleteLoading(false);
+        if (searchRunId === searchRunIdRef.current) setIsRemoteAutocompleteLoading(false);
       }
     }, 240);
   }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation, normalizeSearchText, matchesSearchCategory, enrichPoiWithOsmAndMeta]);
@@ -3196,12 +3204,12 @@ ${trkptsXml}
         if (alt !== null) {
           setPickingTargetOrigin(prev =>
             prev && prev.lat === lat && prev.lng === lng
-              ? { ...prev, altitude: alt, name: `Quota ${alt}m` }
+              ? { ...prev, altitude: alt, name: `Quota ${alt} m` }
               : prev
           );
           setTargetLock(prev =>
             prev && prev.originLat === lat && prev.originLng === lng && !prev.originAltitude
-              ? { ...prev, originAltitude: alt, originName: `Quota ${alt}m` }
+              ? { ...prev, originAltitude: alt, originName: `Quota ${alt} m` }
               : prev
           );
         }
@@ -3250,7 +3258,7 @@ ${trkptsXml}
     if (!inspectedLocation) return;
     const newWaypoint: POI = {
       id: `custom-${Date.now()}`,
-      name: `Punto Quota ${inspectedLocation.altitude ? `${inspectedLocation.altitude}m` : 'Mappa'}`,
+      name: `Punto Quota ${inspectedLocation.altitude ? `${inspectedLocation.altitude} m` : 'Mappa'}`,
       type: POIType.VIEWPOINT,
       coordinates: { lat: inspectedLocation.lat, lng: inspectedLocation.lng },
       altitude: inspectedLocation.altitude || 0,
@@ -3493,7 +3501,7 @@ ${trkptsXml}
                       ? {
                           ...prev,
                           altitude: alt,
-                          name: alt ? `Quota ${alt}m` : prev.name,
+                          name: alt ? `Quota ${alt} m` : prev.name,
                         }
                       : prev
                   );
@@ -4322,7 +4330,7 @@ ${trkptsXml}
         if (peakEle > freezingLevel) {
           alerts.push({
             level: 'warn',
-            message: `Zero termico (${freezingLevel}m) sotto la Quota Max (${peakEle}m) — possibile ghiaccio`,
+            message: `Zero termico (${freezingLevel} m) sotto la Quota Max (${peakEle} m) — possibile ghiaccio`,
           });
         }
         if (maxPrecipProb >= 50 || hasRainSnowCode) {
@@ -5001,7 +5009,7 @@ ${trkptsXml}
                       onClick={() => { setSelectedPoi(p); setIsDetailPanelOpen(true); }} 
                       className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
                     >
-                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude}m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
+                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
                       {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>Senza stufa</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Non gestito</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>Acqua assente</span> </div> )} </div>)}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>
@@ -5164,7 +5172,7 @@ ${trkptsXml}
                     )}
                     {tracks.length > 0 && (
                       <MenuGroup id="trails.near" title="Cerca vicino al percorso" icon={<Filter size={12} className="text-purple-400" />}>
-                         <button onClick={() => setFilterByTrack(!filterByTrack)} className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${filterByTrack ? 'bg-purple-900/30 border-purple-500' : 'bg-zinc-800 border-zinc-700'}`}> <span className="flex items-center gap-2 text-xs font-bold"><Filter size={14} className={filterByTrack ? "text-purple-400" : "text-zinc-500"}/> Filtra vicino al percorso</span> <div className={`w-8 h-4 rounded-full relative transition-colors ${filterByTrack ? 'bg-purple-500' : 'bg-zinc-600'}`}> <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${filterByTrack ? 'left-4.5' : 'left-0.5'}`}/> </div> </button> {filterByTrack && ( <div className="px-1 animate-in slide-in-from-top-2 fade-in"> <div className="flex justify-between text-[10px] uppercase font-bold text-zinc-500 mb-2"> <span>Raggio di Ricerca</span> <span className="text-purple-400">{trackBuffer < 1 ? `${trackBuffer*1000}m` : `${trackBuffer}km`}</span> </div> <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-purple-500" /> </div> )} 
+                         <button onClick={() => setFilterByTrack(!filterByTrack)} className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${filterByTrack ? 'bg-purple-900/30 border-purple-500' : 'bg-zinc-800 border-zinc-700'}`}> <span className="flex items-center gap-2 text-xs font-bold"><Filter size={14} className={filterByTrack ? "text-purple-400" : "text-zinc-500"}/> Filtra vicino al percorso</span> <div className={`w-8 h-4 rounded-full relative transition-colors ${filterByTrack ? 'bg-purple-500' : 'bg-zinc-600'}`}> <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${filterByTrack ? 'left-4.5' : 'left-0.5'}`}/> </div> </button> {filterByTrack && ( <div className="px-1 animate-in slide-in-from-top-2 fade-in"> <div className="flex justify-between text-[10px] uppercase font-bold text-zinc-500 mb-2"> <span>Raggio di Ricerca</span> <span className="text-purple-400">{trackBuffer < 1 ? `${trackBuffer*1000} m` : `${trackBuffer} km`}</span> </div> <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-purple-500" /> </div> )} 
                       </MenuGroup>
                     )}
                   </div>

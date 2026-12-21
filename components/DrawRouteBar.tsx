@@ -3,6 +3,7 @@ import { Mountain, Loader2, Crosshair, Undo2, ArrowLeftRight, ArrowUpDown, Repea
 import * as maplibregl from 'maplibre-gl';
 import RouteProfile from './RouteProfile';
 import { pointsAt } from '../services/mapInspect.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface DrawRouteBarProps {
   addTapWaypointRef: any;
@@ -45,7 +46,7 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
             <div className="flex items-center justify-between gap-2 text-white min-h-[26px]">
               {st ? (
                 <>
-                  <span className="text-base font-black">{st.totalDistance < 1 ? `${Math.round(st.totalDistance * 1000)} m` : `${st.totalDistance.toFixed(1)} km`}</span>
+                  <span className="text-base font-black">{st.totalDistance < 1 ? `${Math.round(st.totalDistance * 1000)} m` : `${fmtNum(st.totalDistance, 1)} km`}</span>
                   <span className="text-base font-black">{time}</span>
                   <span className="text-sm font-bold text-emerald-300">↑ {st.elevationGain} m</span>
                   <span className="text-sm font-bold text-sky-300">↓ {st.elevationLoss} m</span>

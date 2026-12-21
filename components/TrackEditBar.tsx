@@ -3,6 +3,7 @@ import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Scissors, Link2, PenLine, Undo2 } from 'lucide-react';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { buildTrack, cutPoints, joinedPoints, reversedPoints } from '../services/trackEdit.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface TrackEditBarProps {
   track: LoadedTrack;
@@ -72,7 +73,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
             <div>Tocca il profilo qui sotto nel punto dove tagliare.</div>
           ) : (
             <>
-              <div>Taglio a <b>{cutKm.toFixed(2)} km</b> (punto sul profilo e sulla mappa).</div>
+              <div>Taglio a <b>{fmtNum(cutKm, 2)} km</b> (punto sul profilo e sulla mappa).</div>
               <div className="flex gap-1.5">
                 <button type="button" className="flex-1 py-1.5 rounded-md bg-orange-600 text-white font-bold" onClick={() => cut('start')}>Tieni l'inizio</button>
                 <button type="button" className="flex-1 py-1.5 rounded-md bg-orange-600 text-white font-bold" onClick={() => cut('end')}>Tieni la fine</button>
@@ -93,7 +94,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
                 onReplace(buildTrack(track, j.points, speeds, `${track.name} + ${o.name}`), `Tracce unite${gap}`);
                 setMode(null);
               }}>
-              {o.name} · {o.stats.totalDistance.toFixed(1)} km
+              {o.name} · {fmtNum(o.stats.totalDistance, 1)} km
             </button>
           ))}
         </div>

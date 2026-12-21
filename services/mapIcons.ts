@@ -46,7 +46,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
       : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-zinc-200';
 
     const favIconFill = isFavorite ? '#ef4444' : 'none';
-    const altText = poi.altitude > 0 ? `${poi.altitude}m` : 'Rilevamento...';
+    const altText = poi.altitude > 0 ? `${poi.altitude} m` : 'Rilevamento...';
 
     // Mini icona tipologia coerente con i filtri per l'header del popup
     let typeIconSvg = '';

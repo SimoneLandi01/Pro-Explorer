@@ -685,7 +685,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                             <div className="flex items-start justify-between gap-2 mb-1">
                               <div>
                                 <div className="text-[11px] text-zinc-400 mb-0.5">
-                                  {region.regionGroup} · {region.maxPeakName} ({region.maxPeakElevation}m)
+                                  {region.regionGroup} · {region.maxPeakName} ({region.maxPeakElevation} m)
                                 </div>
                                 <h4 className="text-base font-bold text-white leading-snug">
                                   {region.name}
