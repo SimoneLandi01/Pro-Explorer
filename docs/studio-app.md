@@ -201,7 +201,7 @@ Richiesta del proprietario: «confronta bene con Mapy, anche per le icone differ
 - `maps-build/montagna.yml`: nuovi tipi `bench`, `toilets`, `board` (bacheche e cartine), `church` (luoghi di culto), `cross` (croci e capitelli), `tower` (antenne), `sos` (telefoni di emergenza), `hotel` (alberghi, B&B, ostelli, chalet, appartamenti); `food` diviso in `restaurant`, `cafe`, `bar` (anche pub e birrerie). `food` resta nello stile per chi ha la mappa vecchia.
 - Icone (`services/mapImages.ts`): letto, tazzina, bicchiere, bagno, chiesa, antenna, telefono da lucide; tavolo picnic, panchina, croce e bacheca disegnati a mano.
 - Zoom (`services/maplibreStyle.ts`): panchine, bagni e bacheche nel livello `poi-detail`, visibili da zoom MapLibre 16, sotto gli altri punti (cedono lo spazio). **Attenzione:** le tessere oltre lo zoom 15 sono quelle del 15 e un livello con `minzoom: 16` viene scartato del tutto (1.2.20–1.2.21 non mostravano le panchine): ora `minzoom: 15` e `icon-size` 0 fino a 15,9; il tocco prolungato ignora il livello sotto 16 (1.2.23); ristoro, alberghi, chiese, croci, antenne in `poi-minor` da 15; telefoni SOS in `poi-main` da 14. Gli alberghi con «rifug» nel nome non compaiono (sono già rifugi dell'app).
-- Nomi delle stazioni degli impianti e icona dei laghetti: fatti il 21/12/2026 (1.2.28–1.2.29, mappa dei laghi da pubblicare). Percorsi MTB: per ora no (decisione del proprietario, 21/12/2026).
+- Nomi delle stazioni degli impianti e icona dei laghetti: fatti il 21/12/2026 (1.2.28–1.2.30, mappa dei laghi pubblicata). Percorsi MTB: per ora no (decisione del proprietario, 21/12/2026).
 
 
 ## Barra dello zoom di Mapy (21/12/2026, sul telefono)

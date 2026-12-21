@@ -10,12 +10,12 @@ export const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
   trails: 'Rete sentieri (percorsi senza rete)',
 };
 export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
-// Mappa Montagna aggiornata il 21/12/2026 (panchine, bagni, croci, alberghi, ristoro distinto...): release a parte
-export const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-21';
+// Mappa Montagna aggiornata il 21/12/2026 (panchine, bagni, croci, alberghi, ristoro distinto, laghi con nome): release a parte
+export const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-21-laghi';
 // Dimensione dei file pubblicati: se il file sul telefono è diverso, c'è una versione nuova da scaricare.
 // Va aggiornata insieme agli indirizzi quando si pubblica una mappa nuova.
 export const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
-  vector: 319030311,
+  vector: 319191281,
   terrain: 220109033,
   trails: 41657914,
 };

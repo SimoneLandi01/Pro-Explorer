@@ -88,7 +88,7 @@ Uscita dalla Parte B («solida»): `npm run verifica` verde, tutti gli scenari p
 - **Barra dello zoom in stile Mapy**, poi allineata in basso con i pulsanti a destra.
 - **Più avanti: rivedere gli stili delle mappe**: oggi sono diversi tra loro, poco coerenti e allo stesso tempo troppo simili.
 - **Difetto 57:** righe dei risultati di ricerca compatte come in Mapy (`docs/problemi-minori.md`).
-- **Fatto (21/12/2026):** nomi delle stazioni degli impianti sulla mappa, icona dei laghetti (mappa dei laghi da pubblicare). **Percorsi MTB: per ora no** (decisione del proprietario).
+- **Fatto (21/12/2026):** nomi delle stazioni degli impianti sulla mappa, icona dei laghetti (mappa dei laghi pubblicata, 1.2.30). **Percorsi MTB: per ora no** (decisione del proprietario).
 
 ## Da decidere con il proprietario
 

@@ -4,14 +4,13 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 
 ## Stato attuale
 
-- **Versione:** web 1.2.29 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21` (319 MB; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.29 con la mappa di prova dei laghi (`maps-build/out/montagna-laghi.pmtiles`, non ancora pubblicata) con la mappa nuova importata.
+- **Versione:** web 1.2.30 (21/12/2026), APK 1.1.6 (versionCode 8). Mappa Montagna: release `mappe-2026-12-21-laghi` (319 MB, con i laghi; rilievo e rete sentieri restano su `mappe-2026-12-16`). Sul telefono del proprietario: 1.2.30 con la mappa dei laghi (nessun avviso di mappa nuova).
 - **Fatto di recente (21/12/2026):** ricerca riparata e provata da utente sul telefono (difetti 28, 37, 40–56 in `docs/problemi-minori.md`); rilievo 3D nella mappa principale (1.2.15); aggiornamenti controllati a ogni apertura, avviso «Riavvia ora», pulsante «Cerca aggiornamenti» in Profilo → Informazioni; crediti OSM spostati in «Mappa e Livelli»; strumenti di prova sul telefono salvati in `scripts/test-telefono/` (vedi README lì); confronto icone con Mapy e mappa rigenerata con panchine, alberghi, bagni, croci, chiesette, antenne, bacheche, telefoni SOS e ristorante/bar/caffè distinti (difetto 59, sezione in fondo a `docs/studio-app.md`). Le mappe si pubblicano con `node scripts/publish-map.mjs mappe-AAAA-MM-GG <file>` (release non «latest»), poi indirizzo e dimensione in `services/appShared.ts`.
 - **Scala delle distanze stile Mapy (1.2.26):** il proprietario per «barra di stato dello zoom» intendeva la scala, non i pulsanti (chiarito il 21/12/2026). Ora la scala è un righello a due tratti (bianco e scuro) con «0 – metà – totale» sopra, senza riquadro, in basso a sinistra sotto il meteo, col fondo allineato all'ultimo pulsante a destra (`components/ScaleBar.tsx`, al posto dello ScaleControl di MapLibre). La barra ▲▼ della 1.2.24–1.2.25 è stata tolta: tornati + e − (scelta del proprietario).
 - **Ricerca compatta (1.2.27):** difetto 57 fatto, righe stile Mapy in `components/SearchOverlay.tsx`; con la tastiera aperta 6 righe (prima 2–3). Il pulsante tondo della mappa copre in parte il «+» della sesta riga.
-- **Stazioni e laghi (1.2.28–1.2.29):** nomi delle stazioni degli impianti da zoom app 15 (prima 17), in grassetto. Laghi e laghetti con nome: nuova voce in `maps-build/montagna.yml` (tipo `lake`, punto dentro il lago), livello `poi-lake` (tondo blu con onde bianche e nome in corsivo blu, da zoom app 14), pressione lunga mostra «Lago». Provato sul telefono al Lago di Fedaia. La mappa con i laghi è pronta ma **non pubblicata**: serve il via libera del proprietario per una release nuova (`mappe-2026-12-21b` o simile, 319 MB). Senza la mappa nuova l app funziona come prima (niente icone dei laghi).
-- **Prossimo passo:** pubblicare la mappa con i laghi (dopo il via libera), poi rivedere gli stili delle mappe.
+- **Stazioni e laghi (1.2.28–1.2.30):** nomi delle stazioni degli impianti da zoom app 15 (prima 17), in grassetto. Laghi e laghetti con nome: nuova voce in `maps-build/montagna.yml` (tipo `lake`, punto dentro il lago), livello `poi-lake` (tondo blu con onde bianche e nome in corsivo blu, da zoom app 14), pressione lunga mostra «Lago». Provato sul telefono al Lago di Fedaia. Mappa pubblicata con il via libera del proprietario sulla release `mappe-2026-12-21-laghi` (1.2.30): chi ha la mappa vecchia vede l avviso «Mappa aggiornata disponibile».
+- **Prossimo passo:** rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
 - **Richieste aperte del proprietario:**
-  - Difetto 57 (righe compatte della ricerca).
   - Percorsi MTB: per ora no.
   - Più avanti: rivedere gli stili delle mappe (diversi, poco coerenti, troppo simili).
   - Overpass inaffidabile (1 successo su 8): piano in `docs/piano-qualita.md`, sezione «Overpass» (file dei punti nell'app, ricerca senza Overpass, Overpass solo come aggiunta; niente server nostro per ora).
@@ -54,7 +53,7 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
 - Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
 - Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
-- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16` e `mappe-2026-12-17`.
+- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16`, `mappe-2026-12-17` e `mappe-2026-12-21-laghi`.
 
 ## Pubblicare un aggiornamento
 
