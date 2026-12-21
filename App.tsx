@@ -183,6 +183,7 @@ import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
+import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { ApkUpdateInfo, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
@@ -4010,9 +4011,14 @@ ${trkptsXml}
       stopLocationWatch();
     };
   }, [startLocationWatch, stopLocationWatch]);
-  const handleLocateUser = () => {
+  const handleLocateUser = async () => {
     if (!navigator.geolocation) { showToast("Geolocalizzazione non supportata."); return; }
     ensureCompassPermission();
+    // Posizione del telefono spenta: Android chiede «Attivare la posizione?» (21/12/2026)
+    if (!(await ensureLocationEnabled())) {
+      showToast('Posizione del telefono spenta: attivala per vedere dove sei.');
+      return;
+    }
     wantsLocationRef.current = true;
     if (userLocation && mapRef.current) {
       mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: toMapZoom(16), duration: 1000 });
