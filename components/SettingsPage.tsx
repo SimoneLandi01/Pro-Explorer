@@ -3,6 +3,7 @@ import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmer
 import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
+import SafeRange from './SafeRange.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
 import { getLoadedBundlePois } from '../services/poiBundle.ts';
@@ -47,15 +48,25 @@ export interface SettingsPageProps {
   updateUserSettings: any;
   userLocation: any;
   userSettings: any;
+  /** Posizione GPS chiesta all'apertura della pagina SOS (problema 24) */
+  sosGpsFix: { lat: number; lng: number; accuracy: number } | null;
+  sosLocating: boolean;
+  sosGpsError: string | null;
+  outdoorInfo: any;
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings } = props;
+  const { settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo } = props;
   return (
     <>
       {isSettingsOpen && (() => {
-        const refCoords = userLocation || mapViewState.current.center;
-        const coordSourceLabel: 'GPS' | 'Centro Mappa' = userLocation ? 'GPS' : 'Centro Mappa';
+        // Problema 24: prima il GPS appena letto, poi l'ultima posizione GPS dell'app, il centro mappa solo come ultima scelta
+        const refCoords = sosGpsFix || userLocation || mapViewState.current.center;
+        const coordSourceLabel = sosGpsFix
+          ? `GPS ±${sosGpsFix.accuracy} m`
+          : userLocation
+          ? 'ultima posizione GPS'
+          : 'CENTRO MAPPA, non la tua posizione';
         const dmsCoords = formatCoordinatesDms(refCoords.lat, refCoords.lng);
 
         // Trova il Bivacco o Rifugio più vicino per il modulo SOS 112
@@ -217,6 +228,14 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <p className="text-xs text-zinc-400">
                           Posizione attiva ({coordSourceLabel}): pronta da dettare o copiare per il 112
                         </p>
+                        {sosLocating && (
+                          <p className="text-xs text-amber-300 mt-1">Cerco la posizione GPS…</p>
+                        )}
+                        {!sosLocating && !sosGpsFix && (
+                          <p className="text-xs text-red-300 font-bold mt-1">
+                            GPS non trovato{sosGpsError ? ` (${sosGpsError})` : ''}: {userLocation ? 'uso l\'ultima posizione nota.' : 'queste coordinate sono il centro della mappa, non dove sei.'} Controlla che la posizione del telefono sia accesa.
+                          </p>
+                        )}
                       </div>
                     </div>
                   </div>
@@ -391,18 +410,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                           {userSettings.horizSpeedKmh.toFixed(1)} km/h
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <SafeRange
                         min="2.0"
                         max="8.0"
                         step="0.5"
                         value={userSettings.horizSpeedKmh}
-                        onChange={e =>
-                          updateUserSettings({
-                            pacePreset: 'custom',
-                            horizSpeedKmh: parseFloat(e.target.value),
-                          })
-                        }
+                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', horizSpeedKmh: v })}
                         className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
                       />
                     </div>
@@ -414,18 +427,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                           +{userSettings.ascentSpeedMh} m/h
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <SafeRange
                         min="200"
                         max="900"
                         step="25"
                         value={userSettings.ascentSpeedMh}
-                        onChange={e =>
-                          updateUserSettings({
-                            pacePreset: 'custom',
-                            ascentSpeedMh: parseInt(e.target.value, 10),
-                          })
-                        }
+                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', ascentSpeedMh: v })}
                         className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-emerald-500"
                       />
                     </div>
@@ -437,18 +444,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                           -{userSettings.descentSpeedMh} m/h
                         </span>
                       </div>
-                      <input
-                        type="range"
+                      <SafeRange
                         min="300"
                         max="1000"
                         step="50"
                         value={userSettings.descentSpeedMh}
-                        onChange={e =>
-                          updateUserSettings({
-                            pacePreset: 'custom',
-                            descentSpeedMh: parseInt(e.target.value, 10),
-                          })
-                        }
+                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', descentSpeedMh: v })}
                         className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
                       />
                     </div>
@@ -573,7 +574,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <div>
                       <div className="text-[10px] uppercase font-bold text-zinc-500">Mappe Offline</div>
                       <div className="text-sm font-mono font-bold text-emerald-400">
-                        {savedOfflinePackages.length}
+                        {savedOfflinePackages.length + (outdoorInfo?.vector ? 1 : 0)}
                       </div>
                     </div>
                     <div>

@@ -51,6 +51,11 @@ export interface OfflineManagerProps {
 
 export default function OfflineManager(props: OfflineManagerProps) {
   const { activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
+  // Problema 25: i contatori devono contare anche la mappa OSM Montagna (file .pmtiles), non solo i vecchi pacchetti a tessere
+  const outdoorBytes = (outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0);
+  const outdoorCount = outdoorInfo.vector ? 1 : 0;
+  const totalMapsCount = savedOfflinePackages.length + outdoorCount;
+  const totalMapsBytes = savedOfflinePackages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0) + outdoorBytes;
   return (
     <>
       {isOfflineManagerOpen && (
@@ -93,17 +98,13 @@ export default function OfflineManager(props: OfflineManagerProps) {
               {/* Metriche Storage e Contatori per Formato in Header */}
               <div className="flex flex-wrap items-center gap-3 text-xs font-mono tabular-nums bg-zinc-950/90 border border-zinc-800 rounded-xl px-3.5 py-2">
                 <span className="text-zinc-300">
-                  Salvate: <strong className="text-white">{savedOfflinePackages.length}</strong>
+                  Salvate: <strong className="text-white">{totalMapsCount}</strong>
                 </span>
                 <span className="text-zinc-700">|</span>
                 <span className="text-zinc-300">
                   Spazio:{" "}
                   <strong className="text-emerald-400">
-                    {(
-                      savedOfflinePackages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0) /
-                      (1024 * 1024)
-                    ).toFixed(1)}{" "}
-                    MB
+                    {formatBytes(totalMapsBytes)}
                   </strong>
                 </span>
                 <span className="text-zinc-700 hidden md:inline">|</span>
@@ -175,7 +176,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                     }`}
                   >
                     <CheckCircle2 size={15} className="text-emerald-400" />
-                    <span>Mappe Scaricate ({savedOfflinePackages.length})</span>
+                    <span>Mappe Scaricate ({totalMapsCount})</span>
                   </button>
                   <button
                     type="button"
@@ -380,7 +381,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                     <div className="py-20 px-6 text-center border border-dashed border-zinc-800 rounded-3xl bg-zinc-900/30 max-w-2xl mx-auto my-6">
                       <Download size={42} className="mx-auto mb-3.5 text-zinc-600" />
                       <h3 className="text-base font-bold text-zinc-100 mb-1.5">
-                        Nessun pacchetto mappa scaricato
+                        {outdoorCount ? 'Nessun altro pacchetto oltre alla mappa OSM Montagna' : 'Nessun pacchetto mappa scaricato'}
                       </h3>
                       <p className="text-xs sm:text-sm text-zinc-400 max-w-md mx-auto mb-6 leading-relaxed">
                         Apri il catalogo delle Regioni e Zone Alpine per scaricare in pochi secondi la tua area in formato OSM Topografica, Satellite Puro o Ibrida + Sentieri CAI.

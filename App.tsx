@@ -246,6 +246,9 @@ export default function App() {
   useEffect(() => { if (!isSettingsOpen) setSettingsPage(null); }, [isSettingsOpen]);
   const [sosResolvedAltitude, setSosResolvedAltitude] = useState<number | null>(null);
   const [isResolvingSosAltitude, setIsResolvingSosAltitude] = useState(false);
+  const [sosGpsFix, setSosGpsFix] = useState<{ lat: number; lng: number; accuracy: number } | null>(null);
+  const [sosLocating, setSosLocating] = useState(false);
+  const [sosGpsError, setSosGpsError] = useState<string | null>(null);
   const backupFileInputRef = useRef<HTMLInputElement>(null);
 
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); 
@@ -1488,10 +1491,34 @@ ${wptsXml}
     });
   }, [mapStyle, userSettings.autoSaveMapPosition]);
 
+  // Pagina «Sicurezza e SOS 112»: chiede subito una posizione GPS nuova (problema 24: prima usava
+  // il centro della mappa se il GPS dell'app era spento). Il centro mappa resta solo come ultima scelta.
+  useEffect(() => {
+    if (!isSettingsOpen || settingsPage !== 'sos') return;
+    if (!navigator.geolocation) { setSosGpsError('GPS non disponibile'); return; }
+    let alive = true;
+    setSosLocating(true);
+    setSosGpsError(null);
+    navigator.geolocation.getCurrentPosition(
+      pos => {
+        if (!alive) return;
+        setSosGpsFix({ lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: Math.round(pos.coords.accuracy) });
+        setSosLocating(false);
+      },
+      err => {
+        if (!alive) return;
+        setSosLocating(false);
+        setSosGpsError(err.code === err.PERMISSION_DENIED ? 'permesso posizione negato' : 'segnale GPS non trovato');
+      },
+      { enableHighAccuracy: true, timeout: 20000, maximumAge: 30000 },
+    );
+    return () => { alive = false; };
+  }, [isSettingsOpen, settingsPage]);
+
   // Risoluzione quota DEM puntuale quando si apre la pagina Impostazioni (per il modulo SOS 112)
   useEffect(() => {
     if (!isSettingsOpen) return;
-    const coords = userLocation || mapViewState.current.center;
+    const coords = sosGpsFix || userLocation || mapViewState.current.center;
     setIsResolvingSosAltitude(true);
     fetchAltitudeForCoordinate(coords.lat, coords.lng)
       .then(alt => {
@@ -1499,7 +1526,7 @@ ${wptsXml}
         setIsResolvingSosAltitude(false);
       })
       .catch(() => setIsResolvingSosAltitude(false));
-  }, [isSettingsOpen, userLocation]);
+  }, [isSettingsOpen, userLocation, sosGpsFix]);
 
   const updateUserSettings = useCallback((patch: Partial<UserAppSettings>) => {
     setUserSettings(prev => ({ ...prev, ...patch }));
@@ -4679,11 +4706,68 @@ ${trkptsXml}
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
+  // Conferma prima di chiudere l'app con Indietro (richiesta del proprietario, 21/12/2026): evita uscite
+  // per tocchi involontari. Con questo ascoltatore Capacitor non gestisce più Indietro da solo:
+  // se c'è cronologia (pannelli aperti) si torna indietro come prima, altrimenti si chiede conferma.
+  const [isExitConfirmOpen, setIsExitConfirmOpen] = useState(false);
+  const exitConfirmOpenRef = useRef(false);
+  exitConfirmOpenRef.current = isExitConfirmOpen;
+  useEffect(() => {
+    let sub: { remove: () => void } | null = null;
+    let cancelled = false;
+    import('@capacitor/app').then(({ App: NativeApp }) =>
+      NativeApp.addListener('backButton', ({ canGoBack }) => {
+        if (exitConfirmOpenRef.current) { setIsExitConfirmOpen(false); return; }
+        if (canGoBack) window.history.back();
+        else setIsExitConfirmOpen(true);
+      }).then(h => {
+        if (cancelled) h.remove(); else sub = h;
+      }),
+    ).catch(() => {});
+    return () => { cancelled = true; sub?.remove(); };
+  }, []);
+  const confirmExitApp = () => {
+    setIsExitConfirmOpen(false);
+    import('@capacitor/app').then(({ App: NativeApp }) => NativeApp.minimizeApp()).catch(() => {});
+  };
+
   return (
     <div
       ref={appRootRef}
       className="flex flex-col h-full w-full bg-zinc-950 text-zinc-200 overflow-hidden font-sans relative"
     >
+      {isExitConfirmOpen && (
+        <div
+          className="fixed inset-0 z-[9999] bg-black/60 flex items-center justify-center p-6"
+          onClick={() => setIsExitConfirmOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Uscire da Pro Explorer?"
+            className="w-full max-w-xs bg-zinc-900 border border-zinc-700 rounded-2xl p-5 shadow-2xl"
+            onClick={e => e.stopPropagation()}
+          >
+            <h2 className="text-base font-bold text-white">Uscire da Pro Explorer?</h2>
+            <p className="text-xs text-zinc-400 mt-1.5">Premi Indietro di nuovo o «Resta» per continuare.</p>
+            <div className="flex gap-2.5 mt-4">
+              <button
+                type="button"
+                onClick={() => setIsExitConfirmOpen(false)}
+                className="flex-1 py-2.5 rounded-xl bg-zinc-800 border border-zinc-700 text-sm font-bold text-zinc-100"
+              >
+                Resta
+              </button>
+              <button
+                type="button"
+                onClick={confirmExitApp}
+                className="flex-1 py-2.5 rounded-xl bg-orange-600 text-sm font-bold text-white"
+              >
+                Esci
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
       <style>{`
         .pulse-animation {
             box-shadow: 0 0 0 0 rgba(59, 130, 246, 0.7);
@@ -5272,7 +5356,7 @@ ${trkptsXml}
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings }} />
+      <SettingsPage {...{ settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
 
       {/* Toast Notification Banner */}
       {toastMessage && (

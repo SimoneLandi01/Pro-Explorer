@@ -2,6 +2,7 @@
 import { Droplets, Home, Filter, Compass, Flame, Download, CheckCircle2, RefreshCw, X, Tent, Database, Heart, Unlock, Coins, ChevronRight, MapPin, Leaf } from 'lucide-react';
 import { POI, POIType, Exposure } from '../types.ts';
 import MenuGroup from './MenuGroup.tsx';
+import SafeRange from './SafeRange.tsx';
 
 export interface SideMenuProps {
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
@@ -112,8 +113,8 @@ export default function SideMenu(props: SideMenuProps) {
               <div className="relative h-8 px-1">
                 <div className="absolute top-1/2 left-0 w-full h-1 bg-zinc-800 rounded-full -translate-y-1/2"></div>
                 <div className="absolute top-1/2 h-1 bg-orange-600 rounded-full -translate-y-1/2 z-10 pointer-events-none" style={{ left: `${(minAltitude / 4810) * 100}%`, right: `${100 - (maxAltitude / 4810) * 100}%` }}></div>
-                <input type="range" min="0" max="4810" value={minAltitude} onChange={(e) => { const val = Math.min(Number(e.target.value), maxAltitude - 100); setMinAltitude(val); }} className="range-input" />
-                <input type="range" min="0" max="4810" value={maxAltitude} onChange={(e) => { const val = Math.max(Number(e.target.value), minAltitude + 100); setMaxAltitude(val); }} className="range-input" />
+                <SafeRange min="0" max="4810" value={minAltitude} onValueChange={(v) => setMinAltitude(Math.min(v, maxAltitude - 100))} className="range-input" />
+                <SafeRange min="0" max="4810" value={maxAltitude} onValueChange={(v) => setMaxAltitude(Math.max(v, minAltitude + 100))} className="range-input" />
               </div>
             </MenuGroup>
 

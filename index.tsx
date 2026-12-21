@@ -6,21 +6,10 @@ import { lazy, Suspense } from 'react';
 // ?maplibre=1 apre la pagina di prova della nuova mappa (MapLibre GL)
 const MapLibreSpike = lazy(() => import('./components/MapLibreSpike.tsx'));
 const isMapLibreSpike = new URLSearchParams(location.search).has('maplibre');
-import { Capacitor } from '@capacitor/core';
-import { App as NativeApp } from '@capacitor/app';
 import { confirmAppStarted } from './services/appUpdater.ts';
 
-// APK Android: il tasto Indietro chiude prima i pannelli aperti (voci nella cronologia, vedi App.tsx);
-// senza pannelli manda l'app in background, come le altre app Android
-if (Capacitor.isNativePlatform()) {
-  NativeApp.addListener('backButton', ({ canGoBack }) => {
-    if (canGoBack) {
-      window.history.back();
-    } else {
-      NativeApp.minimizeApp();
-    }
-  });
-}
+// Il tasto Indietro di Android è gestito in App.tsx: chiude i pannelli aperti (voci nella cronologia)
+// e, senza pannelli, chiede conferma prima di uscire (21/12/2026).
 
 // Conferma che questa versione parte: senza, l'aggiornamento automatico torna alla precedente
 confirmAppStarted();

@@ -34,4 +34,4 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 ## Tasto Indietro
 
-Chiude l'elemento più in alto, uno alla volta: pagina intera → menu → scheda → lista. In una sotto-pagina delle Impostazioni torna all'elenco. Nel disegno termina il disegno. In taglia/unisci traccia esce dal lavoro (il pannello resta); chiudere il pannello della traccia esce sempre dal lavoro. Senza niente aperto manda l'app in background.
+Chiude l'elemento più in alto, uno alla volta: pagina intera → menu → scheda → lista. In una sotto-pagina delle Impostazioni torna all'elenco. Nel disegno termina il disegno. In taglia/unisci traccia esce dal lavoro (il pannello resta); chiudere il pannello della traccia esce sempre dal lavoro. Senza niente aperto chiede «Uscire da Pro Explorer?» (Resta / Esci); Indietro di nuovo o un tocco fuori chiude la domanda, «Esci» manda l'app in background (21/12/2026, per evitare uscite con tocchi involontari). L'unico gestore di Indietro è in `App.tsx` (ascoltatore `backButton` di `@capacitor/app`); in `index.tsx` non ce n'è più.
