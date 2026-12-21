@@ -5413,10 +5413,16 @@ ${trkptsXml}
           </div>
           <button
             type="button"
-            onClick={() => applyWebUpdateNow(webUpdateReady.id).catch(err => {
-              console.warn('Aggiornamento:', err);
-              showToast('Non riesco ad attivarlo ora: si attiverà alla prossima apertura.');
-            })}
+            onClick={() => {
+              // Difetto 58: a volte il primo tocco non riavvia. Se dopo 2,5 s l'app è ancora qui, riprova una volta.
+              const id = webUpdateReady.id;
+              const fail = (err: unknown) => {
+                console.warn('Aggiornamento:', err);
+                showToast('Non riesco ad attivarlo ora: si attiverà alla prossima apertura.');
+              };
+              applyWebUpdateNow(id).catch(fail);
+              window.setTimeout(() => { applyWebUpdateNow(id).catch(fail); }, 2500);
+            }}
             className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
           >
             Riavvia ora
