@@ -310,7 +310,8 @@ export function formatLength(m: number) {
 
 /** Punti sotto il dito, dal più vicino. */
 export function pointsAt(map: maplibregl.Map, point: maplibregl.Point) {
-  const layers = INSPECT_POINT_LAYERS.filter(id => map.getLayer(id));
+  // Panchine, bagni e bacheche sono invisibili (grandezza 0) sotto lo zoom 16: non si toccano
+  const layers = INSPECT_POINT_LAYERS.filter(id => map.getLayer(id) && (id !== 'poi-detail' || map.getZoom() >= 16));
   if (!layers.length) return [];
   const t = 16;
   const dist = (f: maplibregl.MapGeoJSONFeature) => {

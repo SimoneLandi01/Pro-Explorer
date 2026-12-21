@@ -328,11 +328,12 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       // I punti minori stanno sotto i principali: nella gara per lo spazio vince il livello più in alto,
       // così acqua, sorgenti e cartelli non spariscono dietro un parcheggio o una fermata del bus.
       // Dettagli da vicino, come Mapy (21/12/2026): panchine, bagni, bacheche. Livello più basso: cedono
-      // lo spazio a tutti gli altri punti.
+      // lo spazio a tutti gli altri punti. Attenzione: le tessere oltre lo zoom 15 sono quelle del 15, e un
+      // livello con minzoom 16 viene scartato. Quindi minzoom 15 e icona di grandezza 0 (niente ingombro) fino al 16.
       {
-        id: 'poi-detail', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 16,
+        id: 'poi-detail', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
         filter: kind('bench', 'toilets', 'board'),
-        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[16, 0.75], [18, 0.95]]), 'icon-padding': 1 },
+        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15.9, 0], [16, 0.75], [18, 0.95]]), 'icon-padding': 1 },
       },
       {
         id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
