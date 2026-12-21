@@ -1827,6 +1827,14 @@ ${wptsXml}
     mapRef.current?.rotateTo(0, { duration: 280 });
   }, []);
 
+  // Ricerca svuotata con la X: via i punti dei risultati disegnati dal pulsante mappa della ricerca
+  // (stesso livello dei punti toccati: se c'è un punto ispezionato aperto, non si tocca)
+  useEffect(() => {
+    if (searchQuery !== '' || inspectedLocation) return;
+    const map = mapRef.current;
+    if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
+  }, [searchQuery]);
+
   const clearInspectedLocation = useCallback(() => {
     setInspectedLocation(null);
     if (mapRef.current?.getSource(OVERLAY.highlight)) setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([]));
