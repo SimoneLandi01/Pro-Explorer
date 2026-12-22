@@ -136,7 +136,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 
 ## Cose che deve fare il proprietario
 
-- Controllare che nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)» ci siano tutti e tre i file (`pro-explorer.keystore`, `keystore.properties`, `live-update-private.pem`); se ne manca uno, caricarlo.
+- ~~Chiavi di firma su Drive~~: fatto. Il 22/12/2026 il proprietario ha mostrato la cartella «Pro Explorer - chiavi di firma (NON CONDIVIDERE)» con tutti e tre i file.
 - Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
 
 ## Stato di git

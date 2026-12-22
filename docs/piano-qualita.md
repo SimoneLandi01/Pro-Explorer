@@ -36,7 +36,7 @@ Niente funzioni nuove. Il 3D nella mappa principale, congelato all'inizio, è st
     - 21/12/2026, prove finali sul telefono: dito sul profilo della traccia (la colonna restava nascosta dopo aver staccato il dito: corretto con `setProfileTouching` nel grafico di TrackPanel); taglia traccia (Indietro chiudeva il pannello lasciando il taglio attivo e i pulsanti nascosti: ora Indietro esce dal taglio, e chiudere il pannello esce sempre dal taglio, `exitKey` in TrackEditBar). Unisci provato solo come pulsante spento (serve una seconda traccia). Nessuna traccia modificata.
   - A4.5 Ripassare l'app per altri difetti piccoli e annotarli in `problemi-minori.md`. **Fatto il 21/12/2026:** giro sul telefono (lista, scheda punto, Percorsi, statistiche, Mappa e Livelli, Impostazioni, Filtri, Centro Mappe, ricerca, pressione lunga); annotati i problemi 23–38. Da far scegliere al proprietario l'ordine; i più importanti sono 23 (cursori che si spostano scorrendo), 24 (SOS usa il centro mappa) e 25 (contatori mappe a zero).
   - Nota: è una riorganizzazione dell'esistente, non una funzione nuova. Ogni voce di menu esistente resta; cambia dove sta.
-- [ ] A5. A carico del proprietario: controllare che le tre chiavi di firma siano su Drive (altrimenti caricarle), revocare la vecchia chiave Gemini.
+- [ ] A5. A carico del proprietario: chiavi di firma su Drive (**fatto**, controllato il 22/12/2026); revocare la vecchia chiave Gemini.
 
 Fine Parte A: tutto pubblicato o scartato, nessun lavoro a metà.
 

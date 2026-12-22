@@ -42,7 +42,7 @@ controllare la firma.
 
 - Una copia è sul PC, nelle cartelle `android/` e `keys/` del progetto. Non vanno su GitHub: sono
   escluse apposta.
-- Una copia va tenuta su Google Drive, nella cartella privata: tutti e tre i file. **Da controllare che ci siano** (vedi «Cose che deve fare il proprietario» in `docs/stato-lavori.md`): finché non ci sono, se il PC si rompe le chiavi sono perse.
+- Una copia di tutti e tre i file è su Google Drive, nella cartella privata (controllato il 22/12/2026). Così, se il PC si rompe, non perdi niente.
 - Ancora meglio: una terza copia su una chiavetta USB tenuta a casa.
 
 ## Regole
