@@ -24,13 +24,13 @@ Scenari: `avvio`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gp
 - Uno alla volta: il telefono è uno solo. Non installare una build nuova mentre girano.
 - `telefono.mjs` contiene le funzioni comuni (collegamento alla pagina, tocchi, avvio dell'app).
 
-## Collegarsi all'app vera
+## Collegarsi alla pagina dell'app
 
-La WebView dell'app si può ispezionare. Con l'app aperta sul telefono (cavo USB):
+Si può ispezionare solo «Pro Explorer Test»: l'APK pubblicato dell'app vera non lo permette. `prova.sh` apre già la porta 9333. Per rifare il collegamento, con l'app di prova aperta (cavo USB):
 
 ```bash
 a(){ "$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d "$@"; }
-pid=$(a shell pidof it.mountpro.explorer)
+pid=$(a shell pidof it.mountpro.explorer.test | tr -d '\r')
 a forward tcp:9333 localabstract:webview_devtools_remote_$pid
 ```
 
@@ -62,22 +62,10 @@ Git Bash trasforma i percorsi che iniziano con `/` (es. `/sdcard/...`) in percor
 
 ## Provare una mappa nuova senza scaricarla
 
-```bash
-MSYS_NO_PATHCONV=1 adb push maps-build/out/montagna-nordest.pmtiles /sdcard/Android/data/it.mountpro.explorer/files/montagna-nordest.pmtiles
-# Centro Mappe aperto nell'app, poi:
-node setfile.mjs 'input[accept^=".pmtiles"]' /sdcard/Android/data/it.mountpro.explorer/files/montagna-nordest.pmtiles
-# a importazione finita cancellare la copia e riavviare l'app (am force-stop + avvio) per vedere la mappa nuova
-```
-
-## Metodo che funziona per provare una mappa (21/12/2026)
-
-Il campo file con `setfile.mjs` ora riceve un file vuoto (dimensione 0): l'importazione non parte. Copiare la mappa nella cartella privata dell'app e da lì nella memoria della pagina:
+Solo su «Pro Explorer Test», aperta con `prova.sh`:
 
 ```bash
-MSYS_NO_PATHCONV=1 adb push maps-build/out/<mappa>.pmtiles /data/local/tmp/m.pmtiles
-MSYS_NO_PATHCONV=1 adb shell "run-as it.mountpro.explorer cp /data/local/tmp/m.pmtiles files/m.pmtiles; rm /data/local/tmp/m.pmtiles"
-node cdp.mjs "const r=await fetch(Capacitor.convertFileSrc('/data/user/0/it.mountpro.explorer/files/m.pmtiles')); const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); const h=await d.getFileHandle('montagna-nordest.pmtiles'); const w=await h.createWritable(); await r.body.pipeTo(w); return (await h.getFile()).size"
-MSYS_NO_PATHCONV=1 adb shell "run-as it.mountpro.explorer rm files/m.pmtiles"
+bash mappe.sh ../../maps-build/out/<cartella>/montagna-nordest.pmtiles
 ```
 
-Poi riavviare l'app. Compare l'avviso «Mappa aggiornata disponibile»: toccare «Più tardi».
+Il file deve chiamarsi `montagna-nordest.pmtiles`. Poi riavviare l'app di prova. Se compare l'avviso «Mappa aggiornata disponibile», toccare «Più tardi». I vecchi metodi (`setfile.mjs` e `run-as` sull'app vera) non funzionano più.

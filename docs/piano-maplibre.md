@@ -2,7 +2,7 @@
 
 ## Prova (dicembre 2026, versione 1.1.6)
 
-Pagina separata (Impostazioni → "Prova la nuova mappa", oppure `?maplibre=1`):
+Pagina separata, si apre solo con `?maplibre=1` (la voce nelle Impostazioni è stata tolta il 21/12/2026; `outdoorVectorLayer.ts`, citato sotto, non esiste più):
 mappa OSM Montagna dai file offline, rilievo ombreggiato e 3D, tutto senza rete.
 
 Misure sul Galaxy S20 (`gest.mjs`, fotogrammi oltre 50 ms, a tessere già caricate):
@@ -38,4 +38,4 @@ Misure sul Galaxy S20 (`gest.mjs`, fotogrammi oltre 50 ms, a tessere già carica
 Passi 3, 4 e 5: **fatti il 17/12/2026**, pubblicati nella versione 1.2.0.
 - Provati sul telefono: punti e gruppi, scheda, pressione prolungata, rotazione, «Punta», scialpinismo, valanghe, planner, GPX, satellite e radar.
 - Il codice è in `services/mainMap.ts`.
-- Manca il pulsante 3D nella mappa principale.
+- Rilievo 3D nella mappa principale: **fatto con la 1.2.15** (interruttore «Rilievo 3D» in Mappa e Livelli). Da fare: un pulsante più comodo sulla mappa, vedi `docs/stili-mappe.md`.

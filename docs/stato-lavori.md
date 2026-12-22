@@ -1,6 +1,6 @@
 # Stato dei lavori (per ripartire in una chat nuova)
 
-Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: stato attuale, poi regole e comandi, poi decisioni, piani e storia.
+Aggiornato: 22 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: stato attuale, poi regole e comandi, poi decisioni, piani e storia.
 
 ## Stato attuale
 
@@ -11,24 +11,24 @@ Aggiornato: 21 dicembre 2026 (sera). Leggere questo file prima di iniziare. Va a
 - **Ricerca compatta (1.2.27):** difetto 57 fatto, righe stile Mapy in `components/SearchOverlay.tsx`; con la tastiera aperta 6 righe (prima 2–3). Il pulsante tondo della mappa copre in parte il «+» della sesta riga.
 - **Stazioni e laghi (1.2.28–1.2.30):** nomi delle stazioni degli impianti da zoom app 15 (prima 17), in grassetto. Laghi e laghetti con nome: nuova voce in `maps-build/montagna.yml` (tipo `lake`, punto dentro il lago), livello `poi-lake` (tondo blu con onde bianche e nome in corsivo blu, da zoom app 14), pressione lunga mostra «Lago». Provato sul telefono al Lago di Fedaia. Mappa pubblicata con il via libera del proprietario sulla release `mappe-2026-12-21-laghi` (1.2.30): chi ha la mappa vecchia vede l avviso «Mappa aggiornata disponibile».
 - **Difetto 60 (1.2.31):** la X della ricerca ora toglie dalla mappa i punti rossi dei risultati.
-- **Overpass più robusto (1.2.32):** punto 3 del piano Overpass fatto (vedi `docs/piano-qualita.md`). Restano i punti 1 (file dei punti nell app) e 2 (ricerca senza Overpass).
-- **Offline e online (21/12/2026, sera):** il proprietario ha approvato la ricerca offline e ha deciso di **togliere Overpass dalla ricerca**. Divisione tra ciò che è sempre offline e ciò che è online, con il piano passo per passo, in `docs/offline-online.md` (bozza da confermare con lui all inizio della prossima chat).
+- **Overpass più robusto (1.2.32):** punto 3 del piano Overpass fatto (vedi `docs/piano-qualita.md`). Anche i punti 1 (file dei punti nell'app) e 2 (ricerca senza Overpass) sono fatti: vedi sotto.
+- **Offline e online (21/12/2026, sera):** il proprietario ha approvato la ricerca offline e ha deciso di **togliere Overpass dalla ricerca**. Divisione tra ciò che è sempre offline e ciò che è online, con il piano passo per passo, in `docs/offline-online.md` (approvato e fatto con la 1.2.33 e la 1.2.34).
 - **Ricerca offline (1.2.33, 21/12/2026):** pubblicata e provata nel browser e sul telefono (rete assente simulata dentro l'app); Overpass tolto dalla ricerca. Elenco di 110.311 nomi (4,7 MB) in `public/data/nomi-nordest.json`, creato da `scripts/build-names.mjs` e letto da `services/nameIndex.ts`. Dettagli in `docs/offline-online.md`. Sul telefono le prime righe arrivano in 0,5–0,7 s (240 ms sono l'attesa dopo la digitazione). **Restano:** una prova in modalità aereo vera (è un'impostazione di sistema, la attiva il proprietario) e il confronto con Mapy.
 - **Meteo e valanghe senza rete (1.2.34, 21/12/2026):** approvato dal proprietario («Sì, salvali»). Provato nel browser e sul telefono (senza rete simulata, anche 20 ore dopo con bollettino scaduto). Regole in `docs/offline-online.md`, sezione «Meteo e valanghe salvati».
 - **Satellite unico (1.2.35, 21/12/2026):** il proprietario ha confermato tre mappe (Montagna, Satellite, Invernale) e l'elenco «Cosa mostrare» (`docs/stili-mappe.md`). Fatto il Satellite: foto con sopra i nostri sentieri, punti, strade, nomi, impianti e curve, ognuno con il suo interruttore; «Ibrida» tolta. Dove la foto manca si vede il fondo di Montagna. Provato nel browser e sul telefono.
 - **App di prova (21/12/2026, richiesta del proprietario):** «Pro Explorer Test», icona arancione, installata accanto all'app vera. Le prove sul telefono non richiedono più la pubblicazione. Vedi «Come si prova sul telefono».
 - **OpenSnowMap tolto (1.2.40, 22/12/2026):** piste, scialpinismo e ciaspole vengono solo dai nostri dati, nella mappa Invernale. «Modalità Scialpinismo» accende Invernale, scialpinismo, curve e pendenze.
-- **Nuovo menu mappe, neve e scialpinismo (22/12/2026): codice in git, attivo solo in «Pro Explorer Test», in attesa del parere del proprietario.** Quattro mappe in un pannello dal basso, neve disegnata sulla foto con bosco, ombre e pareti, foto Sentinel-2 a 10 m, 308 itinerari. I dati della neve si aggiornano da soli ogni notte su GitHub (`.github/workflows/neve.yml`, a mano `node scripts/neve/avvia.mjs`) e finiscono nella release `neve`. Dettagli: `docs/prova-neve.md` (sezioni 6–8), `scripts/neve/README.md`, `docs/stili-mappe.md`.
+- **Nuovo menu mappe, neve e scialpinismo (22/12/2026): codice in git, attivo solo in «Pro Explorer Test», in attesa del parere del proprietario.** Quattro mappe in un pannello dal basso, neve disegnata sulla foto con bosco, ombre e pareti, foto Sentinel-2 a 10 m, 308 itinerari. Gli itinerari di scialpinismo (`maps-build/neve/app/scialp.json`) sono fuori da git e li copia solo `prova.sh`: vanno inclusi prima di pubblicare. I dati della neve si aggiornano da soli ogni notte su GitHub (`.github/workflows/neve.yml`, a mano `node scripts/neve/avvia.mjs`) e finiscono nella release `neve`. Dettagli: `docs/prova-neve.md` (sezioni 6–8), `scripts/neve/README.md`, `docs/stili-mappe.md`.
   - Provato sul telefono il 22/12/2026: dati veri dalla release, 60 fotogrammi al secondo a zoom 13 e 15, 3D, foto Sentinel-2, pendenze, salvataggio (27 MB in 11 s), neve salvata visibile con la rete tolta alla pagina; 9 scenari su 9 (`avvio mappa-offline indietro invernale filtri mappa-incompleta centro-mappe annulla-download tocchi-veloci`).
   - Isolinee: sulla neve satellite erano bianche e coperte dalla neve, insieme a pendenze ed esposizione. Ora la neve sta sotto e le curve sono blu scuro con bordo chiaro. Anche nella mappa Invernale pubblicata sono più marcate (1.2.41).
-- **Prossimo passo:** il proprietario scarica la mappa nuova (320 MB). Le decisioni del rapporto della notte sono chiuse; difetti aperti in `docs/problemi-minori.md`.
+- **Prossimi passi:** il proprietario scarica la mappa nuova (320 MB) e dà il parere sul nuovo menu in «Pro Explorer Test». Da fare, chiesti da lui il 22/12/2026: avviso se GitHub sospende il calcolo della neve (`docs/prova-neve.md`, ultima sezione); pulsante 3D sulla mappa, voci di «Cosa mostrare» a tocco in due colonne, miniature vere delle quattro mappe (`docs/stili-mappe.md`, «Nuovo menu delle mappe»). Prima di pubblicare il menu nuovo: riscrivere la guida dei menu e fare un APK nuovo per le webcam. Difetti aperti in `docs/problemi-minori.md`.
 - **Lavoro notturno (21–22/12/2026): concluso.** Esito e decisioni da prendere in `docs/rapporto-notte.md`.
 - **Mappa Invernale (1.2.37, 22/12/2026):** approvata dal proprietario, unita in `main` e pubblicata. Piste, fondo e scialpinismo dai nostri dati, anche senza rete, con l'elenco «Cosa mostrare». Com'è fatta: «Passo 2» in `docs/stili-mappe.md`.
-- **GPX rovinati (1.2.38, 22/12/2026):** il proprietario ha dato il permesso di correggere il lettore GPX bloccato in `App.tsx`. File tagliati, quote non numeriche e punti senza posizione non falsano più la traccia e danno un avviso. Il permesso vale per questa correzione: per altre modifiche al lettore va chiesto di nuovo.
+- **GPX rovinati (1.2.38, 22/12/2026):** il proprietario ha dato il permesso di correggere il lettore GPX bloccato in `App.tsx`. File tagliati, quote non numeriche e punti senza posizione non falsano più la traccia e danno un avviso. Dal 22/12/2026 le parti `[LOCKED FEATURE]` di `App.tsx` si possono modificare senza chiedere, con cambi piccoli e provati (`npm run verifica`, scenari sul telefono).
 - **1.2.36 (22/12/2026):** «Annulla» ferma subito il download, avviso «Mappa danneggiata sul telefono», radar solo con immagini vere, quote e nomi più leggibili, tolti i vecchi pacchetti di mappe. Comando `npm run verifica` (tipi, test, build) da lanciare prima di pubblicare; prove sul telefono con `scripts/test-telefono/scenari.mjs`. In `App.tsx` restano funzioni non più raggiungibili dei vecchi pacchetti (`startOfflinePackageDownload`, `downloadMapArea`, `CustomAreaPicker`): da togliere in un lavoro a parte.
 - **Richieste aperte del proprietario:**
   - Percorsi MTB: per ora no.
-  - Overpass inaffidabile (1 successo su 8): piano in `docs/piano-qualita.md`, sezione «Overpass» (file dei punti nell'app, ricerca senza Overpass, Overpass solo come aggiunta; niente server nostro per ora).
+  - Overpass inaffidabile (1 successo su 8): tolto dalla ricerca (1.2.33) e reso più robusto (1.2.32). Rifugi, bivacchi, fontane, picnic e panorami sono già nell'app (`public/data/poi-nordest.json`). Overpass resta solo per i punti fuori zona e per l'analisi del fondo delle tracce. Niente server nostro per ora.
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
   - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto), mitigato in 1.2.22 con un secondo tentativo automatico.
   - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
@@ -89,16 +89,16 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - Telefono collegato via cavo: `adb -d` prende quello, senza scrivere il numero di serie (il repo è pubblico).
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d`.
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
-- Il debug della pagina (CDP) passa dalla porta 9223. In pagina la mappa è `window.__mlMap`.
+- Il debug della pagina (CDP) passa dalla porta 9333, con `scripts/test-telefono/cdp.mjs`. In pagina la mappa è `window.__mlMap`.
 - **Prove con adb**: niente `input swipe` che parte sotto y≈2250 (è il gesto Home di Android: l'app va in background e i tocchi dopo finiscono sulla Home). Indietro con niente aperto apre la domanda «Uscire da Pro Explorer?». Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`).
 - **Dopo ogni pubblicazione** il telefono scarica e attiva da solo il pacchetto nuovo: le build di prova installate dopo non girano finché non si fa `CapacitorUpdater.reset()` (successo il 21/12/2026: prove fatte per sbaglio sul codice pubblicato). Controllare sempre `CapacitorUpdater.current()` prima di provare.
 - Attenzione: il telefono usa il pacchetto web scaricato (aggiornamento automatico, dal 17/12/2026 la 1.2.2), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
-- Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di 15 minuti). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
+- Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di un minuto). Verificato il 17/12/2026 con la 1.2.2: scarica e attiva da solo.
 - **Provare la mappa offline nel browser integrato:** avviare `maps-files` (porta 8090) e `pro-explorer-preview`, poi nella pagina copiare `montagna-nordest.pmtiles` e `rilievo-nordest.pmtiles` con `fetch` + `createWritable` nella cartella OPFS `offline-maps` e ricaricare. Il pannello del browser deve essere visibile, altrimenti la mappa non finisce di caricare. A fine prova cancellare `offline-maps`.
 - **Pubblicazione:** se `publish-update.mjs` dà «Connect Timeout» verso api.github.com, rilanciarlo con `NODE_OPTIONS="--dns-result-order=ipv4first"` (21/12/2026).
-- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `cdp.mjs` nello scratchpad (`node cdp.mjs "<espressione>"`, porta 9223); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
-- Lo script `deploy.sh` della cartella temporanea della sessione fa build, cap sync, assembleDebug, installazione e avvio. La cartella temporanea può sparire: in quel caso va riscritto.
-- Il filtro dei punti salvato sul telefono (20/12/2026): nessun tipo scelto, quota 1313–3784 m. Se lo si cambia per una prova, va rimesso com'era. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
+- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `scripts/test-telefono/cdp.mjs` (`node cdp.mjs "<espressione>"`, porta 9333); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
+- Per compilare, installare e avviare la build di prova c'è `bash scripts/test-telefono/prova.sh`. Non serve più uno script `deploy.sh` nella cartella temporanea.
+- Il filtro dei punti dell'app vera è del proprietario: non toccarlo e non rimettere valori vecchi. Le prove si fanno in «Pro Explorer Test», che ha un filtro suo: se una prova lo cambia, leggere prima il valore (`localStorage` `mountpro_startup_filters_v1`) e alla fine rimetterlo. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
 - **Indietro (21/12/2026):** in `index.tsx` c'era un secondo ascoltatore `backButton` che faceva `minimizeApp`: toglieva effetto a ogni gestione in `App.tsx`. Ora c'è un solo ascoltatore, in `App.tsx`. Il GPS del telefono può essere spento (posizione di sistema disattivata): non accenderlo, è un'impostazione di sistema.
 - Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026).
 - Prove con Android-MCP (21/12/2026): `Type` prova a installare una tastiera e fallisce, usare `adb shell input text`; `LongClick` non fa la pressione lunga nella mappa, usare `input swipe x y x y 900`. Scorrere le pagine partendo da un punto senza cursori (uno scorrimento sopra un cursore cambia il valore). Il tocco su «Aggiungi Traccia GPX» apre il selettore dei file del telefono: chiuderlo con Indietro senza scegliere.
@@ -120,6 +120,10 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `services/contourLayer.ts` | Rilievo: quota, pendenza, esposizione |
 | `services/mapIcons.ts`, `services/mapImages.ts` | Icone dei punti e immagini dello stile |
 | `services/poiBundle.ts`, `scripts/build-poi-data.mjs` | Dati dei punti di interesse |
+| `components/MapsSheet.tsx` | Nuovo menu a quattro mappe, neve e scialpinismo (solo «Pro Explorer Test», acceso da `__NEVE_PROVA__`) |
+| `services/snowData.ts`, `services/snowPaint.ts`, `scripts/neve/` | Neve stimata: lettura, disegno e calcolo di ogni notte su GitHub |
+| `services/webcams.ts`, `components/WebcamCard.tsx`, `scripts/webcam/` | Webcam: elenco, foto e controllo di ogni giorno su GitHub |
+| `docs/prova-neve.md`, `docs/stili-mappe.md` | Neve stimata; stili, menu delle mappe e richieste ancora da fare |
 | `maps-build/` | Come si rigenera il file della mappa (`montagna.yml`, Planetiler) |
 | `scripts/publish-update.mjs` | Pubblica un aggiornamento (release GitHub «latest») |
 | `docs/problemi-minori.md` | Problemi trovati dal proprietario, ancora aperti |
@@ -131,13 +135,14 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 
 ## Cose che deve fare il proprietario
 
-- Caricare `pro-explorer.keystore` e `live-update-private.pem` nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)».
+- Controllare che nella cartella Drive «Pro Explorer - chiavi di firma (NON CONDIVIDERE)» ci siano tutti e tre i file (`pro-explorer.keystore`, `keystore.properties`, `live-update-private.pem`); se ne manca uno, caricarlo.
 - Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
 
 ## Stato di git
 
 - Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
-- Il 17/12/2026 alcuni commit su `main` non erano ancora su GitHub, ed era in corso il lavoro sulle icone (`App.tsx`, `services/mainMap.ts`, `services/mapImages.ts`).
+- Al 22/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati.
+- I flussi «Neve di oggi» e «Webcam» aggiornano da soli le release `neve` e `webcam`. L'indirizzo «latest» deve restare quello dell'app.
 
 ## Decisioni prese (in ordine di tempo)
 
@@ -145,7 +150,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - **Mappe con i dettagli di Mapy (21/12/2026, proprietario):** confrontare bene con Mapy (anche icone differenziate) guardando le schermate delle due app, poi rigenerare le mappe. Fatto: release `mappe-2026-12-21`. Pubblicare nuove release di mappe richiede ancora il via libera, caso per caso.
 - **Distribuzione (21/12/2026, decisione del proprietario):** niente Play Store per ora. L'app resta privata per lui e pochi amici: APK + aggiornamenti da GitHub (`publish-update.mjs`). In futuro forse un test interno di Play solo su invito.
 
-- **Richieste del 21/12/2026 (sera), da fare:**
+- **Richieste del 21/12/2026 (sera), tutte fatte** (difetti 42, 49–57 e 59 in `docs/problemi-minori.md`; il 42 dipende dai server Overpass ed è aggirato):
   - Controllare gli aggiornamenti a ogni apertura dell'app (se c'è internet), non più al massimo ogni 15 minuti; pulsante per forzare la ricerca di aggiornamenti.
   - Correggere i difetti 42 (server Overpass) e 49 (etichette) di `docs/problemi-minori.md`.
   - L'icona di caricamento si muove su e giù: va sistemata.
@@ -170,7 +175,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
   - Più dettagli come in Mapy: stradine di paese, valli e località, fontane, sorgenti, picnic, campeggi, fermate, stazioni degli impianti, trame di rocce e ghiaioni. Fatto e caricato.
   - Pericolo valanghe: riempimento verde tenuto, ma più chiaro.
 - **Mappa principale.** MapLibre al posto di Leaflet, per la fluidità del tocco vista nella mappa 3D di prova. Pubblicata nella versione 1.2.0 del 17/12/2026. Il branch `fix/sicurezza-dati-prestazioni` è unito su `main`, e ora si lavora su `main`.
-- **3D.** Desiderato come in PeakVisor, anche con il satellite 3D. Oggi c'è solo nella pagina di prova.
+- **3D.** Desiderato come in PeakVisor, anche con il satellite 3D. Dalla 1.2.15 è nella mappa principale (interruttore «Rilievo 3D» in Mappa e Livelli). Il 22/12/2026 il proprietario ha chiesto anche un pulsante 3D sulla mappa: da fare, vedi `docs/stili-mappe.md`.
 - **Icone e punti (17/12/2026).** Vedi «Prossimi lavori» punti 1 e 2.
 - **Plugin (17/12/2026).** Disinstallati quelli non usati per consumare meno. Il proprietario può spegnere su claude.ai i connettori che non usa (Vercel, engineering, design e altri).
 
@@ -220,7 +225,7 @@ Basta nuove funzioni. Si chiude il piano attuale solo con correzioni e consolida
 - Impostazioni → «Guida completa»: rivede la principale e fa ripartire le guide dei menu (`resetSectionTours`). Sotto, un pulsante per ogni menu (`TOUR_SECTION_LABELS`, `openSectionGuide` in `App.tsx`): apre il menu e la sua guida; per scheda del punto, scheda completa e pianificatore la guida riparte alla prossima apertura (`forgetTourSection`).
 - **REGOLA:** ogni nuova funzione visibile riceve un passo nella guida della sua sezione, con un id nuovo e `since` uguale alla versione che la pubblica.
 - La guida è montata con `createPortal` su `document.body`: dentro l'app il riquadro risultava spostato.
-- **Telefono:** dopo le prove lasciare installata l'ultima versione di prova, senza rimettere quella pubblicata (richiesta del proprietario del 17/12/2026). Si pubblica col via libera, anche più versioni insieme.
+- **Telefono:** dopo le prove lasciare in «Pro Explorer Test» l'ultima versione di prova. L'app vera segue solo le versioni pubblicate. Si pubblica senza chiedere, a lavoro finito e provato (decisione del 21/12/2026).
 
 **1.2.7 (20/12/2026, pubblicata):** tratti dritti tratteggiati, ricerca migliore, profilo nel pianificatore.
 - Tratti in linea retta tratteggiati sulla mappa.

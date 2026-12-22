@@ -1,7 +1,7 @@
 # Prova: neve stimata a Canazei e Pordoi
 
-Fatta il 22 dicembre 2026. È solo una prova: l'app non è cambiata e nulla è stato pubblicato.
-Script, dati e immagini sono in `maps-build/neve/` (cartella ignorata da git).
+Fatta il 22 dicembre 2026. Le sezioni 1-5 sono la prima prova (storia). **Stato attuale: sezione 8.** La neve è calcolata ogni notte da GitHub (da ottobre a maggio) e pubblicata nella release `neve`, ma si vede solo in «Pro Explorer Test»: l'app vera non ce l'ha ancora.
+Gli script della neve in uso sono in `scripts/neve/` (in git). In `maps-build/neve/` (ignorata da git) restano script, dati e immagini della prima prova e, ancora in uso, gli itinerari di scialpinismo: `scialp_scarica.cjs`, `scialp.py` e `app/scialp.json`, che `prova.sh` copia nell'app di prova.
 
 ## 1. La stima funziona?
 
@@ -93,10 +93,10 @@ Si riconoscono quando intorno la neve manca. Sotto 1900 m, percentuale con neve:
 
 **Decisione del proprietario:** niente storico degli inverni. Serve solo la neve più recente, da guardare il giorno prima o il giorno stesso dell'uscita, come mappa vera con zoom e 3D.
 
-- **Area:** montagne di Trentino, Alto Adige e Veneto, tasselli zoom 7–13 (circa 28 MB). Foto Sentinel-2 a colori, zoom 7–12 (circa 9 MB).
+- **Area:** montagne di Trentino, Alto Adige e Veneto, tasselli zoom 7–13 (circa 28 MB). Foto Sentinel-2 a colori: allora zoom 7–12 (circa 9 MB), ora fino a zoom 14 (sezione 8, circa 172 MB, si legge a pezzi dalla rete).
 - **Dati usati:** meteo dal 15/09/2026 a oggi e 14 foto Sentinel-2. La stima è del 22/12, le foto entrate nel calcolo vanno dal 05/12 al 16/12.
 - **Precisione del metodo senza storico**, misurata su inverni passati: Canazei 91%, Asiago 91%, Campiglio 95%. Regola della quota tipica: 78%, 83%, 90%. La mappa di oggi su tutta la zona non è stata controllata a parte.
-- **Aggiornamento:** a mano, con `maps-build/neve/aggiorna.sh` e poi `prova.sh`. Lo script intero non è ancora stato eseguito; i singoli passi sì. L'aggiornamento automatico ogni giorno non esiste: va deciso con il proprietario.
+- **Aggiornamento:** automatico ogni notte su GitHub, da ottobre a maggio (sezione 8). Per farlo partire subito: `node scripts/neve/avvia.mjs`. Il vecchio `maps-build/neve/aggiorna.sh` non serve più.
 - **Script** (non in git): `reg_foto.py`, `reg_meteo.py`, `reg_calcola.py`, `reg_tasselli.py`, `reg_mosaico.py`.
 
 ## 7. Itinerari di scialpinismo (22/12/2026)
@@ -123,3 +123,14 @@ Si riconoscono quando intorno la neve manca. Sotto 1900 m, percentuale con neve:
 **Aggiornamento automatico:** `.github/workflows/neve.yml` esegue `scripts/neve/oggi.py` ogni notte da ottobre a maggio e pubblica nella release `neve` (mai «latest»). L'app legge solo i pezzi che servono e li tiene in memoria; con un bottone salva tutta la neve per l'uso senza rete. Dopo due giorni senza stima nuova compare un avviso. Dettagli in `scripts/neve/README.md`.
 
 **Errore trovato:** il primo riordino degli script usava `regolato-3.json` (errore 0,203) invece dei valori migliori, `regolato-1.json` (0,195), che erano quelli della prova. Il confronto cella per cella ha mostrato fino al 54% di celle diverse; con i valori giusti lo 0%.
+
+## Da fare: avviso se GitHub sospende il calcolo (richiesta del proprietario, 22/12/2026)
+
+- **Oggi:** con la stima più vecchia di due giorni il menu mappe scrive solo «Stima di N giorni fa» (`components/MapsSheet.tsx`). Non dice perché, e si vede solo aprendo il menu.
+- **Quando può succedere:** GitHub sospende i lavori programmati dopo 60 giorni senza attività nel repository (vale anche per il flusso «Webcam», `webcam.yml`). Il caso più probabile è l'estate: a ottobre il calcolo potrebbe non ripartire.
+- **Avviso nell'app:** da ottobre a maggio, se la stima ha più di due giorni, chiedere a GitHub lo stato del flusso (`GET /repos/SimoneLandi01/Pro-Explorer/actions/workflows/neve.yml`, pubblico, senza chiave, al massimo una volta al giorno).
+  - `state` = `disabled_inactivity`: «GitHub ha sospeso il calcolo della neve», con un pulsante che apre la pagina Actions per riattivarlo.
+  - Altro stato: «Il calcolo della neve non si aggiorna da N giorni».
+  - Senza rete o senza risposta: resta l'avviso di oggi.
+- **Dove:** visibile anche fuori dal menu quando la neve è accesa, e una volta all'inizio della stagione.
+- **Prova:** simulare le tre risposte, senza sospendere davvero il flusso.

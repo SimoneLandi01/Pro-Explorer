@@ -5,7 +5,7 @@ Dati da OpenStreetMap (Overpass, Photon, Nominatim), Open-Meteo, BRouter e RainV
 
 ## Avvio in locale
 
-**Prerequisiti:** Node.js 20+
+**Prerequisiti:** Node.js 24+ (lo richiede Capacitor 9; su questo PC c'è la 26)
 
 1. Installa le dipendenze: `npm install`
 2. Avvia il server di sviluppo: `npm run dev`
@@ -29,7 +29,7 @@ $env:JAVA_TOOL_OPTIONS = "-Djdk.net.unixdomain.tmpdir=$PWD\.tmp -Djava.io.tmpdir
 .\gradlew assembleDebug
 ```
 
-L'APK si trova in `android/app/build/outputs/apk/debug/app-debug.apk`: si installa sul telefono
+Così si ottiene l'app di prova «Pro Explorer Test» (`it.mountpro.explorer.test`), non l'app vera: per compilarla e installarla basta `bash scripts/test-telefono/prova.sh`. L'APK dell'app vera si fa con `assembleRelease` (vedi «Pubblicare un aggiornamento»). L'APK di prova si trova in `android/app/build/outputs/apk/debug/app-debug.apk`: si installa sul telefono
 (abilitando "Installa app sconosciute") oppure via USB con `adb install -r app-debug.apk`.
 
 ## Dati di rifugi, bivacchi e acqua
@@ -48,7 +48,7 @@ npm run data:poi
 ## Pubblicare un aggiornamento
 
 L'app si aggiorna da sola (`services/appUpdater.ts`). All'avvio e quando torna in primo piano, al
-massimo ogni 15 minuti, legge `update.json` dalla release GitHub più recente:
+massimo una volta al minuto, legge `update.json` dalla release GitHub più recente:
 
 - **Parte web** (interfaccia, funzioni, dati): si scarica in background e si attiva alla prossima
   apertura. Il plugin `@capgo/capacitor-updater` installa solo pacchetti firmati con
@@ -79,7 +79,7 @@ app già installate non accettano più aggiornamenti della parte web finché non
 APK con una nuova chiave.
 
 La firma usa `android/pro-explorer.keystore` e `android/keystore.properties`, che restano fuori dal
-repo. È la stessa chiave del debug di questo PC, così gli APK si installano sopra quelli di prova.
+repo. L'app di prova ha un altro nome di pacchetto (`it.mountpro.explorer.test`): si installa accanto all'app vera, non sopra.
 **Tieni una copia di sicurezza del file `pro-explorer.keystore`**: senza, i nuovi APK non si
 installano sopra quelli già sul telefono degli amici, che dovrebbero disinstallare e perdere dati
 e mappa.

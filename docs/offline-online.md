@@ -1,6 +1,6 @@
 # Cosa funziona offline e cosa online
 
-Bozza del 21/12/2026 (sera), da confermare con il proprietario all'inizio della prossima chat. Regola di fondo: **in montagna l'app deve funzionare senza rete** per tutto ciò che serve a orientarsi, cercare un posto e tornare a casa. La rete serve solo per dati che cambiano spesso (meteo, valanghe) o fuori zona.
+Scritto il 21/12/2026. Ricerca offline (1.2.33) e meteo e valanghe salvati (1.2.34) sono approvati e pubblicati. Neve stimata, foto Sentinel-2 e webcam (servono la rete; la neve si può salvare) sono solo in «Pro Explorer Test». Regola di fondo: **in montagna l'app deve funzionare senza rete** per tutto ciò che serve a orientarsi, cercare un posto e tornare a casa. La rete serve solo per dati che cambiano spesso (meteo, valanghe) o fuori zona.
 
 Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 10,25 – est 13,25), lo stesso della mappa Montagna e dell'archivio dei punti.
 

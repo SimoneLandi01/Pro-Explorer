@@ -20,6 +20,8 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 ## Aperti
 
+**Ancora da fare:** 5, 6, 8, 64 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
+
 | # | Dove | Cosa succede | Come riprodurlo | Priorità | Data |
 |---|------|--------------|-----------------|----------|------|
 | 5 | Mappa OSM Montagna | Il mare (Adriatico) è colorato come la terraferma: c'è solo la linea di costa | Zoom sulla laguna di Venezia | bassa | 2026-12-16 |

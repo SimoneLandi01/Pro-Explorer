@@ -1,6 +1,6 @@
 # Neve stimata di ogni giorno
 
-Ogni mattina GitHub (`.github/workflows/neve.yml`) calcola dove c'è neve nella zona della mappa Montagna e pubblica i file
+Ogni notte da ottobre a maggio (3:10 UTC) GitHub (`.github/workflows/neve.yml`) calcola dove c'è neve nella zona della mappa Montagna (per ora la usa solo «Pro Explorer Test») e pubblica i file
 nella release `neve`. L'app li legge a pezzi (`services/snowData.ts`) e disegna la neve sul telefono (`services/snowPaint.ts`).
 Nessun account e nessuna chiave: tutti i dati sono pubblici.
 
@@ -13,7 +13,7 @@ Nessun account e nessuna chiave: tutti i dati sono pubblici.
 | 5 | `mosaico.py` | File PMTiles della foto più recente a 10 m; si rifà solo con foto nuove |
 | – | `oggi.py` | Esegue tutto, controlla i risultati e scrive `neve-oggi.json` |
 
-Se un controllo fallisce non si pubblica niente e l'app continua con la stima precedente, avvisando quando ha più di due giorni.
+Se fallisce un controllo sulla neve non si pubblica niente e l'app continua con la stima precedente, avvisando quando ha più di due giorni. Se fallisce solo la foto (`mosaico.py`), si pubblica la neve nuova con la foto di prima.
 
 Dati fissi: `rilievo-nordest.pmtiles` (release `mappe-2026-12-16`) e `neve-statici-2.npz` (bosco, laghi e piste, release
 `mappe-neve-statici-2`, creato con `statici.py`). Valori del calcolo in `parametri.json`, tarati sugli inverni passati a Canazei

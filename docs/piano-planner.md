@@ -77,7 +77,7 @@ Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 ## Stato nella mappa principale (17/12/2026, versione 1.2.0)
 
 - Il planner della mappa principale funziona: tappe da «+Tour», percorso calcolato, linea sulla mappa, «Analizza Profilo & Meteo» con profilo e pendenze.
-- Il nuovo planner offline della pagina di prova non è ancora portato nella mappa principale.
+- **Superato:** il planner offline è nella mappa principale dal 20/12/2026 (1.2.6 e 1.2.7), vedi la sezione qui sotto.
 
 ## Pianificatore nella mappa principale (20/12/2026, pubblicato con la 1.2.6 e la 1.2.7)
 

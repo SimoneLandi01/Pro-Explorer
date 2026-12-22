@@ -22,11 +22,11 @@ e note restano.
 
 1. Consenti l'accesso alla **posizione** quando viene chiesto: serve per il GPS e per l'SOS.
 2. **Scarica la mappa offline:** tocca il pulsante download in alto (freccia verso il basso),
-   poi nella scheda "Mappa OSM Montagna" tocca **Scarica**. Sono circa 500 MB: fallo con il
+   poi nella scheda "Mappa OSM Montagna" tocca **Scarica**. Sono circa 580 MB: fallo con il
    **Wi-Fi**. Ci vogliono pochi minuti e la mappa resta nel telefono.
 3. Tocca **Usa questa mappa**. Da quel momento sentieri, curve di livello e rilievo si vedono
    anche senza campo.
-4. **Imposta il contatto di emergenza:** menu in alto a sinistra, poi **Impostazioni**, poi nome e
+4. **Imposta il contatto di emergenza:** tocca l'omino in alto, poi **Il mio profilo**, poi scrivi nome e
    telefono del contatto. L'SMS di emergenza parte già indirizzato a lui.
 
 ## 3. Le funzioni principali

@@ -24,7 +24,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 - **Tocco singolo** sulla mappa: solo regola 1 (oppure chiude un menu). Non apre informazioni.
 - **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta.
-- Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri.
+- Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
 
 ## Altri pulsanti con una scheda aperta
 

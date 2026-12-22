@@ -2,7 +2,7 @@
 
 Scelte del proprietario del 21/12/2026: test automatici, prove difficili sul telefono, difetti minori, mappa Invernale. Di notte si pubblicano **solo le correzioni provate**. Il telefono resta collegato e sbloccato.
 
-Per partire, in una chat nuova: «Leggi `docs/prompt-notte.md` ed esegui tutto».
+**Concluso il 22/12/2026: è storia, non eseguirlo di nuovo.** Esito in `docs/rapporto-notte.md`.
 
 ---
 

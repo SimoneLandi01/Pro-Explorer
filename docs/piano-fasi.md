@@ -1,6 +1,6 @@
 # Piano in 5 fasi (primo piano del progetto)
 
-Il primo piano generale di Pro Explorer. Il piano operativo per passi è in `docs/scheda-prodotto.md`.
+Il primo piano generale di Pro Explorer, tenuto come storia: per lo stato attuale leggere `docs/stato-lavori.md` e `docs/piano-qualita.md`. Stato al 22/12/2026: Fase 1 decisa; Fase 2 quasi finita (mancano il controllo automatico della compilazione su GitHub e la raccolta degli errori); Fase 3 in gran parte fatta; Fase 4 da fare; Fase 5 decisa: niente store per ora, solo APK Android privato. Il piano operativo per passi è in `docs/scheda-prodotto.md`.
 
 ## Fase 1 – Definire il prodotto (1 settimana, decide il proprietario)
 

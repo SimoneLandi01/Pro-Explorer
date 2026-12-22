@@ -40,7 +40,7 @@ vista lista.
 
 - Registrazione della traccia con schermo spento: utile ma non essenziale. Si fa quando l'APK è
   costruito con Capacitor (vedi sotto).
-- Calcolo percorsi.
+- ~~Calcolo percorsi~~: non più rimandato. Fatto il 20/12/2026, anche senza rete, con il passo 7 del piano qui sotto (1.2.6-1.2.8, vedi `docs/piano-planner.md`). Fatto anche il passo 6: MapLibre nella 1.2.0, 3D nella 1.2.15.
 
 ## Tolte
 

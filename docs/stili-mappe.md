@@ -30,7 +30,7 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
 - Icone di punti e sentieri: sempre quelle della mappa Montagna.
 - Accetta consigli su come suddividere diversamente.
 
-## Proposta 2 (confermata dal proprietario il 21/12/2026)
+## Proposta 2 (confermata il 21/12/2026, superata il 22/12/2026 dal menu a quattro mappe: vedi «Nuovo menu delle mappe»)
 
 **Un solo elenco «Cosa mostrare», uguale per le tre mappe**, e ogni mappa ricorda le sue scelte: sentieri, punti, strade, curve di livello, impianti e piste, pendenze.
 
@@ -59,13 +59,13 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
    - Senza la mappa Montagna scaricata si usano strade e nomi Esri e i sentieri Waymarked Trails (con rete).
    - Da fare: il Centro Mappe propone ancora i vecchi pacchetti «Ibrida» (aprendoli si passa al Satellite).
 2. Invernale dai nostri dati, con piste e scialpinismo più visibili. **Fatto, approvato dal proprietario e pubblicato come 1.2.37 il 22/12/2026.** Vedi «Passo 2: com'è fatto».
-3. Montagna: stesso elenco, passaggio automatico online/offline, via Standard (scura). Menu e Impostazioni con tre nomi; le scelte salvate vecchie vanno convertite.
-4. Neve: trovare un servizio utilizzabile, poi il livello con la data.
+3. Montagna con lo stesso elenco e senza Standard (scura): **fatto solo in «Pro Explorer Test»**, con il nuovo menu a quattro mappe (vedi «Nuovo menu delle mappe»). La versione pubblicata ha ancora OSM Standard.
+4. Neve: **fatta con una stima nostra**, calcolata ogni notte su GitHub (`docs/prova-neve.md`, sezione 8). Per ora solo in «Pro Explorer Test».
 5. Foto offline: solo se licenze e peso lo permettono.
 
 Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test» a Canazei/Pordoi, confronto con Mapy, poi pubblicazione. Il confronto del Satellite con Mapy non è ancora stato fatto.
 
-## Appunti per il passo 2 (Invernale)
+## Appunti per il passo 2 (Invernale) — storia: lavoro fatto nella 1.2.37, vedi «Passo 2: com'è fatto»
 
 - Oggi `winter` in `applyBaseVisibility` (`services/mainMap.ts`) mostra `base-osm` schiarita più `hillshade`. Va passata ai livelli vettoriali (`outdoor`), con OSM online solo come ripiego se `hasOutdoor` è falso, come fatto per il Satellite.
 - Colori: `services/mapThemes.ts` ha già il meccanismo delle palette, ma si applica quando si costruisce lo stile. Per cambiare mappa senza ricostruirlo serve ricolorare i livelli al volo (come `recolor` / `savedPaint` in `mainMap.ts`).
@@ -120,7 +120,7 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - Rilievo 3D, pendenze ed esposizione valgono per tutte le mappe e stanno in fondo, in «Per tutte le mappe».
 - OSM Standard esce dall'elenco e resta solo come riserva automatica, dove Montagna non c'è.
 
-**Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v1`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: guida dei menu da riscrivere (in prova è spenta) e decidere come distribuire e aggiornare la neve.
+**Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v2`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: parere del proprietario, guida dei menu da riscrivere (in prova è spenta) e le richieste «Da fare» e «Da rifare» qui sotto. La neve si aggiorna già da sola ogni notte (`docs/prova-neve.md`, sezione 8). Gli itinerari di scialpinismo (`maps-build/neve/app/scialp.json`, fuori da git) oggi li copia solo `prova.sh`: vanno inclusi nella build pubblicata. Per le webcam nell'app vera serve un APK nuovo.
 
 **Da fare (richiesta del proprietario, 22/12/2026):** in «Cosa mostrare», per ogni mappa, togliere l'interruttore a destra di ogni voce.
 - Si tocca la voce intera per accenderla o spegnerla. Accesa = riquadro evidenziato, spenta = riquadro neutro.
@@ -132,6 +132,13 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - Stesso punto (Pordoi) e stesso ingrandimento nelle quattro mappe, così si vede subito la differenza.
 - Quattro immagini piccole dentro l'app, visibili anche senza rete. Nome sotto, bordo arancione su quella scelta.
 - Prima di includere il ritaglio del Satellite controllare la licenza della foto Esri; se non lo permette, usare Sentinel-2 citando la fonte.
+
+**Da fare (richiesta del proprietario, 22/12/2026):** un pulsante più comodo per attivare il 3D. Oggi è solo in fondo al menu Mappe («Per tutte le mappe», riga «Rilievo 3D» in `components/MapsSheet.tsx`).
+- Proposta: pulsante fisso sulla mappa, insieme agli altri pulsanti rotondi. Scritta «3D»; quando è acceso diventa «2D», evidenziato.
+- Un tocco accende il rilievo e inclina subito la mappa, così l'effetto si vede; un altro tocco torna in piano. Il nord e il punto al centro non cambiano.
+- Senza il file del rilievo: stesso messaggio di oggi, con un pulsante per aprire il Centro Mappe.
+- Con il pulsante sulla mappa, togliere la riga dal menu per non avere due comandi uguali.
+- Controllare che non copra altri pulsanti o schede, anche in orizzontale, e che non si tocchi per sbaglio. Area minima 48 px.
 
 ## Isolinee sulla neve (22/12/2026)
 

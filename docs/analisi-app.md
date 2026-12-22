@@ -1,6 +1,6 @@
 # Analisi dell'app (dicembre 2026)
 
-Stato alla versione 1.1.5. Per ogni punto: cosa c'è oggi, cosa farei di diverso e quanto costa.
+**Storia: fotografia della versione 1.1.5.** Dove c'è scritto «Oggi» si intende allora. Da allora sono stati fatti MapLibre, il 3D, i test automatici, i percorsi senza rete e il planner, sono stati tolti i vecchi pacchetti a tessere e `App.tsx` è stato in parte diviso. Lo stato vero è in `docs/stato-lavori.md`. Per ogni punto: cosa c'era, cosa farei di diverso e quanto costa.
 
 ## Le tre scelte che cambierei
 

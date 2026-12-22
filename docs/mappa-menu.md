@@ -1,4 +1,6 @@
-# Mappa dei menu (bozza, da approvare)
+# Mappa dei menu (approvata e pubblicata nella 1.2.9 il 21/12/2026)
+
+Le parti «Com'è oggi», «da approvare» e «non pubblicato» qui sotto sono storia. Il menu delle mappe nuovo, a quattro mappe, è in `docs/stili-mappe.md` ed è solo in «Pro Explorer Test».
 
 Albero dei menu dell'app. Serve per A4.2 (Impostazioni) e A4.3 (sottomenu) di `docs/piano-qualita.md`. Prima si approva qui, poi si costruisce.
 

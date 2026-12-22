@@ -17,6 +17,13 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d`
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`; build `npm run build`.
 - Provare sul telefono **senza pubblicare**: `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) accanto all'app vera. Si pubblica solo a lavoro finito e provato lì.
+- Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
+  - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata`
+  - Mappe e livelli: `invernale filtri mappa-incompleta centro-mappe annulla-download`
+  - Ricerca: `ricerca rete-assente`
+  - Meteo: `radar meteo-scaduto`
+  - Disegno percorso: `disegno`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci`
+  - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
 - Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, build, `node scripts/publish-update.mjs "..."`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
