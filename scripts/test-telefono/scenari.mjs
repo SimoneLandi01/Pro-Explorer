@@ -111,7 +111,10 @@ const S = {
     return `${N} punti in ${ms} ms, blocco più lungo ${block} ms, riapertura ${re} ms`;
   },
   async 'mappa-offline'(p) {
-    await p.reload(SENZA_RETE); await go(p, CANAZEI, 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere caricate'); await sleep(500);
+    await p.reload(SENZA_RETE);
+    // La mappa scelta dal proprietario può avere poche voci accese: si conta su Montagna (alla fine le scelte tornano com'erano)
+    await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450);
+    await go(p, CANAZEI, 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere caricate'); await sleep(500);
     const n = await drawn(p); ok(n > 200, `solo ${n} elementi disegnati`);
     const names = await p.js("return __mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))");
     ok(names, 'manca il nome Canazei');

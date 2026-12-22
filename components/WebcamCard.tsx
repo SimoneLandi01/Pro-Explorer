@@ -31,11 +31,18 @@ export function syncWebcams(map: MlMap, on: boolean, cams: Webcam[]) {
     if (!map.getLayer(ICON)) {
       const font = map.getLayer('label-peak') ? map.getLayoutProperty('label-peak', 'text-font') : undefined;
       map.addLayer({ id: GROUP, type: 'circle', source: SRC, filter: ['has', 'point_count'], paint: { 'circle-radius': ['step', ['get', 'point_count'], 12, 10, 15, 40, 18], 'circle-color': '#0f766e', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 2 } });
-      map.addLayer({ id: COUNT, type: 'symbol', source: SRC, filter: ['has', 'point_count'], layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-size': 12, 'text-allow-overlap': true, ...(font ? { 'text-font': font as any } : {}) }, paint: { 'text-color': '#ffffff' } });
-      map.addLayer({ id: ICON, type: 'symbol', source: SRC, filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['case', ['==', ['get', 'foto'], 1], 'webcam-true', 'webcam-false'], 'icon-allow-overlap': true, 'symbol-sort-key': ['get', 'foto'] } });
+      map.addLayer({ id: COUNT, type: 'symbol', source: SRC, filter: ['has', 'point_count'], layout: { 'text-field': ['to-string', ['get', 'point_count']], 'text-size': 12, 'text-allow-overlap': true, 'text-ignore-placement': true, ...(font ? { 'text-font': font as any } : {}) }, paint: { 'text-color': '#ffffff' } });
+      map.addLayer({ id: ICON, type: 'symbol', source: SRC, filter: ['!', ['has', 'point_count']], layout: { 'icon-image': ['case', ['==', ['get', 'foto'], 1], 'webcam-true', 'webcam-false'], 'icon-allow-overlap': true, 'icon-ignore-placement': true, 'symbol-sort-key': ['get', 'foto'] } });
     }
   }
-  for (const id of [GROUP, COUNT, ICON]) if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on && cams.length ? 'visible' : 'none');
+  // Sotto i nomi di cime e paesi, e senza occupare posto: prima un'icona vicina faceva sparire il nome (es. «Canazei»).
+  // Dopo un cambio di stile i livelli dell'app finiscono in cima: si rimettono al loro posto.
+  const below = map.getLayer('label-peak') ? 'label-peak' : undefined;
+  for (const id of [GROUP, COUNT, ICON]) {
+    if (!map.getLayer(id)) continue;
+    if (below) map.moveLayer(id, below);
+    map.setLayoutProperty(id, 'visibility', on && cams.length ? 'visible' : 'none');
+  }
 }
 
 /** Webcam sotto il dito (prima quelle con la foto). Un gruppo si apre avvicinando la mappa. null = niente qui. */

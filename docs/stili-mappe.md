@@ -120,21 +120,21 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - Rilievo 3D, pendenze ed esposizione valgono per tutte le mappe e stanno in fondo, in «Per tutte le mappe».
 - OSM Standard esce dall'elenco e resta solo come riserva automatica, dove Montagna non c'è.
 
-**Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v2`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: guida dei menu da riscrivere (in prova è spenta, serve anche un passo per il pulsante 3D) e prova sul telefono delle tre richieste qui sotto. Il proprietario ha approvato il menu il 22/12/2026. La neve si aggiorna già da sola ogni notte (`docs/prova-neve.md`, sezione 8). Gli itinerari di scialpinismo (`maps-build/neve/app/scialp.json`, fuori da git) oggi li copia solo `prova.sh`: vanno inclusi nella build pubblicata. Per le webcam nell'app vera serve un APK nuovo.
+**Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v2`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: guida dei menu da riscrivere (in prova è spenta, serve anche un passo per il pulsante 3D). Il proprietario ha approvato il menu il 22/12/2026. La neve si aggiorna già da sola ogni notte (`docs/prova-neve.md`, sezione 8). Gli itinerari di scialpinismo (`maps-build/neve/app/scialp.json`, fuori da git) oggi li copia solo `prova.sh`: vanno inclusi nella build pubblicata. Per le webcam nell'app vera serve un APK nuovo.
 
-**Fatto il 22/12/2026, da provare sul telefono (richiesta del proprietario):** in «Cosa mostrare», per ogni mappa, togliere l'interruttore a destra di ogni voce.
+**Fatto e provato sul telefono il 22/12/2026 (richiesta del proprietario):** in «Cosa mostrare», per ogni mappa, togliere l'interruttore a destra di ogni voce.
 - Si tocca la voce intera per accenderla o spegnerla. Accesa = riquadro evidenziato, spenta = riquadro neutro.
 - Voci in due colonne, così il menu è più corto e resta visibile più mappa.
 - Lo stato non deve dipendere solo dal colore (per esempio anche una spunta) e va mantenuto per i lettori di schermo (`aria-checked`). Altezza minima da toccare 48 px, nomi lunghi su due righe.
 - Com'è fatto: `Tile` in `components/MapsSheet.tsx`, riquadro arancione con la spunta; le voci con note lunghe (neve, foto dal satellite, webcam) occupano tutta la larghezza. Il pannello ora copre il 64% dello schermo (prima 74%).
 
-**Fatto il 22/12/2026, da provare sul telefono (osservazione del proprietario):** le miniature delle quattro mappe in alto nel menu (disegni SVG) non gli piacevano. **Ha scelto i ritagli veri.**
+**Fatto e provato sul telefono il 22/12/2026 (osservazione del proprietario):** le miniature delle quattro mappe in alto nel menu (disegni SVG) non gli piacevano. **Ha scelto i ritagli veri.**
 - Stesso punto (Pordoi) e stesso ingrandimento nelle quattro mappe, così si vede subito la differenza.
 - Quattro immagini piccole dentro l'app, visibili anche senza rete. Nome sotto, bordo arancione su quella scelta.
 - Prima di includere il ritaglio del Satellite controllare la licenza della foto Esri; se non lo permette, usare Sentinel-2 citando la fonte.
 - Com'è fatto: quattro ritagli in `components/miniature/` (50 KB in tutto), Passo Pordoi, disegnati dall'app senza scritte. Per le foto si è usata Sentinel-2 (19/09/2025 e 15/12/2026, citata in fondo al menu) al posto di Esri, senza verificare la licenza Esri. In «Neve satellite» si vede la foto vera, non la neve disegnata.
 
-**Fatto il 22/12/2026, solo nell'app di prova e da provare sul telefono (richiesta del proprietario):** un pulsante più comodo per attivare il 3D. Prima era solo in fondo al menu Mappe.
+**Fatto il 22/12/2026, provato sul telefono, solo nell'app di prova (richiesta del proprietario):** un pulsante più comodo per attivare il 3D. Prima era solo in fondo al menu Mappe.
 - Com'è fatto: in `App.tsx` (`data-tour="view3d"`), sopra Percorsi; la bussola gli sta accanto, così la colonna non si allunga. Con lo schermo in orizzontale stanno a sinistra della colonna. Riga tolta dal menu nuovo; in quello vecchio resta l'interruttore. Scenario `3d`.
 - Richiesta di partenza: pulsante fisso sulla mappa, insieme agli altri pulsanti rotondi. Scritta «3D»; quando è acceso diventa «2D», evidenziato.
 - Un tocco accende il rilievo e inclina subito la mappa, così l'effetto si vede; un altro tocco torna in piano. Il nord e il punto al centro non cambiano.
