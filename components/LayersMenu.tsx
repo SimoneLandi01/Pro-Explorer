@@ -2,7 +2,7 @@
 import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Route, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import MenuGroup from './MenuGroup.tsx';
-import { MAP_CONTENT_ITEMS, type MapContent } from '../services/mapContent.ts';
+import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
 import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, DangerLevel } from '../services/avalancheService.ts';
 
 export interface LayersMenuProps {
@@ -45,10 +45,44 @@ export interface LayersMenuProps {
   hasTerrainFile: boolean;
   satelliteContent: MapContent;
   setSatelliteContent: Dispatch<SetStateAction<MapContent>>;
+  winterContent: WinterContent;
+  setWinterContent: Dispatch<SetStateAction<WinterContent>>;
+}
+
+/** Interruttori di «Cosa mostrare», uguali per Satellite e Invernale. */
+function ContentSwitches<K extends string>({ items, content, onToggle, color }: {
+  items: { id: K; label: string }[];
+  content: Record<K, boolean>;
+  onToggle: (id: K) => void;
+  color: string;
+}) {
+  return (
+    <div className="pl-3">
+      <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Cosa mostrare</div>
+      {items.map(({ id, label }) => {
+        const on = content[id];
+        return (
+          <button
+            key={id}
+            type="button"
+            role="switch"
+            aria-checked={on}
+            onClick={() => onToggle(id)}
+            className="w-full flex items-center justify-between px-2 py-2 rounded-lg text-xs text-zinc-300 hover:bg-zinc-800/60 transition-colors cursor-pointer"
+          >
+            {label}
+            <span className={`w-7 h-3.5 rounded-full relative transition-colors ${on ? color : 'bg-zinc-700'}`}>
+              <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${on ? 'left-4' : 'left-0.5'}`} />
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function LayersMenu(props: LayersMenuProps) {
-  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent } = props;
+  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent } = props;
   return (
     <>
       {isLayersMenuOpen && (
@@ -149,19 +183,15 @@ export default function LayersMenu(props: LayersMenuProps) {
                       {mapStyle === 'winter' && <span className="w-1.5 h-1.5 rounded-full bg-cyan-400" />}
                     </button>
                     {mapStyle === 'winter' && (
-                      <button
-                        onClick={() => setShowContours(prev => !prev)}
-                        className="w-full flex items-center justify-between pl-5 pr-2.5 py-1.5 rounded-lg text-[11px] text-zinc-300 hover:bg-zinc-800/60 transition-colors cursor-pointer"
-                        title="Mostra o nascondi le curve di livello sulla mappa Invernale"
-                      >
-                        <span className="flex items-center gap-2">
-                          <Mountain size={12} className={showContours ? 'text-cyan-400' : 'text-zinc-500'} />
-                          Curve di livello
-                        </span>
-                        <span className={`w-7 h-3.5 rounded-full relative transition-colors ${showContours ? 'bg-cyan-500' : 'bg-zinc-700'}`}>
-                          <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${showContours ? 'left-4' : 'left-0.5'}`} />
-                        </span>
-                      </button>
+                      <ContentSwitches
+                        items={outdoorArchive ? WINTER_CONTENT_ITEMS : WINTER_CONTENT_ITEMS.filter(i => i.id === 'contours')}
+                        content={winterContent}
+                        onToggle={id => setWinterContent(prev => ({ ...prev, [id]: !prev[id] }))}
+                        color="bg-cyan-500"
+                      />
+                    )}
+                    {mapStyle === 'winter' && !outdoorArchive && (
+                      <p className="pl-5 pr-2 pb-1 text-[10px] leading-snug text-zinc-500">Con la mappa Montagna scaricata si vedono anche piste, fondo e scialpinismo, pure senza rete.</p>
                     )}
                     <button
                       onClick={() => setMapStyle('satellite')}
@@ -175,27 +205,12 @@ export default function LayersMenu(props: LayersMenuProps) {
                       {mapStyle === 'satellite' && <span className="w-1.5 h-1.5 rounded-full bg-orange-500" />}
                     </button>
                     {mapStyle === 'satellite' && (
-                      <div className="pl-3">
-                        <div className="px-2 pt-1 pb-0.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500">Cosa mostrare</div>
-                        {MAP_CONTENT_ITEMS.map(({ id, label }) => {
-                          const on = satelliteContent[id];
-                          return (
-                            <button
-                              key={id}
-                              type="button"
-                              role="switch"
-                              aria-checked={on}
-                              onClick={() => setSatelliteContent(prev => ({ ...prev, [id]: !prev[id] }))}
-                              className="w-full flex items-center justify-between px-2 py-2 rounded-lg text-xs text-zinc-300 hover:bg-zinc-800/60 transition-colors cursor-pointer"
-                            >
-                              {label}
-                              <span className={`w-7 h-3.5 rounded-full relative transition-colors ${on ? 'bg-orange-500' : 'bg-zinc-700'}`}>
-                                <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${on ? 'left-4' : 'left-0.5'}`} />
-                              </span>
-                            </button>
-                          );
-                        })}
-                      </div>
+                      <ContentSwitches
+                        items={MAP_CONTENT_ITEMS}
+                        content={satelliteContent}
+                        onToggle={id => setSatelliteContent(prev => ({ ...prev, [id]: !prev[id] }))}
+                        color="bg-orange-500"
+                      />
                     )}
                   </div>
 
@@ -318,7 +333,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                     {/* Preset Rapido 1-Tap Modalità Scialpinismo */}
                     {(() => {
                       const isSkimoActive =
-                        mapStyle === 'winter' && showContours && showSlopeAngles && showSkiPistes;
+                        mapStyle === 'winter' && winterContent.contours && winterContent.skitour && showSlopeAngles && showSkiPistes;
                       return (
                         <button
                           type="button"
@@ -330,7 +345,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                               showToast('Modalità Scialpinismo disattivata');
                             } else {
                               setMapStyle('winter');
-                              setShowContours(true);
+                              setWinterContent(prev => ({ ...prev, contours: true, skitour: true }));
                               setShowSlopeAngles(true);
                               setShowSkiPistes(true);
                               setShowAspect(false);
