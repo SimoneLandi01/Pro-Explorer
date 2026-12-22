@@ -229,6 +229,7 @@ import { matchesPoiFilter } from './utils/poiFilter';
 import { radarFramesFrom } from './services/radarFrames';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
 import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
+import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
 import { createCustomIcon, createClusterIcon } from './services/mapIcons.ts';
@@ -1210,6 +1211,8 @@ ${wptsXml}
   // Solo in prova (MapsSheet): scelte di Montagna e Neve satellite, itinerario di scialpinismo toccato
   const [mapsView, setMapsView] = useState<MapsView | null>(null);
   const [skiTour, setSkiTour] = useState<SkiTour | null>(null);
+  const [webcams, setWebcams] = useState<Webcam[] | null>(null);
+  const webcamTapRef = useRef<(pt: { x: number; y: number }) => boolean>(() => false);
   const [showContours, setShowContours] = useState<boolean>(() => {
     try {
       return localStorage.getItem('mountpro_contours_v1') !== '0';
@@ -3482,6 +3485,7 @@ ${trkptsXml}
             const ll = { lat, lng } as any;
             const pt = { x: xy[0], y: xy[1] };
             // Itinerari di scialpinismo (solo in prova): prima delle cime, ma solo con il dito proprio sulla linea
+            if (__NEVE_PROVA__ && !drawingTourRef.current && webcamTapRef.current(pt)) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); return; }
             const ski = __NEVE_PROVA__ && !drawingTourRef.current ? featureAt(map, pt as any, ['ov-scialp-line', 'ov-scialp-giu'], 8) : null;
             if (ski) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(ski.properties as SkiTour); return; }
             const hits = pointsAt(map, pt as any);
@@ -3575,6 +3579,8 @@ ${trkptsXml}
               addTapWaypointRef.current(e.lngLat, hits);
               return;
             }
+            // Webcam (solo in prova): basta un tocco, l'icona è un pulsante
+            if (__NEVE_PROVA__ && !pickingTargetOriginRef.current && webcamTapRef.current(e.point)) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); return; }
             // Punti, sentieri, tracce: si aprono tenendo premuto (vedi inspectAt), non con il tocco singolo
             // Se l'utente ha premuto "Punta" dal punto selezionato, il tocco successivo sceglie la destinazione sulla mappa
             if (pickingTargetOriginRef.current) {
@@ -4721,10 +4727,11 @@ ${trkptsXml}
   const hideFilterChips = hideTop || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
   // Scheda aperta (pressione lunga): la colonna a destra si nasconde da sola; un tocco sulla mappa la richiama
   const pointCardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
-  const cardKey = pointCardKey || (skiTour ? `sci:${skiTour.id}` : '');
+  const cardKey = pointCardKey || (skiTour ? `sci:${skiTour.id}` : webcams ? `cam:${webcams[0].id}` : '');
   const [cardSideHidden, setCardSideHidden] = useState(false);
   useEffect(() => { setCardSideHidden(!!cardKey); }, [cardKey]);
-  useEffect(() => { if (pointCardKey) setSkiTour(null); }, [pointCardKey]);
+  useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
+  useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
   const hideSide = hideTop || profileTouching || (!!cardKey && cardSideHidden);
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
@@ -4760,6 +4767,7 @@ ${trkptsXml}
     isDrawingTour ||
     !!inspectedLocation ||
     !!skiTour ||
+    !!webcams ||
     !!selectedPoi ||
     viewMode === 'list';
   const backGuardPushedRef = useRef(false);
@@ -4799,6 +4807,7 @@ ${trkptsXml}
       return true;
     }
     if (isLayersMenuOpen || isTrailsMenuOpen) { setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); return true; }
+    if (webcams) { setWebcams(null); return true; }
     if (skiTour) { setSkiTour(null); return true; }
     // Scheda del punto tenuto premuto: si chiude con la X o con Indietro (docs/regole-interazione.md)
     if (inspectedLocation) { clearInspectedLocation(); return true; }
@@ -5161,7 +5170,7 @@ ${trkptsXml}
         {MapsSheet && viewMode === 'map' && (
           <React.Suspense fallback={null}>
             <MapsSheet
-              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, is3dTerrain, setIs3dTerrain, hasTerrainFile, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour }}
+              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, is3dTerrain, setIs3dTerrain, hasTerrainFile, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
               open={isLayersMenuOpen}
               setOpen={setIsLayersMenuOpen}
               onView={setMapsView}

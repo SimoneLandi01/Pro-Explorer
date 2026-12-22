@@ -1,0 +1,68 @@
+# Elenco delle webcam funzionanti, rifatto ogni notte (scripts/webcam/README.md).
+# Pubblica solo l'elenco (nomi, posizioni, indirizzi) nella release «webcam»: nessuna foto viene copiata.
+name: Webcam
+on:
+  schedule:
+    - cron: '20 4 * * *'
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: webcam
+  cancel-in-progress: false
+env:
+  RELEASE: https://github.com/${{ github.repository }}/releases/download/webcam
+jobs:
+  controlla:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Librerie
+        run: |
+          pip install --require-hashes --only-binary :all: -r scripts/neve/requirements.txt
+      - name: Impronte di ieri
+        run: |
+          mkdir -p scripts/webcam/uscita
+          curl -fsSL --retry 5 -o scripts/webcam/uscita/stato.json "$RELEASE/stato.json" || { rm -f scripts/webcam/uscita/stato.json; echo 'nessuna impronta precedente'; }
+      - name: Prova le webcam
+        run: python scripts/webcam/elenco.py
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: webcam
+          path: scripts/webcam/uscita/
+          if-no-files-found: error
+          retention-days: 1
+  pubblica:
+    needs: controlla
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # release «webcam»
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: webcam
+          path: nuovi
+      - name: Pubblica
+        run: |
+          note='Elenco delle webcam di montagna funzionanti, controllato ogni notte da scripts/webcam. Fonti: Open Data Hub Alto Adige (CC0), ARPAV (CC BY 4.0), Meteotrentino (CC BY 4.0), Provincia autonoma di Trento, ARPA FVG, foto-webcam.eu, Panomax. Solo indirizzi: le foto sono dei rispettivi gestori.'
+          if gh release view webcam >/dev/null 2>&1; then gh release edit webcam --notes "$note"
+          else gh release create webcam --prerelease --latest=false --title 'Webcam' --notes "$note"; fi
+          curl -fsSL --retry 5 -o prima.json "$RELEASE/webcam.json" || rm -f prima.json
+          riprova() { for i in 1 2 3 4 5; do "$@" && return 0; sleep $((i * 10)); done; return 1; }
+          riprova gh release upload webcam nuovi/stato.json --clobber
+          if ! riprova gh release upload webcam nuovi/webcam.json --clobber; then
+            # l'elenco vecchio potrebbe essere già stato tolto: si rimette
+            if [ -f prima.json ]; then mkdir -p vecchio; cp prima.json vecchio/webcam.json; riprova gh release upload webcam vecchio/webcam.json --clobber; fi
+            exit 1
+          fi

@@ -49,3 +49,7 @@ maps-build/neve/
 # Dati di lavoro della neve quotidiana
 scripts/neve/dati/
 scripts/neve/__pycache__/
+
+# Elenco delle webcam, rifatto ogni notte su GitHub
+scripts/webcam/uscita/
+scripts/webcam/__pycache__/
