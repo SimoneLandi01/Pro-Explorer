@@ -1032,6 +1032,8 @@ ${wptsXml}
   }, []);
   const startDrawingTour = () => {
     clearInspectedLocation();
+    setWebcams(null);
+    setSkiTour(null);
     setIsTrailsMenuOpen(false);
     setIsLayersMenuOpen(false);
     setIsTourPlannerOpen(false);
@@ -1212,7 +1214,8 @@ ${wptsXml}
   const [mapsView, setMapsView] = useState<MapsView | null>(null);
   const [skiTour, setSkiTour] = useState<SkiTour | null>(null);
   const [webcams, setWebcams] = useState<Webcam[] | null>(null);
-  const webcamTapRef = useRef<(pt: { x: number; y: number }) => boolean>(() => false);
+  const webcamTapRef = useRef<(pt: { x: number; y: number }) => 'scheda' | 'gruppo' | null>(() => null);
+  const tapWebcamRef = useRef<(pt: { x: number; y: number }) => boolean>(() => false); // riempito più sotto
   const [showContours, setShowContours] = useState<boolean>(() => {
     try {
       return localStorage.getItem('mountpro_contours_v1') !== '0';
@@ -3485,7 +3488,7 @@ ${trkptsXml}
             const ll = { lat, lng } as any;
             const pt = { x: xy[0], y: xy[1] };
             // Itinerari di scialpinismo (solo in prova): prima delle cime, ma solo con il dito proprio sulla linea
-            if (__NEVE_PROVA__ && !drawingTourRef.current && webcamTapRef.current(pt)) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); return; }
+            if (__NEVE_PROVA__ && !drawingTourRef.current && tapWebcamRef.current(pt)) return;
             const ski = __NEVE_PROVA__ && !drawingTourRef.current ? featureAt(map, pt as any, ['ov-scialp-line', 'ov-scialp-giu'], 8) : null;
             if (ski) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(ski.properties as SkiTour); return; }
             const hits = pointsAt(map, pt as any);
@@ -3580,7 +3583,8 @@ ${trkptsXml}
               return;
             }
             // Webcam (solo in prova): basta un tocco, l'icona è un pulsante
-            if (__NEVE_PROVA__ && !pickingTargetOriginRef.current && webcamTapRef.current(e.point)) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); return; }
+            // (non se il tocco serve a chiudere un menu)
+            if (__NEVE_PROVA__ && !pickingTargetOriginRef.current && !menuOpenRef.current && Date.now() - lastMenuClosedAtRef.current >= 600 && tapWebcamRef.current(e.point)) return;
             // Punti, sentieri, tracce: si aprono tenendo premuto (vedi inspectAt), non con il tocco singolo
             // Se l'utente ha premuto "Punta" dal punto selezionato, il tocco successivo sceglie la destinazione sulla mappa
             if (pickingTargetOriginRef.current) {
@@ -4738,6 +4742,12 @@ ${trkptsXml}
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
   const menuOpenRef = useRef(false);
   const lastMenuClosedAtRef = useRef(0);
+  // Webcam (solo in prova): la scheda prende il posto delle altre in basso, un gruppo avvicina solo la mappa
+  tapWebcamRef.current = pt => {
+    const hit = trackEditActive ? null : webcamTapRef.current(pt);
+    if (hit === 'scheda') { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); setIsTrackPanelOpen(false); }
+    return !!hit;
+  };
   useEffect(() => {
     if (menuOpenRef.current && !menuOpen) lastMenuClosedAtRef.current = Date.now();
     menuOpenRef.current = menuOpen;

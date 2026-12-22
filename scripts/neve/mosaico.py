@@ -16,7 +16,7 @@ def foto_usabili():
     """dalla più nuova; prima le serene, poi le altre solo per riempire i buchi"""
     L = [f for f in json.load(open(f'{DATI}/foto.json')) if os.path.exists(f"{FOTO}/{f['tassello']}-{f['giorno']}.npy")]
     return sorted((f for f in L if f['nuvole'] <= 20), key=lambda f: f['giorno'], reverse=True), sorted((f for f in L if f['nuvole'] > 20), key=lambda f: f['nuvole'])
-def chiave(L): return hashlib.sha256(('v2 '+' '.join(sorted(f"{f['tassello']}-{f['giorno']}" for f in L))).encode()).hexdigest()[:12]
+def chiave(L): return hashlib.sha256(('v3 '+' '.join(sorted(f"{f['tassello']}-{f['giorno']}" for f in L))).encode()).hexdigest()[:12]
 
 def riprova(leggi, volte=8):
     for i in range(volte):
@@ -35,9 +35,12 @@ def prepara(f):
         if b == 'B04': s = 1000 if np.percentile(v, .5) > 900 else 0
         velo.append(float(np.clip((np.percentile(v, 1)-s)/1e4, 0, .04)))
     n = np.load(f"{FOTO}/{f['tassello']}-{f['giorno']}.npy") == NUBE
-    n = nd.binary_dilation(nd.binary_opening(n, iterations=4), iterations=6)         # via le nuvole minuscole (rocce chiare), margine sulle vere
-    # i boschi in ombra possono valere zero come il fuori foto: conta la sagoma intera, senza buchi, un po' ristretta
-    dentro = nd.binary_erosion(nd.binary_fill_holes(nd.binary_closing(np.pad(dentro, 8, 'edge'), iterations=3)), iterations=1)[8:-8, 8:-8]
+    n = nd.binary_dilation(nd.binary_opening(np.pad(n, 16, 'edge'), iterations=4), iterations=6)[16:-16, 16:-16]         # via le nuvole minuscole (rocce chiare), margine sulle vere
+    # i boschi in ombra possono valere zero come il fuori foto: conta la sagoma intera, senza buchi, ristretta di 3 punti (480 m) perché
+    # nelle anteprime il bordo sporge. Sul margine del tassello gli zeri restano fuori: lì c'è anche il tassello vicino
+    zeri = ~dentro; zeri[8:-8, 8:-8] = False
+    dentro = nd.binary_erosion(nd.binary_fill_holes(nd.binary_closing(np.pad(dentro, 8, 'edge'), iterations=3)), iterations=3)[8:-8, 8:-8]
+    dentro &= ~nd.binary_dilation(zeri, iterations=2)
     return dict(f, dentro=dentro.astype('u1')*255, scarto=s, velo=velo, libero=(~n).astype('u1')*255)             # un byte per punto: 30 MB a foto
 def colore(r):
     """riflettanza -> immagine: apre le ombre senza bruciare la neve al sole"""

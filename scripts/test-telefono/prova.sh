@@ -15,7 +15,8 @@ if [ -d maps-build/neve/app ]; then mkdir -p dist/neve && cp -r maps-build/neve/
 npx cap copy android >/dev/null
 mkdir -p android/.gtmp
 export JAVA_TOOL_OPTIONS="-Djdk.net.unixdomain.tmpdir=$(cygpath -w "$ROOT/android/.gtmp")"
-(cd android && ./gradlew assembleDebug -q 2>&1 | grep -v JAVA_TOOL_OPTIONS || true; exit "${PIPESTATUS[0]}")
+# Se la compilazione fallisce ci si ferma: altrimenti si installerebbe l'APK vecchio
+(cd android && ./gradlew assembleDebug -q 2>&1 | { grep -v JAVA_TOOL_OPTIONS || true; })
 "$ADB" -d install -r "$(cygpath -w "$ROOT/android/app/build/outputs/apk/debug/app-debug.apk")"
 "$ADB" -d shell am force-stop $PKG
 "$ADB" -d shell am start -n $PKG/it.mountpro.explorer.MainActivity >/dev/null

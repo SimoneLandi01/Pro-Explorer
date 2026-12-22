@@ -1,9 +1,9 @@
-# Elenco delle webcam funzionanti, rifatto ogni notte (scripts/webcam/README.md).
+# Elenco delle webcam funzionanti, rifatto ogni giorno (scripts/webcam/README.md).
 # Pubblica solo l'elenco (nomi, posizioni, indirizzi) nella release «webcam»: nessuna foto viene copiata.
 name: Webcam
 on:
   schedule:
-    - cron: '20 4 * * *'
+    - cron: '20 10 * * *' # di giorno: di notte molte foto sono nere e sembrerebbero guaste
   workflow_dispatch:
 permissions: {}
 concurrency:
@@ -27,10 +27,15 @@ jobs:
       - name: Librerie
         run: |
           pip install --require-hashes --only-binary :all: -r scripts/neve/requirements.txt
-      - name: Impronte di ieri
+      - name: Elenco e impronte di ieri
         run: |
           mkdir -p scripts/webcam/uscita
-          curl -fsSL --retry 5 -o scripts/webcam/uscita/stato.json "$RELEASE/stato.json" || { rm -f scripts/webcam/uscita/stato.json; echo 'nessuna impronta precedente'; }
+          scarica() { # solo un 404 vuol dire «non c'è ancora»: per ogni altro errore ci si ferma
+            code=$(curl -sSL --retry 5 -o "$2" -w '%{http_code}' "$RELEASE/$1")
+            if [ "$code" = 404 ]; then rm -f "$2"; echo "$1: nessuno di prima"; elif [ "$code" != 200 ]; then echo "$1: HTTP $code"; return 1; fi
+          }
+          scarica stato.json scripts/webcam/uscita/stato.json
+          scarica webcam.json scripts/webcam/uscita/prima.json
       - name: Prova le webcam
         run: python scripts/webcam/elenco.py
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -55,7 +60,7 @@ jobs:
           path: nuovi
       - name: Pubblica
         run: |
-          note='Elenco delle webcam di montagna funzionanti, controllato ogni notte da scripts/webcam. Fonti: Open Data Hub Alto Adige (CC0), ARPAV (CC BY 4.0), Meteotrentino (CC BY 4.0), Provincia autonoma di Trento, ARPA FVG, foto-webcam.eu, Panomax. Solo indirizzi: le foto sono dei rispettivi gestori.'
+          note='Elenco delle webcam di montagna funzionanti, controllato ogni giorno da scripts/webcam. Fonti: Open Data Hub Alto Adige (CC0), ARPAV (CC BY 4.0), Meteotrentino (CC BY 4.0), Provincia autonoma di Trento, ARPA FVG, foto-webcam.eu, Panomax. Solo indirizzi: le foto sono dei rispettivi gestori.'
           if gh release view webcam >/dev/null 2>&1; then gh release edit webcam --notes "$note"
           else gh release create webcam --prerelease --latest=false --title 'Webcam' --notes "$note"; fi
           curl -fsSL --retry 5 -o prima.json "$RELEASE/webcam.json" || rm -f prima.json

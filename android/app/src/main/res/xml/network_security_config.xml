@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Webcam: Android 13 e precedenti non hanno la radice pubblica Sectigo R46 (Android 14 sì).
+     Serve alle webcam delle strade trentine e vale solo per quel sito; tutto il resto usa le regole normali del telefono. -->
+<network-security-config>
+    <domain-config>
+        <domain includeSubdomains="false">vit.trilogis.it</domain>
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="@raw/sectigo_r46" />
+        </trust-anchors>
+    </domain-config>
+</network-security-config>

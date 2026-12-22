@@ -62,7 +62,10 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
   useEffect(() => {
     let alive = true;
     setPhoto(null); setFailed(false);
-    if (cam.img) loadWebcamPhoto(cam).then(p => { if (alive) setPhoto(p); }, () => { if (alive) setFailed(true); });
+    // Il sito può riscrivere il file proprio mentre lo si legge: un secondo tentativo dopo poco
+    const load = () => loadWebcamPhoto(cam).then(async p => { const i = new Image(); i.src = p.src; await i.decode(); return p; });
+    if (cam.img) load().catch(async () => { await new Promise(r => setTimeout(r, 2000)); if (!alive) throw new Error('chiusa'); return load(); })
+      .then(p => { if (alive) setPhoto(p); }, () => { if (alive) setFailed(true); });
     return () => { alive = false; };
   }, [cam, again]);
   const age = photo && photoAge(cam, photo.taken);

@@ -174,7 +174,7 @@ interface Props {
   /** Webcam toccate (più di una se sono vicine); webcamTapRef risponde ai tocchi sulla mappa. */
   webcams: Webcam[] | null;
   setWebcams: (v: Webcam[] | null) => void;
-  webcamTapRef: React.MutableRefObject<(pt: { x: number; y: number }) => boolean>;
+  webcamTapRef: React.MutableRefObject<(pt: { x: number; y: number }) => 'scheda' | 'gruppo' | null>;
 }
 
 export default function MapsSheet(p: Props) {
@@ -290,7 +290,7 @@ export default function MapsSheet(p: Props) {
     const map = mapRef.current;
     const found = map && prefs.webcams ? webcamsAt(map, pt, camList) : null;
     if (found?.length) p.setWebcams(found);
-    return !!found;
+    return found && (found.length ? 'scheda' : 'gruppo');
   };
 
   // Con il pannello aperto il centro della mappa sale nel pezzo che resta visibile, poi torna al suo posto

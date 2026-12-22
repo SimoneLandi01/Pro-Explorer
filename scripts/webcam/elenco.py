@@ -16,7 +16,8 @@ SUD, OVEST, NORD, EST = 45.56, 10.32, 47.10, 12.88
 VECCHIA_ORE = 48          # immagine più vecchia di così: non entra nell'elenco
 AGENTE = {'User-Agent': 'Mozilla/5.0 (compatible; elenco-webcam/1.0)', 'Accept-Encoding': 'gzip'}
 # Siti che vietano di riusare le immagini: si apre solo la loro pagina
-SOLO_PAGINA = ('feratel.com', 'panomax.com', 'skylinewebcams.com', 'asiago.it', 'arsie.net', 'windy.com', 'youtube.com', 'youtu.be')
+SOLO_PAGINA = ('feratel.com', 'panomax.com', 'skylinewebcams.com', 'asiago.it', 'arsie.net', 'windy.com', 'youtube.com', 'youtu.be',
+               'fassaweb.net')  # fassaweb: certificato che Android 13 non riconosce
 # Meteotrentino: immagini con nome fisso. Ore scritte nella foto; quattro risultavano ferme il 22/12/2026
 METEOTRENTINO = [('T094', 'Passo Costalunga', 46.404528, 11.613615, 1750), ('T374', 'Malga Zugna (Rovereto)', 45.807557, 11.058163, 1620),
                  ('T406', 'Malga Terlago (Paganella)', 46.143008, 11.021504, 1790), ('T407', 'Barricata (Grigno)', 45.979906, 11.590219, 1345),
@@ -25,7 +26,7 @@ METEOTRENTINO = [('T094', 'Passo Costalunga', 46.404528, 11.613615, 1750), ('T37
 FERME = {'mt-T384', 'mt-T429', 'mt-T450'}
 FERMA_ORE = 20            # stessa identica immagine da più di così: webcam ferma
 # Qui la data del file è quella della copia, non dello scatto: vale l'ora scritta nella foto
-DATA_DELLA_COPIA = ('kronplatz.com', 'meteo.fvg.it')
+DATA_DELLA_COPIA = ('kronplatz.com', 'meteo.fvg.it', 'montagnaitalia.it')
 
 
 def leggi(url, massimo=12_000_000, attesa=20, volte=2):
@@ -128,8 +129,11 @@ def panomax():
 
 # Queste due non rispondono ai computer di GitHub (dall'Italia sì): lì si usa riserva.json, provata da casa con --riserva
 RISERVA = f'{QUI}/riserva.json'
-def da_casa():
-    return [dict(quota=None, img='', pagina='', riserva=True) | w for w in json.load(open(RISERVA, encoding='utf8'))] if os.path.exists(RISERVA) else []
+PREFISSI = {'meteotrentino': 'mt-', 'arpav': 'av-', 'foto_webcam': 'fw-', 'alto_adige': 'oh-', 'strade_trentino': 'tn-', 'friuli': 'fv-', 'panomax': 'px-'}
+def da_file(p, **altro):
+    if not os.path.exists(p): return []
+    d = json.load(open(p, encoding='utf8'))
+    return [dict(quota=None, img='', pagina='') | w | altro for w in (d['webcam'] if isinstance(d, dict) else d)]
 
 
 FONTI = [meteotrentino, arpav, foto_webcam, alto_adige, strade_trentino, friuli, panomax]
@@ -153,12 +157,13 @@ def prova(w, stato, oggi):
     link, riserva = w.pop('prova', ''), w.pop('riserva', False)
     for k in ('img', 'pagina'):
         if w[k].startswith('http://'): w[k] = 'https://' + w[k][7:]                        # Android blocca http semplice
+        if not re.match(r'https://[\w.-]+(:\d+)?(/|\?|$)', w[k]): w[k] = ''                    # l'app accetta solo https
     if w['img'] and solo_pagina(w['img']): link, w['img'] = w['img'], ''; w['pagina'] = w['pagina'] or ''
     if not w['img'] and not w['pagina']: return None, 'senza pagina ufficiale'
     ora = None
     if w['img'] or link:
         try: b, h = leggi(w['img'] or link)
-        except Exception: return (w, 'di riserva, non provata') if riserva else (None, 'non risponde')
+        except Exception as e: return (w, 'di riserva, non provata') if riserva and getattr(e, 'code', 0) not in (404, 410) else (None, 'non risponde')
         try: i = Image.open(io.BytesIO(b)); i.load()
         except Exception: return None, 'non è una foto'
         if min(i.size) < 100: return None, 'troppo piccola'
@@ -169,12 +174,12 @@ def prova(w, stato, oggi):
         # Stessa immagine da giorni: webcam ferma, anche se il sito dice che è nuova
         k = hashlib.sha1(b).hexdigest()[:12]; s = stato.get(w['id']) or [k, '2026-12-01T00:00+00:00' if w['id'] in FERME else oggi]
         if s[0] != k: s = [k, oggi]
-        stato[w['id']] = s; w['_k'] = k
+        stato[w['id']] = [*s[:2], oggi]; w['_k'] = k
         if (datetime.fromisoformat(oggi) - datetime.fromisoformat(s[1])).total_seconds() > FERMA_ORE * 3600: return None, 'ferma da giorni'
         if w['img'] and any(ospite(w['img']).endswith(s) for s in DATA_DELLA_COPIA): w['ora_in_foto'] = True
     else:
         try: b, h = leggi(w['pagina'], 400_000)
-        except Exception: return (w, 'di riserva, non provata') if riserva else (None, 'pagina non risponde')
+        except Exception as e: return (w, 'di riserva, non provata') if riserva and getattr(e, 'code', 0) not in (404, 410) else (None, 'pagina non risponde')
         if 'Kamera nicht verf' in b.decode('utf8', 'replace') or 'Camera not available' in b.decode('utf8', 'replace'): return None, 'pagina senza webcam'
     return w, 'ok'
 
@@ -184,15 +189,20 @@ def main():
     try: stato = json.load(open(f'{USCITA}/stato.json', encoding='utf8'))
     except Exception: stato = {}
     tutte, viste, conta = [], set(), Counter()
-    casa = '--riserva' in sys.argv; prefissi = {'meteotrentino': 'mt-', 'arpav': 'av-'}
+    casa = '--riserva' in sys.argv
+    riserva = [] if casa else da_file(RISERVA, riserva=True); ids = {w['id'] for w in riserva}
+    prima = [] if casa else da_file(f'{USCITA}/prima.json')                                 # elenco pubblicato ieri
     def fonte(f):
-        n = f.__name__; scorta = [w for w in da_casa() if w['id'].startswith(prefissi.get(n, '?'))] if not casa else []
+        n = f.__name__; scorta = [w for w in riserva if w['id'].startswith(PREFISSI[n])] or [w for w in prima if w['id'].startswith(PREFISSI[n])]
         try:
             L = [w for w in f() if w]
+            if not L: raise ValueError('elenco vuoto, forse la pagina è cambiata')
+            for w in L:
+                if w['id'] in ids: w['riserva'] = True
             # Meteotrentino non ha un elenco da leggere: se una sua foto non arriva, sono irraggiungibili tutte
             if n == 'meteotrentino' and scorta: leggi(L[0]['img'], volte=1)
             return L
-        except Exception as e: print(f"::warning::webcam, fonte {n} non letta: {str(e)[:150]}{f' (uso le {len(scorta)} di riserva)' if scorta else ''}", flush=True); return scorta
+        except Exception as e: print(f"::warning::webcam, fonte {n} non letta: {str(e)[:150]}{f' (riprovo le {len(scorta)} già note)' if scorta else ''}", flush=True); return scorta
     with ThreadPoolExecutor(len(FONTI)) as ex:
         for f, L in zip(FONTI, ex.map(fonte, FONTI)):
             print(f.__name__, len(L)); conta['fonti lette'] += bool(L)
@@ -212,13 +222,16 @@ def main():
     print(dict(conta), 'buone', len(buone), 'con foto', sum('img' in w for w in buone), round(time.time() - t0), 's')
     print(Counter(w['id'][:2] for w in buone))
     if casa:
-        L = [w for w in buone if w['id'][:3] in prefissi.values()]
+        L = [w for w in buone if w['id'][:3] in ('mt-', 'av-')]
         if len(L) < 100: sys.exit('riserva troppo corta: non si salva')
         with open(RISERVA, 'w', encoding='utf8', newline='\n') as f: f.write('[\n' + ',\n'.join(json.dumps(w, ensure_ascii=False) for w in L) + '\n]\n')
         print('riserva', len(L)); return
-    if len(buone) < 150 or conta['fonti lette'] < 4: sys.exit('elenco troppo corto: non si pubblica')
+    # Un crollo improvviso è quasi sempre un problema di rete: resta l'elenco di ieri e GitHub segnala l'errore
+    if len(buone) < max(150, .6 * len(prima)): sys.exit(f'elenco troppo corto ({len(buone)}, ieri {len(prima)}): non si pubblica')
     json.dump(dict(versione=1, creato=datetime.now(timezone.utc).isoformat(timespec='seconds'), webcam=buone), open(f'{USCITA}/webcam.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-    json.dump({k: v for k, v in stato.items() if k in {w['id'] for w in tutte}}, open(f'{USCITA}/stato.json', 'w', encoding='utf8'), separators=(',', ':'))
+    # Le impronte delle webcam oggi assenti si tengono un mese, così una fonte caduta non le azzera
+    vive = {k: v for k, v in stato.items() if (datetime.fromisoformat(oggi) - datetime.fromisoformat((v + [oggi])[2])).days < 30}
+    json.dump(vive, open(f'{USCITA}/stato.json', 'w', encoding='utf8'), separators=(',', ':'))
 
 
 if __name__ == '__main__': main()

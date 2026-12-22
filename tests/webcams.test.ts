@@ -1,17 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { isWebcamList, photoAge } from '../services/webcams.ts';
+import { parseWebcamList, photoAge } from '../services/webcams.ts';
 
 const cam = { id: 'a', nome: 'Pordoi', la: 46.48, lo: 11.82, credito: 'x', img: 'https://esempio.it/a.jpg' };
 const list = (w: any) => ({ versione: 1, creato: '2026-12-22T12:00:00+00:00', webcam: [w] });
 
 describe('webcam', () => {
-  it('accetta solo elenchi completi e indirizzi https', () => {
-    expect(isWebcamList(list(cam))).toBe(true);
-    expect(isWebcamList(list({ ...cam, img: 'http://esempio.it/a.jpg' }))).toBe(false);
-    expect(isWebcamList(list({ ...cam, img: undefined, pagina: 'javascript:alert(1)' }))).toBe(false);
-    expect(isWebcamList(list({ ...cam, img: undefined }))).toBe(false);
-    expect(isWebcamList(list({ ...cam, la: null }))).toBe(false);
-    expect(isWebcamList({ versione: 1, webcam: 'no' })).toBe(false);
+  it('scarta le voci non valide e tiene le altre', () => {
+    const bad = [{ ...cam, img: 'http://esempio.it/a.jpg' }, { ...cam, img: undefined, pagina: 'javascript:alert(1)' }, { ...cam, img: undefined }, { ...cam, la: null }, null];
+    for (const w of bad) expect(parseWebcamList(list(w))).toBeNull();
+    expect(parseWebcamList({ ...list(cam), webcam: [...bad, cam] })?.webcam).toEqual([cam]);
+    expect(parseWebcamList({ versione: 1, webcam: 'no' })).toBeNull();
   });
   it('dice quanto è vecchia la foto', () => {
     const now = new Date(2026, 11, 22, 14, 0).getTime();

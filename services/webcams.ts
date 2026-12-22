@@ -1,4 +1,4 @@
-// Webcam (solo in prova, le accende MapsSheet): elenco aggiornato ogni notte da scripts/webcam nella release «webcam».
+// Webcam (solo in prova, le accende MapsSheet): elenco aggiornato ogni giorno da scripts/webcam nella release «webcam».
 // Le foto si leggono dal sito di origine solo quando si apre una webcam: niente copie, niente salvataggi.
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 
@@ -16,16 +16,21 @@ const URL_LIST = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/downloa
 const KEY = 'mountpro_prova_webcam_v1';
 const HOUR = 3600e3;
 
-export function isWebcamList(v: any): v is WebcamList {
-  return v?.versione === 1 && typeof v.creato === 'string' && Array.isArray(v.webcam)
-    && v.webcam.every((w: any) => typeof w?.id === 'string' && typeof w.nome === 'string' && Number.isFinite(w.la) && Number.isFinite(w.lo)
-      && [w.img, w.pagina].every((u: any) => u === undefined || (typeof u === 'string' && u.startsWith('https://'))) && !!(w.img || w.pagina));
+const isWebcam = (w: any): w is Webcam => typeof w?.id === 'string' && typeof w.nome === 'string' && Number.isFinite(w.la) && Number.isFinite(w.lo)
+  && [w.img, w.pagina].every((u: any) => u === undefined || (typeof u === 'string' && u.startsWith('https://'))) && !!(w.img || w.pagina);
+
+/** Elenco senza le voci non valide; null se non ne resta nessuna o il file non è quello giusto. */
+export function parseWebcamList(v: any): WebcamList | null {
+  if (v?.versione !== 1 || typeof v.creato !== 'string' || !Array.isArray(v.webcam)) return null;
+  const webcam = v.webcam.filter(isWebcam);
+  return webcam.length ? { versione: 1, creato: v.creato, webcam } : null;
 }
 
 function saved(): { list: WebcamList; checked: number } | null {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || 'null');
-    return isWebcamList(s?.list) ? s : null;
+    const list = parseWebcamList(s?.list);
+    return list && { list, checked: Number(s.checked) || 0 };
   } catch { return null; }
 }
 
@@ -39,8 +44,8 @@ export async function loadWebcams(onList: (list: Webcam[]) => void): Promise<voi
     const data = Capacitor.isNativePlatform()
       ? (await CapacitorHttp.get({ url, connectTimeout: 15000, readTimeout: 30000 }).then(r => { if (r.status !== 200) throw new Error(`HTTP ${r.status}`); return r.data; }))
       : await fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
-    const list = typeof data === 'string' ? JSON.parse(data) : data;
-    if (!isWebcamList(list)) throw new Error('elenco delle webcam non valido');
+    const list = parseWebcamList(typeof data === 'string' ? JSON.parse(data) : data);
+    if (!list) throw new Error('elenco delle webcam non valido');
     try { localStorage.setItem(KEY, JSON.stringify({ list, checked: Date.now() })); } catch { /* spazio finito: vale per questa volta */ }
     onList(list.webcam);
   } catch (e) {
