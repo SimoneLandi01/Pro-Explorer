@@ -1,8 +1,8 @@
-// PROVA (22/12/2026, docs/stili-mappe.md «Nuovo menu delle mappe»): pannello dal basso con le quattro mappe
+// Menu Mappe (22/12/2026, docs/stili-mappe.md «Nuovo menu delle mappe»): pannello dal basso con le quattro mappe
 // (Montagna, Satellite, Neve, Neve satellite), neve stimata, foto Sentinel-2 e itinerari di scialpinismo.
-// Entra solo in «Pro Explorer Test»: prova.sh compila con NEVE_PROVA=1. Gli itinerari sono in components/dati/scialp.json.
+// Nell'app pubblicata dalla 1.3.0. Gli itinerari sono in components/dati/scialp.json.
 // Neve e foto arrivano ogni giorno dalla rete (services/snowData.ts).
-// Nelle versioni pubblicate __NEVE_PROVA__ è false: resta LayersMenu e questo componente non viene incluso.
+// Con NEVE_PROVA=0 si compila il vecchio LayersMenu, tenuto per una versione come riserva. Le chiavi «prova» restano: contengono le scelte salvate.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';

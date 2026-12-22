@@ -35,9 +35,8 @@ const distDir = path.join(ROOT, 'dist');
 const apkPath = path.join(ROOT, 'release/ProExplorer.apk');
 if (!fs.existsSync(path.join(distDir, 'index.html'))) fail('manca dist/index.html: esegui npm run build');
 if (!fs.existsSync(apkPath)) fail('manca release/ProExplorer.apk');
-if (fs.existsSync(path.join(distDir, 'neve'))) fail('dist contiene la prova della neve (compilata da prova.sh): rifai npm run build');
-// Anche senza la cartella dei dati: una compilazione con NEVE_PROVA=1 contiene questi file
-if (fs.readdirSync(path.join(distDir, 'assets')).some(f => /^(MapsSheet|snowPaint)/.test(f))) fail('dist contiene il menu di prova: togli NEVE_PROVA e rifai npm run build');
+// Dalla 1.3.0 il menu Mappe nuovo e gli itinerari ci devono essere
+for (const part of ['MapsSheet', 'scialp']) if (!fs.readdirSync(path.join(distDir, 'assets')).some(f => f.startsWith(part))) fail(`dist senza ${part}: compilato con NEVE_PROVA=0? Rifai npm run build`);
 const builtVersion = fs.readdirSync(path.join(distDir, 'assets')).some(f => {
   if (!f.endsWith('.js')) return false;
   return fs.readFileSync(path.join(distDir, 'assets', f), 'utf8').includes(`"${version}"`);

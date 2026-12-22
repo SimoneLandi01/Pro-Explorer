@@ -17,6 +17,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d`
 - Node: `export PATH="/c/Program Files/nodejs:$PATH"`; build `npm run build`.
 - Provare sul telefono **senza pubblicare**: `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) accanto all'app vera. Si pubblica solo a lavoro finito e provato lì.
+- APK nuovo (solo se cambia `android/`): `bash scripts/apk.sh --prova` per gli scenari, `bash scripts/apk.sh` per `release/ProExplorer.apk`.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
   - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata`
   - Mappe e livelli: `invernale 3d bussola webcam filtri mappa-incompleta centro-mappe annulla-download`

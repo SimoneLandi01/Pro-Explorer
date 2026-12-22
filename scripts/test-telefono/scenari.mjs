@@ -123,9 +123,9 @@ const S = {
     await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450);
     await go(p, CANAZEI, 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere caricate'); await sleep(500);
     const n = await drawn(p); ok(n > 200, `solo ${n} elementi disegnati`);
-    const names = await p.js("return __mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))");
-    ok(names, 'manca il nome Canazei');
-    return `${n} elementi disegnati a Canazei senza rete`;
+    // Le scritte compaiono poco dopo il disegno: con l'APK compresso, più veloce, la prova guardava troppo presto
+    const ms = await p.until('__mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))', 4000, 'nome Canazei');
+    return `${n} elementi disegnati a Canazei senza rete, nome dopo ${ms} ms`;
   },
   async 'mappa-incompleta'(p) {
     const F = 'montagna-nordest.pmtiles', out = [];
@@ -260,13 +260,13 @@ const S = {
     const vis = id => p.js(`return __mlMap.getLayoutProperty('${id}','visibility')!=='none'`);
     const visScialp = () => p.js("return !!__mlMap.getLayer('ov-scialp-line') && __mlMap.getLayoutProperty('ov-scialp-line','visibility')!=='none'");
     const dump = () => p.js("return JSON.stringify(__mlMap.getStyle().layers.filter(l=>['outdoor','contours','dem'].includes(l.source)||/^(background|satellite|base-)/.test(l.id)).map(l=>[l.id,l.paint,l.layout]))");
-    // Menu nuovo a pannello (components/MapsSheet.tsx), presente solo nell'app di prova
+    // Menu a pannello (components/MapsSheet.tsx)
     const menu = async (...voci) => { await p.tap('[data-tour="layers"]'); await sleep(450); for (const v of voci) { await p.tap(`[aria-label="${v}"]`); await sleep(350); } };
     const chiudi = async () => { await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
     const scegli = async v => { await menu(`Mappa ${v}`); await chiudi(); };
     await p.js("localStorage.removeItem('mountpro_content_winter_v1');localStorage.removeItem('mountpro_prova_mappe_v1')"); await p.reload(SENZA_RETE); p.errors.length = 0;
     await scegli('Montagna'); const montagna = await dump(); await scegli('Satellite'); const sat = await dump();
-    await scegli('Neve'); await go(p, CANAZEI, 12.3); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere invernali'); await sleep(600);
+    await scegli('Neve'); await go(p, CANAZEI, 12.3); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere invernali'); const attesa = await p.until("__mlMap.getLayer('win-piste')&&__mlMap.queryRenderedFeatures({layers:['win-piste']}).length>10", 5000, 'piste a Canazei'); await sleep(600);
     const count = l => p.js(`return __mlMap.queryRenderedFeatures({layers:['${l}']}).length`);
     const piste = await count('win-piste'); ok(piste > 10, `solo ${piste} piste a Canazei`); ok(!(await vis('path-t2-3')), 'sentieri estivi accesi'); ok(await vis('contour'), 'curve spente'); ok(!(await vis('base-osm')), 'usa ancora OSM online');
     await go(p, [11.49, 46.355], 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere Lavazè'); await sleep(600); const fondo = await count('win-nordic'); ok(fondo > 10, `solo ${fondo} tratti di fondo a Lavazè`);
@@ -277,7 +277,7 @@ const S = {
     ok(await dump() === inverno, 'Invernale diversa dopo i cambi'); await scegli('Montagna'); ok(await dump() === montagna, 'Montagna diversa dopo i cambi'); await scegli('Satellite'); ok(await dump() === sat, 'Satellite diverso dopo i cambi');
     await menu('Mappa Neve', 'Scialpinismo: salite e discese', 'Sentieri estivi e ferrate'); await chiudi(); ok(!(await visScialp()) && await vis('path-t2-3'), 'interruttori senza effetto');
     ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Neve'); ok(!(await visScialp()) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
-    return `senza rete ${piste} piste a Canazei ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
+    return `senza rete ${piste} piste a Canazei (dopo ${attesa} ms), ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
   },
   async '3d'(p) {
     // Pulsante sulla mappa (solo app di prova): rilievo e inclinazione, senza spostare centro e nord

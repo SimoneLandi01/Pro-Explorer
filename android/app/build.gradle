@@ -13,8 +13,8 @@ android {
     defaultConfig {
         applicationId "it.mountpro.explorer"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 8
-        versionName "1.1.6"
+        versionCode 9
+        versionName "1.1.7"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -44,6 +44,11 @@ android {
         }
         release {
             if (keystorePropsFile.exists()) signingConfig signingConfigs.release
+            // scripts/apk.sh --prova: stesso codice compresso, ma installabile al posto di «Pro Explorer Test»
+            if (project.hasProperty('provaRelease')) {
+                applicationIdSuffix ".test"
+                signingConfig signingConfigs.debug
+            }
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

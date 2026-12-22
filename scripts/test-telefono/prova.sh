@@ -7,7 +7,7 @@ export PATH="/c/Program Files/nodejs:$PATH"
 ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; PKG=it.mountpro.explorer.test
 cd "$ROOT"
 npx tsc --noEmit & TSC=$!
-NEVE_PROVA=1 npm run build >/tmp/prova-build.log 2>&1 || { tail -20 /tmp/prova-build.log; exit 1; }
+npm run build >/tmp/prova-build.log 2>&1 || { tail -20 /tmp/prova-build.log; exit 1; }
 wait $TSC
 # "copy" e non "sync": non riscrive i file gradle. "sync" serve solo se cambiano i plugin nativi.
 npx cap copy android >/dev/null

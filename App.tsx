@@ -217,7 +217,7 @@ import SideMenu from './components/SideMenu.tsx';
 import DrawRouteBar from './components/DrawRouteBar.tsx';
 import LayersMenu from './components/LayersMenu.tsx';
 import WeatherMapStrip from './components/WeatherMapStrip.tsx';
-// Prova del nuovo menu mappe con neve e scialpinismo: solo in «Pro Explorer Test» (vedi components/MapsSheet.tsx)
+// Menu Mappe con neve e scialpinismo, dalla 1.3.0 (vedi components/MapsSheet.tsx); null = vecchio LayersMenu
 const MapsSheet = __NEVE_PROVA__ ? React.lazy(() => import('./components/MapsSheet.tsx')) : null;
 import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
