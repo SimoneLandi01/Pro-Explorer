@@ -2,3 +2,8 @@
 declare const __WEB_VERSION__: string;
 /** Vero solo nell'app di prova: accende la neve stimata. */
 declare const __NEVE_PROVA__: boolean;
+
+declare module '*.webp' {
+  const url: string;
+  export default url;
+}

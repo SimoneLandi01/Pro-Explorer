@@ -7,11 +7,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
-import { Snowflake, X } from 'lucide-react';
+import { Check, Snowflake, X } from 'lucide-react';
 import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
 import { currentSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
 import { syncWebcams, WebcamCard, webcamsAt } from './WebcamCard.tsx';
+import thumbMontagna from './miniature/montagna.webp';
+import thumbSatellite from './miniature/satellite.webp';
+import thumbNeve from './miniature/neve.webp';
+import thumbNevesat from './miniature/nevesat.webp';
 import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, type DangerLevel } from '../services/avalancheService.ts';
 
 type MapId = 'montagna' | 'satellite' | 'neve' | 'nevesat';
@@ -51,6 +55,9 @@ function loadPrefs(): Prefs {
     return { ...DEFAULTS, ...s, outdoor: { ...DEFAULTS.outdoor, ...s.outdoor }, sat: { ...DEFAULTS.sat, ...s.sat } };
   } catch { return DEFAULTS; }
 }
+
+/** Due colonne; dense: la voce dopo un riquadro largo riempie il posto vuoto. */
+const GRID = 'grid grid-flow-row-dense grid-cols-2 gap-2';
 
 const day = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const span = (a: string, b: string) => (a === b ? `del ${day(a)}` : `dal ${day(a)} al ${day(b)}`);
@@ -114,22 +121,25 @@ function syncTours(map: MlMap, on: boolean, selected: string) {
   map.setFilter(TOUR_LAYERS[0], ['==', ['get', 'id'], selected]);
 }
 
-const THUMBS: Record<MapId, { name: string; sky: string; hill: string; snow?: string }> = {
-  montagna: { name: 'Montagna', sky: '#dbe7c9', hill: '#a9c48c' },
-  satellite: { name: 'Satellite', sky: '#4b5d3a', hill: '#2f4027' },
-  neve: { name: 'Neve', sky: '#eef4fa', hill: '#cddcea', snow: '#8fbdf0' },
-  nevesat: { name: 'Neve satellite', sky: '#4b5d3a', hill: '#2f4027', snow: '#ffffff' },
+/** Ritagli veri delle quattro mappe: Passo Pordoi, stesso ingrandimento, senza scritte. Le foto sono Sentinel-2
+ *  (19/09/2025 e 15/12/2026), non Esri, perché la licenza Copernicus permette di includerle nell'app. */
+const THUMBS: Record<MapId, { name: string; img: string }> = {
+  montagna: { name: 'Montagna', img: thumbMontagna },
+  satellite: { name: 'Satellite', img: thumbSatellite },
+  neve: { name: 'Neve', img: thumbNeve },
+  nevesat: { name: 'Neve satellite', img: thumbNevesat },
 };
 
-function Row({ label, note, on, onToggle }: { key?: React.Key; label: string; note?: string; on: boolean; onToggle: () => void }) {
+/** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe. */
+function Tile({ label, note, on, onToggle, wide }: { key?: React.Key; label: string; note?: string; on: boolean; onToggle: () => void; wide?: boolean }) {
   return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className="flex min-h-12 w-full items-center justify-between gap-3 border-b border-zinc-800 py-1.5 text-left">
-      <span>
-        <span className="block text-sm text-zinc-100">{label}</span>
-        {note && <span className="block text-[11px] text-zinc-400">{note}</span>}
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${wide ? 'col-span-2' : ''} ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300'}`}>
+      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? 'border-orange-500 bg-orange-500 text-white' : 'border-zinc-500'}`}>
+        {on && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
-      <span className={`h-6 w-11 shrink-0 rounded-full p-0.5 transition-colors ${on ? 'bg-orange-500' : 'bg-zinc-700'}`}>
-        <span className={`block h-5 w-5 rounded-full bg-white transition-transform ${on ? 'translate-x-5' : ''}`} />
+      <span className="min-w-0">
+        <span className="block text-[13px] leading-tight">{label}</span>
+        {note && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{note}</span>}
       </span>
     </button>
   );
@@ -151,9 +161,6 @@ interface Props {
   setWinterContent: React.Dispatch<React.SetStateAction<WinterContent>>;
   showContours: boolean;
   setShowContours: (v: boolean) => void;
-  is3dTerrain: boolean;
-  setIs3dTerrain: (v: boolean) => void;
-  hasTerrainFile: boolean;
   showSlopeAngles: boolean;
   setShowSlopeAngles: (v: boolean) => void;
   showAspect: boolean;
@@ -298,7 +305,7 @@ export default function MapsSheet(p: Props) {
     const map = mapRef.current;
     if (!map || !isMapReady || !open) return;
     const pad = (bottom: number) => map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom }, duration: 250 });
-    pad(Math.round(window.innerHeight * 0.7));
+    pad(Math.round(window.innerHeight * 0.6));
     return () => { pad(0); };
   }, [open, isMapReady]);
   useEffect(() => { if (!open) { setFull(false); setDragY(null); } }, [open]);
@@ -313,9 +320,9 @@ export default function MapsSheet(p: Props) {
   const age = snowInfo ? snowAge(snowInfo.stima) : 0;
   const snowRow = (on: boolean, set: (v: boolean) => void) => (
     <React.Fragment key="snow">
-      <Row label="Neve stimata" note={snowNote} on={on} onToggle={() => set(!on)} />
+      <Tile wide label="Neve stimata" note={snowNote} on={on} onToggle={() => set(!on)} />
       {on && (
-        <div className="border-b border-zinc-800 py-2">
+        <div className="col-span-2 px-1 pb-1">
           <label className="flex items-center gap-3 text-[11px] text-zinc-400">
             Intensità
             <input type="range" min={0.3} max={1} step={0.05} value={prefs.opacity} onChange={e => patch({ opacity: Number(e.target.value) })} className="h-6 flex-1 accent-orange-500" />
@@ -336,9 +343,9 @@ export default function MapsSheet(p: Props) {
   const winterRows = (content: WinterContent, toggle: (id: keyof WinterContent) => void) =>
     WINTER_CONTENT_ITEMS.map(({ id, label }) => (
       <React.Fragment key={id}>
-        <Row label={id === 'skitour' ? 'Scialpinismo: salite e discese' : label} on={content[id]} onToggle={() => toggle(id)} />
+        <Tile label={id === 'skitour' ? 'Scialpinismo: salite e discese' : label} on={content[id]} onToggle={() => toggle(id)} />
         {id === 'skitour' && content.skitour && (
-          <div className="border-b border-zinc-800 py-2 text-[11px] text-zinc-300">
+          <div className="col-span-2 px-1 pb-1 text-[11px] text-zinc-300">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {[1, 2, 3, 4, 0].map(l => (
                 <span key={l} className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full ring-1 ring-white" style={{ background: LEVELS[l].color }} />{LEVELS[l].name}</span>
@@ -350,7 +357,7 @@ export default function MapsSheet(p: Props) {
       </React.Fragment>
     ));
 
-  const height = dragY ?? (full ? window.innerHeight : Math.round(window.innerHeight * 0.74));
+  const height = dragY ?? (full ? window.innerHeight : Math.round(window.innerHeight * 0.64));
   const endDrag = (y: number) => {
     const d = drag.current;
     drag.current = null;
@@ -386,24 +393,20 @@ export default function MapsSheet(p: Props) {
           const on = id === current;
           return (
             <button key={id} type="button" aria-label={`Mappa ${t.name}`} aria-pressed={on} onClick={() => choose(id)} className={`text-[11px] leading-tight ${on ? 'font-bold text-white' : 'text-zinc-300'}`}>
-              <svg viewBox="0 0 80 80" aria-hidden="true" className={`mb-1 block w-full rounded-xl border-2 ${on ? 'border-orange-500' : 'border-transparent'}`}>
-                <rect width="80" height="80" fill={t.sky} />
-                <path d="M0 58L24 24L42 46L58 14L80 44V80H0Z" fill={t.hill} />
-                {t.snow && <path d="M10 44L24 24L36 39L29 42L23 35L17 45ZM47 36L58 14L72 33L64 33L58 26L52 38Z" fill={t.snow} />}
-                {id === 'montagna' && <path d="M4 72Q26 52 42 60T74 50" fill="none" stroke="#c0392b" strokeWidth="2.5" strokeDasharray="5 3" />}
-              </svg>
+              <img src={t.img} alt="" width={240} height={240} draggable={false} className={`mb-1 block aspect-square h-auto w-full rounded-xl border-[3px] object-cover ${on ? 'border-orange-500' : 'border-zinc-700'}`} />
               {t.name}
             </button>
           );
         })}
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-        <h3 className="pb-1 pt-1 text-xs text-zinc-400">Cosa mostrare su {THUMBS[current].name}</h3>
+        <h3 className="pb-2 pt-1 text-xs text-zinc-400">Cosa mostrare su {THUMBS[current].name}</h3>
+        <div className={GRID}>
         {current === 'montagna' && MAP_CONTENT_ITEMS.map(({ id, label }) => (id === 'contours'
-          ? <Row key={id} label={label} on={p.showContours} onToggle={() => p.setShowContours(!p.showContours)} />
-          : <Row key={id} label={label} on={prefs.outdoor[id]} onToggle={() => patch({ outdoor: { ...prefs.outdoor, [id]: !prefs.outdoor[id] } })} />))}
+          ? <Tile key={id} label={label} on={p.showContours} onToggle={() => p.setShowContours(!p.showContours)} />
+          : <Tile key={id} label={label} on={prefs.outdoor[id]} onToggle={() => patch({ outdoor: { ...prefs.outdoor, [id]: !prefs.outdoor[id] } })} />))}
         {current === 'satellite' && MAP_CONTENT_ITEMS.map(({ id, label }) => (
-          <Row key={id} label={label} on={p.satelliteContent[id]} onToggle={() => p.setSatelliteContent(prev => ({ ...prev, [id]: !prev[id] }))} />
+          <Tile key={id} label={label} on={p.satelliteContent[id]} onToggle={() => p.setSatelliteContent(prev => ({ ...prev, [id]: !prev[id] }))} />
         ))}
         {current === 'neve' && [
           snowRow(prefs.neveSnow, v => patch({ neveSnow: v })),
@@ -411,29 +414,27 @@ export default function MapsSheet(p: Props) {
         ]}
         {current === 'nevesat' && [
           snowRow(prefs.satSnow, v => patch({ satSnow: v, satPhoto: v ? false : prefs.satPhoto })),
-          snowInfo && <Row key="photo" label="Foto vera dal satellite" note={`Sentinel-2 ${span(snowInfo.foto.da, snowInfo.foto.a)}. Un punto ogni 10 metri: da vicino è sfocata`} on={prefs.satPhoto} onToggle={() => patch({ satPhoto: !prefs.satPhoto, satSnow: prefs.satPhoto })} />,
+          snowInfo && <Tile wide key="photo" label="Foto vera dal satellite" note={`Sentinel-2 ${span(snowInfo.foto.da, snowInfo.foto.a)}. Un punto ogni 10 metri: da vicino è sfocata`} on={prefs.satPhoto} onToggle={() => patch({ satPhoto: !prefs.satPhoto, satSnow: prefs.satPhoto })} />,
           ...winterRows(prefs.sat, id => patch({ sat: { ...prefs.sat, [id]: !prefs.sat[id] } })),
         ]}
+        </div>
 
-        <h3 className="pb-1 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
-        <Row label="Rilievo 3D" note="Due dita in su o in giù per inclinare" on={p.is3dTerrain} onToggle={() => {
-          if (!p.hasTerrainFile) p.showToast('Per il 3D serve il rilievo della mappa OSM Montagna: scaricalo nel Centro Mappe');
-          else p.setIs3dTerrain(!p.is3dTerrain);
-        }} />
-        <Row label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
+        <h3 className="pb-2 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
+        <div className={GRID}>
+        <Tile label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
         {p.showSlopeAngles && <Legend items={[['30°', '#facc15'], ['35°', '#f97316'], ['40°', '#ef4444'], ['45° e oltre', '#a855f7']]} />}
-        <Row label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
+        <Tile label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
         {p.showAspect && <Legend items={[['Nord', '#2563eb'], ['Est', '#14b8a6'], ['Sud', '#facc15'], ['Ovest', '#8b5cf6']]} />}
-        <Row label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
-        <Row label="Radar precipitazioni" on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
-        <Row label="Pericolo valanghe (bollettino)" on={p.showAvalancheLayer} onToggle={() => {
+        <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
+        <Tile label="Radar precipitazioni" on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
+        <Tile label="Pericolo valanghe (bollettino)" on={p.showAvalancheLayer} onToggle={() => {
           p.setShowAvalancheLayer(!p.showAvalancheLayer);
           if (!p.avalancheSet && !p.avalancheLoading) p.refreshAvalanche();
         }} />
         {p.showAvalancheLayer && (
           <>
             <Legend items={([1, 2, 3, 4, 5] as DangerLevel[]).map(l => [`${l} ${DANGER_LABELS[l]}`, DANGER_COLORS[l]] as [string, string])} />
-            <p className="pb-2 text-[11px] leading-snug text-zinc-400">
+            <p className="col-span-2 px-1 pb-1 text-[11px] leading-snug text-zinc-400">
               {p.avalancheLoading ? 'Scarico il bollettino...'
                 : p.avalancheError && !p.avalancheSet ? `Bollettino non disponibile: ${p.avalancheError}`
                 : allBulletinsExpired(p.avalancheSet) ? 'Bollettini scaduti: zone in grigio. Servono rete e un nuovo scaricamento.'
@@ -441,11 +442,12 @@ export default function MapsSheet(p: Props) {
             </p>
           </>
         )}
+        </div>
         <button type="button" onClick={() => { setOpen(false); p.inspectCenter(); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Snowflake className="h-4 w-4 text-sky-400" /> Bollettino e pendio al centro mappa
         </button>
         <p className="pt-3 text-[10px] leading-snug text-zinc-500">
-          Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
+          Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), miniature: contengono dati Copernicus Sentinel modificati 2025–2026, bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
         </p>
       </div>
     </div>
@@ -480,7 +482,7 @@ export default function MapsSheet(p: Props) {
 
 function Legend({ items }: { items: [string, string][] }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 border-b border-zinc-800 py-2 text-[11px] text-zinc-300">
+    <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-[11px] text-zinc-300 col-span-2">
       {items.map(([label, color]) => <span key={label} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: color }} />{label}</span>)}
     </div>
   );

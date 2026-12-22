@@ -416,9 +416,14 @@ export default function App() {
 
   // Toast feedback state
   const [toastMessage, setToastMessage] = useState<string | null>(null);
-  const showToast = (msg: string) => {
+  // Pulsante facoltativo nell'avviso (es. «Scarica»): in quel caso resta più a lungo
+  const [toastAction, setToastAction] = useState<{ label: string; run: () => void } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const showToast = (msg: string, action?: { label: string; run: () => void }) => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    setToastAction(action ?? null);
+    toastTimerRef.current = setTimeout(() => { setToastMessage(null); setToastAction(null); }, action ? 7000 : 3000);
   };
 
   // PWA Install State
@@ -5084,7 +5089,7 @@ ${trkptsXml}
         {MapsSheet && viewMode === 'map' && (
           <React.Suspense fallback={null}>
             <MapsSheet
-              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, is3dTerrain, setIs3dTerrain, hasTerrainFile, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
+              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
               open={isLayersMenuOpen}
               setOpen={setIsLayersMenuOpen}
               onView={setMapsView}
@@ -5108,6 +5113,8 @@ ${trkptsXml}
 
         {viewMode === 'map' && (
           <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+             {/* Bussola e 3D affiancati: la colonna non si allunga. Con lo schermo basso (orizzontale) stanno a sinistra della colonna */}
+             <div className="flex items-center gap-2 [@media(max-height:480px)]:absolute [@media(max-height:480px)]:right-full [@media(max-height:480px)]:bottom-0 [@media(max-height:480px)]:mr-2">
              {/* Pulsante Bussola Dinamico: appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
              {Math.abs(mapBearing % 360) > 0.5 && (
                <button
@@ -5136,6 +5143,29 @@ ${trkptsXml}
                  </span>
                </button>
              )}
+
+             {/* Rilievo 3D con un tocco (richiesta del 22/12/2026): arriva con il menu mappe nuovo; in quello vecchio c'è ancora l'interruttore.
+                 after: allarga l'area da toccare a 48 px */}
+             {MapsSheet && (
+               <button
+                 type="button"
+                 data-tour="view3d"
+                 aria-label="Rilievo 3D"
+                 aria-pressed={is3dTerrain}
+                 title={is3dTerrain ? 'Torna alla mappa piatta' : 'Mostra il rilievo in 3D'}
+                 onClick={() => {
+                   if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
+                   showToast('Per il 3D serve il rilievo della mappa Montagna', {
+                     label: 'Centro Mappe',
+                     run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
+                   });
+                 }}
+                 className={`relative w-11 h-11 sm:w-12 sm:h-12 border rounded-2xl flex items-center justify-center shadow-lg text-[15px] font-black transition-all cursor-pointer after:absolute after:-inset-0.5 after:content-[''] ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
+               >
+                 {is3dTerrain ? '2D' : '3D'}
+               </button>
+             )}
+             </div>
 
              <div ref={trailsMenuRef} className="relative">
                {isTrailsMenuOpen && (
@@ -5461,9 +5491,12 @@ ${trkptsXml}
 
       {/* Toast Notification Banner */}
       {toastMessage && (
-        <div className="fixed top-20 left-1/2 -translate-x-1/2 z-[9000] bg-zinc-900/95 backdrop-blur border border-orange-500/60 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-3 pointer-events-none">
+        <div className="fixed top-20 left-1/2 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 z-[9000] bg-zinc-900/95 backdrop-blur border border-orange-500/60 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-3 pointer-events-none">
           <CheckCircle2 size={16} className="text-orange-500 shrink-0"/>
           <span>{toastMessage}</span>
+          {toastAction && (
+            <button type="button" onClick={() => { const { run } = toastAction; setToastMessage(null); setToastAction(null); run(); }} className="pointer-events-auto min-h-11 shrink-0 rounded-lg bg-orange-600 px-3 text-white active:bg-orange-500">{toastAction.label}</button>
+          )}
         </div>
       )}
     </div>

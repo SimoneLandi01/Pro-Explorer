@@ -266,6 +266,16 @@ const S = {
     ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Neve'); ok(!(await visScialp()) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
     return `senza rete ${piste} piste a Canazei ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
   },
+  async '3d'(p) {
+    // Pulsante sulla mappa (solo app di prova): rilievo e inclinazione, senza spostare centro e nord
+    await go(p, CANAZEI, 13); await p.js('__mlMap.setBearing(25)'); await sleep(500);
+    const stato = () => p.js('const c=__mlMap.getCenter();return {t:!!__mlMap.getTerrain(),p:Math.round(__mlMap.getPitch()),b:Math.round(__mlMap.getBearing()),c:[c.lng,c.lat]}');
+    const fermo = s => ok(s.b === 25 && Math.abs(s.c[0] - CANAZEI[0]) < 0.002 && Math.abs(s.c[1] - CANAZEI[1]) < 0.002, `centro o nord spostati (${JSON.stringify(s)})`);
+    await p.tap('[data-tour="view3d"]'); await sleep(1800); const su = await stato(); ok(su.t && su.p > 45, 'il 3D non si accende'); fermo(su);
+    await p.tap('[data-tour="view3d"]'); await sleep(1500); const giu = await stato(); ok(!giu.t && giu.p === 0, 'non torna in piano'); fermo(giu);
+    await p.js('__mlMap.setBearing(0)'); ok(!p.errors.length, p.errors[0]);
+    return 'rilievo acceso e spento con un tocco, centro e nord fermi';
+  },
   async radar(p) {
     const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");
     await p.send('Network.enable'); const bad = [], old = p.ws.onmessage;
