@@ -14,6 +14,8 @@ export default defineConfig(({ mode }) => {
       // Versione della parte web: la confronta l'aggiornamento automatico (services/appUpdater.ts)
       define: {
         __WEB_VERSION__: JSON.stringify(pkg.version),
+        // Neve stimata: solo nell'app di prova (scripts/test-telefono/prova.sh)
+        __NEVE_PROVA__: JSON.stringify(process.env.NEVE_PROVA === '1'),
       },
       resolve: {
         alias: {

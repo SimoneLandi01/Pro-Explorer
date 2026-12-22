@@ -440,6 +440,10 @@ export interface BaseVisibility {
   satellite: MapContent;
   /** «Cosa mostrare» sulla mappa Invernale. */
   winter: WinterContent;
+  /** Solo in prova (MapsSheet): scelte della Montagna; senza, si vede tutto. */
+  outdoor?: MapContent;
+  /** Solo in prova (MapsSheet): scelte di «Neve satellite», al posto di `satellite`. */
+  snowSat?: WinterContent;
 }
 
 // Disegni del terreno che sulla foto coprirebbero la realtà: con il Satellite passano sotto la foto,
@@ -458,7 +462,8 @@ const paintOf = (map: maplibregl.Map, layer: string, prop: string) => {
 /** Da chiamare dopo ogni cambio di stile: i colori salvati non valgono più. */
 export const resetSavedPaint = (map: maplibregl.Map) => savedPaint.delete(map);
 
-export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
+export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
+  const v = view.snowSat ? { ...view, satellite: view.snowSat as MapContent } : view;
   const vector = v.style === 'outdoor' && v.hasOutdoor;
   const winter = v.style === 'winter';
   const winterVector = winter && v.hasOutdoor;
@@ -482,10 +487,11 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
       if (satVector) show(id, v.satellite[key as keyof typeof CONTENT_LAYERS]);
       else if (winterVector && !id.startsWith('sat-')) show(id, id !== 'piste' && v.winter[key as keyof typeof CONTENT_LAYERS]);
       else if (id.startsWith('sat-')) show(id, false);
+      else if (vector && v.outdoor) show(id, v.outdoor[key as keyof typeof CONTENT_LAYERS]);
       else if (id === 'ov-huts') show(id, !sat || v.satellite.points);
     }
   }
-  for (const key of ['pistes', 'skitour', 'hike'] as const) for (const id of WINTER_LAYERS[key]) show(id, winterVector && v.winter[key]);
+  for (const key of ['pistes', 'skitour', 'hike'] as const) for (const id of WINTER_LAYERS[key]) show(id, (winterVector && v.winter[key]) || (satVector && !!v.snowSat?.[key]));
   show('satellite', sat);
   show('base-osm', osm);
   show('base-topo', v.style === 'topo');

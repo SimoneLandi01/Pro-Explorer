@@ -103,3 +103,21 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - **Fatto con la 1.2.39 (22/12/2026):** mappa rigenerata, release `mappe-2026-12-22`. `maps-build/build-piste.mjs` legge vie e relazioni e prepara `data/piste.geojson`, che `montagna.yml` mette nello strato `piste`. Nel riquadro della mappa, prima e dopo: scialpinismo 196 → 276 km, fondo 1.010 → 1.099 km, ciaspole e passeggiate 0 → 277 km, discesa invariata (2.039 km). Più tratti hanno il nome, preso dalla relazione. Tutti gli altri strati sono identici.
 - **Nell'app:** voce «Ciaspole e passeggiate» (arancione scuro, punteggiata). Le piste ora ci sono da zoom app 11 (prima 13) nell'Invernale; Montagna e Satellite come prima.
 - **OpenSnowMap:** tolto con la 1.2.40 (22/12/2026), su decisione del proprietario. Si perdono le piste da slitta (circa 250 vie) e le piste per chi non ha la mappa Montagna scaricata.
+
+## Nuovo menu delle mappe (richiesta del proprietario, 22/12/2026)
+
+**Chiesto da lui:**
+- Le mappe sono molte e articolate: serve una gestione più comoda.
+- Il menu può aprirsi a schermo intero, o a 3/4 dal basso lasciando vedere un pezzo di mappa come anteprima.
+- Quattro mappe principali: **Montagna, Satellite, Neve, Neve satellite**.
+- Per ognuna si sceglie cosa mostrare, con più o meno voci secondo la mappa.
+- Per la neve non gli serve lo storico degli inverni: basta la più recente, da guardare il giorno prima o il giorno stesso dell'uscita.
+
+**Proposta, confermata dal proprietario il 22/12/2026** (chiede anche salite e discese di scialpinismo sulle mappe invernali, come in Skida, che si può studiare sul telefono):
+- Pannello dal basso a 3/4, trascinabile a tutto schermo. In alto le quattro mappe con miniatura, sotto «Cosa mostrare» della mappa scelta. Le modifiche si vedono subito nel pezzo di mappa sopra.
+- Ogni mappa ricorda le sue scelte.
+- Neve = l'attuale Invernale, con la neve stimata come voce. Neve satellite = foto satellitare con la neve stimata sopra.
+- Rilievo 3D, pendenze ed esposizione valgono per tutte le mappe e stanno in fondo, in «Per tutte le mappe».
+- OSM Standard esce dall'elenco e resta solo come riserva automatica, dove Montagna non c'è.
+
+**Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v1`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: guida dei menu da riscrivere (in prova è spenta) e decidere come distribuire e aggiornare la neve.

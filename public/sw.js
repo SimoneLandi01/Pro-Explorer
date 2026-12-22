@@ -86,7 +86,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME]);
+  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME, 'mountpro-neve-v1']);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(

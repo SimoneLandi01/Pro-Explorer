@@ -422,7 +422,7 @@ export default function LayersMenu(props: LayersMenuProps) {
                   </MenuGroup>
                   {/* Crediti dei dati: spostati qui dal mezzo della mappa (richiesta del proprietario, 21/12/2026) */}
                   <p className="px-1 pt-1 text-[10px] leading-snug text-zinc-500">
-                    Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL)
+                    Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics. Topografica © OpenTopoMap (CC BY-SA). Sentieri online © Waymarked Trails.
                   </p>
                 </div>
                )}

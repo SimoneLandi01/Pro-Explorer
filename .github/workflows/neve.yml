@@ -1,0 +1,97 @@
+# Neve stimata di ogni giorno: calcolo e pubblicazione nella release «neve» (scripts/neve/README.md).
+# Due lavori separati: chi installa librerie e calcola non può scrivere nel repository, chi pubblica non installa niente.
+name: Neve di oggi
+on:
+  schedule:
+    - cron: '10 3 * 10-12,1-5 *' # ogni notte da ottobre a maggio, pronta prima dell'alba
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: neve
+env:
+  RELEASE: https://github.com/${{ github.repository }}/releases/download/neve
+jobs:
+  calcola:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    env:
+      NEVE_DATI: ${{ github.workspace }}/dati
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - name: Librerie
+        run: |
+          pip install --require-hashes --only-binary :all: -r scripts/neve/requirements.txt
+      - name: Riprendi foto già lette e dati fissi
+        id: memoria
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            dati/foto-*
+            dati/fissi
+          key: neve-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: neve-
+      - name: Stima pubblicata finora
+        run: curl -fsSL --retry 5 -o neve-oggi.json "$RELEASE/neve-oggi.json" || { rm -f neve-oggi.json; echo 'nessuna stima pubblicata'; }
+      - name: Calcola
+        run: python scripts/neve/oggi.py neve-oggi.json
+      - name: Conserva foto e dati fissi
+        if: always() # anche se il calcolo si ferma: domani non si riscaricano
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            dati/foto-*
+            dati/fissi
+          key: neve-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: neve
+          path: dati/uscita/
+          if-no-files-found: error
+          retention-days: 1
+          compression-level: 0
+  pubblica:
+    needs: calcola
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write # release «neve»
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: neve
+          path: nuovi
+      - name: Pubblica
+        run: |
+          anno=$(date -u +%Y)
+          note="Neve stimata e foto Sentinel-2, aggiornate ogni giorno da scripts/neve. Contiene dati Copernicus Sentinel modificati $anno; meteo Open-Meteo.com (CC BY 4.0); bosco e laghi © ESA WorldCover 2021 (CC BY 4.0); piste © OpenStreetMap contributors (ODbL). È una stima e non dice nulla sulle valanghe."
+          if gh release view neve >/dev/null 2>&1; then gh release edit neve --notes "$note"
+          else gh release create neve --prerelease --latest=false --title 'Neve di oggi' --notes "$note"; fi
+          curl -fsSL --retry 5 -o prima.json "$RELEASE/neve-oggi.json" || rm -f prima.json
+          riprova() { for i in 1 2 3 4 5; do "$@" && return 0; sleep $((i * 15)); done; return 1; }
+          # prima i dati, per ultimo l'indice: chi legge trova sempre file completi
+          for f in nuovi/*.pmtiles; do riprova gh release upload neve "$f" --clobber; done
+          if ! riprova gh release upload neve nuovi/neve-oggi.json --clobber; then
+            # l'indice vecchio potrebbe essere già stato tolto: si rimette
+            if [ -f prima.json ]; then mkdir -p vecchio; cp prima.json vecchio/neve-oggi.json; riprova gh release upload neve vecchio/neve-oggi.json --clobber; fi
+            exit 1
+          fi
+      - name: Togli i file più vecchi di tre giorni
+        run: |
+          limite=$(date -u -d '3 days ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh release view neve --json assets --jq ".assets[] | select(.createdAt < \"$limite\") | .name" > vecchi.txt
+          touch prima.json
+          while read -r f; do
+            # restano i file dell'indice nuovo e di quello di ieri: qualche telefono li sta ancora leggendo
+            if [ "$f" = neve-oggi.json ] || grep -qF "\"$f\"" nuovi/neve-oggi.json prima.json; then continue; fi
+            gh release delete-asset neve "$f" --yes
+          done < vecchi.txt

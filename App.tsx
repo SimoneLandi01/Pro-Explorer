@@ -216,6 +216,8 @@ import SideMenu from './components/SideMenu.tsx';
 import DrawRouteBar from './components/DrawRouteBar.tsx';
 import LayersMenu from './components/LayersMenu.tsx';
 import WeatherMapStrip from './components/WeatherMapStrip.tsx';
+// Prova del nuovo menu mappe con neve e scialpinismo: solo in «Pro Explorer Test» (vedi components/MapsSheet.tsx)
+const MapsSheet = __NEVE_PROVA__ ? React.lazy(() => import('./components/MapsSheet.tsx')) : null;
 import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
@@ -226,6 +228,7 @@ import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, comput
 import { matchesPoiFilter } from './utils/poiFilter';
 import { radarFramesFrom } from './services/radarFrames';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
+import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
 import { createCustomIcon, createClusterIcon } from './services/mapIcons.ts';
@@ -1204,6 +1207,9 @@ ${wptsXml}
   useEffect(() => saveSatelliteContent(satelliteContent), [satelliteContent]);
   const [winterContent, setWinterContent] = useState<WinterContent>(loadWinterContent);
   useEffect(() => saveWinterContent(winterContent), [winterContent]);
+  // Solo in prova (MapsSheet): scelte di Montagna e Neve satellite, itinerario di scialpinismo toccato
+  const [mapsView, setMapsView] = useState<MapsView | null>(null);
+  const [skiTour, setSkiTour] = useState<SkiTour | null>(null);
   const [showContours, setShowContours] = useState<boolean>(() => {
     try {
       return localStorage.getItem('mountpro_contours_v1') !== '0';
@@ -1903,7 +1909,7 @@ ${wptsXml}
 
   useEffect(() => { isOfflineRef.current = isOffline; }, [isOffline]);
   useEffect(() => { selectedTypesRef.current = selectedTypes; }, [selectedTypes]);
-  useOnClickOutside(layersMenuRef, () => setIsLayersMenuOpen(false));
+  useOnClickOutside(layersMenuRef, e => { if (!(e.target as Element | null)?.closest?.('[data-maps-sheet]')) setIsLayersMenuOpen(false); });
   useOnClickOutside(trailsMenuRef, () => setIsTrailsMenuOpen(false));
   useOnClickOutside(sidebarContentRef, () => setIsSidebarOpen(false));
   // Removed click outside for DetailPanel since it's full screen
@@ -2353,7 +2359,7 @@ ${wptsXml}
   const sectionOpen: Partial<Record<TourSection, boolean>> = {
     filters: isSidebarOpen,
     list: viewMode === 'list',
-    layers: isLayersMenuOpen,
+    layers: isLayersMenuOpen && !MapsSheet, // la guida spiega ancora il menu vecchio
     trails: isTrailsMenuOpen,
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
@@ -3475,6 +3481,9 @@ ${trkptsXml}
           const inspectAt = (xy: [number, number], lat: number, lng: number) => {
             const ll = { lat, lng } as any;
             const pt = { x: xy[0], y: xy[1] };
+            // Itinerari di scialpinismo (solo in prova): prima delle cime, ma solo con il dito proprio sulla linea
+            const ski = __NEVE_PROVA__ && !drawingTourRef.current ? featureAt(map, pt as any, ['ov-scialp-line', 'ov-scialp-giu'], 8) : null;
+            if (ski) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(ski.properties as SkiTour); return; }
             const hits = pointsAt(map, pt as any);
             if (hits.length && mapPoiTapRef.current(hits, ll)) return;
             const hit = featureAt(map, pt as any, [TAPPABLE_LAYERS.gpx, ...TAPPABLE_LAYERS.tour]);
@@ -3807,14 +3816,17 @@ ${trkptsXml}
     if (!map || !isMapReady) return;
     applyBaseVisibility(map, {
       style: mapStyle,
-      hasOutdoor: !!outdoorArchive,
+      hasOutdoor: !!outdoorArchive && !mapsView?.outOfZone,
       contours: showContours,
       slope: showSlopeAngles,
       aspect: showAspect,
       satellite: satelliteContent,
-      winter: winterContent,
+      // In prova gli itinerari di scialpinismo li disegna MapsSheet, con salite e discese
+      winter: mapsView ? { ...winterContent, skitour: false } : winterContent,
+      outdoor: mapsView?.outdoor,
+      snowSat: mapsView?.snowSat ? { ...mapsView.snowSat, skitour: false } : undefined,
     });
-  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, styleEpoch]);
+  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, styleEpoch, mapsView]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
@@ -4707,9 +4719,11 @@ ${trkptsXml}
   // il numero sul pulsante Filtri resta visibile
   const hideFilterChips = hideTop || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
   // Scheda aperta (pressione lunga): la colonna a destra si nasconde da sola; un tocco sulla mappa la richiama
-  const cardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
+  const pointCardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
+  const cardKey = pointCardKey || (skiTour ? `sci:${skiTour.id}` : '');
   const [cardSideHidden, setCardSideHidden] = useState(false);
   useEffect(() => { setCardSideHidden(!!cardKey); }, [cardKey]);
+  useEffect(() => { if (pointCardKey) setSkiTour(null); }, [pointCardKey]);
   const hideSide = hideTop || profileTouching || (!!cardKey && cardSideHidden);
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
@@ -4744,6 +4758,7 @@ ${trkptsXml}
     isTourPlannerOpen ||
     isDrawingTour ||
     !!inspectedLocation ||
+    !!skiTour ||
     !!selectedPoi ||
     viewMode === 'list';
   const backGuardPushedRef = useRef(false);
@@ -4783,6 +4798,7 @@ ${trkptsXml}
       return true;
     }
     if (isLayersMenuOpen || isTrailsMenuOpen) { setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); return true; }
+    if (skiTour) { setSkiTour(null); return true; }
     // Scheda del punto tenuto premuto: si chiude con la X o con Indietro (docs/regole-interazione.md)
     if (inspectedLocation) { clearInspectedLocation(); return true; }
     // Scheda del punto sulla mappa (es. scelto dalla ricerca): Indietro la chiude, non chiede di uscire (difetto 54)
@@ -5141,6 +5157,28 @@ ${trkptsXml}
           </div>
         )}
 
+        {MapsSheet && viewMode === 'map' && (
+          <React.Suspense fallback={null}>
+            <MapsSheet
+              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, is3dTerrain, setIs3dTerrain, hasTerrainFile, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour }}
+              open={isLayersMenuOpen}
+              setOpen={setIsLayersMenuOpen}
+              onView={setMapsView}
+              askOutdoor={() => {
+                showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
+                setOfflineManagerTab('downloaded');
+                setIsOfflineManagerOpen(true);
+              }}
+              inspectCenter={() => {
+                const c = mapRef.current?.getCenter();
+                if (!c) return;
+                handleSelectMapPoint(c.lat, c.lng);
+                setIsInspectedExpanded(true);
+              }}
+            />
+          </React.Suspense>
+        )}
+
         {/* Floating Radar Player Bar */}
         <WeatherMapStrip {...{ currentFrameIndex, isRadarLoading, isRadarPlaying, isTrackPanelOpen, radarFrames, setCurrentFrameIndex, setIsRadarPlaying, setWeatherOverlayActive, viewMode, weatherOverlayActive }} />
 
@@ -5242,7 +5280,7 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent }} />
+               {!MapsSheet && <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent }} />}
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             

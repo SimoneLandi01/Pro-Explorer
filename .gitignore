@@ -42,3 +42,10 @@ keys/
 
 # Rete dei sentieri: si scarica a parte, non va nel repository
 public/data/sentieri-*
+
+# Prova neve stimata (script e dati pesanti, solo locali)
+maps-build/neve/
+
+# Dati di lavoro della neve quotidiana
+scripts/neve/dati/
+scripts/neve/__pycache__/
