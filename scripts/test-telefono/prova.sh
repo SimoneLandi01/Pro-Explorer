@@ -9,8 +9,6 @@ cd "$ROOT"
 npx tsc --noEmit & TSC=$!
 NEVE_PROVA=1 npm run build >/tmp/prova-build.log 2>&1 || { tail -20 /tmp/prova-build.log; exit 1; }
 wait $TSC
-# Neve stimata (solo prova): tasselli creati da maps-build/neve/reg_*.py, itinerari da scialp.py
-if [ -d maps-build/neve/app ]; then mkdir -p dist/neve && cp -r maps-build/neve/app/scialp.json dist/neve/ 2>/dev/null || true; fi
 # "copy" e non "sync": non riscrive i file gradle. "sync" serve solo se cambiano i plugin nativi.
 npx cap copy android >/dev/null
 mkdir -p android/.gtmp

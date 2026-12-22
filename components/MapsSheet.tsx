@@ -1,6 +1,6 @@
 // PROVA (22/12/2026, docs/stili-mappe.md «Nuovo menu delle mappe»): pannello dal basso con le quattro mappe
 // (Montagna, Satellite, Neve, Neve satellite), neve stimata, foto Sentinel-2 e itinerari di scialpinismo.
-// Entra solo in «Pro Explorer Test»: prova.sh compila con NEVE_PROVA=1 e copia gli itinerari in dist/neve.
+// Entra solo in «Pro Explorer Test»: prova.sh compila con NEVE_PROVA=1. Gli itinerari sono in components/dati/scialp.json.
 // Neve e foto arrivano ogni giorno dalla rete (services/snowData.ts).
 // Nelle versioni pubblicate __NEVE_PROVA__ è false: resta LayersMenu e questo componente non viene incluso.
 import React, { useEffect, useRef, useState } from 'react';
@@ -12,6 +12,7 @@ import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterCo
 import { currentSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
 import { syncWebcams, WebcamCard, webcamsAt } from './WebcamCard.tsx';
+import toursUrl from './dati/scialp.json?url';
 import thumbMontagna from './miniature/montagna.webp';
 import thumbSatellite from './miniature/satellite.webp';
 import thumbNeve from './miniature/neve.webp';
@@ -19,7 +20,7 @@ import thumbNevesat from './miniature/nevesat.webp';
 import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, type DangerLevel } from '../services/avalancheService.ts';
 
 type MapId = 'montagna' | 'satellite' | 'neve' | 'nevesat';
-/** Proprietà di un tratto in scialp.json (maps-build/neve/scialp.py). */
+/** Proprietà di un tratto in dati/scialp.json (creato da maps-build/neve/scialp.py). */
 export interface SkiTour {
   id: string; nome: string; grado: string; sci: string; espo: string; liv: number; disl: number; km: number;
   min: number; max: number; vers: string; fonte: 'c2c' | 'osm';
@@ -95,7 +96,7 @@ function syncContourCasing(map: MlMap, on: boolean) {
 }
 
 function syncTours(map: MlMap, on: boolean, selected: string) {
-  if (on && !map.getSource(TOURS)) map.addSource(TOURS, { type: 'geojson', data: `${location.origin}/neve/scialp.json` });
+  if (on && !map.getSource(TOURS)) map.addSource(TOURS, { type: 'geojson', data: new URL(toursUrl, location.href).href });
   const below = ['label-aerialway', 'label-peak'].find(id => map.getLayer(id));
   if (on && !map.getLayer(TOUR_LAYERS[0])) {
     const width = (a: number, b: number, c: number) => ['interpolate', ['linear'], ['zoom'], 9, a, 12, b, 15, c] as any;
@@ -374,6 +375,7 @@ export default function MapsSheet(p: Props) {
       <div className="flex items-center">
         <button
           type="button"
+          data-tour="maps-drag"
           aria-label={full ? 'Riduci e mostra la mappa' : 'Apri a schermo intero'}
           className="flex-1 touch-none px-4 pb-2 pt-2 text-left"
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, h: height }; }}
@@ -387,7 +389,7 @@ export default function MapsSheet(p: Props) {
         </button>
         <button type="button" aria-label="Chiudi mappe" onClick={() => setOpen(false)} className="p-4 text-zinc-400"><X className="h-5 w-5" /></button>
       </div>
-      <div className="grid shrink-0 grid-cols-4 gap-2 px-4 pb-3">
+      <div data-tour="maps-four" className="grid shrink-0 grid-cols-4 gap-2 px-4 pb-3">
         {(Object.keys(THUMBS) as MapId[]).map(id => {
           const t = THUMBS[id];
           const on = id === current;
@@ -400,7 +402,7 @@ export default function MapsSheet(p: Props) {
         })}
       </div>
       <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-[calc(env(safe-area-inset-bottom)+24px)]">
-        <h3 className="pb-2 pt-1 text-xs text-zinc-400">Cosa mostrare su {THUMBS[current].name}</h3>
+        <h3 data-tour="maps-show" className="pb-2 pt-1 text-xs text-zinc-400">Cosa mostrare su {THUMBS[current].name}</h3>
         <div className={GRID}>
         {current === 'montagna' && MAP_CONTENT_ITEMS.map(({ id, label }) => (id === 'contours'
           ? <Tile key={id} label={label} on={p.showContours} onToggle={() => p.setShowContours(!p.showContours)} />
@@ -419,7 +421,7 @@ export default function MapsSheet(p: Props) {
         ]}
         </div>
 
-        <h3 className="pb-2 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
+        <h3 data-tour="maps-all" className="pb-2 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
         <div className={GRID}>
         <Tile label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
         {p.showSlopeAngles && <Legend items={[['30°', '#facc15'], ['35°', '#f97316'], ['40°', '#ef4444'], ['45° e oltre', '#a855f7']]} />}

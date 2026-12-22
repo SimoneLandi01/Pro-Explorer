@@ -2278,7 +2278,7 @@ ${wptsXml}
   const sectionOpen: Partial<Record<TourSection, boolean>> = {
     filters: isSidebarOpen,
     list: viewMode === 'list',
-    layers: isLayersMenuOpen && !MapsSheet, // la guida spiega ancora il menu vecchio
+    layers: isLayersMenuOpen,
     trails: isTrailsMenuOpen,
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,

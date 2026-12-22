@@ -27,6 +27,50 @@ export type TourSection =
 const V = '1.2.5';
 const V6 = '1.2.6';
 const V9 = '1.2.9';
+const V13 = '1.3.0';
+
+/** Con il menu nuovo (MapsSheet) la guida spiega quello; senza, resta quella di LayersMenu.
+ *  Quando il menu nuovo sarà nell'app pubblicata, togliere i passi vecchi insieme a LayersMenu. */
+const NEW_MAPS = __NEVE_PROVA__;
+
+const OLD_MAIN: TourStep[] = [
+  { id: 'layers', since: V, target: 'layers', title: 'Livelli',
+    text: 'Tipo di mappa (Montagna, satellite, inverno) e strati extra: pendenze sopra 30°, esposizione dei versanti, bollettino valanghe, radar della pioggia.' },
+];
+const NEW_MAIN: TourStep[] = [
+  { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
+    text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda.' },
+  { id: 'view3d', since: V13, target: 'view3d', title: 'Vista 3D',
+    text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata.' },
+];
+const OLD_LAYERS: TourStep[] = [
+  { id: 'layers.base', since: V, target: 'text:OSM Montagna', title: 'Tipo di mappa',
+    text: 'Montagna (la più ricca, anche offline), Standard, Invernale o Satellite con i sentieri sopra la foto.' },
+  { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
+    text: 'Accendi o spegni le linee di quota.' },
+  { id: 'layers.3d', since: '1.2.15', target: 'text:Rilievo 3D', title: 'Rilievo 3D',
+    text: 'Le montagne in rilievo e la vista inclinata. Con il 3D acceso inclini la mappa spostando in su o in giù due dita insieme. Serve il rilievo della mappa OSM Montagna.' },
+  { id: 'layers.groups', since: V9, target: 'text:Strati sulla mappa', title: 'Strati sulla mappa',
+    text: 'Tocca il titolo per aprire il gruppo: pendenze sopra 30° (gialle, arancio, rosse, viola), esposizione dei versanti e radar della pioggia. Il numero dice quanti strati sono accesi.' },
+  { id: 'layers.winter', since: V9, target: 'text:Inverno e scialpinismo', title: 'Inverno e scialpinismo',
+    text: 'Modalità scialpinismo, piste e itinerari di skitour e ciaspole, bollettino valanghe e controllo del pendio al centro della mappa.' },
+];
+const NEW_LAYERS: TourStep[] = [
+  { id: 'maps.four', since: V13, target: 'maps-four', title: 'Quattro mappe',
+    text: 'Tocca una miniatura per cambiare mappa: vedi subito il risultato nel pezzo di mappa qui sopra. Montagna funziona anche senza rete, se l\'hai scaricata.' },
+  { id: 'maps.show', since: V13, target: 'maps-show', title: 'Cosa mostrare',
+    text: 'Tocca una voce per accenderla o spegnerla: con la spunta è accesa. Ogni mappa ha le sue voci e ricorda le tue scelte.' },
+  { id: 'maps.snow', since: V13, target: 'maps-four', title: 'Neve stimata',
+    text: 'Su Neve e Neve satellite vedi dove c\'è neve, con la data della stima. Si aggiorna ogni giorno e puoi salvarla per l\'uso senza rete. È una stima: può sbagliare e non dice nulla sulle valanghe.' },
+  { id: 'maps.skitour', since: V13, target: 'maps-four', title: 'Scialpinismo',
+    text: 'Sulle due mappe con la neve trovi salite e discese, colorate per difficoltà. Linea piena: salita. Tratteggiata: solo discesa. Tieni premuto su una linea per dislivello, quote e lunghezza.' },
+  { id: 'maps.all', since: V13, target: 'maps-all', title: 'Per tutte le mappe',
+    text: 'Pendenze oltre 30°, esposizione dei versanti, radar della pioggia e bollettino valanghe restano accesi anche se cambi mappa.' },
+  { id: 'maps.webcam', since: V13, target: 'text:Webcam', title: 'Webcam',
+    text: 'Accendile e tocca una macchina fotografica sulla mappa. Verde piena: la foto si apre qui. Bianca: si apre il sito della webcam. Serve la rete.' },
+  { id: 'maps.drag', since: V13, target: 'maps-drag', title: 'Più grande o chiuso',
+    text: 'Trascina questa barra in su per il menu a tutto schermo, in giù per chiuderlo. Lo chiudono anche la X, Indietro e un tocco sulla mappa.' },
+];
 
 export const TOURS: Record<TourSection, TourStep[]> = {
   main: [
@@ -48,14 +92,13 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Temperatura e umidità al centro della mappa. Tocca per la previsione ora per ora, vento, zero termico e alba/tramonto.' },
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
-    { id: 'layers', since: V, target: 'layers', title: 'Livelli',
-      text: 'Tipo di mappa (Montagna, satellite, inverno) e strati extra: pendenze sopra 30°, esposizione dei versanti, bollettino valanghe, radar della pioggia.' },
+    ...(NEW_MAPS ? NEW_MAIN : OLD_MAIN),
     { id: 'profile', since: V9, target: 'profile', title: 'Profilo e impostazioni',
       text: 'Il tuo profilo (passo, contatto di emergenza), le preferenze della mappa, i backup e la guida.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
-      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita compare la bussola: toccala per rimettere il nord in alto.' },
+      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita, in basso a sinistra compare la bussola: toccala per rimettere il nord in alto.' },
     { id: 'end', since: V, title: 'Pronto!',
       text: 'Quando arrivano funzioni nuove te le mostro qui, con l\'etichetta «Novità». Le guide si rivedono dalle Impostazioni.' },
   ],
@@ -73,18 +116,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'list.items', since: V, title: 'Lista dei punti',
       text: 'Ci sono i punti dell\'area inquadrata che passano i filtri. Ogni riga mostra stato, acqua e quota: toccala per la scheda completa.' },
   ],
-  layers: [
-    { id: 'layers.base', since: V, target: 'text:OSM Montagna', title: 'Tipo di mappa',
-      text: 'Montagna (la più ricca, anche offline), Standard, Invernale o Satellite con i sentieri sopra la foto.' },
-    { id: 'layers.contours', since: V, target: 'text:Curve di livello', title: 'Curve di livello',
-      text: 'Accendi o spegni le linee di quota.' },
-    { id: 'layers.3d', since: '1.2.15', target: 'text:Rilievo 3D', title: 'Rilievo 3D',
-      text: 'Le montagne in rilievo e la vista inclinata. Con il 3D acceso inclini la mappa spostando in su o in giù due dita insieme. Serve il rilievo della mappa OSM Montagna.' },
-    { id: 'layers.groups', since: V9, target: 'text:Strati sulla mappa', title: 'Strati sulla mappa',
-      text: 'Tocca il titolo per aprire il gruppo: pendenze sopra 30° (gialle, arancio, rosse, viola), esposizione dei versanti e radar della pioggia. Il numero dice quanti strati sono accesi.' },
-    { id: 'layers.winter', since: V9, target: 'text:Inverno e scialpinismo', title: 'Inverno e scialpinismo',
-      text: 'Modalità scialpinismo, piste e itinerari di skitour e ciaspole, bollettino valanghe e controllo del pendio al centro della mappa.' },
-  ],
+  layers: NEW_MAPS ? NEW_LAYERS : OLD_LAYERS,
   trails: [
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
       text: 'Apri un file GPX: vedi percorso, distanza, dislivello, tempo stimato e quota massima.' },
@@ -175,7 +207,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
 
 /** Nomi dei menu per i pulsanti delle Impostazioni */
 export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
-  filters: 'Filtri', layers: 'Livelli', trails: 'Percorsi', offline: 'Mappe offline',
+  filters: 'Filtri', layers: NEW_MAPS ? 'Mappe' : 'Livelli', trails: 'Percorsi', offline: 'Mappe offline',
   list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
   planner: 'Pianificatore', draw: 'Disegna percorso', track: 'Traccia GPX', settings: 'Impostazioni',
 };

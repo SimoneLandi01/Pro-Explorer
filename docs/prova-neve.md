@@ -1,7 +1,7 @@
 # Prova: neve stimata a Canazei e Pordoi
 
 Fatta il 22 dicembre 2026. Le sezioni 1-5 sono la prima prova (storia). **Stato attuale: sezione 8.** La neve è calcolata ogni notte da GitHub (da ottobre a maggio) e pubblicata nella release `neve`, ma si vede solo in «Pro Explorer Test»: l'app vera non ce l'ha ancora.
-Gli script della neve in uso sono in `scripts/neve/` (in git). In `maps-build/neve/` (ignorata da git) restano script, dati e immagini della prima prova e, ancora in uso, gli itinerari di scialpinismo: `scialp_scarica.cjs`, `scialp.py` e `app/scialp.json`, che `prova.sh` copia nell'app di prova.
+Gli script della neve in uso sono in `scripts/neve/` (in git). In `maps-build/neve/` (ignorata da git) restano script, dati e immagini della prima prova e, ancora in uso, gli itinerari di scialpinismo: `scialp_scarica.cjs` e `scialp.py`. Il risultato va copiato in `components/dati/scialp.json` (vedi il `LEGGIMI.md` lì accanto).
 
 ## 1. La stima funziona?
 

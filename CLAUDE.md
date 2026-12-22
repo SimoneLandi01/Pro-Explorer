@@ -22,7 +22,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Mappe e livelli: `invernale 3d bussola webcam filtri mappa-incompleta centro-mappe annulla-download`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto`
-  - Disegno percorso: `disegno`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci`
+  - Disegno percorso: `disegno`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci`; guida: `guida`
   - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
 - Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, build, `node scripts/publish-update.mjs "..."`, commit e `git push` su `main`, senza chiedere.
 

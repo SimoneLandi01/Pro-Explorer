@@ -289,6 +289,28 @@ const S = {
     await p.js('__mlMap.setBearing(0)'); ok(!p.errors.length, p.errors[0]);
     return 'rilievo acceso e spento con un tocco, centro e nord fermi';
   },
+  async guida(p) {
+    // Come chi aggiorna: vede solo le novità (mappe e 3D), poi la guida del menu nuovo la prima volta che lo apre
+    const G = '[data-app-tour]', visti = steps.filter(id => id !== 'view3d' && !id.startsWith('maps')), out = [];
+    await p.js(`localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(visti))})`); await p.reload();
+    const scorri = async () => {
+      const titoli = [];
+      for (let i = 0; i < 12; i++) {
+        await sleep(700);
+        const g = await p.js(`const g=document.querySelector('${G}'); if(!g) return null; const r=g.querySelector('.ring-2')?.getBoundingClientRect(), c=g.querySelector('.max-w-sm').getBoundingClientRect(), b=[...g.querySelectorAll('button')].pop();
+          return {titolo:g.querySelector('h1,h2,h3,h4,.font-bold.text-base,.text-base')?.innerText||g.innerText.split('\\n')[1], r:r&&[r.top,r.bottom], c:[c.top,c.bottom], h:innerHeight}`);
+        if (!g) return titoli;
+        ok(g.r, `«${g.titolo}»: niente evidenziato`); ok(g.r[0] >= -8 && g.r[1] <= g.h + 8, `«${g.titolo}»: elemento fuori schermo (${g.r})`);
+        ok(g.c[0] >= 0 && g.c[1] <= g.h, `«${g.titolo}»: scheda fuori schermo`); ok(g.r[1] <= g.c[0] + 8 || g.r[0] >= g.c[1] - 8, `«${g.titolo}»: la scheda copre l'elemento`);
+        titoli.push(g.titolo); await p.js(`[...document.querySelectorAll('${G} button')].pop().click()`);
+      }
+      throw new Error('la guida non finisce');
+    };
+    await p.until(`document.querySelector('${G}')`, 8000, 'novità all\'avvio'); const main = await scorri(); ok(main.length === 2, `novità: ${main}`);
+    await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('${G}')`, 5000, 'guida del menu mappe'); const menu = await scorri(); ok(menu.length === 7, `guida del menu: ${menu}`);
+    await p.tap('[aria-label="Chiudi mappe"]'); await sleep(500); await p.tap('[data-tour="layers"]'); await sleep(1600); ok(!await p.js(`return !!document.querySelector('${G}')`), 'la guida del menu riparte ogni volta');
+    return `novità: ${main.join(', ')}; menu: ${menu.join(', ')}`;
+  },
   async bussola(p) {
     // Sopra il meteo a sinistra, mai sopra altri pulsanti, in verticale e in orizzontale; un tocco rimette il nord
     const B = '[title^="Riporta la mappa"]', out = [];
