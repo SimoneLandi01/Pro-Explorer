@@ -43,7 +43,14 @@ const S = {
     await p.tap('Marmolada - Punta Penia'); await sleep(2500);
     const c = await p.js('const c=__mlMap.getCenter();return [c.lat,c.lng]');
     ok(Math.abs(c[0] - 46.434) < 0.03 && Math.abs(c[1] - 11.85) < 0.03, `mappa non portata sulla Marmolada (${c})`);
-    return `lettera più lenta ${slow} ms, primo risultato in ${ms} ms, mappa sul punto`;
+    // Chiusa la scheda, il segnaposto del punto cercato deve sparire (restava e sembrava un filtro acceso)
+    const pins = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>+getComputedStyle(e).zIndex>=100000).length';
+    ok(await p.js(`return ${pins}`) === 1, 'segnaposto del punto cercato assente');
+    const at = await p.js('const e=[...document.querySelectorAll(".maplibregl-marker")].find(e=>+getComputedStyle(e).zIndex>=100000).getBoundingClientRect(),q=__mlMap.unproject([e.x+e.width/2,e.y+e.height/2]);return [q.lng,q.lat]');
+    back(); await sleep(1200);
+    const left = await p.js(`const t=__mlMap.project(${JSON.stringify(at)});return [...document.querySelectorAll('.maplibregl-marker')].filter(e=>{const r=e.getBoundingClientRect();return Math.hypot(r.x+r.width/2-t.x,r.y+r.height/2-t.y)<12}).length`);
+    ok(left === 0, 'chiusa la scheda resta il segnaposto del punto cercato');
+    return `lettera più lenta ${slow} ms, primo risultato in ${ms} ms, mappa sul punto, segnaposto tolto chiudendo la scheda`;
   },
   async filtri(p) {
     await p.tap('[data-tour="filters"]'); await sleep(400);
@@ -197,6 +204,9 @@ const S = {
       await p.tap(`[data-tour="${k}"]`); await p.until(is, 4000, `aperto ${k}`); await sleep(300);
       back(); await p.until(`!${is}`, 4000, `Indietro chiude ${k}`); ok(inFront(), `Indietro su ${k} ha chiuso l'app`);
     }
+    // Pannello aperto senza nessun tocco dopo l'avvio (come la guida): Indietro chiude quello, non chiede di uscire
+    await p.reload(); await p.js('document.querySelector(\'[data-tour="layers"]\').click()'); await sleep(900);
+    back(); await sleep(900); ok(!await p.js('return /Uscire da Pro Explorer/.test(document.body.innerText)'), 'Indietro chiede di uscire con un pannello aperto');
     back(); await p.until('/Uscire da Pro Explorer/.test(document.body.innerText)', 4000, 'domanda di uscita');
     back(); await sleep(500); ok(inFront(), 'uscita senza conferma');
     return 'chiude un pannello alla volta, poi chiede prima di uscire';
@@ -278,6 +288,36 @@ const S = {
     await p.tap('[data-tour="view3d"]'); await sleep(1500); const giu = await stato(); ok(!giu.t && giu.p === 0, 'non torna in piano'); fermo(giu);
     await p.js('__mlMap.setBearing(0)'); ok(!p.errors.length, p.errors[0]);
     return 'rilievo acceso e spento con un tocco, centro e nord fermi';
+  },
+  async bussola(p) {
+    // Sopra il meteo a sinistra, mai sopra altri pulsanti, in verticale e in orizzontale; un tocco rimette il nord
+    const B = '[title^="Riporta la mappa"]', out = [];
+    const libera = async dove => {
+      const r = await p.js(`const b=document.querySelector('${B}')?.getBoundingClientRect(); if(!b) return null;
+        const tocca=[...document.querySelectorAll('button,[data-tour="weather-chip"]')].filter(e=>!e.matches('${B}')&&e.checkVisibility({visibilityProperty:true,opacityProperty:true})).filter(e=>{const q=e.getBoundingClientRect();return q.width&&q.left<b.right&&q.right>b.left&&q.top<b.bottom&&q.bottom>b.top}).map(e=>e.title||e.ariaLabel||e.innerText);
+        const m=document.querySelector('[data-tour="weather-chip"]')?.getBoundingClientRect(); return {x:b.left,y:b.top,sotto:b.bottom,h:innerHeight,meteo:m?m.top:null,tocca}`);
+      ok(r, `${dove}: bussola assente con la mappa ruotata`); ok(r.x < 40 && r.y > 0 && r.sotto <= r.h, `${dove}: bussola fuori posto (${JSON.stringify(r)})`);
+      ok(r.meteo === null || r.sotto <= r.meteo, `${dove}: bussola non sopra il meteo`); ok(!r.tocca.length, `${dove}: bussola sopra ${r.tocca}`); out.push(dove);
+    };
+    await go(p, CANAZEI, 13); await p.js('__mlMap.setBearing(25)'); await sleep(1500); await libera('verticale');
+    await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });
+    try { await sleep(1000); await libera('orizzontale'); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(800); }
+    await p.tap(B); await sleep(900); ok(Math.abs(await p.js('return __mlMap.getBearing()')) < 0.5, 'il tocco non rimette il nord');
+    ok(!await p.js(`return !!document.querySelector('${B}')`), 'con il nord in alto la bussola resta');
+    return `al suo posto in ${out.join(' e ')}, un tocco rimette il nord`;
+  },
+  async webcam(p) {
+    // Le webcam non devono far sparire il nome del paese vicino (capitava a Canazei), neanche dopo un cambio di mappa
+    const acceso = () => p.js('return document.querySelector(\'[role="switch"][aria-label="Webcam"]\').getAttribute("aria-checked")==="true"');
+    const menu = async () => { await p.tap('[data-tour="layers"]'); await sleep(500); };
+    await menu(); if (!await acceso()) await p.tap('[role="switch"][aria-label="Webcam"]');
+    for (const m of ['Montagna', 'Satellite', 'Montagna']) {
+      await p.tap(`[aria-label="Mappa ${m}"]`); await sleep(400); await p.tap('[aria-label="Chiudi mappe"]'); await go(p, CANAZEI, 13);
+      await p.until('__mlMap.getLayer("ov-webcam-icone")&&__mlMap.queryRenderedFeatures({layers:["ov-webcam-icone"]}).length>0', 10000, `webcam su ${m}`); await sleep(1200);
+      ok(await p.js('return __mlMap.queryRenderedFeatures({layers:["label-village","label-town"]}).some(f=>/Canazei/.test(f.properties.name))'), `${m}: con le webcam accese manca il nome Canazei`);
+      await menu();
+    }
+    return 'nome Canazei visibile con le webcam su Montagna e Satellite';
   },
   async radar(p) {
     const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");

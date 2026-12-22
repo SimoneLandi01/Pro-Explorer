@@ -126,7 +126,7 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - Si tocca la voce intera per accenderla o spegnerla. Accesa = riquadro evidenziato, spenta = riquadro neutro.
 - Voci in due colonne, così il menu è più corto e resta visibile più mappa.
 - Lo stato non deve dipendere solo dal colore (per esempio anche una spunta) e va mantenuto per i lettori di schermo (`aria-checked`). Altezza minima da toccare 48 px, nomi lunghi su due righe.
-- Com'è fatto: `Tile` in `components/MapsSheet.tsx`, riquadro arancione con la spunta; le voci con note lunghe (neve, foto dal satellite, webcam) occupano tutta la larghezza. Il pannello ora copre il 64% dello schermo (prima 74%).
+- Com'è fatto: `Tile` in `components/MapsSheet.tsx`, riquadro arancione con la spunta; le voci con note lunghe (neve, foto dal satellite, webcam) occupano tutta la larghezza. Il pannello copre il 74% dello schermo: provato il 64%, il proprietario preferisce vedere più menu e meno mappa (22/12/2026).
 
 **Fatto e provato sul telefono il 22/12/2026 (osservazione del proprietario):** le miniature delle quattro mappe in alto nel menu (disegni SVG) non gli piacevano. **Ha scelto i ritagli veri.**
 - Stesso punto (Pordoi) e stesso ingrandimento nelle quattro mappe, così si vede subito la differenza.
@@ -135,7 +135,7 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - Com'è fatto: quattro ritagli in `components/miniature/` (50 KB in tutto), Passo Pordoi, disegnati dall'app senza scritte. Per le foto si è usata Sentinel-2 (19/09/2025 e 15/12/2026, citata in fondo al menu) al posto di Esri, senza verificare la licenza Esri. In «Neve satellite» si vede la foto vera, non la neve disegnata.
 
 **Fatto il 22/12/2026, provato sul telefono, solo nell'app di prova (richiesta del proprietario):** un pulsante più comodo per attivare il 3D. Prima era solo in fondo al menu Mappe.
-- Com'è fatto: in `App.tsx` (`data-tour="view3d"`), sopra Percorsi; la bussola gli sta accanto, così la colonna non si allunga. Con lo schermo in orizzontale stanno a sinistra della colonna. Riga tolta dal menu nuovo; in quello vecchio resta l'interruttore. Scenario `3d`.
+- Com'è fatto: in `App.tsx` (`data-tour="view3d"`), sopra Percorsi; la bussola sta in basso a sinistra, sopra il meteo (accanto al 3D era in mezzo alla mappa: scartata dal proprietario). Con lo schermo in orizzontale il 3D sta a sinistra della colonna. Riga tolta dal menu nuovo; in quello vecchio resta l'interruttore. Scenario `3d`.
 - Richiesta di partenza: pulsante fisso sulla mappa, insieme agli altri pulsanti rotondi. Scritta «3D»; quando è acceso diventa «2D», evidenziato.
 - Un tocco accende il rilievo e inclina subito la mappa, così l'effetto si vede; un altro tocco torna in piano. Il nord e il punto al centro non cambiano.
 - Senza il file del rilievo: stesso messaggio di oggi, con un pulsante per aprire il Centro Mappe.

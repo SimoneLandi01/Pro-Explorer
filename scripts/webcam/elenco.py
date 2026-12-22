@@ -184,7 +184,25 @@ def prova(w, stato, oggi):
     return w, 'ok'
 
 
+def chiave(u):
+    """indirizzo senza differenze che non contano: due elenchi danno la stessa webcam con o senza / finale, o con altri parametri feratel"""
+    m = re.search(r'webtv\.feratel\.com/.*[?&]cam=(\d+)', u)
+    return f'feratel-{m[1]}' if m else re.sub(r'^https?://(www\.)?|\?(v|t|ts|time|rand)=.*$|/+$', '', u)
+
+
+def controlla():
+    """i doppioni già capitati (Porta Vescovo, 22/12/2026) devono restare riconosciuti; webcam diverse restano diverse"""
+    F = 'https://webtv.feratel.com/webtv/'
+    for a, b, uguali in [('https://portavescovo.panomax.com/', 'https://portavescovo.panomax.com', True),
+                         (F + '?cam=6209&design=v3&c0=0&lg=it&s=0', F + '?design=v5&cam=6209', True),
+                         (F + '?design=v5&cam=6209', F + '?design=v5&cam=6204', False),
+                         ('https://cortina.panomax.com/faloria', 'https://cortina.panomax.com/pomedes', False)]:
+        if (chiave(a) == chiave(b)) != uguali: sys.exit(f'controllo doppioni fallito: {a} {b}')
+
+
 def main():
+    controlla()
+    if '--controlla' in sys.argv: print('controllo doppioni passato'); return
     os.makedirs(USCITA, exist_ok=True); oggi = datetime.now(timezone.utc).isoformat(timespec='minutes'); t0 = time.time()
     try: stato = json.load(open(f'{USCITA}/stato.json', encoding='utf8'))
     except Exception: stato = {}
@@ -208,7 +226,7 @@ def main():
             print(f.__name__, len(L)); conta['fonti lette'] += bool(L)
             for w in L:
                 u = w['img'] or w['pagina']; m = re.search(r'panomax\.com/cams/(\d+)', u + w.get('prova', ''))
-                k = f"px-{m[1]}-{'' if 'recent' in u or w['id'].startswith('px') else u}" if m else re.sub(r'^https?://(www\.)?|\?(v|t|ts|time|rand)=.*$', '', u)
+                k = f"px-{m[1]}-{'' if 'recent' in u or w['id'].startswith('px') else u}" if m else chiave(u)
                 if k in viste: conta['doppie'] += 1; continue
                 viste.add(k); tutte.append(w)
     with ThreadPoolExecutor(16) as ex: esiti = list(ex.map(lambda w: prova(w, stato, oggi), tutte))

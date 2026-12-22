@@ -1482,6 +1482,10 @@ ${wptsXml}
   const [selectedTypes, setSelectedTypes] = useState<POIType[]>(() => initialSavedFilters?.selectedTypes || []);
   // Punto scelto dalla ricerca: resta visibile anche se i filtri lo escludono (difetto 40)
   const [searchPinnedPoiId, setSearchPinnedPoiId] = useState<string | null>(null);
+  // Chiusa la sua scheda (o aperta un'altra) il punto cercato se ne va: restando sembrava un filtro acceso
+  useEffect(() => {
+    if (searchPinnedPoiId && selectedPoi?.id !== searchPinnedPoiId) setSearchPinnedPoiId(null);
+  }, [searchPinnedPoiId, selectedPoi?.id]);
   const toggleType = (t: POIType) => {
     setSelectedTypes(prev => prev.includes(t) ? prev.filter(item => item !== t) : [...prev, t]);
   };
@@ -4778,7 +4782,8 @@ ${trkptsXml}
     import('@capacitor/app').then(({ App: NativeApp }) =>
       NativeApp.addListener('backButton', ({ canGoBack }) => {
         if (exitConfirmOpenRef.current) { setIsExitConfirmOpen(false); return; }
-        if (canGoBack) window.history.back();
+        // Android dice canGoBack = false se il pannello si è aperto prima di qualsiasi tocco (es. la guida all'avvio)
+        if (canGoBack || backGuardPushedRef.current) window.history.back();
         else setIsExitConfirmOpen(true);
       }).then(h => {
         if (cancelled) h.remove(); else sub = h;
@@ -5056,8 +5061,37 @@ ${trkptsXml}
                  zIndex 0 chiude le icone della mappa dentro la mappa: senza, quelle con z-index alto
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
-             {viewMode === 'map' && !isTrackPanelOpen && (
-                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${chromeHidden ? 'opacity-0 invisible' : ''} ${weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
+             {viewMode === 'map' && (
+                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${chromeHidden ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
+                   {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
+                   {Math.abs(mapBearing % 360) > 0.5 && (
+                     <button
+                       onClick={resetMapNorth}
+                       className="pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 border border-orange-500/70 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
+                       title="Riporta la mappa con il Nord in alto (0°)"
+                     >
+                       <div
+                         ref={compassNeedleRef}
+                         style={{ transform: `rotate(${visualBearingRef.current}deg)` }}
+                         className="w-7 h-7 flex items-center justify-center will-change-transform"
+                       >
+                         <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
+                           {/* Ago Nord (Rosso) */}
+                           <polygon points="12,2 15.5,12 8.5,12" fill="#ef4444" />
+                           {/* Ago Sud (Bianco/Grigio) */}
+                           <polygon points="12,22 15.5,12 8.5,12" fill="#e4e4e7" />
+                           <circle cx="12" cy="12" r="2" fill="#18181b" stroke="#ffffff" strokeWidth="1" />
+                         </svg>
+                       </div>
+                       <span
+                         ref={compassDegTextRef}
+                         className="text-[8px] font-mono font-bold text-orange-400 leading-none -mt-0.5"
+                       >
+                         {Math.round((mapBearing % 360 + 360) % 360)}°
+                       </span>
+                     </button>
+                   )}
+                   {!isTrackPanelOpen && (<>
                    {centerWeather && !isOffline && !inspectedLocation && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code)} </div>
@@ -5078,6 +5112,7 @@ ${trkptsXml}
                      }}
                      className="pointer-events-auto max-w-[60vw] empty:hidden"
                    />
+                   </>)}
                  </div>
              )}
 
@@ -5113,39 +5148,8 @@ ${trkptsXml}
 
         {viewMode === 'map' && (
           <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
-             {/* Bussola e 3D affiancati: la colonna non si allunga. Con lo schermo basso (orizzontale) stanno a sinistra della colonna */}
-             <div className="flex items-center gap-2 [@media(max-height:480px)]:absolute [@media(max-height:480px)]:right-full [@media(max-height:480px)]:bottom-0 [@media(max-height:480px)]:mr-2">
-             {/* Pulsante Bussola Dinamico: appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
-             {Math.abs(mapBearing % 360) > 0.5 && (
-               <button
-                 onClick={resetMapNorth}
-                 className="w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 border border-orange-500/70 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
-                 title="Riporta la mappa con il Nord in alto (0°)"
-               >
-                 <div
-                   ref={compassNeedleRef}
-                   style={{ transform: `rotate(${visualBearingRef.current}deg)` }}
-                   className="w-7 h-7 flex items-center justify-center will-change-transform"
-                 >
-                   <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                     {/* Ago Nord (Rosso) */}
-                     <polygon points="12,2 15.5,12 8.5,12" fill="#ef4444" />
-                     {/* Ago Sud (Bianco/Grigio) */}
-                     <polygon points="12,22 15.5,12 8.5,12" fill="#e4e4e7" />
-                     <circle cx="12" cy="12" r="2" fill="#18181b" stroke="#ffffff" strokeWidth="1" />
-                   </svg>
-                 </div>
-                 <span
-                   ref={compassDegTextRef}
-                   className="text-[8px] font-mono font-bold text-orange-400 leading-none -mt-0.5"
-                 >
-                   {Math.round((mapBearing % 360 + 360) % 360)}°
-                 </span>
-               </button>
-             )}
-
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026): arriva con il menu mappe nuovo; in quello vecchio c'è ancora l'interruttore.
-                 after: allarga l'area da toccare a 48 px */}
+                 after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              {MapsSheet && (
                <button
                  type="button"
@@ -5160,12 +5164,11 @@ ${trkptsXml}
                      run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
                    });
                  }}
-                 className={`relative w-11 h-11 sm:w-12 sm:h-12 border rounded-2xl flex items-center justify-center shadow-lg text-[15px] font-black transition-all cursor-pointer after:absolute after:-inset-0.5 after:content-[''] ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
+                 className={`relative w-11 h-11 sm:w-12 sm:h-12 border rounded-2xl flex items-center justify-center shadow-lg text-[15px] font-black transition-all cursor-pointer after:absolute after:-inset-0.5 after:content-[''] [@media(max-height:480px)]:absolute [@media(max-height:480px)]:right-full [@media(max-height:480px)]:bottom-0 [@media(max-height:480px)]:mr-2 ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
                >
                  {is3dTerrain ? '2D' : '3D'}
                </button>
              )}
-             </div>
 
              <div ref={trailsMenuRef} className="relative">
                {isTrailsMenuOpen && (

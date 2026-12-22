@@ -305,7 +305,7 @@ export default function MapsSheet(p: Props) {
     const map = mapRef.current;
     if (!map || !isMapReady || !open) return;
     const pad = (bottom: number) => map.easeTo({ padding: { top: 0, left: 0, right: 0, bottom }, duration: 250 });
-    pad(Math.round(window.innerHeight * 0.6));
+    pad(Math.round(window.innerHeight * 0.7));
     return () => { pad(0); };
   }, [open, isMapReady]);
   useEffect(() => { if (!open) { setFull(false); setDragY(null); } }, [open]);
@@ -357,7 +357,7 @@ export default function MapsSheet(p: Props) {
       </React.Fragment>
     ));
 
-  const height = dragY ?? (full ? window.innerHeight : Math.round(window.innerHeight * 0.64));
+  const height = dragY ?? (full ? window.innerHeight : Math.round(window.innerHeight * 0.74));
   const endDrag = (y: number) => {
     const d = drag.current;
     drag.current = null;
