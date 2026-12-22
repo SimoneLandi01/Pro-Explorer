@@ -85,3 +85,19 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - Limiti dei dati: le piste compaiono da zoom app 13 (per vederle da più lontano va rigenerata la mappa). Itinerari di scialpinismo pochi: 137 tratti in tutto il Nordest, nessuno vicino a Canazei e Pordoi. Fondo 1.742 tratti, discesa 3.618.
 - OpenSnowMap (`ovl-pistes`) è rimasto com'era: con i nostri dati le piste risultano doppie. Decide il proprietario.
 - Prove: `tests/invernale.test.ts` e scenario `invernale` (senza rete, 14 cambi di mappa, colori di Montagna e Satellite identici). Schermate in `docs/screenshot/invernale-*.png`.
+
+## Confronto con OpenSnowMap (22/12/2026)
+
+Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra mappa). OpenSnowMap parte dagli stessi dati OpenStreetMap.
+
+| Tipo | Nella nostra mappa | Che ci manca |
+|---|---|---|
+| Scialpinismo | 198 km (117 vie) | circa 83 km (204 vie) |
+| Passeggiate invernali e ciaspole (`hike`) | niente | circa 276 km |
+| Fondo | 1.031 km | circa 85 km |
+| Discesa | 2.633 km | circa 187 km, ma 86 km sono impianti di risalita |
+
+- **Causa:** `maps-build/montagna.yml` legge `piste:type` solo sulle vie, con valore esatto. Mancano gli itinerari descritti come relazione (34 di scialpinismo, con il loro nome) e i valori multipli come `nordic;hike;skitour`.
+- **OpenSnowMap li disegna:** controllati 16 tratti sulle sue immagini, 8 che abbiamo e 8 che ci mancano: ci sono tutti e 16.
+- **Vicino a Canazei e Pordoi (10 km):** nessun itinerario di scialpinismo in nessuna delle due fonti.
+- **Consiglio:** tenere OpenSnowMap finché la nostra mappa non contiene anche le relazioni e le ciaspole; poi si può togliere. Serve rigenerare la mappa e pubblicarla (circa 319 MB da riscaricare sul telefono).
