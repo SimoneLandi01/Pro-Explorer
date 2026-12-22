@@ -14,8 +14,6 @@ export default defineConfig(({ mode }) => {
       // Versione della parte web: la confronta l'aggiornamento automatico (services/appUpdater.ts)
       define: {
         __WEB_VERSION__: JSON.stringify(pkg.version),
-        // Menu Mappe nuovo con neve, scialpinismo e webcam: acceso dalla 1.3.0. NEVE_PROVA=0 rimette il menu vecchio
-        __NEVE_PROVA__: JSON.stringify(process.env.NEVE_PROVA !== '0'),
       },
       resolve: {
         alias: {

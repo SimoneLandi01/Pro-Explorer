@@ -440,3 +440,13 @@ export const triggerFullBackupDownload = (payload: Partial<MountProFullBackupPay
   // Nell'APK apre il menu Condividi (vedi services/fileExport.ts)
   return exportTextFile(`proexplorer-backup-${dateTag}.json`, JSON.stringify(fullData, null, 2), 'application/json');
 };
+
+/** Mappe fra cui scegliere quella iniziale, con i nomi del menu Mappe. «Neve satellite» è il Satellite con la neve accesa. */
+export const DEFAULT_MAP_CHOICES = [
+  { id: 'outdoor', label: 'Montagna' },
+  { id: 'satellite', label: 'Satellite' },
+  { id: 'winter', label: 'Neve' },
+] as const;
+/** Voce accesa per un'impostazione salvata, anche con i nomi di prima della 1.3.0 (OSM Standard e Topo aprono Montagna). */
+export const defaultMapChoice = (style?: string): (typeof DEFAULT_MAP_CHOICES)[number]['id'] =>
+  style === 'winter' ? 'winter' : style === 'satellite' || style === 'hybrid' ? 'satellite' : 'outdoor';

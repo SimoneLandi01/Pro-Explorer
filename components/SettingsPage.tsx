@@ -1,5 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport } from '../services/settingsService.ts';
+import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
@@ -723,16 +723,8 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div className="text-[10px] font-bold uppercase text-zinc-500">
                         Livello Mappa Predefinito
                       </div>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
-                        {(
-                          [
-                            // Stessi nomi del pannello Mappa e Livelli (problema 31)
-                            { id: 'outdoor', label: 'OSM Montagna' },
-                            { id: 'standard', label: 'OSM Standard' },
-                            { id: 'winter', label: 'Invernale / Neve' },
-                            { id: 'satellite', label: 'Satellite' },
-                          ] as const
-                        ).map(st => (
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {DEFAULT_MAP_CHOICES.map(st => (
                           <button
                             key={st.id}
                             type="button"
@@ -741,7 +733,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                               setMapStyle(st.id);
                             }}
                             className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
-                              (userSettings.defaultMapStyle === 'hybrid' ? 'satellite' : userSettings.defaultMapStyle) === st.id
+                              defaultMapChoice(userSettings.defaultMapStyle) === st.id
                                 ? 'bg-orange-600 border-orange-500 text-white'
                                 : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                             }`}

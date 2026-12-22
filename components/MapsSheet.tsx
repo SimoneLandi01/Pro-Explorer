@@ -2,7 +2,7 @@
 // (Montagna, Satellite, Neve, Neve satellite), neve stimata, foto Sentinel-2 e itinerari di scialpinismo.
 // Nell'app pubblicata dalla 1.3.0. Gli itinerari sono in components/dati/scialp.json.
 // Neve e foto arrivano ogni giorno dalla rete (services/snowData.ts).
-// Con NEVE_PROVA=0 si compila il vecchio LayersMenu, tenuto per una versione come riserva. Le chiavi «prova» restano: contengono le scelte salvate.
+// Le chiavi «prova» restano: contengono le scelte salvate.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';

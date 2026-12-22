@@ -215,10 +215,9 @@ import TrackEditBar from './components/TrackEditBar.tsx';
 import { trackToWaypoints } from './services/trackEdit.ts';
 import SideMenu from './components/SideMenu.tsx';
 import DrawRouteBar from './components/DrawRouteBar.tsx';
-import LayersMenu from './components/LayersMenu.tsx';
 import WeatherMapStrip from './components/WeatherMapStrip.tsx';
-// Menu Mappe con neve e scialpinismo, dalla 1.3.0 (vedi components/MapsSheet.tsx); null = vecchio LayersMenu
-const MapsSheet = __NEVE_PROVA__ ? React.lazy(() => import('./components/MapsSheet.tsx')) : null;
+// Menu Mappe con neve e scialpinismo: si carica a parte, serve solo nella vista mappa
+const MapsSheet = React.lazy(() => import('./components/MapsSheet.tsx'));
 import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
@@ -1216,7 +1215,7 @@ ${wptsXml}
   useEffect(() => saveSatelliteContent(satelliteContent), [satelliteContent]);
   const [winterContent, setWinterContent] = useState<WinterContent>(loadWinterContent);
   useEffect(() => saveWinterContent(winterContent), [winterContent]);
-  // Solo in prova (MapsSheet): scelte di Montagna e Neve satellite, itinerario di scialpinismo toccato
+  // Da MapsSheet: scelte di Montagna e Neve satellite, itinerario di scialpinismo toccato
   const [mapsView, setMapsView] = useState<MapsView | null>(null);
   const [skiTour, setSkiTour] = useState<SkiTour | null>(null);
   const [webcams, setWebcams] = useState<Webcam[] | null>(null);
@@ -3401,8 +3400,8 @@ ${trkptsXml}
             const ll = { lat, lng } as any;
             const pt = { x: xy[0], y: xy[1] };
             // Itinerari di scialpinismo (solo in prova): prima delle cime, ma solo con il dito proprio sulla linea
-            if (__NEVE_PROVA__ && !drawingTourRef.current && tapWebcamRef.current(pt)) return;
-            const ski = __NEVE_PROVA__ && !drawingTourRef.current ? featureAt(map, pt as any, ['ov-scialp-line', 'ov-scialp-giu'], 8) : null;
+            if (!drawingTourRef.current && tapWebcamRef.current(pt)) return;
+            const ski = !drawingTourRef.current ? featureAt(map, pt as any, ['ov-scialp-line', 'ov-scialp-giu'], 8) : null;
             if (ski) { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(ski.properties as SkiTour); return; }
             const hits = pointsAt(map, pt as any);
             if (hits.length && mapPoiTapRef.current(hits, ll)) return;
@@ -3497,7 +3496,7 @@ ${trkptsXml}
             }
             // Webcam (solo in prova): basta un tocco, l'icona è un pulsante
             // (non se il tocco serve a chiudere un menu)
-            if (__NEVE_PROVA__ && !pickingTargetOriginRef.current && !menuOpenRef.current && Date.now() - lastMenuClosedAtRef.current >= 600 && tapWebcamRef.current(e.point)) return;
+            if (!pickingTargetOriginRef.current && !menuOpenRef.current && Date.now() - lastMenuClosedAtRef.current >= 600 && tapWebcamRef.current(e.point)) return;
             // Punti, sentieri, tracce: si aprono tenendo premuto (vedi inspectAt), non con il tocco singolo
             // Se l'utente ha premuto "Punta" dal punto selezionato, il tocco successivo sceglie la destinazione sulla mappa
             if (pickingTargetOriginRef.current) {
@@ -3744,7 +3743,7 @@ ${trkptsXml}
       slope: showSlopeAngles,
       aspect: showAspect,
       satellite: satelliteContent,
-      // In prova gli itinerari di scialpinismo li disegna MapsSheet, con salite e discese
+      // Gli itinerari di scialpinismo li disegna MapsSheet, con salite e discese
       winter: mapsView ? { ...winterContent, skitour: false } : winterContent,
       outdoor: mapsView?.outdoor,
       snowSat: mapsView?.snowSat ? { ...mapsView.snowSat, skitour: false } : undefined,
@@ -5121,7 +5120,7 @@ ${trkptsXml}
           </div>
         )}
 
-        {MapsSheet && viewMode === 'map' && (
+        {viewMode === 'map' && (
           <React.Suspense fallback={null}>
             <MapsSheet
               {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
@@ -5148,27 +5147,25 @@ ${trkptsXml}
 
         {viewMode === 'map' && (
           <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
-             {/* Rilievo 3D con un tocco (richiesta del 22/12/2026): arriva con il menu mappe nuovo; in quello vecchio c'è ancora l'interruttore.
+             {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
-             {MapsSheet && (
-               <button
-                 type="button"
-                 data-tour="view3d"
-                 aria-label="Rilievo 3D"
-                 aria-pressed={is3dTerrain}
-                 title={is3dTerrain ? 'Torna alla mappa piatta' : 'Mostra il rilievo in 3D'}
-                 onClick={() => {
-                   if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
-                   showToast('Per il 3D serve il rilievo della mappa Montagna', {
-                     label: 'Centro Mappe',
-                     run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
-                   });
-                 }}
-                 className={`relative w-11 h-11 sm:w-12 sm:h-12 border rounded-2xl flex items-center justify-center shadow-lg text-[15px] font-black transition-all cursor-pointer after:absolute after:-inset-0.5 after:content-[''] [@media(max-height:480px)]:absolute [@media(max-height:480px)]:right-full [@media(max-height:480px)]:bottom-0 [@media(max-height:480px)]:mr-2 ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
-               >
-                 {is3dTerrain ? '2D' : '3D'}
-               </button>
-             )}
+             <button
+               type="button"
+               data-tour="view3d"
+               aria-label="Rilievo 3D"
+               aria-pressed={is3dTerrain}
+               title={is3dTerrain ? 'Torna alla mappa piatta' : 'Mostra il rilievo in 3D'}
+               onClick={() => {
+                 if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
+                 showToast('Per il 3D serve il rilievo della mappa Montagna', {
+                   label: 'Centro Mappe',
+                   run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
+                 });
+               }}
+               className={`relative w-11 h-11 sm:w-12 sm:h-12 border rounded-2xl flex items-center justify-center shadow-lg text-[15px] font-black transition-all cursor-pointer after:absolute after:-inset-0.5 after:content-[''] [@media(max-height:480px)]:absolute [@media(max-height:480px)]:right-full [@media(max-height:480px)]:bottom-0 [@media(max-height:480px)]:mr-2 ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900 border-zinc-700 text-zinc-200 hover:bg-zinc-800'}`}
+             >
+               {is3dTerrain ? '2D' : '3D'}
+             </button>
 
              <div ref={trailsMenuRef} className="relative">
                {isTrailsMenuOpen && (
@@ -5237,7 +5234,6 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               {!MapsSheet && <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent }} />}
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             

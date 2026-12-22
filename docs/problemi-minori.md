@@ -79,6 +79,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 72 | Impostazioni | Fra le mappe iniziali c'era ancora «OSM Standard», che l'app cambiava subito in Montagna, e nessuna voce restava accesa. Ora i nomi sono quelli del menu Mappe. Prova: `tests/mappaIniziale.test.ts` | 2026-12-22 |
 | 71 | App di prova | La variante installata da `apk.sh --prova` si chiamava «Pro Explorer» come l'app vera: sul telefono sembravano due app uguali. Prova: `scripts/apk.sh` controlla il nome prima di installare | 2026-12-22 |
 | 70 | Tasto Indietro | Con un pannello aperto prima di qualsiasi tocco (es. la guida all'avvio) chiedeva di uscire invece di chiuderlo: Android dà `canGoBack` falso. Prova: scenario `indietro` | 2026-12-22 |
 | 69 | Ricerca | Chiusa la scheda del punto cercato restava il segnaposto viola, come un filtro acceso. Ora sparisce con la scheda. Prova: scenario `ricerca` | 2026-12-22 |

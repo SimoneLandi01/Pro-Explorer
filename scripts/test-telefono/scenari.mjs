@@ -363,7 +363,7 @@ const S = {
     const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");
     await p.send('Network.enable'); const bad = [], old = p.ws.onmessage;
     p.ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.method === 'Network.responseReceived' && /rainviewer/.test(m.params.response.url) && m.params.response.status >= 400) bad.push(m.params.response.status); old(ev); };
-    await go(p, CANAZEI, 7); await p.tap('[data-tour="layers"]'); await sleep(500); if (await p.js("return document.body.innerText.includes('Strati sulla mappa')")) { await p.tap('Strati sulla mappa'); await sleep(400); } else { await p.js("document.querySelector('[role=switch][aria-label=\"Radar precipitazioni\"]').scrollIntoView({block:'center'})"); await sleep(400); } /* menu vecchio o nuovo */ await p.tap('Radar precipitazioni');
+    await go(p, CANAZEI, 7); await p.tap('[data-tour="layers"]'); await sleep(500); await p.js("document.querySelector('[role=switch][aria-label=\"Radar precipitazioni\"]').scrollIntoView({block:'center'})"); await sleep(400); await p.tap('Radar precipitazioni');
     await p.until("__mlMap.getStyle().layers.some(l=>l.id.startsWith('radar-'))", 10000, 'radar acceso'); await sleep(9000);
     const n = await p.js("return __mlMap.getStyle().layers.filter(l=>l.id.startsWith('radar-')).length");
     await p.send('Network.disable'); ok(n === real, `${n} fotogrammi, RainViewer ne ha ${real}`); ok(!bad.length, `${bad.length} immagini in errore (${[...new Set(bad)]})`);
