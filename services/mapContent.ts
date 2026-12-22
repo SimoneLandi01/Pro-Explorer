@@ -20,16 +20,18 @@ export const MAP_CONTENT_ITEMS: { id: MapContentKey; label: string }[] = [
   { id: 'contours', label: 'Curve di livello' },
 ];
 
-/** Scelte della mappa Invernale: piste e scialpinismo hanno voci loro. */
+/** Scelte della mappa Invernale: piste, scialpinismo e ciaspole hanno voci loro. */
 export interface WinterContent extends MapContent {
   pistes: boolean;
   skitour: boolean;
+  hike: boolean;
 }
 
 export const WINTER_CONTENT_ITEMS: { id: keyof WinterContent; label: string }[] = [
   { id: 'pistes', label: 'Piste da sci e fondo' },
   { id: 'lifts', label: 'Impianti' },
   { id: 'skitour', label: 'Scialpinismo' },
+  { id: 'hike', label: 'Ciaspole e passeggiate' },
   { id: 'contours', label: 'Curve di livello' },
   { id: 'trails', label: 'Sentieri estivi e ferrate' },
   { id: 'points', label: 'Punti e rifugi' },
@@ -55,16 +57,17 @@ export const CONTENT_LAYERS: Record<Exclude<MapContentKey, 'contours'>, string[]
 };
 
 /** Livelli solo dell'Invernale (disegnati in winterStyle.ts). */
-export const WINTER_LAYERS: Record<'pistes' | 'skitour', string[]> = {
+export const WINTER_LAYERS: Record<'pistes' | 'skitour' | 'hike', string[]> = {
   pistes: ['win-nordic-casing', 'win-nordic', 'win-piste-casing', 'win-piste', 'win-piste-label'],
   skitour: ['win-skitour-casing', 'win-skitour', 'win-skitour-label'],
+  hike: ['win-hike-casing', 'win-hike', 'win-hike-label'],
 };
 
 const SATELLITE_DEFAULT: MapContent = {
   trails: true, points: true, roads: false, names: true, lifts: false, contours: false,
 };
 const WINTER_DEFAULT: WinterContent = {
-  pistes: true, lifts: true, skitour: true, contours: true, trails: false, points: true, roads: true, names: true,
+  pistes: true, lifts: true, skitour: true, hike: true, contours: true, trails: false, points: true, roads: true, names: true,
 };
 const SATELLITE_KEY = 'mountpro_content_satellite_v1';
 const WINTER_KEY = 'mountpro_content_winter_v1';

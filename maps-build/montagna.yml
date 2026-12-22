@@ -12,10 +12,16 @@ args:
   osm_path:
     description: File .osm.pbf da usare
     default: data/nord-est-latest.osm.pbf
+  piste_path:
+    description: Itinerari invernali preparati da build-piste.mjs (vie e relazioni)
+    default: data/piste.geojson
 sources:
   osm:
     type: osm
     local_path: '${ args.osm_path }'
+  piste:
+    type: geojson
+    local_path: '${ args.piste_path }'
 
 definitions:
   attributes:
@@ -333,19 +339,14 @@ layers:
 
 - id: piste
   features:
-  - source: osm
+  - source: piste
     geometry: line
-    min_zoom: 12
-    include_when:
-      piste:type: [ downhill, nordic, skitour ]
+    min_zoom: 10
     attributes:
     - key: kind
-      tag_value: piste:type
     - key: difficulty
-      tag_value: piste:difficulty
     - key: name
       min_zoom: 13
-      tag_value: piste:name
 
 - id: buildings
   features:

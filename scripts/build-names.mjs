@@ -10,7 +10,7 @@ import { VectorTile } from '@mapbox/vector-tile';
 import * as PbfModule from 'pbf';
 
 const Pbf = PbfModule.default ?? PbfModule.PbfReader ?? PbfModule.Pbf;
-const MAP = process.argv[2] || 'maps-build/out/laghi/montagna-nordest.pmtiles';
+const MAP = process.argv[2] || 'maps-build/out/itinerari/montagna-nordest.pmtiles';
 const OUT = 'public/data/nomi-nordest.json';
 const DEM_DIR = 'maps-build/data/terrarium/12';   // rilievo già scaricato (vedi maps-build/build-terrain.mjs)
 const Z = 14;

@@ -44,7 +44,7 @@ Apri «Pro Explorer Test» (icona arancione), poi Mappa e Livelli → «Invernal
 
 1. L'Invernale ti piace? **Sì (22/12/2026): pubblicata.**
 2. Posso modificare il lettore GPX bloccato? **Sì (22/12/2026): corretto con la 1.2.38.**
-3. OpenSnowMap (piste online): tenerlo o toglierlo? Con l'Invernale nuova le piste risultano doppie, ma può avere più itinerari di scialpinismo (non verificato). **Verificato il 22/12/2026: ne ha di più (circa 83 km), vedi «Confronto con OpenSnowMap» in `docs/stili-mappe.md`.**
+3. OpenSnowMap (piste online): tenerlo o toglierlo? Con l'Invernale nuova le piste risultano doppie, ma può avere più itinerari di scialpinismo (non verificato). **Verificato il 22/12/2026: ne aveva circa 80 km in più; aggiunti alla nostra mappa con la 1.2.39. Resta da decidere se toglierlo. Vedi «Confronto con OpenSnowMap» in `docs/stili-mappe.md`.**
 
 ## Dettagli
 

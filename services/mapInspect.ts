@@ -13,7 +13,7 @@ export const INSPECT_POINT_LAYERS = [...HUT_LAYERS, ...BASE_POI_LAYERS, 'peak-do
 /** Linee toccabili: si cercano solo se il dito non è su un punto. */
 export const INSPECT_LINE_LAYERS = [
   'ferrata', 'path-t4', 'path-t2-3', 'path-t1', 'path-unknown',
-  'track-grade1', 'track-grade2', 'track', 'aerialway', 'win-piste', 'win-skitour', 'win-nordic', 'piste',
+  'track-grade1', 'track-grade2', 'track', 'aerialway', 'win-piste', 'win-skitour', 'win-nordic', 'win-hike', 'piste',
 ];
 
 export interface InspectFact {
@@ -166,7 +166,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
   if (layer === 'piste' || layer.startsWith('win-')) {
     const facts: InspectFact[] = [];
     if (p.difficulty) facts.push({ label: 'Difficoltà', value: PISTE_LABELS[str(p.difficulty)] || str(p.difficulty) });
-    const kindLabel = p.kind === 'nordic' ? 'Pista da fondo' : p.kind === 'skitour' ? 'Itinerario di scialpinismo' : 'Pista da sci';
+    const kindLabel = p.kind === 'nordic' ? 'Pista da fondo' : p.kind === 'skitour' ? 'Itinerario di scialpinismo' : p.kind === 'hike' ? 'Ciaspole o passeggiata invernale' : 'Pista da sci';
     return { key: `piste-${name}-${f.id ?? ''}`, kind: 'piste', title: name || kindLabel, kindLabel, ...at, facts, line: f };
   }
   return null;

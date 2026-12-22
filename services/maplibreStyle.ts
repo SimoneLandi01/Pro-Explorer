@@ -176,7 +176,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
 
       // --- Piste da sci ---
       {
-        id: 'piste', type: 'line', source: src, 'source-layer': 'piste', filter: kind('downhill'),
+        id: 'piste', type: 'line', source: src, 'source-layer': 'piste', minzoom: 12, filter: kind('downhill'),
         paint: {
           'line-color': ['match', ['get', 'difficulty'], ['novice', 'easy'], '#4a90d9', 'intermediate', '#d0021b', '#222222'],
           'line-width': lin([[12, 1], [16, 3]]),

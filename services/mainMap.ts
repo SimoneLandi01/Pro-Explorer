@@ -488,7 +488,7 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
       else if (id === 'ov-huts') show(id, !sat || v.satellite.points);
     }
   }
-  for (const key of ['pistes', 'skitour'] as const) for (const id of WINTER_LAYERS[key]) show(id, winterVector && v.winter[key]);
+  for (const key of ['pistes', 'skitour', 'hike'] as const) for (const id of WINTER_LAYERS[key]) show(id, winterVector && v.winter[key]);
   show('satellite', sat);
   show('base-osm', osm);
   show('base-topo', v.style === 'topo');

@@ -38,8 +38,16 @@ describe('mappa Invernale', () => {
   it('parte con piste, impianti, scialpinismo e curve accesi, sentieri spenti', () => {
     const m = fakeMap();
     applyBaseVisibility(m as any, view('winter'));
-    for (const id of ['win-piste', 'win-nordic', 'win-skitour', 'aerialway', 'contour', 'landcover', 'road']) expect(visible(m, id), id).toBe(true);
+    for (const id of ['win-piste', 'win-nordic', 'win-skitour', 'win-hike', 'aerialway', 'contour', 'landcover', 'road']) expect(visible(m, id), id).toBe(true);
     for (const id of ['path-t1', 'path-t2-3', 'path-t4', 'path-unknown', 'ferrata', 'piste', 'base-osm']) expect(visible(m, id), id).toBe(false);
+  });
+
+  it('scelte salvate prima delle ciaspole: la voce nuova parte accesa', () => {
+    store.set('mountpro_content_winter_v1', JSON.stringify({ skitour: false }));
+    expect(loadWinterContent()).toMatchObject({ skitour: false, hike: true });
+    const m = fakeMap();
+    applyBaseVisibility(m as any, view('winter', { winter: { ...loadWinterContent(), hike: false } }));
+    for (const id of WINTER_LAYERS.hike) expect(visible(m, id), id).toBe(false);
   });
 
   it('ogni voce spegne solo i suoi livelli', () => {

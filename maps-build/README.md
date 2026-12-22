@@ -11,6 +11,8 @@ Riquadro: 10.25-13.25 E, 44.75-47.25 N (Trentino, Alto Adige, Veneto e dintorni)
 
 I server di OpenStreetMap, OpenTopoMap ed Esri vietano lo scaricamento in blocco delle loro immagini: per questo la mappa offline viene generata da noi dai dati grezzi.
 
+Gli itinerari invernali (piste, fondo, scialpinismo, ciaspole) passano da `build-piste.mjs`: Planetiler con lo schema YAML non legge le relazioni di OpenStreetMap.
+
 ## Rigenerare i file
 
 Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/tools`, `data`, `out` sono in `.gitignore`).
@@ -40,6 +42,6 @@ Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I col
 ## Mettere i file sul telefono
 
 - **Importa file**: copia i due `.pmtiles` nel telefono (Google Drive, USB…), poi Centro Mappe Offline, "Importa file .pmtiles", e selezionali entrambi.
-- **Scarica**: l'app scarica la mappa dalla release GitHub `mappe-2026-12-21` (prima `mappe-2026-12-17`) (`OUTDOOR_VECTOR_RELEASE` in `App.tsx`), rilievo e rete sentieri dalla `mappe-2026-12-16` (`OUTDOOR_RELEASE`). Per aggiornarli: nuova release con i file e nuovo indirizzo.
+- **Scarica**: l'app scarica la mappa dalla release GitHub `mappe-2026-12-22` (prima `mappe-2026-12-21-laghi`) (`OUTDOOR_VECTOR_RELEASE` in `services/appShared.ts`, con la dimensione in `OUTDOOR_LATEST_SIZES`), rilievo e rete sentieri dalla `mappe-2026-12-16` (`OUTDOOR_RELEASE`). Per aggiornarli: nuova release con i file e nuovo indirizzo.
 
 Per le prove dal PC: `npm run maps:serve` serve `out/` su <http://localhost:8090> con CORS. Va bene nel browser. Nell'APK no, perché Android blocca `http`.

@@ -82,7 +82,7 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - «Cosa mostrare»: scelte sue in `mountpro_content_winter_v1`. All'inizio tutto acceso tranne i sentieri estivi.
 - «Modalità Scialpinismo» ora accende anche la voce Scialpinismo.
 - Confronto con Mapy (versione web) a Canazei e Pordoi: stesse piste e stessi impianti. Mapy disegna fasce larghe trasparenti, noi linee sottili che lasciano leggere curve e nomi.
-- Limiti dei dati: le piste compaiono da zoom app 13 (per vederle da più lontano va rigenerata la mappa). Itinerari di scialpinismo pochi: 137 tratti in tutto il Nordest, nessuno vicino a Canazei e Pordoi. Fondo 1.742 tratti, discesa 3.618.
+- Limiti dei dati: vicino a Canazei e Pordoi OpenStreetMap non ha itinerari di scialpinismo. Numeri aggiornati in «Confronto con OpenSnowMap».
 - OpenSnowMap (`ovl-pistes`) è rimasto com'era: con i nostri dati le piste risultano doppie. Decide il proprietario.
 - Prove: `tests/invernale.test.ts` e scenario `invernale` (senza rete, 14 cambi di mappa, colori di Montagna e Satellite identici). Schermate in `docs/screenshot/invernale-*.png`.
 
@@ -95,9 +95,11 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 | Scialpinismo | 198 km (117 vie) | circa 83 km (204 vie) |
 | Passeggiate invernali e ciaspole (`hike`) | niente | circa 276 km |
 | Fondo | 1.031 km | circa 85 km |
-| Discesa | 2.633 km | circa 187 km, ma 86 km sono impianti di risalita |
+| Discesa | 2.633 km | niente (i circa 187 km contati all'inizio erano bordi di aree sciabili, raccordi e impianti) |
 
 - **Causa:** `maps-build/montagna.yml` legge `piste:type` solo sulle vie, con valore esatto. Mancano gli itinerari descritti come relazione (34 di scialpinismo, con il loro nome) e i valori multipli come `nordic;hike;skitour`.
 - **OpenSnowMap li disegna:** controllati 16 tratti sulle sue immagini, 8 che abbiamo e 8 che ci mancano: ci sono tutti e 16.
 - **Vicino a Canazei e Pordoi (10 km):** nessun itinerario di scialpinismo in nessuna delle due fonti.
-- **Consiglio:** tenere OpenSnowMap finché la nostra mappa non contiene anche le relazioni e le ciaspole; poi si può togliere. Serve rigenerare la mappa e pubblicarla (circa 319 MB da riscaricare sul telefono).
+- **Fatto con la 1.2.39 (22/12/2026):** mappa rigenerata, release `mappe-2026-12-22`. `maps-build/build-piste.mjs` legge vie e relazioni e prepara `data/piste.geojson`, che `montagna.yml` mette nello strato `piste`. Nel riquadro della mappa, prima e dopo: scialpinismo 196 → 276 km, fondo 1.010 → 1.099 km, ciaspole e passeggiate 0 → 277 km, discesa invariata (2.039 km). Più tratti hanno il nome, preso dalla relazione. Tutti gli altri strati sono identici.
+- **Nell'app:** voce «Ciaspole e passeggiate» (arancione scuro, punteggiata). Le piste ora ci sono da zoom app 11 (prima 13) nell'Invernale; Montagna e Satellite come prima.
+- **OpenSnowMap:** resta finché il proprietario non decide di toglierlo.

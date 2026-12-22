@@ -12,6 +12,7 @@ export const PISTE_COLOR = [
 ] as unknown as ExpressionSpecification;
 export const NORDIC_COLOR = '#0b8f5a';
 export const SKITOUR_COLOR = '#8a1fb8';
+export const HIKE_COLOR = '#b3560a';
 
 const isKind = (k: string) => ['==', ['get', 'kind'], k] as unknown as FilterSpecification;
 
@@ -20,14 +21,16 @@ const line = (id: string, kind: string, paint: object, cap: 'round' | 'butt' = '
   layout: { visibility: 'none', 'line-join': 'round', 'line-cap': cap }, paint,
 }) as LayerSpecification;
 
-/** Linee: fondo, scialpinismo e piste, con bordo bianco per staccarle da strade e boschi. */
+/** Linee: ciaspole, fondo, piste e scialpinismo, con bordo bianco per staccarle da strade e boschi. */
 export const WINTER_LINES: LayerSpecification[] = [
-  line('win-nordic-casing', 'nordic', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([12, 3], [14, 4.6], [17, 8]) }),
-  line('win-nordic', 'nordic', { 'line-color': NORDIC_COLOR, 'line-width': lin([12, 1.4], [14, 2.4], [17, 4]), 'line-dasharray': [4, 1.2] }, 'butt'),
-  line('win-piste-casing', 'downhill', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([12, 3.4], [14, 5.6], [17, 10]) }),
-  line('win-piste', 'downhill', { 'line-color': PISTE_COLOR, 'line-width': lin([12, 1.8], [14, 3.4], [17, 6.4]) }),
-  line('win-skitour-casing', 'skitour', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([12, 3], [14, 4.4], [17, 7]) }),
-  line('win-skitour', 'skitour', { 'line-color': SKITOUR_COLOR, 'line-width': lin([12, 1.5], [14, 2.4], [17, 3.8]), 'line-dasharray': [2.2, 1.4] }, 'butt'),
+  line('win-hike-casing', 'hike', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([10, 1.6], [12, 2.6], [14, 4], [17, 7]) }),
+  line('win-hike', 'hike', { 'line-color': HIKE_COLOR, 'line-width': lin([10, 0.8], [12, 1.3], [14, 2.1], [17, 3.6]), 'line-dasharray': [1.2, 1.2] }, 'butt'),
+  line('win-nordic-casing', 'nordic', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([10, 1.8], [12, 3], [14, 4.6], [17, 8]) }),
+  line('win-nordic', 'nordic', { 'line-color': NORDIC_COLOR, 'line-width': lin([10, 0.9], [12, 1.4], [14, 2.4], [17, 4]), 'line-dasharray': [4, 1.2] }, 'butt'),
+  line('win-piste-casing', 'downhill', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([10, 1.8], [12, 3.4], [14, 5.6], [17, 10]) }),
+  line('win-piste', 'downhill', { 'line-color': PISTE_COLOR, 'line-width': lin([10, 1], [12, 1.8], [14, 3.4], [17, 6.4]) }),
+  line('win-skitour-casing', 'skitour', { 'line-color': '#ffffff', 'line-opacity': 0.9, 'line-width': lin([10, 1.8], [12, 3], [14, 4.4], [17, 7]) }),
+  line('win-skitour', 'skitour', { 'line-color': SKITOUR_COLOR, 'line-width': lin([10, 1], [12, 1.5], [14, 2.4], [17, 3.8]), 'line-dasharray': [2.2, 1.4] }, 'butt'),
 ];
 
 const label = (id: string, filter: unknown, color: unknown) => ({
@@ -43,6 +46,7 @@ export const WINTER_LABELS: LayerSpecification[] = [
   label('win-piste-label', ['in', ['get', 'kind'], ['literal', ['downhill', 'nordic']]],
     ['case', ['==', ['get', 'kind'], 'nordic'], NORDIC_COLOR, PISTE_COLOR]),
   label('win-skitour-label', isKind('skitour'), SKITOUR_COLOR),
+  label('win-hike-label', isKind('hike'), HIKE_COLOR),
 ];
 
 /** Colori da neve per i livelli della Montagna: [livello, proprietà, valore]. */

@@ -250,12 +250,14 @@ const S = {
     const count = l => p.js(`return __mlMap.queryRenderedFeatures({layers:['${l}']}).length`);
     const piste = await count('win-piste'); ok(piste > 10, `solo ${piste} piste a Canazei`); ok(!(await vis('path-t2-3')), 'sentieri estivi accesi'); ok(await vis('contour'), 'curve spente'); ok(!(await vis('base-osm')), 'usa ancora OSM online');
     await go(p, [11.49, 46.355], 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere Lavazè'); await sleep(600); const fondo = await count('win-nordic'); ok(fondo > 10, `solo ${fondo} tratti di fondo a Lavazè`);
+    await go(p, [12.2, 46.65], 12.3); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere Picco di Vallandro'); await sleep(600); const sci = await count('win-skitour'), ciaspole = await count('win-hike'); ok(sci > 10, `solo ${sci} tratti di scialpinismo al Picco di Vallandro`); ok(ciaspole > 0, 'nessun tratto di ciaspole');
+    await go(p, CANAZEI, 10.5); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere lontane'); await sleep(600); const lontano = await count('win-piste'); ok(lontano > 50, `solo ${lontano} piste da lontano`);
     const inverno = await dump();
     for (let i = 0; i < 3; i++) for (const v of ['Satellite', 'OSM Montagna', 'OSM Standard', 'Invernale / Neve']) await scegli(v);
     ok(await dump() === inverno, 'Invernale diversa dopo i cambi'); await scegli('OSM Montagna'); ok(await dump() === montagna, 'Montagna diversa dopo i cambi'); await scegli('Satellite'); ok(await dump() === sat, 'Satellite diverso dopo i cambi');
     await menu('Invernale / Neve', 'Scialpinismo', 'Sentieri estivi e ferrate'); ok(!(await vis('win-skitour')) && await vis('path-t2-3'), 'interruttori senza effetto');
     ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Invernale / Neve'); ok(!(await vis('win-skitour')) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
-    return `senza rete ${piste} piste a Canazei e ${fondo} tratti di fondo a Lavazè; 14 cambi di mappa, colori identici; scelte ricordate`;
+    return `senza rete ${piste} piste a Canazei ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
   },
   async radar(p) {
     const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");
