@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const ADB = path.join(process.env.LOCALAPPDATA, 'Android/Sdk/platform-tools/adb.exe');
 export const PKG = 'it.mountpro.explorer.test';
-export const adb = (...args) => execFileSync(ADB, ['-s', 'RFCN504YLCN', ...args], { encoding: 'utf8', timeout: 15000 }).trim();
+export const adb = (...args) => execFileSync(ADB, ['-d', ...args], { encoding: 'utf8', timeout: 15000 }).trim();
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 /** L'app di prova è in primo piano? Da controllare prima di ogni tocco vero: mai toccare altre app. */
 export const inFront = () => adb('shell', 'dumpsys activity activities | grep topResumedActivity').includes(`${PKG}/`);

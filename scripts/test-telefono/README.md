@@ -29,7 +29,7 @@ Scenari: `avvio`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gp
 La WebView dell'app si può ispezionare. Con l'app aperta sul telefono (cavo USB):
 
 ```bash
-a(){ "$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -s RFCN504YLCN "$@"; }
+a(){ "$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d "$@"; }
 pid=$(a shell pidof it.mountpro.explorer)
 a forward tcp:9333 localabstract:webview_devtools_remote_$pid
 ```

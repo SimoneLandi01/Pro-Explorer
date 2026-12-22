@@ -19,7 +19,7 @@ export interface SkiTour {
   min: number; max: number; vers: string; fonte: 'c2c' | 'osm';
 }
 /** Quello che App.tsx passa a applyBaseVisibility al posto delle scelte del vecchio menu. */
-export interface MapsView { outdoor: MapContent; snowSat: WinterContent | null; outOfZone: boolean }
+export interface MapsView { outdoor: MapContent; snowSat: WinterContent | null; snowOnPhoto: boolean; outOfZone: boolean }
 
 const SNOW = 'ov-prova-neve';
 const PHOTO = 'ov-prova-foto';
@@ -65,9 +65,23 @@ function syncTiles(map: MlMap, id: string, tiles: string, zoom: [number, number]
     if (!map.getLayer(id)) map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-fade-duration': 0 } }, below);
   }
   if (!map.getLayer(id)) return;
-  // Dopo un cambio di stile i livelli dell'app finiscono in cima: tornano sotto strade, sentieri, piste e scritte
+  // Dopo un cambio di stile i livelli dell'app finiscono in cima: tornano al loro posto
   if (below) map.moveLayer(id, below);
   map.setLayoutProperty(id, 'visibility', on && bounds ? 'visible' : 'none');
+}
+
+/** Sulla neve disegnata sopra la foto le curve hanno anche un bordo chiaro, per leggerle nel bosco scuro. */
+const CONTOUR_CASING = 'prova-contour-casing';
+function syncContourCasing(map: MlMap, on: boolean) {
+  if (on && map.getLayer('contour') && !map.getLayer(CONTOUR_CASING)) {
+    map.addLayer({
+      id: CONTOUR_CASING, type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
+      paint: { 'line-color': '#ffffff', 'line-opacity': ['match', ['get', 'level'], 1, 0.5, 0.25], 'line-width': ['match', ['get', 'level'], 1, 3, 1.8] },
+    }, 'contour');
+  }
+  if (!map.getLayer(CONTOUR_CASING)) return;
+  if (map.getLayer('contour')) map.moveLayer(CONTOUR_CASING, 'contour');
+  map.setLayoutProperty(CONTOUR_CASING, 'visibility', on ? 'visible' : 'none');
 }
 
 function syncTours(map: MlMap, on: boolean, selected: string) {
@@ -214,7 +228,7 @@ export default function MapsSheet(p: Props) {
   useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, [prefs]);
   // OSM Standard non è più in elenco: chi l'aveva scelta passa a Montagna, che ripiega da sola su OSM online
   useEffect(() => { if (mapStyle === 'standard' || mapStyle === 'topo') setMapStyle('outdoor'); }, [mapStyle]);
-  useEffect(() => { onView({ outdoor: prefs.outdoor, snowSat: prefs.snowSat ? prefs.sat : null, outOfZone }); }, [prefs, outOfZone]);
+  useEffect(() => { onView({ outdoor: prefs.outdoor, snowSat: prefs.snowSat ? prefs.sat : null, snowOnPhoto: snowOn && photoBase || photoOn, outOfZone }); }, [prefs, outOfZone, snowOn, photoOn, photoBase]);
 
   // Fuori dalla zona della mappa Montagna si usa OSM online
   useEffect(() => {
@@ -238,17 +252,19 @@ export default function MapsSheet(p: Props) {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady || !map.getStyle()) return;
-    const below = ['sat-track-casing', 'road-casing'].find(id => map.getLayer(id));
-    // Prima la foto, poi la neve: tutte e due vanno subito sotto le strade, quindi la neve resta sopra
+    // Subito sopra la foto e sotto le curve: pendenze, esposizione, valanghe e tracce restano sopra la neve
+    const below = ['contour', 'sat-track-casing', 'road-casing'].find(id => map.getLayer(id));
+    // Prima la foto, poi la neve: tutte e due vanno prima dello stesso livello, quindi la neve resta sopra
     const url = (kind: string, file = '') => `neve://${kind}/{z}/{x}/{y}?v=${file}&r=${reload}`;
     syncTiles(map, PHOTO, url('foto', snowInfo?.foto.file), [snowInfo?.foto.minzoom ?? 7, snowInfo?.foto.maxzoom ?? 14], snowInfo?.bounds, photoOn, below);
     // Sulla foto la neve è disegnata con luci e ombre (fino allo zoom 16), sulla mappa chiara è un velo azzurro
     syncTiles(map, SNOW, url(photoBase ? 'sat' : 'mappa', snowInfo?.neve.file), [snowInfo?.neve.minzoom ?? 7, photoBase ? 16 : snowInfo?.neve.maxzoom ?? 13], snowInfo?.bounds, snowOn, below);
     if (map.getLayer(SNOW)) map.setPaintProperty(SNOW, 'raster-opacity', photoBase ? prefs.opacity : prefs.opacity * 0.4);
+    syncContourCasing(map, (photoOn || snowOn) && photoBase && prefs.sat.contours);
     // La foto aerea è estiva: con la neve accesa i boschi verde vivo stonano
     if (map.getLayer('satellite')) map.setPaintProperty('satellite', 'raster-saturation', snowOn && photoBase ? -0.3 : -0.1);
     syncTours(map, toursOn, skiTour?.id ?? '');
-  }, [isMapReady, styleEpoch, snowInfo, reload, snowOn, photoOn, toursOn, prefs.opacity, photoBase, skiTour]);
+  }, [isMapReady, styleEpoch, snowInfo, reload, snowOn, photoOn, toursOn, prefs.opacity, prefs.sat.contours, photoBase, skiTour]);
   useEffect(() => { if (!toursOn && skiTour) setSkiTour(null); }, [toursOn]);
 
   // Con il pannello aperto il centro della mappa sale nel pezzo che resta visibile, poi torna al suo posto

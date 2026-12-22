@@ -121,3 +121,20 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - OSM Standard esce dall'elenco e resta solo come riserva automatica, dove Montagna non c'è.
 
 **Fatto il 22/12/2026, solo in «Pro Explorer Test»:** `components/MapsSheet.tsx` (acceso da `__NEVE_PROVA__`). La versione pubblicata ha ancora `LayersMenu`. Le scelte nuove sono salvate in `mountpro_prova_mappe_v1`. Itinerari di scialpinismo: pressione lunga sulla linea per la scheda. Prima di pubblicarlo: guida dei menu da riscrivere (in prova è spenta) e decidere come distribuire e aggiornare la neve.
+
+**Da fare (richiesta del proprietario, 22/12/2026):** in «Cosa mostrare», per ogni mappa, togliere l'interruttore a destra di ogni voce.
+- Si tocca la voce intera per accenderla o spegnerla. Accesa = riquadro evidenziato, spenta = riquadro neutro.
+- Voci in due colonne, così il menu è più corto e resta visibile più mappa.
+- Lo stato non deve dipendere solo dal colore (per esempio anche una spunta) e va mantenuto per i lettori di schermo (`aria-checked`). Altezza minima da toccare 48 px, nomi lunghi su due righe.
+- Dove: `components/MapsSheet.tsx` (riga con `role="switch"`).
+
+**Da rifare (osservazione del proprietario, 22/12/2026):** le miniature delle quattro mappe in alto nel menu (disegni SVG, `THUMBS` in `components/MapsSheet.tsx`) non gli piacciono. **Ha scelto i ritagli veri.**
+- Stesso punto (Pordoi) e stesso ingrandimento nelle quattro mappe, così si vede subito la differenza.
+- Quattro immagini piccole dentro l'app, visibili anche senza rete. Nome sotto, bordo arancione su quella scelta.
+- Prima di includere il ritaglio del Satellite controllare la licenza della foto Esri; se non lo permette, usare Sentinel-2 citando la fonte.
+
+## Isolinee sulla neve (22/12/2026)
+
+- Mappa Invernale/Neve: curve `#4a6592`, quote `#3d5480`, spessore 1,3 (principali) e 0,7, opacità 0,85 e 0,5.
+- Neve satellite (solo app di prova): curve `#24406e` con bordo bianco sottile, leggibili sia sulla neve sia sul bosco scuro.
+- La neve si inserisce subito sopra la foto e sotto le curve: così pendenze, esposizione, valanghe e tracce restano sempre visibili senza spostare altri livelli.

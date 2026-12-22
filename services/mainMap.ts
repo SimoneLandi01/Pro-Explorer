@@ -444,6 +444,8 @@ export interface BaseVisibility {
   outdoor?: MapContent;
   /** Solo in prova (MapsSheet): scelte di «Neve satellite», al posto di `satellite`. */
   snowSat?: WinterContent;
+  /** Solo in prova: neve (stimata o vera) sopra la foto, quindi fondo quasi bianco */
+  snowOnPhoto?: boolean;
 }
 
 // Disegni del terreno che sulla foto coprirebbero la realtà: con il Satellite passano sotto la foto,
@@ -520,9 +522,16 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
     const value = dark || (sat && layer !== 'hillshade') ? darkValue : winter ? winterValue : original;
     map.setPaintProperty(layer, prop as any, value);
   };
-  recolor('contour', 'line-color', '#d6d3d1', '#7d93b5');
-  recolor('contour-label', 'text-color', '#e7e5e4', '#56698c');
-  recolor('contour-label', 'text-halo-color', 'rgba(9,9,11,0.85)', '#f5f8fc');
+  // Sulla neve le curve chiare sparivano: blu scuro e più marcate
+  const snowy = winter || !!v.snowOnPhoto;
+  recolor('contour', 'line-color', v.snowOnPhoto ? '#24406e' : '#d6d3d1', '#4a6592');
+  recolor('contour-label', 'text-color', v.snowOnPhoto ? '#1d3560' : '#e7e5e4', '#3d5480');
+  recolor('contour-label', 'text-halo-color', v.snowOnPhoto ? '#f5f8fc' : 'rgba(9,9,11,0.85)', '#f5f8fc');
+  if (map.getLayer('contour')) {
+    const opacity = paintOf(map, 'contour', 'line-opacity'), width = paintOf(map, 'contour', 'line-width');
+    map.setPaintProperty('contour', 'line-opacity', snowy ? ['match', ['get', 'level'], 1, 0.85, 0.5] : opacity as any);
+    map.setPaintProperty('contour', 'line-width', snowy ? ['match', ['get', 'level'], 1, 1.3, 0.7] : width as any);
+  }
   recolor('hillshade', 'hillshade-shadow-color', '#6b5d50', '#5b6f8f');
   // Colori da neve sui dati della Montagna; sulle altre mappe tornano quelli originali
   for (const [layer, prop, value] of WINTER_PAINT) {

@@ -3825,6 +3825,7 @@ ${trkptsXml}
       winter: mapsView ? { ...winterContent, skitour: false } : winterContent,
       outdoor: mapsView?.outdoor,
       snowSat: mapsView?.snowSat ? { ...mapsView.snowSat, skitour: false } : undefined,
+      snowOnPhoto: mapsView?.snowOnPhoto,
     });
   }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, styleEpoch, mapsView]);
 
