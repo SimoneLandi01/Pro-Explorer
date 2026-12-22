@@ -26,7 +26,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 | Meteo e previsioni, qualità dell'aria | Open-Meteo | ultima previsione scaricata, con data e avviso (1.2.34) |
 | Radar pioggia | RainViewer | strato non disponibile |
 | Bollettini valanghe | static.avalanche.report (raccolta EAWS) | ultimo bollettino scaricato; se scaduto, avviso rosso e zone grigie (1.2.34) |
-| Mappe online alternative (OSM, OpenTopoMap, satellite, Waymarked, OpenSnowMap) | server di tessere | si usa la mappa Montagna offline |
+| Mappe online alternative (OSM, OpenTopoMap, satellite, Waymarked) | server di tessere | si usa la mappa Montagna offline |
 | Ricerca di indirizzi e luoghi fuori zona | Photon, Nominatim | solo i risultati dell'elenco offline |
 | Punti fuori dall'archivio (fuori zona) | Overpass | nessun punto in più |
 | Analisi del fondo delle tracce GPX | Overpass | analisi saltata, la traccia funziona lo stesso |

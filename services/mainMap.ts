@@ -391,7 +391,6 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
     waymarked: raster(['https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png'], 17, '© Waymarked Trails'),
     'esri-places': raster([`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
     'esri-roads': raster([`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
-    pistes: raster(['https://tiles.opensnowmap.org/pistes/{z}/{x}/{y}.png'], 17, '© OpenSnowMap'),
     slope: { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
     aspect: { type: 'raster', tiles: ['aspect://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
   });
@@ -423,7 +422,6 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
   layers.splice(firstLabel, 0,
     { id: 'ovl-esri-roads', type: 'raster', source: 'esri-roads', layout: hidden },
     { id: 'ovl-waymarked', type: 'raster', source: 'waymarked', layout: hidden, paint: { 'raster-opacity': 0.85 } },
-    { id: 'ovl-pistes', type: 'raster', source: 'pistes', layout: hidden, paint: { 'raster-opacity': 0.9 } },
     { id: 'ovl-slope', type: 'raster', source: 'slope', layout: hidden, paint: { 'raster-fade-duration': 0 } },
     { id: 'ovl-aspect', type: 'raster', source: 'aspect', layout: hidden, paint: { 'raster-fade-duration': 0 } },
   );
@@ -438,7 +436,6 @@ export interface BaseVisibility {
   contours: boolean;
   slope: boolean;
   aspect: boolean;
-  pistes: boolean;
   /** «Cosa mostrare» sopra la foto satellitare. */
   satellite: MapContent;
   /** «Cosa mostrare» sulla mappa Invernale. */
@@ -495,7 +492,6 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   show('ovl-waymarked', v.style === 'topo' || (sat && !v.hasOutdoor && v.satellite.trails));
   show('ovl-esri-roads', sat && !v.hasOutdoor && v.satellite.roads);
   show('ovl-esri-places', sat && !v.hasOutdoor && v.satellite.names);
-  show('ovl-pistes', v.pistes);
   show('ovl-slope', v.slope);
   show('ovl-aspect', v.aspect);
   show('hillshade', vector || satVector || winter);

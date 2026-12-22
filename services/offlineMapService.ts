@@ -86,8 +86,8 @@ export const getOfflineMapStyleMeta = (style: OfflineMapStyle) => {
       id: 'winter' as const,
       shortLabel: 'Invernale / Scialpinismo',
       badgeTitle: 'MAPPA INVERNALE & SCIALPINISMO (NEVE + PENDENZE)',
-      fullLabel: 'Invernale / Neve (Curve + DEM Pendenze >30° + Piste OpenSnowMap)',
-      layersSummary: 'Base Invernale chiara + DEM 3D (Isoipse, Pendenze >30°, Esposizione) + Itinerari Sci OpenSnowMap',
+      fullLabel: 'Invernale / Neve (Curve + DEM Pendenze >30°)',
+      layersSummary: 'Base Invernale chiara + DEM 3D (Isoipse, Pendenze >30°, Esposizione)',
       accentText: 'text-cyan-300',
       accentBg: 'bg-cyan-950/50',
       accentBorder: 'border-cyan-500/40',
@@ -335,7 +335,6 @@ export const getTileUrlsForCoord = (z: number, x: number, y: number, style: Offl
   if (style === 'winter') {
     const urls = [
       `https://a.tile.openstreetmap.org/${z}/${x}/${y}.png`,
-      `https://tiles.opensnowmap.org/pistes/${z}/${x}/${y}.png`,
     ];
     if (z >= 10 && z <= 12) {
       urls.push(buildTerrariumUrl(z, x, y));

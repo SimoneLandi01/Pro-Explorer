@@ -27,7 +27,7 @@ function fakeMap() {
   };
 }
 const view = (style: BaseVisibility['style'], extra: Partial<BaseVisibility> = {}): BaseVisibility => ({
-  style, hasOutdoor: true, contours: true, slope: false, aspect: false, pistes: false,
+  style, hasOutdoor: true, contours: true, slope: false, aspect: false,
   satellite: loadSatelliteContent(), winter: loadWinterContent(), ...extra,
 });
 const visible = (m: ReturnType<typeof fakeMap>, id: string) => m.layers.find(l => l.id === id).layout?.visibility !== 'none';

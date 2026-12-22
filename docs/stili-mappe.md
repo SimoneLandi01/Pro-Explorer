@@ -71,7 +71,7 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - Colori: `services/mapThemes.ts` ha già il meccanismo delle palette, ma si applica quando si costruisce lo stile. Per cambiare mappa senza ricostruirlo serve ricolorare i livelli al volo (come `recolor` / `savedPaint` in `mainMap.ts`).
 - Elenco «Cosa mostrare»: `services/mapContent.ts` ha per ora solo le scelte del Satellite (`loadSatelliteContent`, chiave `mountpro_content_satellite_v1`; in `App.tsx` lo stato `satelliteContent`). Va reso valido per più mappe, con partenza per l'Invernale: piste, impianti, scialpinismo e curve accesi, sentieri estivi spenti. Gli interruttori sono in `components/LayersMenu.tsx`.
 - Piste: il livello `piste` disegna solo `downhill`, con opacità 0,45. Mancano `skitour` e `nordic`, che nei dati ci sono.
-- C'è già un livello piste online (`ovl-pistes`, OpenSnowMap) nel gruppo «Inverno e scialpinismo»: decidere se tenerlo o sostituirlo con i nostri dati.
+- C'è già un livello piste online (`ovl-pistes`, OpenSnowMap) nel gruppo «Inverno e scialpinismo»: sostituito dai nostri dati e tolto con la 1.2.40.
 - Ordine dei livelli: `contour-label` è la prima scritta dello stile, quindi pendenze, valanghe e piste online stanno sotto acque e strade. Tenerne conto prima di spostare livelli.
 
 ## Passo 2: com'è fatto (1.2.37, 22/12/2026)
@@ -83,7 +83,7 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - «Modalità Scialpinismo» ora accende anche la voce Scialpinismo.
 - Confronto con Mapy (versione web) a Canazei e Pordoi: stesse piste e stessi impianti. Mapy disegna fasce larghe trasparenti, noi linee sottili che lasciano leggere curve e nomi.
 - Limiti dei dati: vicino a Canazei e Pordoi OpenStreetMap non ha itinerari di scialpinismo. Numeri aggiornati in «Confronto con OpenSnowMap».
-- OpenSnowMap (`ovl-pistes`) è rimasto com'era: con i nostri dati le piste risultano doppie. Decide il proprietario.
+- OpenSnowMap (`ovl-pistes`) tolto con la 1.2.40 (22/12/2026), su decisione del proprietario.
 - Prove: `tests/invernale.test.ts` e scenario `invernale` (senza rete, 14 cambi di mappa, colori di Montagna e Satellite identici). Schermate in `docs/screenshot/invernale-*.png`.
 
 ## Confronto con OpenSnowMap (22/12/2026)
@@ -102,4 +102,4 @@ Fatto sul file OpenStreetMap del Nord-Est del 16/12/2026 (quello della nostra ma
 - **Vicino a Canazei e Pordoi (10 km):** nessun itinerario di scialpinismo in nessuna delle due fonti.
 - **Fatto con la 1.2.39 (22/12/2026):** mappa rigenerata, release `mappe-2026-12-22`. `maps-build/build-piste.mjs` legge vie e relazioni e prepara `data/piste.geojson`, che `montagna.yml` mette nello strato `piste`. Nel riquadro della mappa, prima e dopo: scialpinismo 196 → 276 km, fondo 1.010 → 1.099 km, ciaspole e passeggiate 0 → 277 km, discesa invariata (2.039 km). Più tratti hanno il nome, preso dalla relazione. Tutti gli altri strati sono identici.
 - **Nell'app:** voce «Ciaspole e passeggiate» (arancione scuro, punteggiata). Le piste ora ci sono da zoom app 11 (prima 13) nell'Invernale; Montagna e Satellite come prima.
-- **OpenSnowMap:** resta finché il proprietario non decide di toglierlo.
+- **OpenSnowMap:** tolto con la 1.2.40 (22/12/2026), su decisione del proprietario. Si perdono le piste da slitta (circa 250 vie) e le piste per chi non ha la mappa Montagna scaricata.

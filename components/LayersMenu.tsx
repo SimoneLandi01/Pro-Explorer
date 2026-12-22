@@ -1,5 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Route, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
+import { Mountain, Layers, CloudRain, Loader2, Compass, Download, CheckCircle2, X, Activity, Snowflake, MapPin, AlertTriangle } from 'lucide-react';
 import type { Dispatch, SetStateAction } from 'react';
 import MenuGroup from './MenuGroup.tsx';
 import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
@@ -30,13 +30,11 @@ export interface LayersMenuProps {
   setShowAspect: any;
   setShowAvalancheLayer: any;
   setShowContours: any;
-  setShowSkiPistes: any;
   setShowSlopeAngles: any;
   setWeatherOverlayActive: any;
   showAspect: any;
   showAvalancheLayer: any;
   showContours: any;
-  showSkiPistes: any;
   showSlopeAngles: any;
   showToast: (msg: string) => void;
   weatherOverlayActive: any;
@@ -82,7 +80,7 @@ function ContentSwitches<K extends string>({ items, content, onToggle, color }: 
 }
 
 export default function LayersMenu(props: LayersMenuProps) {
-  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent } = props;
+  const { layersMenuMaxH, activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent } = props;
   return (
     <>
       {isLayersMenuOpen && (
@@ -329,11 +327,11 @@ export default function LayersMenu(props: LayersMenuProps) {
 
                   </MenuGroup>
 
-                  <MenuGroup id="layers.winter" title="Inverno e scialpinismo" icon={<Snowflake size={12} className="text-cyan-400" />} badge={[showSkiPistes, showAvalancheLayer].filter(Boolean).length > 0 && <span className="text-[9px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-300">{[showSkiPistes, showAvalancheLayer].filter(Boolean).length} attivi</span>}>
+                  <MenuGroup id="layers.winter" title="Inverno e scialpinismo" icon={<Snowflake size={12} className="text-cyan-400" />} badge={[showAvalancheLayer].filter(Boolean).length > 0 && <span className="text-[9px] font-bold px-1.5 rounded bg-orange-500/20 text-orange-300">{[showAvalancheLayer].filter(Boolean).length} attivi</span>}>
                     {/* Preset Rapido 1-Tap Modalità Scialpinismo */}
                     {(() => {
                       const isSkimoActive =
-                        mapStyle === 'winter' && winterContent.contours && winterContent.skitour && showSlopeAngles && showSkiPistes;
+                        mapStyle === 'winter' && winterContent.contours && winterContent.skitour && showSlopeAngles;
                       return (
                         <button
                           type="button"
@@ -341,15 +339,13 @@ export default function LayersMenu(props: LayersMenuProps) {
                             if (isSkimoActive) {
                               setMapStyle('standard');
                               setShowSlopeAngles(false);
-                              setShowSkiPistes(false);
                               showToast('Modalità Scialpinismo disattivata');
                             } else {
                               setMapStyle('winter');
                               setWinterContent(prev => ({ ...prev, contours: true, skitour: true }));
                               setShowSlopeAngles(true);
-                              setShowSkiPistes(true);
                               setShowAspect(false);
-                              showToast('Modalità Scialpinismo attiva: Invernale / Neve + Pendenze >30° + OpenSnowMap');
+                              showToast('Modalità Scialpinismo attiva: Invernale / Neve + Pendenze >30°');
                             }
                           }}
                           className={`w-full py-1.5 px-2.5 rounded-xl text-[11px] font-bold border flex items-center justify-between transition-all cursor-pointer ${
@@ -368,25 +364,6 @@ export default function LayersMenu(props: LayersMenuProps) {
                         </button>
                       );
                     })()}
-
-                    {/* Overlay Piste, Skitour & Ciaspole (OpenSnowMap) */}
-                    <button
-                      type="button"
-                      onClick={() => setShowSkiPistes(prev => !prev)}
-                      className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer ${
-                        showSkiPistes
-                          ? 'bg-sky-500/15 text-sky-300 border border-sky-500/35'
-                          : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/50 border border-transparent'
-                      }`}
-                    >
-                      <span className="flex items-center gap-1.5">
-                        <Route size={13} className={showSkiPistes ? 'text-sky-400' : 'text-zinc-500'} />
-                        Skitour, Ciaspole & Piste
-                      </span>
-                      <span className={`w-7 h-3.5 rounded-full relative transition-colors ${showSkiPistes ? 'bg-sky-500' : 'bg-zinc-700'}`}>
-                        <span className={`absolute top-0.5 w-2.5 h-2.5 bg-white rounded-full transition-all ${showSkiPistes ? 'left-4' : 'left-0.5'}`} />
-                      </span>
-                    </button>
 
                     {/* Pericolo valanghe dal bollettino ufficiale (EAWS) */}
                     <button

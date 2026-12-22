@@ -1225,13 +1225,6 @@ ${wptsXml}
       return false;
     }
   });
-  const [showSkiPistes, setShowSkiPistes] = useState<boolean>(() => {
-    try {
-      return localStorage.getItem('mountpro_skipistes_v1') === '1';
-    } catch {
-      return false;
-    }
-  });
   useEffect(() => {
     try { localStorage.setItem('mountpro_contours_v1', showContours ? '1' : '0'); } catch {}
   }, [showContours]);
@@ -1241,9 +1234,6 @@ ${wptsXml}
   useEffect(() => {
     try { localStorage.setItem('mountpro_aspect_v1', showAspect ? '1' : '0'); } catch {}
   }, [showAspect]);
-  useEffect(() => {
-    try { localStorage.setItem('mountpro_skipistes_v1', showSkiPistes ? '1' : '0'); } catch {}
-  }, [showSkiPistes]);
 
   // --- BOLLETTINI VALANGHE (EAWS) E MICROZONE: vedi services/avalancheService.ts ---
   const [showAvalancheLayer, setShowAvalancheLayer] = useState<boolean>(() => {
@@ -3821,11 +3811,10 @@ ${trkptsXml}
       contours: showContours,
       slope: showSlopeAngles,
       aspect: showAspect,
-      pistes: showSkiPistes,
       satellite: satelliteContent,
       winter: winterContent,
     });
-  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, showSkiPistes, satelliteContent, winterContent, outdoorArchive, styleEpoch]);
+  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, styleEpoch]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
@@ -5253,7 +5242,7 @@ ${trkptsXml}
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSkiPistes, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSkiPistes, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent }} />
+               <LayersMenu {...{ layersMenuMaxH: menuMaxHeight(layersMenuRef.current), activeDownloadProgress, avalancheError, avalancheLoading, avalancheSet, downloadMapArea, handleSelectMapPoint, isDownloading, isLayersMenuOpen, isOffline, mapRef, mapStyle, outdoorArchive, refreshAvalanche, savedOfflinePackages, setCustomAreaSelecting, setIsInspectedExpanded, setIsLayersMenuOpen, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setShowAspect, setShowAvalancheLayer, setShowContours, setShowSlopeAngles, setWeatherOverlayActive, showAspect, showAvalancheLayer, showContours, showSlopeAngles, showToast, weatherOverlayActive, is3dTerrain, setIs3dTerrain, hasTerrainFile, satelliteContent, setSatelliteContent, winterContent, setWinterContent }} />
                <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             
