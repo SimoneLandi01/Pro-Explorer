@@ -54,7 +54,7 @@ pericoloso in montagna e dove un test costa poco.
 
 ## Sicurezza
 
-- La vecchia chiave Gemini è ancora nella cronologia git: va **revocata** dalla console Google
+- La vecchia chiave Gemini è ancora nella cronologia git (al 22/12/2026 non risulta più tra le chiavi di Google Cloud): andava **revocata** dalla console Google
   (solo tu puoi farlo).
 - La chiave di firma dell'APK e quella degli aggiornamenti (`android/pro-explorer.keystore`,
   `keys/live-update-private.pem`) esistono solo su questo PC: vanno copiate in un posto sicuro.

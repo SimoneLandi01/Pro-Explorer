@@ -137,7 +137,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 ## Cose che deve fare il proprietario
 
 - ~~Chiavi di firma su Drive~~: fatto. Il 22/12/2026 il proprietario ha mostrato la cartella «Pro Explorer - chiavi di firma (NON CONDIVIDERE)» con tutti e tre i file.
-- Revocare la vecchia chiave Gemini, che è ancora nella storia di git.
+- Vecchia chiave Gemini (finisce con `1BY8`, ancora nella storia di git, tolta dal codice il 16/12/2026): il 22/12/2026 il proprietario ha guardato in Google Cloud e non ha trovato chiavi API, quindi probabilmente è già eliminata. Non è stata provata. Se ricompare in un altro progetto o account Google, eliminarla: l'app non la usa.
 
 ## Stato di git
 
