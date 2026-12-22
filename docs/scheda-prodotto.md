@@ -42,6 +42,19 @@ vista lista.
   costruito con Capacitor (vedi sotto).
 - ~~Calcolo percorsi~~: non più rimandato. Fatto il 20/12/2026, anche senza rete, con il passo 7 del piano qui sotto (1.2.6-1.2.8, vedi `docs/piano-planner.md`). Fatto anche il passo 6: MapLibre nella 1.2.0, 3D nella 1.2.15.
 
+## Idea a lungo termine (nota del proprietario, 22/12/2026)
+
+**Solo una nota: non è un lavoro da iniziare.** Si vedrà in futuro se è fattibile.
+
+- **Obiettivo:** un'app sola al posto di tutte quelle che usa di solito: meteo, bollettino valanghe, mappe per trekking, ferrate, snowboard e scialpinismo, bivacchi, webcam, 3D, pianificatore, lettura dei GPX e altro.
+- **Anche l'arrampicata**, che pratica: gestione di falesie e boulder, e di guide in PDF e online.
+- **Come tenerla ordinata:** l'app diventerà grande, quindi profili o modalità. Una modalità «mappe e montagna», com'è ora, e a parte una per l'arrampicata.
+
+Da studiare quando si deciderà:
+- cosa caricare solo nella modalità attiva, perché l'app resti veloce;
+- da dove prendere i dati di falesie e boulder, e con quale licenza;
+- le guide: aprire i PDF che il proprietario ha già è diverso dal distribuirli agli amici (diritti d'autore).
+
 ## Tolte
 
 - Guida di installazione per iPhone: l'app è solo per Android.

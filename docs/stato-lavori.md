@@ -31,6 +31,7 @@ Aggiornato: 22 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
   - Overpass inaffidabile (1 successo su 8): tolto dalla ricerca (1.2.33) e reso più robusto (1.2.32). Rifugi, bivacchi, fontane, picnic e panorami sono già nell'app (`public/data/poi-nordest.json`). Overpass resta solo per i punti fuori zona e per l'analisi del fondo delle tracce. Niente server nostro per ora.
   - Filtro del telefono del proprietario: solo «Punto Panoramico», quota 493–4292 m; forse acceso dal difetto 40, chiesto a lui.
   - Da osservare: difetto 58 (primo tocco su «Riavvia ora» a vuoto), mitigato in 1.2.22 con un secondo tentativo automatico.
+  - Idea a lungo termine, solo nota (22/12/2026): un'app sola al posto di tutte, con modalità separate, anche per l'arrampicata. Non iniziarla senza una sua richiesta; vedi `docs/scheda-prodotto.md`.
   - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
 - **Distribuzione:** niente Play Store per ora (decisione del 21/12/2026, vedi «Decisioni prese»).
 
