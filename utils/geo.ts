@@ -55,8 +55,9 @@ export const computeBearing = (lat1: number, lon1: number, lat2: number, lon2: n
   return { deg, cardinal };
 };
 
-export const computeSolarTimes = (lat: number, lng: number, altitude: number = 0) => {
-  const now = new Date();
+/** Alba, tramonto e fine del crepuscolo in minuti dalla mezzanotte (ora del telefono). Orizzonte piatto, come nelle
+ *  tabelle ufficiali: in montagna il sole appare più tardi per le cime intorno, mai prima per la quota. */
+const sunMinutes = (lat: number, lng: number, now: Date) => {
   const start = new Date(now.getFullYear(), 0, 0);
   const dayOfYear = Math.floor((now.getTime() - start.getTime()) / 86400000);
   const rad = Math.PI / 180;
@@ -79,9 +80,7 @@ export const computeSolarTimes = (lat: number, lng: number, altitude: number = 0
     0.002697 * Math.cos(3 * gamma) +
     0.00148 * Math.sin(3 * gamma);
 
-  // Correzione depressione orizzonte per la quota altimetrica (in gradi)
-  const altDipDeg = altitude > 0 ? 0.0347 * Math.sqrt(altitude) : 0;
-  const zenithOfficial = (90.833 + altDipDeg) * rad;
+  const zenithOfficial = 90.833 * rad;
   const zenithCivil = 96.0 * rad;
 
   const calcHourAngle = (zenithRad: number) => {
@@ -99,6 +98,19 @@ export const computeSolarTimes = (lat: number, lng: number, altitude: number = 0
   const sunriseMin = solarNoonMin - haSun * 4;
   const sunsetMin = solarNoonMin + haSun * 4;
   const civilDuskMin = solarNoonMin + haCivil * 4;
+  return { sunriseMin, sunsetMin, civilDuskMin };
+};
+
+/** Vero prima dell'alba e dopo il tramonto. */
+export const isNightAt = (lat: number, lng: number, date: Date): boolean => {
+  const { sunriseMin, sunsetMin } = sunMinutes(lat, lng, date);
+  const m = date.getHours() * 60 + date.getMinutes();
+  return m < sunriseMin || m >= sunsetMin;
+};
+
+/** Unico calcolo di alba e tramonto dell'app: schede, meteo e icone di notte. */
+export const computeSolarTimes = (lat: number, lng: number, now: Date = new Date()) => {
+  const { sunriseMin, sunsetMin, civilDuskMin } = sunMinutes(lat, lng, now);
 
   const formatMin = (m: number) => {
     const norm = ((Math.round(m) % 1440) + 1440) % 1440;

@@ -1,5 +1,6 @@
 
 import { POI, Exposure, SignalStrength, HourlyForecast } from '../types.ts';
+import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 
 // Config
 const ELEVATION_API = 'https://api.open-meteo.com/v1/elevation';
@@ -35,6 +36,7 @@ export interface GeoAnalysis {
     sunrise: string;
     sunset: string;
     description: string;
+    night: boolean; // ora di buio: icona con la luna
     hourly: HourlyForecast[]; // New Hourly Data
     /** Solo per la previsione salvata (senza rete): quando è stata scaricata e, se è di un punto vicino, a che distanza. */
     savedAt?: number;
@@ -98,7 +100,7 @@ const savedNear = (lat: number, lng: number): { km: number; point: SavedPoint }[
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Il meteo dell'ora indicata, preso dalla previsione oraria. null se la previsione non copre quell'ora. */
-export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: Date): GeoAnalysis['weather'] => {
+export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: Date, lat: number, lng: number): GeoAnalysis['weather'] => {
   const { hourly: h, daily } = forecast;
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const i = h?.time?.indexOf(`${day}T${pad(now.getHours())}:00`) ?? -1;
@@ -114,8 +116,10 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
       conditionCode: h.weather_code[k],
       precipProb: h.precipitation_probability[k],
       windSpeed: h.wind_speed_10m[k],
+      night: isNightAt(lat, lng, new Date(h.time[k])),
     });
   }
+  const sun = computeSolarTimes(lat, lng, now);
   return {
     temp: at('temperature_2m'),
     apparentTemp: at('apparent_temperature'),
@@ -134,8 +138,9 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
     cloudCover: at('cloud_cover'),
     dewPoint: at('dew_point_2m'),
     freezingLevel: at('freezing_level_height'),
-    sunrise: daily?.sunrise?.[d]?.split('T')[1] || '--:--',
-    sunset: daily?.sunset?.[d]?.split('T')[1] || '--:--',
+    sunrise: sun.sunrise,
+    sunset: sun.sunset,
+    night: isNightAt(lat, lng, now),
     description: getWeatherDescription(at('weather_code')),
     hourly,
   };
@@ -190,16 +195,16 @@ const physicsFromElevations = (eles: number[]): Physics => {
 
   let terrainType = 'Versante';
   let level = SignalStrength.MEDIUM;
-  let reason = 'Copertura standard prevista.';
+  let reason = 'Versante aperto, senza ostacoli vicini.';
   const diff = c - (n + s + e + w) / 4;
   if (diff > 10) {
     terrainType = 'Cresta / Vetta';
     level = SignalStrength.HIGH;
-    reason = 'Posizione dominante, visuale libera verso i ripetitori.';
+    reason = 'Punto alto, senza ostacoli intorno.';
   } else if (diff < -10) {
     terrainType = 'Conca / Valle Stretta';
     level = SignalStrength.NONE;
-    reason = 'Ostruzione orografica probabile.';
+    reason = 'Conca o valle stretta: i monti coprono il segnale.';
   } else if (maxDrop > 15) {
     terrainType = 'Versante Aperto';
     reason = `Esposto a ${exposure}, segnale dipendente dalla valle.`;
@@ -209,10 +214,10 @@ const physicsFromElevations = (eles: number[]): Physics => {
 
 const UNKNOWN_PHYSICS: Physics = {
   exposure: Exposure.VARIOUS,
-  terrainType: 'Versante Montano (Stima Offline)',
+  terrainType: 'Non disponibile senza rete',
   signalEstimate: {
     level: SignalStrength.LOW,
-    reason: 'Modalità offline: copertura stimata in base alla quota.',
+    reason: 'Senza rete non si può stimare.',
   },
 };
 
@@ -227,7 +232,7 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
   // Ogni servizio per conto suo: se manca la qualità dell'aria, il meteo si vede lo stesso
   const [ele, forecast, air] = await Promise.all([
     ask(`${ELEVATION_API}?latitude=${lats}&longitude=${lngs}`),
-    ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=sunrise,sunset,uv_index_max&forecast_days=3&timezone=auto`),
+    ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`),
     ask(`${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`),
   ]);
 
@@ -238,7 +243,7 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
       ? physicsFromElevations(ele.elevation)
       : near.find(x => x.km <= SAME_PLACE_KM && x.point.physics)?.point.physics ?? null;
 
-  const live = forecast?.hourly ? weatherFromForecast(forecast, now) : null;
+  const live = forecast?.hourly ? weatherFromForecast(forecast, now, lat, lng) : null;
   if (live) {
     const aqi = air?.current?.european_aqi || 0;
     savePoint(lat, lng, { ts: now.getTime(), aqi, physics, forecast: { hourly: forecast.hourly, daily: forecast.daily } });
@@ -247,7 +252,7 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
 
   // Senza rete: la previsione salvata più vicina che copre ancora l'ora attuale
   for (const { km, point } of near) {
-    const saved = weatherFromForecast(point.forecast, now);
+    const saved = weatherFromForecast(point.forecast, now, lat, lng);
     if (!saved) continue;
     return {
       ...(physics ?? UNKNOWN_PHYSICS),

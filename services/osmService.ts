@@ -5,6 +5,7 @@ import { elevationsFromDem } from './demSample';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
+import { fireplaceFromTags, yesNoTag } from '../utils/pointInfo.ts';
 
 // Nominatim for text search (Standard OSM Search)
 const NOMINATIM_API_URL = 'https://nominatim.openstreetmap.org/search';
@@ -360,7 +361,7 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
 
         if (!lat || !lng) return null;
 
-        const hasWater = type === POIType.FOUNTAIN || el.tags.drinking_water === 'yes';
+        const hasWater = type === POIType.FOUNTAIN || yesNoTag(el.tags.drinking_water);
         const hasRoof = type === POIType.BIVOUAC || type === POIType.REFUGE || el.tags.amenity === 'shelter';
         
         // --- EXTENDED DATA EXTRACTION ---
@@ -400,7 +401,7 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
           hasWater: hasWater,
           hasRoof: hasRoof,
           hasElectricity: el.tags.electricity === 'yes',
-          hasFireplace: el.tags.fireplace === 'yes' || el.tags.heating === 'stove',
+          hasFireplace: fireplaceFromTags(el.tags),
           description: description || (type === POIType.BIVOUAC ? 'Struttura in quota.' : 'Punto di interesse.'),
           imageUrl: getPlaceHolderImage(type),
           // Add extended fields
@@ -902,10 +903,9 @@ const nameHitToPoi = (hit: NameHit): POI => {
     coordinates: { lat: hit.lat, lng: hit.lng },
     exposure: Exposure.VARIOUS,
     signal: SignalStrength.NONE,
-    hasWater: type === POIType.FOUNTAIN,
+    hasWater: type === POIType.FOUNTAIN || undefined,
     hasRoof: osmSubkind === 'shelter',
     hasElectricity: false,
-    hasFireplace: false,
     description: hit.locality ? `${categoryLabel} • ${hit.locality}` : categoryLabel,
     imageUrl: getPlaceHolderImage(type),
     categoryLabel,
@@ -943,10 +943,8 @@ export const searchOsmPoisByName = async (
         coordinates: { lat, lng },
         exposure: Exposure.VARIOUS,
         signal: SignalStrength.NONE,
-        hasWater: false,
         hasRoof: false,
         hasElectricity: false,
-        hasFireplace: false,
         description: `Punto geografico diretto (${lat.toFixed(5)}, ${lng.toFixed(5)})`,
         imageUrl: getPlaceHolderImage(POIType.VIEWPOINT),
         categoryLabel: 'Coordinate GPS',
@@ -1043,13 +1041,12 @@ export const searchOsmPoisByName = async (
             coordinates: { lat, lng },
             exposure: Exposure.VARIOUS,
             signal: SignalStrength.NONE,
-            hasWater: poiType === POIType.FOUNTAIN || osmSubkind === 'stream',
+            hasWater: poiType === POIType.FOUNTAIN || osmSubkind === 'stream' || undefined,
             hasRoof:
               poiType === POIType.BIVOUAC ||
               poiType === POIType.REFUGE ||
               osmSubkind === 'shelter',
             hasElectricity: false,
-            hasFireplace: false,
             description: cleanDesc,
             imageUrl: getPlaceHolderImage(poiType),
             categoryLabel,
@@ -1134,9 +1131,8 @@ export const searchOsmPoisByName = async (
           const hasWater =
             poiType === POIType.FOUNTAIN ||
             osmSubkind === 'stream' ||
-            item.extratags?.drinking_water === 'yes';
-          const hasFireplace =
-            item.extratags?.fireplace === 'yes' || item.extratags?.heating === 'stove';
+            yesNoTag(item.extratags?.drinking_water);
+          const hasFireplace = fireplaceFromTags(item.extratags);
           const cleanDesc = locality
             ? `${categoryLabel} • ${locality}`
             : item.display_name || categoryLabel;

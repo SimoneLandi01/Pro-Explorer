@@ -1,6 +1,6 @@
 // Icone HTML dei punti di interesse e dei raggruppamenti.
 import { divIcon } from './mainMap.ts';
-import { POI, POIType, SignalStrength } from '../types.ts';
+import { POI, POIType } from '../types.ts';
 import type { GeoAnalysis } from './analysisService.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from '../utils/html.ts';
 export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, analysis?: GeoAnalysis | null) => {
@@ -15,31 +15,9 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   if (isSelected) {
     const cardWidth = Math.min(195, typeof window !== 'undefined' ? window.innerWidth - 32 : 195);
     
-    const signalLevel = analysis ? analysis.signalEstimate.level : poi.signal;
-    
-    let signalColor = 'text-zinc-500';
-    let signalText = 'N/D';
-    let signalIconColor = '#71717a';
-
-    if (signalLevel === SignalStrength.EXCELLENT || signalLevel === SignalStrength.HIGH) {
-        signalColor = 'text-emerald-400';
-        signalIconColor = '#34d399';
-        signalText = signalLevel;
-    } else if (signalLevel === SignalStrength.MEDIUM) {
-        signalColor = 'text-yellow-400';
-        signalIconColor = '#facc15';
-        signalText = signalLevel;
-    } else if (signalLevel === SignalStrength.LOW) {
-        signalColor = 'text-orange-400';
-        signalIconColor = '#fb923c';
-        signalText = signalLevel;
-    } else if (signalLevel === SignalStrength.NONE) {
-        signalColor = 'text-red-400';
-        signalIconColor = '#f87171';
-        signalText = 'No Segnale';
-    } else {
-        signalText = 'Verifica...';
-    }
+    // Solo dati veri: il segnale stimato sta nella scheda completa, chiamato «stima»
+    const w = analysis?.weather;
+    const weatherText = w ? `${Math.round(w.temp)}° · ${w.description}${w.savedAt ? ' (salvato)' : ''}` : '';
 
     const favBtnClass = isFavorite 
       ? 'bg-red-900/30 border-red-500/50 text-red-500' 
@@ -90,13 +68,8 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
                    <h3 class="font-bold text-sm text-white leading-tight mb-2 pr-1 line-clamp-2">${escapeHtml(poi.name)}</h3>
                    
                    <div class="flex items-center gap-1.5 mb-2 flex-wrap">
-                      <div class="flex items-center gap-1.5 bg-zinc-800/80 rounded-md px-2 py-1 border border-zinc-700/50">
-                         <svg viewBox="0 0 24 24" fill="none" stroke="${signalIconColor}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="w-3 h-3">
-                            <path d="M2 20h.01"/><path d="M7 20v-4"/><path d="M12 20v-8"/><path d="M17 20V8"/><path d="M22 20V4"/>
-                         </svg>
-                         <span class="text-[10px] font-bold ${signalColor}">${escapeHtml(signalText)}</span>
-                      </div>
-                      ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : analysis?.weather ? `<span class="text-[9px] text-zinc-400 italic truncate max-w-[70px]">${analysis.weather.savedAt ? 'Meteo salvato' : 'Meteo OK'}</span>` : ''}
+                      ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : ''}
+                      ${weatherText ? `<span class="text-xs text-zinc-300">${escapeHtml(weatherText)}</span>` : ''}
                    </div>
                 </div>
                 <div class="flex gap-1.5 mt-auto pt-1">

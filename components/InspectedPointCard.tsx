@@ -2,8 +2,9 @@
 import React from 'react';
 import { Mountain, Signal, Sun, Loader2, Compass, Plus, X, Sunrise, Route, ChevronUp, ChevronDown, MapPin, Copy } from 'lucide-react';
 import AvalancheCard from './AvalancheCard.tsx';
-import { POI, SignalStrength } from '../types.ts';
-import { computeSolarTimes } from '../utils/geo.ts';
+import { POI } from '../types.ts';
+import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
+import { signalEstimateText } from '../utils/pointInfo.ts';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
 export interface InspectedPointCardProps {
@@ -47,7 +48,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                    if (dy < -40 && !isInspectedExpanded) setIsInspectedExpanded(true);
                    else if (dy > 40 && isInspectedExpanded && e.currentTarget.scrollTop <= 0) setIsInspectedExpanded(false);
                  }}
-                 className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+                 className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 p-3.5 max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-72 p-2.5'} z-[3600] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
                  {/* Maniglia: trascinando si allarga o riduce la scheda */}
                  <div className="mx-auto -mt-1 mb-1.5 h-1 w-9 rounded-full bg-zinc-600" />
                  {/* Intestazione compatta (tocca coordinate per copiarle negli appunti) */}
@@ -169,7 +170,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                        >
                          <div className="shrink-0">
                            {inspectedLocation.weather ? (
-                             getWeatherIcon(inspectedLocation.weather.code)
+                             getWeatherIcon(inspectedLocation.weather.code, isNightAt(inspectedLocation.lat, inspectedLocation.lng, new Date()))
                            ) : (
                              <Sun size={15} className="text-zinc-500" />
                            )}
@@ -210,32 +211,21 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                      {(() => {
                        const solar = computeSolarTimes(
                          inspectedLocation.lat,
-                         inspectedLocation.lng,
-                         inspectedLocation.altitude || 0
+                         inspectedLocation.lng
                        );
                        const sigLevel = inspectedLocation.signalEstimate?.level;
-                       const sigColor =
-                         sigLevel === SignalStrength.EXCELLENT || sigLevel === SignalStrength.HIGH
-                           ? 'text-emerald-400'
-                           : sigLevel === SignalStrength.MEDIUM
-                           ? 'text-amber-400'
-                           : sigLevel === SignalStrength.LOW
-                           ? 'text-orange-400'
-                           : 'text-red-400';
                        return (
                          <div className="grid grid-cols-2 gap-2">
                            <div className="bg-zinc-800/60 border border-zinc-700/50 rounded-xl p-2 flex items-center gap-2">
-                             <Signal size={14} className={`${sigLevel ? sigColor : 'text-zinc-500'} shrink-0`} />
+                             <Signal size={14} className="text-zinc-400 shrink-0" />
                              <div className="min-w-0">
                                <div className="text-[9px] uppercase font-bold text-zinc-400 truncate">
-                                 Rete Cellulare
+                                 Segnale (stima)
                                </div>
-                               <div className={`text-[11px] font-mono font-bold truncate ${sigLevel ? sigColor : 'text-zinc-300'}`}>
+                               <div className="text-[11px] font-bold text-zinc-100 truncate">
                                  {inspectedLocation.isLoadingSignal
                                    ? 'Stima...'
-                                   : sigLevel === SignalStrength.NONE
-                                   ? 'Assente (/)'
-                                   : sigLevel || 'N/D'}
+                                   : signalEstimateText(sigLevel)}
                                </div>
                              </div>
                            </div>

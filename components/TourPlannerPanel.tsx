@@ -231,7 +231,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
 
                   {/* Profilo altimetrico interattivo (come nella barra del disegno) */}
                   {computedTourRoute && tourWaypoints.length >= 2 && computedTourRoute.points.length >= 2 && !isComputingTour && (
-                    <div data-tour="planner-profile" className="rounded-xl border border-zinc-800 bg-zinc-950/60 px-2 py-1.5">
+                    <div data-tour="planner-profile">
                       <RouteProfile
                         points={computedTourRoute.points}
                         segments={computedTourRoute.segments}

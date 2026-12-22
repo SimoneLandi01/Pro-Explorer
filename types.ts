@@ -31,10 +31,10 @@ export interface POI {
   coordinates: { lat: number; lng: number };
   exposure: Exposure;
   signal: SignalStrength;
-  hasWater: boolean;
+  hasWater?: boolean;      // undefined: OSM non lo indica (non vuol dire che manca)
   hasRoof: boolean;
   hasElectricity: boolean;
-  hasFireplace: boolean;
+  hasFireplace?: boolean;  // come hasWater
   description: string;
   imageUrl: string;
   
@@ -70,6 +70,8 @@ export interface HourlyForecast {
   conditionCode: number;
   precipProb: number;
   windSpeed: number;
+  /** Ora di buio: icona con la luna. */
+  night: boolean;
 }
 
 export interface HourlyForecastData {

@@ -132,7 +132,7 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
   return (
     <div className="fixed inset-0 z-[9000] bg-black/70 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div
-        className="w-full sm:max-w-md bg-zinc-950 border-t-2 sm:border-2 border-red-600 rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 max-h-[92vh] overflow-y-auto"
+        className="w-full sm:max-w-md bg-zinc-950 border-t-2 sm:border-2 border-red-600 rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 max-h-[92vh] overflow-y-auto scroll-tondo"
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-label="Emergenza SOS"

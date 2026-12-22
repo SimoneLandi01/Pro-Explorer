@@ -20,7 +20,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 ## Aperti
 
-**Ancora da fare:** 5, 6, 8, 64 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
+**Ancora da fare:** 5, 6, 8, 64, 79 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
 
 | # | Dove | Cosa succede | Come riprodurlo | Priorità | Data |
 |---|------|--------------|-----------------|----------|------|
@@ -73,12 +73,19 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 62 | Tracce GPX | Una quota non numerica nel file rende non validi i dislivelli | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: una quota sbagliata o mancante prende quella del punto prima, con avviso se era sbagliata |
 | 63 | Tracce GPX | Un punto senza coordinate finisce a 0,0 (in mezzo al mare) | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: i punti senza posizione valida si saltano, con avviso |
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
+| 79 | Traccia GPX | La quota ufficiale di una cima viene messa su un punto della traccia anche se si passa solo a 230 m di distanza e molto più in basso: nel profilo compare un dente falso e la quota massima sale. Trovato con una traccia inventata vicino al Sass Ciapel | Limitare il dislivello ammesso e la distanza (`analyzeGpxTrailAndPeaks` in `services/osmService.ts`) | media | 2026-12-23 |
 |   |      |              |                 |          |      |
 
 ## Risolti
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 78 | Profilo altimetrico | Due disegni diversi e, soprattutto, soglie di colore diverse (6/12/20% nel visualizzatore GPX, 10/20/30% nel pianificatore): lo stesso colore voleva dire due pendenze. Ora un solo profilo (`components/RouteProfile.tsx`, calcoli in `services/elevationProfile.ts`), aspetto del visualizzatore GPX, soglie 10/20/30%. Prova: `tests/profilo.test.ts` | 2026-12-23 |
+| 77 | Meteo e scheda completa | Alba e tramonto diversi di circa 12 minuti per lo stesso posto: la scheda anticipava l'alba per la quota, come se intorno ci fosse il mare. Ora un solo calcolo, uguale alle tabelle ufficiali (`utils/geo.ts`). Prova: `tests/datiPunto.test.ts` | 2026-12-23 |
+| 76 | Meteo e scheda completa | Sole anche nelle ore di notte. Ora luna. Prova: `tests/datiPunto.test.ts` | 2026-12-23 |
+| 75 | Scheda del punto | «4G» in verde senza dire che era una stima, fatta solo dalla forma del terreno. Ora «Segnale (stima): probabile/possibile/incerto/improbabile» nelle schede, e sulla mappa temperatura e cielo al posto di «4G» e «Meteo OK». Prova: `tests/datiPunto.test.ts` | 2026-12-23 |
+| 74 | Rifugi e bivacchi | «Acqua: Assente» e «Stufa: Assente» anche quando il dato mancava (nella Lista anche «Non gestito»). Ora «Non indicata» / «n.d.»; nel GPX esportato il dato mancante non si scrive. Prova: `tests/datiPunto.test.ts` | 2026-12-23 |
+| 73 | Schede che scorrono | La barra di scorrimento usciva dagli angoli tondi (segnalato dal proprietario sul bollettino valanghe; stesso schema in SOS e menu Percorsi). Classe `scroll-tondo` in `index.css`. Prova: `tests/barraScorrimento.test.ts` | 2026-12-23 |
 | 72 | Impostazioni | Fra le mappe iniziali c'era ancora «OSM Standard», che l'app cambiava subito in Montagna, e nessuna voce restava accesa. Ora i nomi sono quelli del menu Mappe. Prova: `tests/mappaIniziale.test.ts` | 2026-12-22 |
 | 71 | App di prova | La variante installata da `apk.sh --prova` si chiamava «Pro Explorer» come l'app vera: sul telefono sembravano due app uguali. Prova: `scripts/apk.sh` controlla il nome prima di installare | 2026-12-22 |
 | 70 | Tasto Indietro | Con un pannello aperto prima di qualsiasi tocco (es. la guida all'avvio) chiedeva di uscire invece di chiuderlo: Android dà `canGoBack` falso. Prova: scenario `indietro` | 2026-12-22 |

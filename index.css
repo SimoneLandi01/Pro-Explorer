@@ -179,6 +179,17 @@ input[type=range]::-webkit-slider-runnable-track {
   background: #18181b;
 }
 
+/* Riquadri con angoli tondi che scorrono: la barra si ferma prima degli angoli, altrimenti ne esce (difetto 73).
+   Serve su ogni elemento che ha insieme rounded-2xl/3xl e overflow-y-auto: lo controlla tests/barraScorrimento.test.ts */
+.scroll-tondo {
+  scrollbar-width: auto;
+  scrollbar-color: auto;
+}
+.scroll-tondo::-webkit-scrollbar-track {
+  margin: 20px 0;
+  background: transparent;
+}
+
 /* Custom scrollbar utility */
 .no-scrollbar::-webkit-scrollbar {
   display: none;

@@ -37,7 +37,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                         {/* Main Status */}
                         <div className="text-center py-6">
                             <div className="inline-flex items-center justify-center p-6 bg-blue-500/10 rounded-full mb-6 text-blue-400 ring-1 ring-blue-500/20 shadow-2xl shadow-blue-900/20">
-                                {getWeatherIconLarge(areaWeatherInfo.weather.conditionCode)}
+                                {getWeatherIconLarge(areaWeatherInfo.weather.conditionCode, areaWeatherInfo.weather.night)}
                             </div>
                             <h3 className="text-6xl font-bold text-white mb-2 tracking-tighter">{Math.round(areaWeatherInfo.weather.temp)}°</h3>
                             <p className="text-zinc-400 text-xl font-medium">{areaWeatherInfo.weather.description}</p>
@@ -52,7 +52,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                     {areaWeatherInfo.weather.hourly.map((h, i) => (
                                         <div key={i} className="flex flex-col items-center min-w-[50px] snap-start">
                                             <span className="text-xs text-zinc-400 font-mono mb-2">{h.time}</span>
-                                            <div className="mb-2 scale-110">{getWeatherIcon(h.conditionCode)}</div>
+                                            <div className="mb-2 scale-110">{getWeatherIcon(h.conditionCode, h.night)}</div>
                                             <span className="text-sm font-bold text-white mb-1">{Math.round(h.temp)}°</span>
                                             {h.precipProb > 0 && (
                                                 <span className="text-[10px] text-blue-400 font-bold">{h.precipProb}%</span>

@@ -179,7 +179,6 @@ import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
 import { resetTrailRouter } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
-import RouteProfile from './components/RouteProfile';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
@@ -224,8 +223,9 @@ import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
-import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, computeCaiWalkingEstimate } from './utils/geo.ts';
+import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
+import { equipmentText } from './utils/pointInfo.ts';
 import { radarFramesFrom } from './services/radarFrames';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
 import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
@@ -707,8 +707,8 @@ export default function App() {
         const details = [
           `Tipo: ${p.type}`,
           p.capacity ? `Posti: ${p.capacity}` : null,
-          p.hasWater ? 'Acqua: Presente' : 'Acqua: Assente',
-          p.hasFireplace ? 'Stufa: Presente' : null,
+          p.hasWater === undefined ? null : `Acqua: ${equipmentText(p.hasWater)}`,
+          p.hasFireplace === undefined ? null : `Stufa: ${equipmentText(p.hasFireplace)}`,
           p.userNote ? `Nota Personale: ${p.userNote}` : null,
           p.description || '',
         ]
@@ -2020,10 +2020,8 @@ ${wptsXml}
         coordinates: { lat: cLat, lng: cLng },
         exposure: Exposure.VARIOUS,
         signal: SignalStrength.NONE,
-        hasWater: false,
         hasRoof: false,
         hasElectricity: false,
-        hasFireplace: false,
         description: `Coordinate GPS dirette (${formatDetected}) · WGS84: ${cLat.toFixed(6)}, ${cLng.toFixed(6)} · DMS Elicottero: ${dmsInfo.combined}`,
         imageUrl: '',
         categoryLabel: `Coordinate GPS (${dmsInfo.combined})`,
@@ -2943,10 +2941,8 @@ ${trkptsXml}
               coordinates: { lat: cLat, lng: cLng },
               exposure: Exposure.VARIOUS,
               signal: SignalStrength.NONE,
-              hasWater: false,
               hasRoof: false,
               hasElectricity: false,
-              hasFireplace: false,
               description: `Coordinate GPS dirette (${formatDetected}) · WGS84: ${cLat.toFixed(6)}, ${cLng.toFixed(6)} · DMS Elicottero: ${dmsInfo.combined}`,
               imageUrl: '',
               categoryLabel: `Coordinate GPS (${dmsInfo.combined})`,
@@ -3173,6 +3169,7 @@ ${trkptsXml}
       }
     }
   };
+  const isNightAtCenter = () => { const c = mapRef.current?.getCenter(); return !!c && isNightAt(c.lat, c.lng, new Date()); };
   const updateCenterWeather = async () => { if (!mapRef.current || isOfflineRef.current) return; if (weatherAbortController.current) { weatherAbortController.current.abort(); } const controller = new AbortController(); weatherAbortController.current = controller; const center = mapRef.current.getCenter(); try { const res = await fetch( `https://api.open-meteo.com/v1/forecast?latitude=${center.lat.toFixed(4)}&longitude=${center.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code`, { signal: controller.signal } ); if (!res.ok) { return; } const data = await res.json(); if (data.current) { const cw = { temp: data.current.temperature_2m, code: data.current.weather_code, humidity: data.current.relative_humidity_2m }; setCenterWeather(cw); try { localStorage.setItem('mountpro_center_weather_v1', JSON.stringify(cw)); } catch {} } } catch (e: any) { if (e.name === 'AbortError') return; } finally { if (weatherAbortController.current === controller) { weatherAbortController.current = null; } } };
   
   const handleOpenWeatherPanel = async (overrideCoords?: { lat: number; lng: number }) => { 
@@ -3294,10 +3291,8 @@ ${trkptsXml}
       exposure: Exposure.SOUTH,
       signal: SignalStrength.NONE,
       capacity: 0,
-      hasWater: false,
       hasRoof: false,
       hasElectricity: false,
-      hasFireplace: false,
       isFree: true,
       isOpen: true,
       source: 'local',
@@ -3879,9 +3874,7 @@ ${trkptsXml}
         if (markers.has(key)) {
           const m = markers.get(key)!;
           const prevState = (m as any)._customState || {};
-          const prevLevel = prevState.analysis?.signalEstimate?.level;
-          const currLevel = analysis?.signalEstimate?.level;
-          if (prevState.isSelected !== isSelected || prevState.isFav !== isFav || (isSelected && prevLevel !== currLevel)) {
+          if (prevState.isSelected !== isSelected || prevState.isFav !== isFav || (isSelected && prevState.analysis !== analysis)) {
             m.setIcon(createCustomIcon(poi, isSelected, isFav, analysis));
             m.setZIndex(isSelected ? 100000 : (isFav ? 500 : 0));
             (m as any)._customState = { isSelected, isFav, analysis };
@@ -4081,25 +4074,10 @@ ${trkptsXml}
     setListRenderLimit(Math.max(LIST_PAGE, idx + LIST_PAGE));
     setViewMode('list'); setIsDetailPanelOpen(false); setTimeout(() => { const element = document.getElementById(`poi-card-${selectedPoi?.id}`); if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100); };
   const openGoogleMapsReview = () => { if (!selectedPoi) return; const query = `${selectedPoi.name} ${selectedPoi.coordinates.lat},${selectedPoi.coordinates.lng}`; const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`; window.open(url, '_blank'); };
-  const generateChartPath = (points: TrackPoint[], width: number, height: number, minEle: number, maxEle: number, totalDist: number) => { if (points.length < 2) return ''; const eleRange = maxEle - minEle || 1; const pts = points.map(p => { const x = (p.dist / totalDist) * width; const y = height - ((p.ele - minEle) / eleRange) * height; return `${x.toFixed(1)},${y.toFixed(1)}`; }); return pts.join(' '); };
 
   // --- [MODULAR FEATURE 1.1] KOMOOT-STYLE SLOPE-COLORED ELEVATION PROFILE ---
   const [colorChartBySlope, setColorChartBySlope] = useState(true);
 
-  const getSlopeBandInfo = (absGrade: number) => {
-    if (absGrade < 6) {
-      return { band: 'easy' as const, label: '<6% Dolce', stroke: '#10b981', gradId: 'slopeGradEasy', textClass: 'text-emerald-400', bgClass: 'bg-emerald-500' };
-    }
-    if (absGrade < 12) {
-      return { band: 'medium' as const, label: '6-12% Media', stroke: '#eab308', gradId: 'slopeGradMedium', textClass: 'text-yellow-400', bgClass: 'bg-yellow-500' };
-    }
-    if (absGrade < 20) {
-      return { band: 'steep' as const, label: '12-20% Ripida', stroke: '#f97316', gradId: 'slopeGradSteep', textClass: 'text-orange-400', bgClass: 'bg-orange-500' };
-    }
-    return { band: 'extreme' as const, label: '>20% Estrema', stroke: '#ef4444', gradId: 'slopeGradExtreme', textClass: 'text-red-400', bgClass: 'bg-red-500' };
-  };
-
-  const formatRadarTime = (ts: number) => { const date = new Date(ts * 1000); return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }); };
   const formatDuration = (seconds: number) => { const h = Math.floor(seconds / 3600); const m = Math.floor((seconds % 3600) / 60); return h > 0 ? `${h}h ${m}m` : `${m}m`; };
 
   const nearestWaterSources = useMemo(() => {
@@ -4296,6 +4274,7 @@ ${trkptsXml}
             windSpeed: Math.round(windSpeed),
             windGusts: Math.round(windGusts),
             weatherCode,
+            night: isNightAt(pt.lat, pt.lng, targetDate),
             precipProb: Math.round(precipProb),
             passageTime,
           } as GpxWeatherCheckpoint,
@@ -4466,111 +4445,6 @@ ${trkptsXml}
     runGpxTrailAnalysis(currentStatsTrack);
   }, [currentStatsTrack?.id, isOffline, gpxTrailAnalysis, runGpxTrailAnalysis]);
 
-  // Padding verticale aumentato per evitare che il profilo altimetrico risulti verticalmente "strecciato"
-  const rawEleSpan = currentStatsTrack ? (currentStatsTrack.stats.maxElevation - currentStatsTrack.stats.minElevation) : 0;
-  const elePadding = currentStatsTrack ? Math.max(rawEleSpan * 0.25, 80) : 0; 
-  const chartMaxEle = currentStatsTrack ? currentStatsTrack.stats.maxElevation + Math.max(rawEleSpan * 0.35, 110) : 0;
-
-  // Calcolo pre-elaborato dei segmenti di pendenza per il grafico altimetrico Komoot-style
-  const slopeChartData = useMemo(() => {
-    if (!currentStatsTrack || currentStatsTrack.points.length < 2) return null;
-    const pts = currentStatsTrack.points;
-    const totalDist = currentStatsTrack.stats.totalDistance || 1;
-    const minEle = currentStatsTrack.stats.minElevation - elePadding;
-    const eleRange = chartMaxEle - minEle || 1;
-    const width = 1000;
-    const height = 200;
-
-    let distEasy = 0;
-    let distMedium = 0;
-    let distSteep = 0;
-    let distExtreme = 0;
-
-    const pointGrades: number[] = new Array(pts.length).fill(0);
-    const segments: {
-      x1: number;
-      y1: number;
-      x2: number;
-      y2: number;
-      grade: number;
-      stroke: string;
-      gradId: string;
-    }[] = [];
-
-    for (let i = 1; i < pts.length; i++) {
-      // Pendenza su circa 100 m (50 m prima e dopo): tra punti vicini il rumore GPS dava strisce verdi e rosse alternate
-      const mid = (pts[i - 1].dist + pts[i].dist) / 2;
-      let prevIdx = i - 1;
-      while (prevIdx > 0 && mid - pts[prevIdx].dist < 0.05) prevIdx--;
-      let nextIdx = i;
-      while (nextIdx < pts.length - 1 && pts[nextIdx].dist - mid < 0.05) nextIdx++;
-      const dKmWindow = pts[nextIdx].dist - pts[prevIdx].dist;
-      const dEleWindow = pts[nextIdx].ele - pts[prevIdx].ele;
-      const rawGrade = dKmWindow > 0.005 ? (dEleWindow / (dKmWindow * 1000)) * 100 : 0;
-      const clampedGrade = Math.max(-65, Math.min(65, rawGrade));
-      pointGrades[i] = clampedGrade;
-
-      const segDist = Math.max(0, pts[i].dist - pts[i - 1].dist);
-      const absG = Math.abs(clampedGrade);
-      const info = getSlopeBandInfo(absG);
-
-      if (info.band === 'easy') distEasy += segDist;
-      else if (info.band === 'medium') distMedium += segDist;
-      else if (info.band === 'steep') distSteep += segDist;
-      else distExtreme += segDist;
-
-      const x1 = (pts[i - 1].dist / totalDist) * width;
-      const y1 = height - ((pts[i - 1].ele - minEle) / eleRange) * height;
-      const x2 = (pts[i].dist / totalDist) * width;
-      const y2 = height - ((pts[i].ele - minEle) / eleRange) * height;
-
-      segments.push({
-        x1,
-        y1,
-        x2,
-        y2,
-        grade: clampedGrade,
-        stroke: info.stroke,
-        gradId: info.gradId,
-      });
-    }
-    pointGrades[0] = pointGrades[1] || 0;
-
-    const sumDist = distEasy + distMedium + distSteep + distExtreme || 1;
-    return {
-      segments,
-      pointGrades,
-      distribution: {
-        easyPct: Math.round((distEasy / sumDist) * 100),
-        mediumPct: Math.round((distMedium / sumDist) * 100),
-        steepPct: Math.round((distSteep / sumDist) * 100),
-        extremePct: Math.round((distExtreme / sumDist) * 100),
-      },
-    };
-  }, [currentStatsTrack, elePadding, chartMaxEle]);
-
-  const handleChartMouseMove = (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => {
-      if (!currentStatsTrack || !currentStatsTrack.points || currentStatsTrack.points.length === 0) return;
-      const rect = e.currentTarget.getBoundingClientRect();
-      const clientX = 'touches' in e ? e.touches[0].clientX : (e as React.MouseEvent).clientX;
-      const x = clientX - rect.left;
-      const ratio = Math.max(0, Math.min(1, x / rect.width));
-      const targetDist = ratio * (currentStatsTrack.stats.totalDistance || 0);
-
-      // Trova il punto il cui valore reale di distanza (p.dist) corrisponde alla posizione X sul grafico
-      const pts = currentStatsTrack.points;
-      let bestIdx = 0;
-      let bestDiff = Infinity;
-      for (let i = 0; i < pts.length; i++) {
-        const diff = Math.abs(pts[i].dist - targetDist);
-        if (diff < bestDiff) {
-          bestDiff = diff;
-          bestIdx = i;
-        }
-      }
-      setHoveredTrackIndex(bestIdx);
-  };
-
   // --- Modifica delle tracce GPX: ogni modifica salva la versione precedente per «Annulla» ---
   const trackUndoRef = useRef<Record<string, LoadedTrack[]>>({});
   const [trackUndoTick, setTrackUndoTick] = useState(0);
@@ -4623,10 +4497,6 @@ ${trkptsXml}
     if (!anchor) return undefined;
     const r = anchor.getBoundingClientRect();
     return Math.max(220, Math.min(window.innerHeight - 115, Math.round(r.bottom + 144 - 70)));
-  };
-
-  const handleChartMouseLeave = () => {
-      setHoveredTrackIndex(null);
   };
 
   // ---- Tasto "Indietro" di Android / gesto indietro ----
@@ -5027,7 +4897,7 @@ ${trkptsXml}
                       className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
                     >
                       <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
-                      {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>Senza stufa</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Non gestito</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>Acqua assente</span> </div> )} </div>)}
+                      {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasFireplace === false ? 'Senza stufa' : 'Stufa n.d.'}</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Gestore n.d.</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasWater === false ? 'Senza acqua' : 'Acqua n.d.'}</span> </div> )} </div>)}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>
                   ))}
@@ -5093,7 +4963,7 @@ ${trkptsXml}
                    {!isTrackPanelOpen && (<>
                    {centerWeather && !isOffline && !inspectedLocation && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
-                         <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code)} </div>
+                         <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
                          <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{centerWeather.temp}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
@@ -5169,7 +5039,7 @@ ${trkptsXml}
 
              <div ref={trailsMenuRef} className="relative">
                {isTrailsMenuOpen && (
-                  <div style={{ maxHeight: menuMaxHeight(trailsMenuRef.current) }} className="absolute right-14 -bottom-36 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto z-[4000] animate-in fade-in slide-in-from-right-3">
+                  <div style={{ maxHeight: menuMaxHeight(trailsMenuRef.current) }} className="absolute right-14 -bottom-36 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-tondo z-[4000] animate-in fade-in slide-in-from-right-3">
                     <div className="flex items-center justify-between mb-3">
                       <h4 className="text-[10px] font-bold uppercase text-zinc-400 tracking-wider flex items-center gap-2"><Route size={12} className="text-orange-500"/> Percorsi</h4>
                       <button 
@@ -5417,7 +5287,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, formatDuration, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

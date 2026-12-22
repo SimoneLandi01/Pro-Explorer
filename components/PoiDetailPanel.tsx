@@ -2,9 +2,10 @@
 import React from 'react';
 import { formatDataDate } from '../services/poiBundle.ts';
 import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, ChevronLeft, Info, Loader2, Compass, Flame, Download, AlertCircle, Globe, Sunrise, Heart, BedDouble, Building, Footprints, Route, ChevronRight, Snowflake, Clock, BookOpen } from 'lucide-react';
-import { POI, POIType, SignalStrength, Exposure } from '../types.ts';
+import { POI, POIType, Exposure } from '../types.ts';
 import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
+import { equipmentText, signalEstimateText } from '../utils/pointInfo.ts';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
@@ -146,14 +147,14 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <Droplets size={18} className={selectedPoi.hasWater ? "text-blue-400 shrink-0" : "text-zinc-600 shrink-0"}/>
                                 <div>
                                     <div className="text-[10px] text-zinc-500 uppercase font-bold">Acqua</div>
-                                    <div className="text-xs font-bold text-zinc-200">{selectedPoi.hasWater ? 'Presente' : 'Assente'}</div>
+                                    <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasWater)}</div>
                                 </div>
                             </div>
                             <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                 <Flame size={18} className={selectedPoi.hasFireplace ? "text-yellow-500 shrink-0" : "text-zinc-600 shrink-0"}/>
                                 <div>
-                                    <div className="text-[10px] text-zinc-500 uppercase font-bold">Stufa/Riscaldamento</div>
-                                    <div className="text-xs font-bold text-zinc-200">{selectedPoi.hasFireplace ? 'Disponibile' : 'Assente'}</div>
+                                    <div className="text-[10px] text-zinc-500 uppercase font-bold">Stufa</div>
+                                    <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasFireplace)}</div>
                                 </div>
                             </div>
                         </div>
@@ -237,14 +238,13 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     {(() => {
                         const solar = computeSolarTimes(
                             selectedPoi.coordinates.lat,
-                            selectedPoi.coordinates.lng,
-                            selectedPoi.altitude || 0
+                            selectedPoi.coordinates.lng
                         );
                         return (
                             <div className="bg-zinc-900 rounded-3xl p-5 border border-zinc-800 space-y-4">
                                 <div className="flex items-center justify-between flex-wrap gap-2">
                                     <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
-                                        <Sunrise size={16} className="text-amber-400"/> Ore di Luce & Effemeridi Quota
+                                        <Sunrise size={16} className="text-amber-400"/> Ore di luce
                                     </h3>
                                     <span className="text-xs font-mono font-semibold text-amber-300">{solar.remainingLightLabel}</span>
                                 </div>
@@ -332,7 +332,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
                                         <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Segnale cellulare (stima)</div>
-                                        <div className={`text-2xl font-bold ${geoAnalysis.signalEstimate.level === SignalStrength.NONE ? 'text-red-400' : 'text-emerald-400'}`}>{geoAnalysis.signalEstimate.level}</div>
+                                        <div className="text-lg font-bold text-white leading-tight">{signalEstimateText(geoAnalysis.signalEstimate.level)}</div>
                                         <div className="text-xs text-zinc-500 leading-tight mt-1">{geoAnalysis.signalEstimate.reason}</div>
                                     </div>
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
@@ -352,7 +352,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                         <div className="flex justify-between items-center mb-6">
                                             <div className="flex items-center gap-3">
                                                 <div className="p-2 bg-blue-500/10 rounded-lg text-blue-400">
-                                                    {getWeatherIcon(geoAnalysis.weather.conditionCode)}
+                                                    {getWeatherIcon(geoAnalysis.weather.conditionCode, geoAnalysis.weather.night)}
                                                 </div>
                                                 <div>
                                                     <span className="block text-lg font-bold text-zinc-100">{geoAnalysis.weather.description}</span>
@@ -403,7 +403,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                     {geoAnalysis.weather.hourly.map((h, i) => (
                                                         <div key={i} className="flex flex-col items-center min-w-[60px] p-2 bg-white/5 rounded-xl border border-white/5 snap-start">
                                                             <span className="text-[10px] text-zinc-400 font-mono mb-1">{h.time}</span>
-                                                            <div className="mb-1">{getWeatherIcon(h.conditionCode)}</div>
+                                                            <div className="mb-1">{getWeatherIcon(h.conditionCode, h.night)}</div>
                                                             <span className="text-sm font-bold text-white mb-1">{Math.round(h.temp)}°</span>
                                                             {h.precipProb > 0 ? (
                                                                 <div className="flex flex-col items-center w-full">

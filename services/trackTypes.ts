@@ -58,6 +58,7 @@ export interface GpxWeatherCheckpoint {
   windSpeed: number;
   windGusts: number;
   weatherCode: number;
+  night?: boolean;
   precipProb: number;
   passageTime?: string;
 }

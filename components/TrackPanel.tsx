@@ -1,4 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
+import RouteProfile from './RouteProfile';
 import { fmtNum } from '../utils/poiText.ts';
 import React from 'react';
 import { Mountain, Info, Loader2, AlertCircle, Plus, X, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
@@ -8,25 +9,18 @@ import { TrackPoint, LoadedTrack } from '../services/trackTypes.ts';
 export interface TrackPanelProps {
   trackEditBar: any;
   centerOnTrack: (track: LoadedTrack, withOffset?: boolean) => void;
-  chartMaxEle: any;
   colorChartBySlope: any;
   commitGpxDateDraft: any;
   commitGpxTimeDraft: any;
   currentStatsTrack: any;
-  elePadding: number;
   fileInputRef: any;
   focusedTrackId: any;
   formatDuration: (seconds: number) => string;
-  generateChartPath: (points: TrackPoint[], width: number, height: number, minEle: number, maxEle: number, totalDist: number) => string;
-  getSlopeBandInfo: (absGrade: number) => { band: "easy"; label: string; stroke: string; gradId: string; textClass: string; bgClass: string; } | { band: "medium"; label: string; stroke: string; gradId: string; textClass: string; bgClass: string; } | { band: "steep"; label: string; stroke: string; gradId: string; textClass: string; bgClass: string; } | { band: "extreme"; label: string; stroke: string; gradId: string; textClass: string; bgClass: string; };
   gpxDateDraft: any;
   gpxTimeDraft: any;
   gpxTrailAnalysis: any;
   gpxWeatherWatch: any;
-  handleChartMouseLeave: () => void;
-  handleChartMouseMove: (e: React.MouseEvent<HTMLDivElement> | React.TouchEvent<HTMLDivElement>) => void;
   hoveredTrackIndex: any;
-  hoveredTrackPoint: any;
   isLoadingGpxWeather: any;
   isLoadingTrailAnalysis: any;
   isOffline: any;
@@ -44,14 +38,13 @@ export interface TrackPanelProps {
   setProfileTouching: (v: boolean) => void;
   setIsTrackPanelExpanded: any;
   setIsTrackPanelOpen: any;
-  slopeChartData: any;
   touchStartRef: any;
   tracks: any;
   tryParseIsoDate: (raw: string) => string | null;
 }
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { setProfileTouching, trackEditBar, centerOnTrack, chartMaxEle, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, elePadding, fileInputRef, focusedTrackId, formatDuration, generateChartPath, getSlopeBandInfo, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, handleChartMouseLeave, handleChartMouseMove, hoveredTrackIndex, hoveredTrackPoint, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, slopeChartData, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, formatDuration, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
   return (
     <>
       <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
@@ -195,7 +188,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                  <div className="space-y-2 mt-2">
                    <div className="flex items-center justify-between px-0.5">
                      <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-400 flex items-center gap-1.5">
-                       <TrendingUp size={12} className="text-orange-500" /> Profilo Altimetrico & Pendenze
+                       <TrendingUp size={12} className="text-orange-500" /> Profilo altimetrico
                      </span>
                      <button
                        type="button"
@@ -207,163 +200,21 @@ export default function TrackPanel(props: TrackPanelProps) {
                        }`}
                        title="Attiva/Disattiva colorazione per pendenza in stile Komoot"
                      >
-                       {colorChartBySlope ? 'Colori Pendenza: ON' : 'Colore Unico'}
+                       {colorChartBySlope ? 'Colori: sì' : 'Colori: no'}
                      </button>
                    </div>
 
-                   <div className={`w-full bg-zinc-900/50 rounded-xl border border-zinc-800 relative overflow-hidden select-none transition-all duration-300 ${isTrackPanelExpanded ? 'h-36' : 'h-20'}`}
-                        onMouseMove={handleChartMouseMove}
-                        onTouchMove={handleChartMouseMove}
-                        // Dito sul profilo: i pulsanti a destra spariscono e tornano quando il dito si stacca (docs/regole-interazione.md)
-                        onTouchStart={() => setProfileTouching(true)}
-                        onTouchEnd={() => setProfileTouching(false)}
-                        onTouchCancel={() => setProfileTouching(false)}
-                        onMouseLeave={handleChartMouseLeave}
-                   >
-                      <svg className="w-full h-full" preserveAspectRatio="none" viewBox={`0 0 1000 200`}>
-                          {/* Gradient Definitions */}
-                          <defs>
-                              <linearGradient id="chartGradient" x1="0" x2="0" y1="0" y2="1">
-                                  <stop offset="0%" stopColor="#ea580c" stopOpacity="0.4"/>
-                                  <stop offset="100%" stopColor="#ea580c" stopOpacity="0.0"/>
-                              </linearGradient>
-                              <linearGradient id="slopeGradEasy" x1="0" x2="0" y1="0" y2="1">
-                                  <stop offset="0%" stopColor="#10b981" stopOpacity="0.45"/>
-                                  <stop offset="100%" stopColor="#10b981" stopOpacity="0.03"/>
-                              </linearGradient>
-                              <linearGradient id="slopeGradMedium" x1="0" x2="0" y1="0" y2="1">
-                                  <stop offset="0%" stopColor="#eab308" stopOpacity="0.45"/>
-                                  <stop offset="100%" stopColor="#eab308" stopOpacity="0.03"/>
-                              </linearGradient>
-                              <linearGradient id="slopeGradSteep" x1="0" x2="0" y1="0" y2="1">
-                                  <stop offset="0%" stopColor="#f97316" stopOpacity="0.5"/>
-                                  <stop offset="100%" stopColor="#f97316" stopOpacity="0.04"/>
-                              </linearGradient>
-                              <linearGradient id="slopeGradExtreme" x1="0" x2="0" y1="0" y2="1">
-                                  <stop offset="0%" stopColor="#ef4444" stopOpacity="0.55"/>
-                                  <stop offset="100%" stopColor="#ef4444" stopOpacity="0.05"/>
-                              </linearGradient>
-                          </defs>
-
-                          {colorChartBySlope && slopeChartData ? (
-                            <>
-                              {/* Segmenti Area Colorati per Pendenza */}
-                              {slopeChartData.segments.map((seg, idx) => (
-                                <path
-                                  key={`area-${idx}`}
-                                  d={`M${seg.x1.toFixed(1)},200 L${seg.x1.toFixed(1)},${seg.y1.toFixed(1)} L${seg.x2.toFixed(1)},${seg.y2.toFixed(1)} L${seg.x2.toFixed(1)},200 Z`}
-                                  fill={`url(#${seg.gradId})`}
-                                />
-                              ))}
-                              {/* Segmenti Linea Superiore Colorati per Pendenza */}
-                              {slopeChartData.segments.map((seg, idx) => (
-                                <line
-                                  key={`line-${idx}`}
-                                  x1={seg.x1.toFixed(1)}
-                                  y1={seg.y1.toFixed(1)}
-                                  x2={seg.x2.toFixed(1)}
-                                  y2={seg.y2.toFixed(1)}
-                                  stroke={seg.stroke}
-                                  strokeWidth="2.5"
-                                  strokeLinecap="round"
-                                />
-                              ))}
-                            </>
-                          ) : (
-                            <>
-                              {/* Area Classica */}
-                              <path 
-                                 d={`M0,200 ${generateChartPath(currentStatsTrack.points, 1000, 200, currentStatsTrack.stats.minElevation - elePadding, chartMaxEle, currentStatsTrack.stats.totalDistance)} L1000,200Z`} 
-                                 fill="url(#chartGradient)" 
-                              />
-                              {/* Line Classica */}
-                              <path 
-                                 d={`M0,200 ${generateChartPath(currentStatsTrack.points, 1000, 200, currentStatsTrack.stats.minElevation - elePadding, chartMaxEle, currentStatsTrack.stats.totalDistance)}`} 
-                                 fill="none" 
-                                 stroke="#ea580c" 
-                                 strokeWidth="2"
-                              />
-                            </>
-                          )}
-                      </svg>
-
-                      {/* Linea verticale e Pallino Circolare Perfetto (HTML Overlay non deformato da preserveAspectRatio="none") */}
-                      {hoveredTrackPoint && hoveredTrackIndex !== null && currentStatsTrack.points.length > 0 && (() => {
-                          const totalDist = currentStatsTrack.stats.totalDistance || 1;
-                          const minEle = currentStatsTrack.stats.minElevation - elePadding;
-                          const eleRange = (chartMaxEle - minEle) || 1;
-                          const xPct = Math.max(0, Math.min(100, (hoveredTrackPoint.dist / totalDist) * 100));
-                          const yPct = Math.max(0, Math.min(100, (1 - (hoveredTrackPoint.ele - minEle) / eleRange) * 100));
-                          const dotColor =
-                            colorChartBySlope && slopeChartData
-                              ? getSlopeBandInfo(Math.abs(slopeChartData.pointGrades[hoveredTrackIndex] || 0)).stroke
-                              : '#3b82f6';
-
-                          return (
-                            <>
-                              <div
-                                style={{ left: `${xPct}%` }}
-                                className="absolute top-0 bottom-0 w-px border-l border-dashed border-white/85 pointer-events-none"
-                              />
-                              <div
-                                style={{
-                                  left: `${xPct}%`,
-                                  top: `${yPct}%`,
-                                  backgroundColor: dotColor,
-                                }}
-                                className="absolute w-3.5 h-3.5 rounded-full border-2 border-white shadow-[0_0_8px_rgba(0,0,0,0.8)] -translate-x-1/2 -translate-y-1/2 pointer-events-none"
-                              />
-                            </>
-                          );
-                      })()}
-                      
-                      {/* Hover Info Tooltip con Pendenza Istantanea Komoot-style */}
-                      {hoveredTrackPoint && hoveredTrackIndex !== null && (
-                          <div className="absolute top-2 left-2 bg-zinc-900/95 border border-zinc-700 px-2.5 py-1.5 rounded-lg text-[10px] font-mono shadow-xl pointer-events-none flex items-center gap-2.5">
-                               <div>
-                                 <div className="text-white font-bold">{Math.round(hoveredTrackPoint.ele)} m</div>
-                                 <div className="text-zinc-400">{fmtNum(hoveredTrackPoint.dist)} km</div>
-                               </div>
-                               {slopeChartData && (
-                                 <div className="border-l border-zinc-700 pl-2">
-                                   <div className="text-[9px] uppercase text-zinc-500 font-sans font-bold">Pendenza</div>
-                                   <div className={`font-bold ${getSlopeBandInfo(Math.abs(slopeChartData.pointGrades[hoveredTrackIndex] || 0)).textClass}`}>
-                                     {slopeChartData.pointGrades[hoveredTrackIndex] > 0 ? '+' : ''}
-                                     {fmtNum(slopeChartData.pointGrades[hoveredTrackIndex] || 0)}%
-                                   </div>
-                                 </div>
-                               )}
-                               {(hoveredTrackPoint.hr || hoveredTrackPoint.temp) && (
-                                 <div className="border-l border-zinc-700 pl-2">
-                                   {hoveredTrackPoint.hr && <div className="text-red-400">♥ {Math.round(hoveredTrackPoint.hr)}</div>}
-                                   {hoveredTrackPoint.temp && <div className="text-blue-400">{Math.round(hoveredTrackPoint.temp)}°C</div>}
-                                 </div>
-                               )}
-                          </div>
-                      )}
-                   </div>
-
-                   {/* --- [MODULAR FEATURE 1.1] LEGENDA CLASSI DI PENDENZA (SENZA BARRA COLORATA) --- */}
-                   {colorChartBySlope && slopeChartData && (
-                     <div className="mt-2 pt-1.5 border-t border-zinc-800/70 grid grid-cols-4 gap-1 text-[9px] font-mono text-zinc-400">
-                       <div className="flex items-center gap-1">
-                         <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-                         <span className="truncate">&lt;6% ({slopeChartData.pctGentle}%)</span>
-                       </div>
-                       <div className="flex items-center gap-1">
-                         <span className="w-2 h-2 rounded-full bg-amber-400 shrink-0" />
-                         <span className="truncate">6-12% ({slopeChartData.pctModerate}%)</span>
-                       </div>
-                       <div className="flex items-center gap-1">
-                         <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
-                         <span className="truncate">12-20% ({slopeChartData.pctSteep}%)</span>
-                       </div>
-                       <div className="flex items-center gap-1">
-                         <span className="w-2 h-2 rounded-full bg-red-500 shrink-0" />
-                         <span className="truncate">&gt;20% ({slopeChartData.pctExtreme}%)</span>
-                       </div>
-                     </div>
-                   )}
+                   {/* Dito sul profilo: i pulsanti a destra spariscono e tornano quando si stacca (docs/regole-interazione.md).
+                       Il punto resta scelto anche dopo: serve a «Taglia» */}
+                   <RouteProfile
+                     points={currentStatsTrack.points}
+                     totalSeconds={currentStatsTrack.stats.totalTimeSeconds || 0}
+                     heightClass={isTrackPanelExpanded ? 'h-36' : 'h-20'}
+                     colored={colorChartBySlope}
+                     index={hoveredTrackIndex}
+                     onIndex={setHoveredTrackIndex}
+                     onHover={p => setProfileTouching(!!p)}
+                   />
                  </div>
 
                  {/* --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI TIPOLOGIA PERCORSO, SUPERFICIE, DIFFICOLTÀ SAC & CIME OSM --- */}
@@ -752,7 +603,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  </div>
                                )}
                                <div className="flex items-center gap-1.5">
-                                 {getWeatherIcon(cp.weatherCode)}
+                                 {getWeatherIcon(cp.weatherCode, cp.night)}
                                  <span className="text-xs font-bold text-white">{cp.temp}°C</span>
                                </div>
                                <div className="text-[9px] font-mono text-zinc-400 mt-1 flex items-center justify-between">

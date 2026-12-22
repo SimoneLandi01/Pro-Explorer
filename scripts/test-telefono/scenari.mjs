@@ -67,7 +67,7 @@ const S = {
     await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
     await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
     await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
-    const ms = await p.until('/\\d+ min/.test(document.body.innerText)&&/tieni premuto sul profilo/.test(document.body.innerText)', 15000, 'percorso calcolato');
+    const ms = await p.until('/\\d+ min/.test(document.body.innerText)&&/tieni premuto/.test(document.body.innerText)', 15000, 'percorso calcolato');
     await p.tap('[data-tour="draw-done"]'); await sleep(500);
     const wps = await p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`));
     ok(wps === 2, `tappe salvate: ${wps}`);
