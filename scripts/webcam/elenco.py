@@ -126,6 +126,12 @@ def panomax():
         yield voce(f"px-{w.get('camId') or w['id']}", w.get('name'), w.get('latitude'), w.get('longitude'), 'panomax.com', w.get('elevation'), '', w.get('webcamUrl'), prova=im)
 
 
+# Queste due non rispondono ai computer di GitHub (dall'Italia sì): lì si usa riserva.json, provata da casa con --riserva
+RISERVA = f'{QUI}/riserva.json'
+def da_casa():
+    return [dict(quota=None, img='', pagina='', riserva=True) | w for w in json.load(open(RISERVA, encoding='utf8'))] if os.path.exists(RISERVA) else []
+
+
 FONTI = [meteotrentino, arpav, foto_webcam, alto_adige, strade_trentino, friuli, panomax]
 
 
@@ -144,7 +150,7 @@ def prova(w, stato, oggi):
     except Exception: q, cima = w['quota'] or 0, 9999
     if cima < 500: return None, 'pianura'
     if not w['quota'] or abs(w['quota'] - q) > 400: w['quota'] = round(q)
-    link = w.pop('prova', '')
+    link, riserva = w.pop('prova', ''), w.pop('riserva', False)
     for k in ('img', 'pagina'):
         if w[k].startswith('http://'): w[k] = 'https://' + w[k][7:]                        # Android blocca http semplice
     if w['img'] and solo_pagina(w['img']): link, w['img'] = w['img'], ''; w['pagina'] = w['pagina'] or ''
@@ -152,7 +158,7 @@ def prova(w, stato, oggi):
     ora = None
     if w['img'] or link:
         try: b, h = leggi(w['img'] or link)
-        except Exception as e: return None, 'non risponde'
+        except Exception: return (w, 'di riserva, non provata') if riserva else (None, 'non risponde')
         try: i = Image.open(io.BytesIO(b)); i.load()
         except Exception: return None, 'non è una foto'
         if min(i.size) < 100: return None, 'troppo piccola'
@@ -168,7 +174,7 @@ def prova(w, stato, oggi):
         if w['img'] and any(ospite(w['img']).endswith(s) for s in DATA_DELLA_COPIA): w['ora_in_foto'] = True
     else:
         try: b, h = leggi(w['pagina'], 400_000)
-        except Exception: return None, 'pagina non risponde'
+        except Exception: return (w, 'di riserva, non provata') if riserva else (None, 'pagina non risponde')
         if 'Kamera nicht verf' in b.decode('utf8', 'replace') or 'Camera not available' in b.decode('utf8', 'replace'): return None, 'pagina senza webcam'
     return w, 'ok'
 
@@ -178,9 +184,15 @@ def main():
     try: stato = json.load(open(f'{USCITA}/stato.json', encoding='utf8'))
     except Exception: stato = {}
     tutte, viste, conta = [], set(), Counter()
+    casa = '--riserva' in sys.argv; prefissi = {'meteotrentino': 'mt-', 'arpav': 'av-'}
     def fonte(f):
-        try: return [w for w in f() if w]
-        except Exception as e: print(f'::warning::webcam, fonte {f.__name__} non letta: {str(e)[:150]}', flush=True); return []
+        n = f.__name__; scorta = [w for w in da_casa() if w['id'].startswith(prefissi.get(n, '?'))] if not casa else []
+        try:
+            L = [w for w in f() if w]
+            # Meteotrentino non ha un elenco da leggere: se una sua foto non arriva, sono irraggiungibili tutte
+            if n == 'meteotrentino' and scorta: leggi(L[0]['img'], volte=1)
+            return L
+        except Exception as e: print(f"::warning::webcam, fonte {n} non letta: {str(e)[:150]}{f' (uso le {len(scorta)} di riserva)' if scorta else ''}", flush=True); return scorta
     with ThreadPoolExecutor(len(FONTI)) as ex:
         for f, L in zip(FONTI, ex.map(fonte, FONTI)):
             print(f.__name__, len(L)); conta['fonti lette'] += bool(L)
@@ -199,6 +211,11 @@ def main():
         impronte.add(k); buone.append({a: b for a, b in w.items() if b not in (None, '')})
     print(dict(conta), 'buone', len(buone), 'con foto', sum('img' in w for w in buone), round(time.time() - t0), 's')
     print(Counter(w['id'][:2] for w in buone))
+    if casa:
+        L = [w for w in buone if w['id'][:3] in prefissi.values()]
+        if len(L) < 100: sys.exit('riserva troppo corta: non si salva')
+        with open(RISERVA, 'w', encoding='utf8', newline='\n') as f: f.write('[\n' + ',\n'.join(json.dumps(w, ensure_ascii=False) for w in L) + '\n]\n')
+        print('riserva', len(L)); return
     if len(buone) < 150 or conta['fonti lette'] < 4: sys.exit('elenco troppo corto: non si pubblica')
     json.dump(dict(versione=1, creato=datetime.now(timezone.utc).isoformat(timespec='seconds'), webcam=buone), open(f'{USCITA}/webcam.json', 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
     json.dump({k: v for k, v in stato.items() if k in {w['id'] for w in tutte}}, open(f'{USCITA}/stato.json', 'w', encoding='utf8'), separators=(',', ':'))

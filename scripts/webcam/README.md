@@ -15,4 +15,6 @@
 
 Escluse: Windy (serve un account), OpenStreetMap (link spesso morti), autostrade, pianura.
 
+ARPAV e Meteotrentino non rispondono ai computer di GitHub: lì si usa `riserva.json`, l'elenco provato da casa. Ogni tanto (inizio stagione, o se molte non rispondono) va rifatto con `python scripts/webcam/elenco.py --riserva` e messo in git. Le webcam di riserva che GitHub non riesce a provare restano in elenco: l'app mostra comunque l'ora della foto o dice che non risponde.
+
 Regole: solo `https` (Android blocca `http`); fuori chi non risponde, dà un'immagine vuota o più vecchia di 48 ore; fuori chi dà la stessa identica immagine da oltre 20 ore (`uscita/stato.json` conserva le impronte). `SOLO_PAGINA` elenca i siti che vietano di mostrare le immagini, `DATA_DELLA_COPIA` quelli dove la data del file non è quella dello scatto. Se una fonte non risponde si va avanti con le altre; sotto 150 webcam o 4 fonti non si pubblica.
