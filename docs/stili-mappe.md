@@ -58,7 +58,7 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
    - La foto sta sopra colori del suolo, acque, edifici e rilievo: dove manca, si vede la mappa Montagna.
    - Senza la mappa Montagna scaricata si usano strade e nomi Esri e i sentieri Waymarked Trails (con rete).
    - Da fare: il Centro Mappe propone ancora i vecchi pacchetti «Ibrida» (aprendoli si passa al Satellite).
-2. Invernale dai nostri dati, con piste e scialpinismo più visibili. **Fatto il 22/12/2026 sul ramo `invernale`, non pubblicato: aspetta il giudizio del proprietario.** Vedi «Passo 2: com'è fatto».
+2. Invernale dai nostri dati, con piste e scialpinismo più visibili. **Fatto, approvato dal proprietario e pubblicato come 1.2.37 il 22/12/2026.** Vedi «Passo 2: com'è fatto».
 3. Montagna: stesso elenco, passaggio automatico online/offline, via Standard (scura). Menu e Impostazioni con tre nomi; le scelte salvate vecchie vanno convertite.
 4. Neve: trovare un servizio utilizzabile, poi il livello con la data.
 5. Foto offline: solo se licenze e peso lo permettono.
@@ -74,7 +74,7 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - C'è già un livello piste online (`ovl-pistes`, OpenSnowMap) nel gruppo «Inverno e scialpinismo»: decidere se tenerlo o sostituirlo con i nostri dati.
 - Ordine dei livelli: `contour-label` è la prima scritta dello stile, quindi pendenze, valanghe e piste online stanno sotto acque e strade. Tenerne conto prima di spostare livelli.
 
-## Passo 2: com'è fatto (ramo `invernale`, 22/12/2026)
+## Passo 2: com'è fatto (1.2.37, 22/12/2026)
 
 - Con la mappa Montagna scaricata l'Invernale usa i nostri dati, anche senza rete. Senza, resta OSM online schiarita (e si possono scegliere solo le curve).
 - Colori e linee in `services/winterStyle.ts`. I colori da neve si cambiano al volo in `applyBaseVisibility` e tornano quelli originali sulle altre mappe.

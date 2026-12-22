@@ -12,15 +12,15 @@ L'app vera si apre con la versione nuova; mappa e ricerca funzionano.
 - Quote e nomi dei paesi più distanziati.
 - Centro Mappe: tolti i vecchi pacchetti da scaricare, «Ibrida» compresa. Quelli già scaricati restano.
 
-## Pronto, aspetta te: Mappa Invernale
+## Mappa Invernale: approvata e pubblicata con la 1.2.37
 
-È sul ramo `invernale`, non pubblicata, installata su «Pro Explorer Test».
+Approvata dal proprietario il 22/12/2026, unita in `main` e pubblicata.
 
 - Funziona anche senza rete, con la mappa Montagna scaricata.
 - Piste blu, rosse, nere e gialle (fuoripista); fondo verde tratteggiato; scialpinismo viola tratteggiato.
 - Elenco «Cosa mostrare» con scelte sue. All'inizio i sentieri estivi sono spenti.
 - Montagna e Satellite sono rimasti uguali, anche dopo 14 cambi di mappa.
-- Schermate in `docs/screenshot/` sul ramo `invernale`.
+- Schermate in `docs/screenshot/`.
 
 ## Prova per prima cosa
 
@@ -42,7 +42,7 @@ Apri «Pro Explorer Test» (icona arancione), poi Mappa e Livelli → «Invernal
 
 ## Decisioni da prendere
 
-1. L'Invernale ti piace? Se sì, si unisce e si pubblica.
+1. L'Invernale ti piace? **Sì (22/12/2026): pubblicata.**
 2. Posso modificare il lettore GPX bloccato per correggere i tre difetti?
 3. OpenSnowMap (piste online): tenerlo o toglierlo? Con l'Invernale nuova le piste risultano doppie, ma può avere più itinerari di scialpinismo (non verificato).
 
@@ -52,4 +52,4 @@ Apri «Pro Explorer Test» (icona arancione), poi Mappa e Livelli → «Invernal
 - Difetti in `docs/problemi-minori.md`.
 - Azioni bloccate: nessuna.
 - Rimessi a posto: schermo acceso col cavo (`0`), filtri e impostazioni dell'app di prova.
-- Questo rapporto è salvato in git sul PC, ma non inviato a GitHub, come il ramo `invernale`.
+- Rapporto inviato a GitHub con la 1.2.37.
