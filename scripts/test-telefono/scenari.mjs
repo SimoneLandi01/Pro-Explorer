@@ -311,6 +311,24 @@ const S = {
     await p.tap('[aria-label="Chiudi mappe"]'); await sleep(500); await p.tap('[data-tour="layers"]'); await sleep(1600); ok(!await p.js(`return !!document.querySelector('${G}')`), 'la guida del menu riparte ogni volta');
     return `novità: ${main.join(', ')}; menu: ${menu.join(', ')}`;
   },
+  async 'avviso-neve'(p) {
+    // Stima di 5 giorni fa e risposta di GitHub simulata: avviso sulla mappa e nel menu, con il pulsante
+    ok(![5, 6, 7, 8].includes(new Date().getMonth()), 'da giugno a settembre il calcolo è fermo apposta: prova da fare da ottobre a maggio');
+    const out = [];
+    for (const [stato, testo] of [['disabled_inactivity', 'GitHub ha sospeso il calcolo della neve'], ['active', 'Il calcolo della neve non si aggiorna da 5 giorni']]) {
+      await p.reload(`localStorage.removeItem('mountpro_neve_avviso_v1');
+        { const s=JSON.parse(localStorage.getItem('mountpro_prova_neve_v1')||'{}'),d=new Date(Date.now()-5*864e5); if(s.latest){ s.latest.stima=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); s.saved=null; s.checked=Date.now(); localStorage.setItem('mountpro_prova_neve_v1',JSON.stringify(s)); } }
+        { const f=window.fetch; window.fetch=(u,o)=>/api\\.github\\.com.*neve\\.yml/.test(String(u?.url??u))?Promise.resolve(new Response(JSON.stringify({state:'${stato}'}))):f.call(window,u,o); }`);
+      ok(await p.js("return !!JSON.parse(localStorage.getItem('mountpro_prova_neve_v1')||'{}').latest"), 'stima della neve mai scaricata: aprire l\'app con la rete');
+      await p.until(`document.body.innerText.includes('${testo}')`, 8000, `avviso sulla mappa (${stato})`);
+      ok(await p.js("return [...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Apri GitHub')"), 'manca il pulsante nell\'avviso');
+      await sleep(7500); await p.tap('[data-tour="layers"]'); await sleep(500); await p.tap('[aria-label="Mappa Neve"]'); await sleep(400);
+      if (await p.js('return document.querySelector(\'[aria-label="Neve stimata"]\').getAttribute("aria-checked")') === 'false') { await p.tap('[aria-label="Neve stimata"]'); await sleep(400); }
+      const menu = await p.js("return document.querySelector('[data-maps-sheet]').innerText"); ok(menu.includes(testo) && menu.includes('Apri GitHub per'), `nel menu manca l'avviso (${stato})`);
+      out.push(testo);
+    }
+    return out.join('; ');
+  },
   async bussola(p) {
     // Sopra il meteo a sinistra, mai sopra altri pulsanti, in verticale e in orizzontale; un tocco rimette il nord
     const B = '[title^="Riporta la mappa"]', out = [];
@@ -354,7 +372,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80 };
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

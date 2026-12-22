@@ -177,6 +177,12 @@ export async function refreshSnow(): Promise<SnowManifest | null> {
   return currentSnow();
 }
 
+/** Stima più recente pubblicata, se l'indice è stato letto dalla rete da poco (poco più di un'ora); altrimenti null. */
+export function freshSnow(): SnowManifest | null {
+  const s = read();
+  return Date.now() - s.checked < 70 * 60_000 ? s.latest : null;
+}
+
 /** Scarica tutto il file della neve (la foto no: è grande e il satellite serve comunque con la rete). */
 export async function saveSnow(onProgress: (part: number) => void, signal: AbortSignal): Promise<void> {
   const m = read().latest;

@@ -124,13 +124,13 @@ Si riconoscono quando intorno la neve manca. Sotto 1900 m, percentuale con neve:
 
 **Errore trovato:** il primo riordino degli script usava `regolato-3.json` (errore 0,203) invece dei valori migliori, `regolato-1.json` (0,195), che erano quelli della prova. Il confronto cella per cella ha mostrato fino al 54% di celle diverse; con i valori giusti lo 0%.
 
-## Da fare: avviso se GitHub sospende il calcolo (richiesta del proprietario, 22/12/2026)
+## 9. Avviso se GitHub sospende il calcolo (richiesta del proprietario, fatto il 22/12/2026, dalla 1.3.1)
 
-- **Oggi:** con la stima più vecchia di due giorni il menu mappe scrive solo «Stima di N giorni fa» (`components/MapsSheet.tsx`). Non dice perché, e si vede solo aprendo il menu.
-- **Quando può succedere:** GitHub sospende i lavori programmati dopo 60 giorni senza attività nel repository (vale anche per il flusso «Webcam», `webcam.yml`). Il caso più probabile è l'estate: a ottobre il calcolo potrebbe non ripartire.
-- **Avviso nell'app:** da ottobre a maggio, se la stima ha più di due giorni, chiedere a GitHub lo stato del flusso (`GET /repos/SimoneLandi01/Pro-Explorer/actions/workflows/neve.yml`, pubblico, senza chiave, al massimo una volta al giorno).
-  - `state` = `disabled_inactivity`: «GitHub ha sospeso il calcolo della neve», con un pulsante che apre la pagina Actions per riattivarlo.
-  - Altro stato: «Il calcolo della neve non si aggiorna da N giorni».
-  - Senza rete o senza risposta: resta l'avviso di oggi.
-- **Dove:** visibile anche fuori dal menu quando la neve è accesa, e una volta all'inizio della stagione.
-- **Prova:** simulare le tre risposte, senza sospendere davvero il flusso.
+- **Quando può succedere:** GitHub sospende i lavori programmati dopo 60 giorni senza attività nel repository (vale anche per il flusso «Webcam», che l'avviso non controlla). Il caso più probabile è l'estate: a ottobre il calcolo potrebbe non ripartire.
+- **Come funziona** (`services/snowStatus.ts`): da ottobre a maggio, se l'indice appena letto dalla rete ha una stima più vecchia di due giorni, l'app chiede a GitHub lo stato del flusso, al massimo una volta al giorno e senza chiave.
+  - `disabled_inactivity`: «GitHub ha sospeso il calcolo della neve.»
+  - Altro stato: «Il calcolo della neve non si aggiorna da N giorni.» Dal 1 al 3 ottobre si aspetta che riparta.
+  - Senza rete o senza risposta: resta solo «Stima di N giorni fa».
+- **Dove si vede:** nel menu Mappe sotto «Neve stimata», con un pulsante che apre la pagina Actions; sulla mappa una volta al giorno con la neve accesa, una volta per stagione con la neve spenta.
+- **Per riattivarlo:** pagina Actions, flusso «Neve di oggi», «Enable workflow». Serve l'accesso a GitHub del proprietario.
+- **Prove:** `tests/avvisoNeve.test.ts` e scenario `avviso-neve`, con le risposte di GitHub simulate.

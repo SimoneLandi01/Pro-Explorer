@@ -36,6 +36,8 @@ android {
             }
         }
     }
+    // Anche la variante compressa di prova si chiama «Pro Explorer Test»: senza, sul telefono sembravano due app uguali
+    if (project.hasProperty('provaRelease')) sourceSets.release.res.srcDir 'src/debug/res'
     buildTypes {
         // App di prova «Pro Explorer Test»: si installa accanto a quella vera, con dati suoi
         debug {

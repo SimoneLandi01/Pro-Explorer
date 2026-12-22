@@ -9,7 +9,8 @@ import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { Check, Snowflake, X } from 'lucide-react';
 import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
-import { currentSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
+import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
+import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
 import { syncWebcams, WebcamCard, webcamsAt } from './WebcamCard.tsx';
 import toursUrl from './dati/scialp.json?url';
@@ -146,6 +147,8 @@ function Tile({ label, note, on, onToggle, wide }: { key?: React.Key; label: str
   );
 }
 
+const openActions = () => { window.open(SNOW_ACTIONS_PAGE, '_blank', 'noopener'); };
+
 interface Props {
   mapRef: React.MutableRefObject<MlMap | null>;
   isMapReady: boolean;
@@ -175,7 +178,7 @@ interface Props {
   avalancheError: any;
   refreshAvalanche: () => void;
   inspectCenter: () => void;
-  showToast: (msg: string) => void;
+  showToast: (msg: string, action?: { label: string; run: () => void }) => void;
   onView: (v: MapsView) => void;
   skiTour: SkiTour | null;
   setSkiTour: (v: SkiTour | null) => void;
@@ -191,6 +194,7 @@ export default function MapsSheet(p: Props) {
   const patch = (v: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...v }));
   const [snowInfo, setSnowInfo] = useState<SnowManifest | null>(currentSnow);
   const [reload, setReload] = useState(0);
+  const [snowProblem, setSnowProblem] = useState<SnowProblem | null>(null);
   const [saved, setSaved] = useState(() => savedSnow()?.neve.file ?? '');
   const [saving, setSaving] = useState<number | null>(null);
   const saveAbort = useRef<AbortController | null>(null);
@@ -210,7 +214,13 @@ export default function MapsSheet(p: Props) {
     let alive = true;
     registerSnowProtocol();
     const show = (v: SnowManifest | null) => { if (alive) setSnowInfo(old => (old?.neve.file === v?.neve.file && old?.creato === v?.creato ? old : v)); };
-    const check = () => { if (document.visibilityState === 'visible') void refreshSnow().then(show); };
+    // Calcolo fermo su GitHub? Si chiede solo se l'indice è appena arrivato dalla rete
+    const whyOld = async () => {
+      const f = freshSnow();
+      const problem = f && await checkSnowProblem(f.stima, snowAge(f.stima));
+      if (alive && f) setSnowProblem(problem);
+    };
+    const check = () => { if (document.visibilityState === 'visible') void refreshSnow().then(v => { show(v); return whyOld(); }); };
     // Tasselli falliti senza rete: MapLibre non li richiede da solo
     const back = () => { check(); if (alive) setReload(n => n + 1); };
     check();
@@ -227,6 +237,12 @@ export default function MapsSheet(p: Props) {
       window.removeEventListener('offline', check);
     };
   }, []);
+  // Anche fuori dal menu. Con il menu aperto basta la riga sotto «Neve stimata»
+  useEffect(() => {
+    const f = freshSnow();
+    if (!snowProblem || !f || !isMapReady || open || !takeSnowToast(snowOn)) return;
+    p.showToast(snowProblemText(snowProblem, snowAge(f.stima)), { label: 'Apri GitHub', run: openActions });
+  }, [snowProblem, snowOn, isMapReady, open]);
   const saveOffline = async () => {
     if (saving !== null) { saveAbort.current?.abort(); return; }
     const stop = new AbortController();
@@ -328,7 +344,12 @@ export default function MapsSheet(p: Props) {
             Intensità
             <input type="range" min={0.3} max={1} step={0.05} value={prefs.opacity} onChange={e => patch({ opacity: Number(e.target.value) })} className="h-6 flex-1 accent-orange-500" />
           </label>
-          {age > 2 && <p className="pb-1 text-[11px] font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.</p>}
+          {age > 2 && <p className="pb-1 text-[11px] font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.{snowProblem && ` ${snowProblemText(snowProblem, age)}`}</p>}
+          {age > 2 && snowProblem && (
+            <button type="button" onClick={openActions} className="mb-2 min-h-11 w-full rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
+              {snowProblem === 'sospeso' ? 'Apri GitHub per riattivarlo' : 'Apri GitHub per vedere perché'}
+            </button>
+          )}
           {snowInfo && (saved === snowInfo.neve.file && saving === null
             ? <p className="pb-1 text-[11px] text-emerald-300">Salvata: sulla mappa Neve si vede anche senza rete.</p>
             : (

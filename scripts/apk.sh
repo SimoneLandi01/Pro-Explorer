@@ -17,6 +17,8 @@ if [ "${1:-}" = --prova ]; then
   trap 'npx cap copy android >/dev/null' EXIT # toglie il debug della pagina
   node -e "const fs=require('fs'),f='$CONF',c=JSON.parse(fs.readFileSync(f));c.android={...c.android,webContentsDebuggingEnabled:true};fs.writeFileSync(f,JSON.stringify(c))"
   gradle -PprovaRelease
+  AAPT="$(ls -d "$SDK"/build-tools/*/ | sort -V | tail -1)aapt2.exe"
+  "$AAPT" dump badging "$(cygpath -w "$ROOT/$OUT")" | grep -q "application-label:'Pro Explorer Test'" || { echo "la variante di prova ha il nome dell'app vera: non installata"; exit 1; }
   "$ADB" -d install -r "$(cygpath -w "$ROOT/$OUT")"
   PKG=it.mountpro.explorer.test
   "$ADB" -d shell am force-stop $PKG
