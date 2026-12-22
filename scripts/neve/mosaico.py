@@ -16,7 +16,7 @@ def foto_usabili():
     """dalla più nuova; prima le serene, poi le altre solo per riempire i buchi"""
     L = [f for f in json.load(open(f'{DATI}/foto.json')) if os.path.exists(f"{FOTO}/{f['tassello']}-{f['giorno']}.npy")]
     return sorted((f for f in L if f['nuvole'] <= 20), key=lambda f: f['giorno'], reverse=True), sorted((f for f in L if f['nuvole'] > 20), key=lambda f: f['nuvole'])
-def chiave(L): return hashlib.sha256(('v1 '+' '.join(sorted(f"{f['tassello']}-{f['giorno']}" for f in L))).encode()).hexdigest()[:12]
+def chiave(L): return hashlib.sha256(('v2 '+' '.join(sorted(f"{f['tassello']}-{f['giorno']}" for f in L))).encode()).hexdigest()[:12]
 
 def riprova(leggi, volte=8):
     for i in range(volte):
@@ -26,17 +26,19 @@ def riprova(leggi, volte=8):
             print('riprovo', str(e)[:100], flush=True); time.sleep(5*(i+1))
 def prepara(f):
     """scarto dei valori (cambia con la versione dei dati) e velo d'aria da togliere, dalle anteprime"""
-    s, velo = 0, []
+    s, velo, dentro = 0, [], np.zeros((686, 686), bool)
     for b in BANDE:
         def anteprima():
             with rasterio.open(f"{f['url']}/{b}.tif") as d: return d.read(1, out_shape=(686, 686))
         a = riprova(anteprima)
-        v = a[a > 0]
+        v = a[a > 0]; dentro |= a > 0
         if b == 'B04': s = 1000 if np.percentile(v, .5) > 900 else 0
         velo.append(float(np.clip((np.percentile(v, 1)-s)/1e4, 0, .04)))
     n = np.load(f"{FOTO}/{f['tassello']}-{f['giorno']}.npy") == NUBE
     n = nd.binary_dilation(nd.binary_opening(n, iterations=4), iterations=6)         # via le nuvole minuscole (rocce chiare), margine sulle vere
-    return dict(f, scarto=s, velo=velo, libero=(~n).astype('u1')*255)             # un byte per punto: 30 MB a foto
+    # i boschi in ombra possono valere zero come il fuori foto: conta la sagoma intera, senza buchi, un po' ristretta
+    dentro = nd.binary_erosion(nd.binary_fill_holes(nd.binary_closing(np.pad(dentro, 8, 'edge'), iterations=3)), iterations=1)[8:-8, 8:-8]
+    return dict(f, dentro=dentro.astype('u1')*255, scarto=s, velo=velo, libero=(~n).astype('u1')*255)             # un byte per punto: 30 MB a foto
 def colore(r):
     """riflettanza -> immagine: apre le ombre senza bruciare la neve al sole"""
     v = np.clip(r, 0, None); v = v*1.8/(1.5*(v+.3)); g = v.mean(0, keepdims=True)
@@ -47,18 +49,19 @@ def blocco(q, buone, altre):
     for serena, L in ((True, buone), (False, altre)):
         for f in L:
             if W.min() > .98: break
-            ox, oy = angolo(f['tassello']); w = np.zeros((LATO, LATO), 'f4')
-            reproject(f['libero'] if serena else np.full_like(f['libero'], 255), w, src_transform=from_origin(ox, oy, 20, 20), src_crs=CRS, dst_transform=T, dst_crs='EPSG:3857', resampling=Resampling.bilinear); w /= 255
+            ox, oy = angolo(f['tassello'])
+            def maschera(a):
+                m = np.zeros((LATO, LATO), 'f4'); c = 109800/a.shape[0]
+                reproject(a, m, src_transform=from_origin(ox, oy, c, c), src_crs=CRS, dst_transform=T, dst_crs='EPSG:3857', resampling=Resampling.bilinear); return m/255
+            v = maschera(f['dentro']); w = np.minimum(v, maschera(f['libero'])) if serena else v
             if not (w*(1-W)).max() > .02: continue
             o = np.zeros((3, LATO, LATO), 'f4')
             for i, b in enumerate(BANDE):
                 def banda():
-                    with rasterio.open(f"{f['url']}/{b}.tif") as d: reproject(rasterio.band(d, 1), o[i], dst_transform=T, dst_crs='EPSG:3857', src_nodata=0, dst_nodata=0, resampling=Resampling.cubic)
+                    with rasterio.open(f"{f['url']}/{b}.tif") as d: reproject(rasterio.band(d, 1), o[i], dst_transform=T, dst_crs='EPSG:3857', resampling=Resampling.cubic)
                 riprova(banda)
-            v = (o > 0).all(0)
-            if not v.any(): continue
-            w = np.where(v, np.clip(nd.gaussian_filter(np.minimum(w, v), 6)*2-1, 0, 1), 0) if serena else v.astype('f4')      # bordi sfumati
-            w *= 1-W; r = colore(np.stack([(o[i]-f['scarto'])/1e4-f['velo'][i] for i in range(3)]))
+            w = np.where(v > .5, np.clip(nd.gaussian_filter(w, 6)*2-1, 0, 1), 0) if serena else (v > .5).astype('f4')          # bordi sfumati
+            w *= 1-W; r = colore(np.stack([(np.maximum(o[i], 0)-f['scarto'])/1e4-f['velo'][i] for i in range(3)]))
             C += r*w; W += w
             if w.mean() > .002: usate.append(f['giorno'])
     a = W > .5; im = np.where(a, C/np.maximum(W, .01)*255, 0).astype('u1'); a = a.astype('u1')*255; out = []
@@ -88,4 +91,4 @@ def main(solo=None):
         if z > ZMIN: M = M.reshape(3, M.shape[1]//2, 2, M.shape[2]//2, 2).mean((2, 4)).astype('u1'); A = A.reshape(A.shape[0]//2, 2, A.shape[1]//2, 2).min((1, 3)); H //= 2; L //= 2
     byte = scrivi_pmtiles(f'{USCITA}/foto.pmtiles', T, ZMIN, ZM, 'Foto Sentinel-2', 'Contiene dati Copernicus Sentinel modificati')
     d = dict(da=min(usate), a=max(usate), chiave=k, byte=byte, minzoom=ZMIN, maxzoom=ZM); json.dump(d, open(info, 'w')); print(d, round(time.time()-t0), 's'); return d
-if __name__ == '__main__': main([(545, 362)] if '--prova' in sys.argv else None)
+if __name__ == '__main__': main([(tx(11.77, ZB), ty(46.477, ZB))] if '--prova' in sys.argv else None)

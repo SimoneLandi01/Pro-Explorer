@@ -245,6 +245,8 @@ export default function MapsSheet(p: Props) {
     // Sulla foto la neve è disegnata con luci e ombre (fino allo zoom 16), sulla mappa chiara è un velo azzurro
     syncTiles(map, SNOW, url(photoBase ? 'sat' : 'mappa', snowInfo?.neve.file), [snowInfo?.neve.minzoom ?? 7, photoBase ? 16 : snowInfo?.neve.maxzoom ?? 13], snowInfo?.bounds, snowOn, below);
     if (map.getLayer(SNOW)) map.setPaintProperty(SNOW, 'raster-opacity', photoBase ? prefs.opacity : prefs.opacity * 0.4);
+    // La foto aerea è estiva: con la neve accesa i boschi verde vivo stonano
+    if (map.getLayer('satellite')) map.setPaintProperty('satellite', 'raster-saturation', snowOn && photoBase ? -0.3 : -0.1);
     syncTours(map, toursOn, skiTour?.id ?? '');
   }, [isMapReady, styleEpoch, snowInfo, reload, snowOn, photoOn, toursOn, prefs.opacity, photoBase, skiTour]);
   useEffect(() => { if (!toursOn && skiTour) setSkiTour(null); }, [toursOn]);

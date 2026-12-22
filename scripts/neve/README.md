@@ -19,7 +19,9 @@ Dati fissi: `rilievo-nordest.pmtiles` (release `mappe-2026-12-16`) e `neve-stati
 `mappe-neve-statici-2`, creato con `statici.py`). Valori del calcolo in `parametri.json`, tarati sugli inverni passati a Canazei
 (`docs/prova-neve.md`).
 
-A mano: `pip install -r requirements.in`, poi `python oggi.py`. I dati finiscono in `scripts/neve/dati` (fuori da git).
+Per farla partire subito su GitHub: `node scripts/neve/avvia.mjs`.
+
+Sul computer: `pip install -r requirements.in`, poi `python oggi.py`. I dati finiscono in `scripts/neve/dati` (fuori da git).
 
 Librerie: `requirements.in` ha le versioni scelte, `requirements.txt` le stesse più le dipendenze con le impronte (si rifà con
 `uv pip compile requirements.in --generate-hashes --python-platform x86_64-manylinux_2_28 --python-version 3.14 --only-binary :all: -o requirements.txt`).
