@@ -107,7 +107,7 @@ Si ripetono con `node scripts/test-telefono/scenari.mjs` (istruzioni nel README 
 | Filtri | passato: scelta ricordata dopo il riavvio |
 | Disegno | passato: percorso in 2,4 s, tappe salvate |
 | GPX valido | passato |
-| GPX rotto | **aperto**: tre difetti nel lettore GPX, che è codice bloccato |
+| GPX rotto | corretto con la 1.2.38, col permesso del proprietario |
 | GPX enorme (150.000 punti) | passato: 2,6 s; la mappa resta ferma 2,2 s |
 | Mappa offline | passato |
 | File della mappa incompleto o rovinato | corretto: avviso chiaro e «Riscarica» |

@@ -23,7 +23,6 @@ Scenari: `avvio`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gp
 - La rete assente è simulata nella pagina: nessuna modalità aereo.
 - Uno alla volta: il telefono è uno solo. Non installare una build nuova mentre girano.
 - `telefono.mjs` contiene le funzioni comuni (collegamento alla pagina, tocchi, avvio dell'app).
-- `gpx-rotto` fallisce finché il lettore GPX bloccato non viene corretto (vedi `docs/problemi-minori.md`).
 
 ## Collegarsi all'app vera
 

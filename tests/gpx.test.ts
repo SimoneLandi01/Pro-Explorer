@@ -14,7 +14,12 @@ const code = transformSync(line, { loader: 'ts' }).code;
 // xmldom non ha querySelector: basta la ricerca per nome locale, come fa il browser con «hr» su <gpxtpx:hr>
 class Parser {
   parseFromString(text: string) {
-    const doc: any = new DOMParser({ onError: () => {} } as any).parseFromString(text, 'text/xml');
+    // Il browser non lancia errori sui file tagliati: tiene la parte letta e aggiunge <parsererror>.
+    // xmldom invece si ferma, quindi qui si chiudono i tag rimasti aperti.
+    const open: string[] = [];
+    for (const [, end, tag, self] of text.matchAll(/<(\/?)([\w:]+)[^<>]*?(\/?)>/g)) { if (end) open.pop(); else if (!self) open.push(tag); }
+    const closed = open.length ? text + open.reverse().map((n, i) => (i === open.length - 1 ? '<parsererror/>' : '') + `</${n}>`).join('') : text;
+    const doc: any = new DOMParser({ onError: () => {} } as any).parseFromString(closed, 'text/xml');
     for (const el of Array.from(doc.getElementsByTagName('extensions')) as any[]) {
       el.querySelector = (sel: string) => {
         const names = sel.split(',').map(s => s.trim()).filter(s => !s.startsWith('*'));
@@ -74,6 +79,39 @@ describe('lettura GPX', () => {
     expect(t.latlngs.length).toBe(5000);
     expect(t.points.length).toBeLessThanOrEqual(404);
     expect(Math.max(...t.points.map(p => p.ele))).toBe(1900); // la cima non si perde nel profilo
+  });
+  it('file tagliato a metà: tiene i punti interi e avvisa', () => {
+    // il taglio cade dentro l'ultima quota: «10» al posto di 1020
+    const cut = gpx(pt(46, 1000) + pt(46.01, 1010) + pt(46.02, 1020)).split('20</ele>')[0];
+    const { track: t, toasts } = read(cut);
+    expect(t.eles).toEqual([1000, 1010]);
+    expect(t.stats.elevationLoss).toBe(0);
+    expect(toasts.join()).toMatch(/incompleto.*primi 2 punti/);
+  });
+  it('quota non numerica o mancante: prende quella vicina', () => {
+    const { track: t, toasts } = read(gpx(pt(46, 'abc') + pt(46.01, 1000) + pt(46.02, 'NaN') + '<trkpt lat="46.03" lon="11"/>' + pt(46.04, 1100)));
+    expect(t.eles).toEqual([1000, 1000, 1000, 1000, 1100]);
+    expect([t.stats.elevationGain, t.stats.elevationLoss, t.stats.minElevation]).toEqual([100, 0, 1000]);
+    expect(toasts.join()).toMatch(/danneggiato.*quote sbagliate corrette: 2/);
+  });
+  it('punti senza coordinate valide: saltati con avviso', () => {
+    const { track: t, toasts } = read(gpx(pt(46, 1000) + '<trkpt><ele>1</ele></trkpt><trkpt lat="x" lon="11"/><trkpt lat="146" lon="11"/>' + pt(46.01, 1100)));
+    expect(t.latlngs).toEqual([[46, 11], [46.01, 11]]);
+    expect(t.stats.totalDistance).toBeCloseTo(0.01 * KM_PER_DEG, 4);
+    expect(toasts.join()).toMatch(/saltati: 3/);
+  });
+  it('ora e battito non validi non rovinano le statistiche', () => {
+    const x = '<time>boh</time><extensions><gpxtpx:hr>--</gpxtpx:hr></extensions>';
+    const { track: t } = read(gpx(pt(46, 1000, x) + pt(46.01, 1100, x)));
+    expect(t.stats.isEstimatedTime).toBe(true);
+    expect(t.stats.avgHr).toBeUndefined();
+    expect(t.times).toBeUndefined();
+  });
+  it('file a posto, anche senza quote: nessun avviso', () => {
+    expect(read(gpx(pt(46, 1000) + pt(46.01, 1100))).toasts).toEqual([]);
+    const flat = read(gpx('<trkpt lat="46" lon="11"/><trkpt lat="46.01" lon="11"/>'));
+    expect(flat.toasts).toEqual([]);
+    expect(flat.track.eles).toEqual([0, 0]);
   });
   it('senza punti o non XML: messaggio e nessuna traccia', () => {
     const empty = read(gpx(''));

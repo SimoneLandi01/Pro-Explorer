@@ -87,6 +87,7 @@ const S = {
       const nan = t && Object.entries(t.stats).filter(([k, v]) => ['totalDistance', 'elevationGain', 'elevationLoss', 'totalTimeSeconds'].includes(k) && !Number.isFinite(v)).map(([k]) => k);
       if (p.errors.length) bad.push(`${name}: ${p.errors[0]}`);
       else if (t && (nan.length || t.bad)) bad.push(`${name}: ${nan.length ? 'valori non validi ' + nan : t.bad + ' punti a 0,0'}`);
+      else if (t && t.stats.minElevation < 1000) bad.push(`${name}: quota minima falsa ${t.stats.minElevation} m`);
       else if (!msg) bad.push(`${name}: ${t ? `caricati ${t.n} punti` : 'nessuna traccia'} senza avviso`);
       else fine.push(name);
     }

@@ -28,7 +28,7 @@ Apri «Pro Explorer Test» (icona arancione), poi Mappa e Livelli → «Invernal
 
 ## Non riuscito o aperto
 
-- **GPX rotto:** un file tagliato a metà viene caricato in parte senza avviso; una quota sbagliata rovina i dislivelli; un punto senza coordinate finisce in mezzo al mare. Il codice è marcato come bloccato, quindi non l'ho toccato.
+- **GPX rotto:** corretto il 22/12/2026 con la 1.2.38, col permesso del proprietario.
 - **Memoria:** 500–570 MB durante l'uso, più dell'obiettivo di 400 MB. Non cresce col tempo.
 - **GPX da 150.000 punti:** si apre, ma la mappa resta ferma circa 2 secondi.
 - **Scialpinismo:** nei nostri dati ci sono pochi itinerari (137 tratti in tutto il Nordest) e nessuno vicino a Canazei e Pordoi.
@@ -43,7 +43,7 @@ Apri «Pro Explorer Test» (icona arancione), poi Mappa e Livelli → «Invernal
 ## Decisioni da prendere
 
 1. L'Invernale ti piace? **Sì (22/12/2026): pubblicata.**
-2. Posso modificare il lettore GPX bloccato per correggere i tre difetti?
+2. Posso modificare il lettore GPX bloccato? **Sì (22/12/2026): corretto con la 1.2.38.**
 3. OpenSnowMap (piste online): tenerlo o toglierlo? Con l'Invernale nuova le piste risultano doppie, ma può avere più itinerari di scialpinismo (non verificato).
 
 ## Dettagli
