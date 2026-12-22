@@ -34,12 +34,16 @@ const S = {
   async ricerca(p) {
     await go(p, CANAZEI); await p.tap('[data-tour="search"]');
     await p.until('document.activeElement?.tagName==="INPUT"', 4000, 'casella attiva');
-    await p.send('Input.insertText', { text: 'marmolada' });
+    // Una lettera alla volta, come un utente: scritta tutta insieme il blocco della 1.2.41 non si vedeva
+    const type = async word => { let max = 0; for (const c of word) { const t = Date.now(); await p.send('Input.insertText', { text: c }); await p.js('await new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)))'); max = Math.max(max, Date.now() - t); } return max; };
+    const slow = await type('fontana'); ok(slow < 1000, `scrivendo «fontana» una lettera ferma la pagina ${slow} ms`);
+    await p.until('document.querySelector(\'[title="Cancella testo"]\')', 8000, 'X per cancellare');
+    await p.tap('[title="Cancella testo"]'); await sleep(300); await type('marmolada');
     const ms = await p.until('/Punta Penia/i.test(document.body.innerText)', 8000, 'risultato Marmolada');
     await p.tap('Marmolada - Punta Penia'); await sleep(2500);
     const c = await p.js('const c=__mlMap.getCenter();return [c.lat,c.lng]');
     ok(Math.abs(c[0] - 46.434) < 0.03 && Math.abs(c[1] - 11.85) < 0.03, `mappa non portata sulla Marmolada (${c})`);
-    return `primo risultato in ${ms} ms, mappa sul punto`;
+    return `lettera più lenta ${slow} ms, primo risultato in ${ms} ms, mappa sul punto`;
   },
   async filtri(p) {
     await p.tap('[data-tour="filters"]'); await sleep(400);

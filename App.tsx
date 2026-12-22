@@ -4,8 +4,9 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
-import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, classifyOsmSearchFeature, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
+import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, normalizeName } from './services/nameIndex.ts';
+import { enrichPoiWithOsmAndMeta, matchesSearchCategory, normalizeSearchText, searchLocalPois, warmLocalSearch } from './services/localSearch.ts';
 import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
 import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
@@ -1961,54 +1962,8 @@ ${wptsXml}
     }
   }, [selectedPoi?.id, isOffline]);
 
-  // Funzione helper per normalizzare accenti e punteggiatura nella ricerca testuale
-  const normalizeSearchText = useCallback((str: string) => {
-    return (str || '')
-      .toLowerCase()
-      .normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '')
-      .trim();
-  }, []);
-
-  const matchesSearchCategory = useCallback(
-    (poi: POI, cat: 'all' | 'bivouac' | 'refuge' | 'water' | 'peaks' | 'nearby') => {
-      if (cat === 'all' || cat === 'nearby') return true;
-      if (cat === 'bivouac') return poi.type === POIType.BIVOUAC;
-      if (cat === 'refuge') return poi.type === POIType.REFUGE;
-      if (cat === 'water') return poi.type === POIType.FOUNTAIN || poi.hasWater;
-      if (cat === 'peaks') return poi.type === POIType.VIEWPOINT || poi.type === POIType.PICNIC;
-      return true;
-    },
-    []
-  );
-
-  // Arricchisce anche i POI del database locale con le etichette OsmAnd (es. "Picco montuoso", "Bivacco", "Rifugio", "Castello Tesino")
-  const enrichPoiWithOsmAndMeta = useCallback((poi: POI): POI => {
-    if (poi.categoryLabel && poi.osmSubkind && poi.locality) return poi;
-    const synthTags: Record<string, any> = {
-      name: poi.name,
-      tourism:
-        poi.type === POIType.BIVOUAC
-          ? 'wilderness_hut'
-          : poi.type === POIType.REFUGE
-          ? 'alpine_hut'
-          : poi.type === POIType.PICNIC
-          ? 'picnic_site'
-          : undefined,
-      amenity: poi.type === POIType.FOUNTAIN ? 'drinking_water' : undefined,
-      natural: poi.type === POIType.VIEWPOINT ? 'peak' : undefined,
-    };
-    const classified = classifyOsmSearchFeature(synthTags, undefined, undefined, poi.name);
-    const resolvedLoc =
-      poi.locality ||
-      resolvePoiLocality({}, {}, poi.coordinates.lat, poi.coordinates.lng);
-    return {
-      ...poi,
-      categoryLabel: poi.categoryLabel || classified.categoryLabel,
-      osmSubkind: poi.osmSubkind || classified.osmSubkind,
-      locality: resolvedLoc || undefined,
-    };
-  }, []);
+  // Prepara i testi della ricerca appena si apre il pannello, così le prime lettere non aspettano
+  useEffect(() => (showSuggestions ? warmLocalSearch(allPois) : undefined), [showSuggestions, allPois]);
 
   // Calcola suggerimenti intelligenti: multi-token, insensibile agli accenti, ordinato per rilevanza o distanza dal centro mappa/GPS
   useEffect(() => {
@@ -2070,64 +2025,13 @@ ${wptsXml}
     }
 
     // 2. Ricerca locale multi-token e insensibile agli accenti su tutti i POI in memoria
-    const normQuery = normalizeSearchText(rawTrimmed);
-    const tokens = normQuery.split(/\s+/).filter(Boolean);
-
-    const scoredLocal = allPois
-      .filter(p => matchesSearchCategory(p, searchCategoryFilter))
-      .map(rawPoi => {
-        const p = enrichPoiWithOsmAndMeta(rawPoi);
-        const normName = normalizeSearchText(p.name);
-        const normType = normalizeSearchText(p.categoryLabel || p.type);
-        const normLoc = normalizeSearchText(p.locality || '');
-        const normDesc = normalizeSearchText(p.description || '');
-        const normOp = normalizeSearchText(p.operator || '');
-        const normNote = normalizeSearchText(p.userNote || '');
-        const altStr = p.altitude ? `${p.altitude}m ${p.altitude}` : '';
-        const extraKeywords = [
-          p.hasWater ? 'acqua fontana sorgente ruscello' : '',
-          p.hasFireplace ? 'stufa camino riscaldamento' : '',
-          p.hasRoof ? 'tetto coperto ricovero malga' : '',
-        ].join(' ');
-
-        const haystack = `${normName} ${normType} ${normLoc} ${normDesc} ${normOp} ${normNote} ${altStr} ${extraKeywords}`;
-        const allTokensMatch = tokens.every(tk => haystack.includes(tk));
-        if (!allTokensMatch) return null;
-
-        let score = 0;
-        if (normName === normQuery) score += 120;
-        else if (normName.startsWith(normQuery)) score += 85;
-        else if (normName.includes(normQuery)) score += 55;
-
-        tokens.forEach(tk => {
-          if (normName.startsWith(tk) || normName.includes(` ${tk}`)) score += 25;
-        });
-
-        if (favorites.has(p.id)) score += 20;
-        if (p.userNote) score += 15;
-
-        const distKm = getDistance(
-          refOrigin.lat,
-          refOrigin.lng,
-          p.coordinates.lat,
-          p.coordinates.lng
-        );
-        score += Math.max(0, 18 - distKm * 0.25);
-
-        return { poi: p, score, distKm };
-      })
-      .filter((item): item is { poi: POI; score: number; distKm: number } => item !== null)
-      .sort((a, b) => {
-        if (searchSortMode === 'distance' || searchCategoryFilter === 'nearby') return a.distKm - b.distKm;
-        return b.score - a.score;
-      })
-      // Lo stesso punto salvato più volte (scelto da ricerche diverse) compare una volta sola (difetto 55)
-      .filter((item, idx, arr) => !arr.slice(0, idx).some(prev =>
-        normalizeSearchText(prev.poi.name) === normalizeSearchText(item.poi.name) &&
-        (prev.poi.osmSubkind || 'place') === (item.poi.osmSubkind || 'place') &&
-        getDistance(prev.poi.coordinates.lat, prev.poi.coordinates.lng, item.poi.coordinates.lat, item.poi.coordinates.lng) < 0.35))
-      .slice(0, 14)
-      .map(item => item.poi);
+    const scoredLocal = searchLocalPois(allPois, rawTrimmed, {
+      category: searchCategoryFilter,
+      sortMode: searchSortMode,
+      favorites,
+      distanceKm: p => getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng),
+      distanceBetweenKm: (a, b) => getDistance(a.coordinates.lat, a.coordinates.lng, b.coordinates.lat, b.coordinates.lng),
+    });
 
     const initialList = syntheticCoordPoi ? [syntheticCoordPoi, ...scoredLocal] : scoredLocal;
 
@@ -2223,7 +2127,7 @@ ${wptsXml}
         }
       }
     }, 240);
-  }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation, normalizeSearchText, matchesSearchCategory, enrichPoiWithOsmAndMeta]);
+  }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation]);
 
   const ensureMarkerVisible = (poi: POI, map: maplibregl.Map, isRemote: boolean = false) => {
       const target: [number, number] = [poi.coordinates.lng, poi.coordinates.lat];

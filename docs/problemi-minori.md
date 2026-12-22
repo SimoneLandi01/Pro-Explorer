@@ -79,6 +79,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 66 | Ricerca | Scrivendo, la ricerca si bloccava dopo le prime lettere: «ma» 4 s, «fon» oltre 90 s (segnalato dal proprietario, su entrambe le app). Il controllo dei doppioni confrontava ogni risultato con tutti i precedenti. Ora circa 0,1 s per lettera (`services/localSearch.ts`). Pubblicato 1.2.42 | 2026-12-22 |
 | 4 | Mappa OSM Montagna | Quote delle curve sopra i nomi dei paesi: più spazio attorno a quote e nomi, quote più rade. Confronto a Canazei: nessuna sovrapposizione, quote da 20 a 13 allo zoom 15 dell'app | 2026-12-22 |
 | 9 | Centro Mappe Offline | Tolto il download dei vecchi pacchetti a tessere (anche «Ibrida»). Quelli già scaricati restano: si aprono e si eliminano | 2026-12-22 |
 | 10 | Centro Mappe Offline | «Annulla» ferma subito il download (78 ms sul telefono), senza lasciare pezzi. Il file si scarica ora a blocchi di 8 MB | 2026-12-22 |
