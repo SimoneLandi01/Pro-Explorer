@@ -237,6 +237,25 @@ const S = {
     }
     return 'solo la mappa Montagna da scaricare; i vecchi pacchetti restano visibili';
   },
+  async invernale(p) {
+    // Senza rete: piste e fondo dai nostri dati. Poi cambio mappa ripetuto: Montagna e Satellite devono tornare identici
+    const vis = id => p.js(`return __mlMap.getLayoutProperty('${id}','visibility')!=='none'`);
+    const dump = () => p.js("return JSON.stringify(__mlMap.getStyle().layers.filter(l=>['outdoor','contours','dem'].includes(l.source)||/^(background|satellite|base-)/.test(l.id)).map(l=>[l.id,l.paint,l.layout]))");
+    const menu = async (...voci) => { await p.tap('[data-tour="layers"]'); await sleep(450); for (const v of voci) { await p.tap(v); await sleep(350); } };
+    const scegli = async v => { await menu(v); await p.tap('[data-tour="layers"]'); await sleep(350); };
+    await p.js("localStorage.removeItem('mountpro_content_winter_v1')"); await p.reload(SENZA_RETE); p.errors.length = 0;
+    await scegli('OSM Montagna'); const montagna = await dump(); await scegli('Satellite'); const sat = await dump();
+    await scegli('Invernale / Neve'); await go(p, CANAZEI, 12.3); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere invernali'); await sleep(600);
+    const count = l => p.js(`return __mlMap.queryRenderedFeatures({layers:['${l}']}).length`);
+    const piste = await count('win-piste'); ok(piste > 10, `solo ${piste} piste a Canazei`); ok(!(await vis('path-t2-3')), 'sentieri estivi accesi'); ok(await vis('contour'), 'curve spente'); ok(!(await vis('base-osm')), 'usa ancora OSM online');
+    await go(p, [11.49, 46.355], 13); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere Lavazè'); await sleep(600); const fondo = await count('win-nordic'); ok(fondo > 10, `solo ${fondo} tratti di fondo a Lavazè`);
+    const inverno = await dump();
+    for (let i = 0; i < 3; i++) for (const v of ['Satellite', 'OSM Montagna', 'OSM Standard', 'Invernale / Neve']) await scegli(v);
+    ok(await dump() === inverno, 'Invernale diversa dopo i cambi'); await scegli('OSM Montagna'); ok(await dump() === montagna, 'Montagna diversa dopo i cambi'); await scegli('Satellite'); ok(await dump() === sat, 'Satellite diverso dopo i cambi');
+    await menu('Invernale / Neve', 'Scialpinismo', 'Sentieri estivi e ferrate'); ok(!(await vis('win-skitour')) && await vis('path-t2-3'), 'interruttori senza effetto');
+    ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Invernale / Neve'); ok(!(await vis('win-skitour')) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
+    return `senza rete ${piste} piste a Canazei e ${fondo} tratti di fondo a Lavazè; 14 cambi di mappa, colori identici; scelte ricordate`;
+  },
   async radar(p) {
     const real = await p.js("return (await (await fetch('https://api.rainviewer.com/public/weather-maps.json')).json()).radar.past.length");
     await p.send('Network.enable'); const bad = [], old = p.ws.onmessage;
@@ -250,7 +269,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60 };
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

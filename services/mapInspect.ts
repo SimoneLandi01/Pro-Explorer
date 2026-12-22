@@ -13,7 +13,7 @@ export const INSPECT_POINT_LAYERS = [...HUT_LAYERS, ...BASE_POI_LAYERS, 'peak-do
 /** Linee toccabili: si cercano solo se il dito non è su un punto. */
 export const INSPECT_LINE_LAYERS = [
   'ferrata', 'path-t4', 'path-t2-3', 'path-t1', 'path-unknown',
-  'track-grade1', 'track-grade2', 'track', 'aerialway', 'piste',
+  'track-grade1', 'track-grade2', 'track', 'aerialway', 'win-piste', 'win-skitour', 'win-nordic', 'piste',
 ];
 
 export interface InspectFact {
@@ -163,10 +163,11 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
     if (p.hours) facts.push({ label: 'Orari', value: italianHours(str(p.hours)) });
     return { key: `lift-${name}-${f.id ?? ''}`, kind: 'lift', title: name || kindLabel, kindLabel, ...at, facts, line: f };
   }
-  if (layer === 'piste') {
+  if (layer === 'piste' || layer.startsWith('win-')) {
     const facts: InspectFact[] = [];
     if (p.difficulty) facts.push({ label: 'Difficoltà', value: PISTE_LABELS[str(p.difficulty)] || str(p.difficulty) });
-    return { key: `piste-${name}-${f.id ?? ''}`, kind: 'piste', title: name || 'Pista da sci', kindLabel: 'Pista da sci', ...at, facts, line: f };
+    const kindLabel = p.kind === 'nordic' ? 'Pista da fondo' : p.kind === 'skitour' ? 'Itinerario di scialpinismo' : 'Pista da sci';
+    return { key: `piste-${name}-${f.id ?? ''}`, kind: 'piste', title: name || kindLabel, kindLabel, ...at, facts, line: f };
   }
   return null;
 }

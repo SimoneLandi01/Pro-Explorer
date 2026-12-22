@@ -8,7 +8,8 @@ import mlcontour from 'maplibre-contour';
 import { buildOutdoorStyle } from './maplibreStyle';
 import { applyMapTheme, MapTheme } from './mapThemes';
 import { getDemTile } from './maplibreProtocols';
-import { CONTENT_LAYERS, MapContent } from './mapContent';
+import { CONTENT_LAYERS, MapContent, WINTER_LAYERS, WinterContent } from './mapContent';
+import { WINTER_LABELS, WINTER_LINES, WINTER_PAINT } from './winterStyle';
 
 export type BaseMapStyle = 'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid';
 export type LatLngTuple = [number, number];
@@ -414,6 +415,9 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
     casing('sat-track-casing', ['track', 'track-grade2', 'track-grade1'], ['interpolate', ['linear'], ['zoom'], 12, 1.8, 15, 3.6, 17, 5]),
     casing('sat-path-casing', ['path-unknown', 'path-t1', 'path-t2-3', 'path-t4', 'ferrata'], ['interpolate', ['linear'], ['zoom'], 12, 2, 15, 3.8, 17, 5.4]),
   );
+  // Piste, fondo e scialpinismo dell'Invernale: sopra strade e sentieri, sotto gli impianti; nomi sotto quelli degli impianti
+  layers.splice(at('aerialway'), 0, ...structuredClone(WINTER_LINES));
+  layers.splice(at('label-aerialway'), 0, ...structuredClone(WINTER_LABELS));
   // Sentieri, strade, piste e pendenze sotto le scritte
   const firstLabel = layers.findIndex(l => l.type === 'symbol');
   layers.splice(firstLabel, 0,
@@ -437,6 +441,8 @@ export interface BaseVisibility {
   pistes: boolean;
   /** «Cosa mostrare» sopra la foto satellitare. */
   satellite: MapContent;
+  /** «Cosa mostrare» sulla mappa Invernale. */
+  winter: WinterContent;
 }
 
 // Disegni del terreno che sulla foto coprirebbero la realtà: con il Satellite passano sotto la foto,
@@ -457,7 +463,9 @@ export const resetSavedPaint = (map: maplibregl.Map) => savedPaint.delete(map);
 
 export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   const vector = v.style === 'outdoor' && v.hasOutdoor;
-  const osm = v.style === 'standard' || v.style === 'winter' || (v.style === 'outdoor' && !v.hasOutdoor);
+  const winter = v.style === 'winter';
+  const winterVector = winter && v.hasOutdoor;
+  const osm = v.style === 'standard' || ((winter || v.style === 'outdoor') && !v.hasOutdoor);
   const sat = v.style === 'satellite' || v.style === 'hybrid';
   const satVector = sat && v.hasOutdoor;
   const dark = v.style === 'standard' || (v.style === 'outdoor' && !v.hasOutdoor);
@@ -465,7 +473,7 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
   for (const l of styleLayers(map)) {
-    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector);
+    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector || winterVector);
   }
   const order = map.getLayersOrder();
   const terrainIsUnder = order.indexOf('water') < order.indexOf('satellite');
@@ -475,10 +483,12 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   for (const [key, ids] of Object.entries(CONTENT_LAYERS)) {
     for (const id of ids) {
       if (satVector) show(id, v.satellite[key as keyof typeof CONTENT_LAYERS]);
+      else if (winterVector && !id.startsWith('sat-')) show(id, id !== 'piste' && v.winter[key as keyof typeof CONTENT_LAYERS]);
       else if (id.startsWith('sat-')) show(id, false);
       else if (id === 'ov-huts') show(id, !sat || v.satellite.points);
     }
   }
+  for (const key of ['pistes', 'skitour'] as const) for (const id of WINTER_LAYERS[key]) show(id, winterVector && v.winter[key]);
   show('satellite', sat);
   show('base-osm', osm);
   show('base-topo', v.style === 'topo');
@@ -488,8 +498,8 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   show('ovl-pistes', v.pistes);
   show('ovl-slope', v.slope);
   show('ovl-aspect', v.aspect);
-  show('hillshade', vector || satVector || v.style === 'winter');
-  const contours = sat ? v.satellite.contours : v.contours && (vector || osm);
+  show('hillshade', vector || satVector || winter);
+  const contours = sat ? v.satellite.contours : winter ? v.winter.contours : v.contours && (vector || osm);
   show('contour', contours);
   show('contour-label', contours);
 
@@ -505,13 +515,19 @@ export function applyBaseVisibility(map: maplibregl.Map, v: BaseVisibility) {
   const recolor = (layer: string, prop: string, darkValue: string, winterValue: string) => {
     if (!map.getLayer(layer)) return;
     const original = paintOf(map, layer, prop); // letto prima di cambiarlo, una volta sola
-    const value = dark || (sat && layer !== 'hillshade') ? darkValue : v.style === 'winter' ? winterValue : original;
+    const value = dark || (sat && layer !== 'hillshade') ? darkValue : winter ? winterValue : original;
     map.setPaintProperty(layer, prop as any, value);
   };
-  recolor('contour', 'line-color', '#d6d3d1', '#3b6fd6');
-  recolor('contour-label', 'text-color', '#e7e5e4', '#1e4fb8');
+  recolor('contour', 'line-color', '#d6d3d1', '#7d93b5');
+  recolor('contour-label', 'text-color', '#e7e5e4', '#56698c');
   recolor('contour-label', 'text-halo-color', 'rgba(9,9,11,0.85)', '#f5f8fc');
   recolor('hillshade', 'hillshade-shadow-color', '#6b5d50', '#5b6f8f');
+  // Colori da neve sui dati della Montagna; sulle altre mappe tornano quelli originali
+  for (const [layer, prop, value] of WINTER_PAINT) {
+    if (!map.getLayer(layer)) continue;
+    const original = paintOf(map, layer, prop);
+    map.setPaintProperty(layer, prop as any, winterVector ? value : original);
+  }
 }
 
 /** Cambia lo stile di base tenendo tracce, percorsi e radar dell'app. */

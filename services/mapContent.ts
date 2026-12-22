@@ -1,5 +1,5 @@
 // Elenco «Cosa mostrare» (docs/stili-mappe.md): quali elementi della nostra mappa si vedono sopra il
-// fondo scelto. Per ora lo usa il Satellite; ogni mappa avrà le sue scelte salvate.
+// fondo scelto. Lo usano Satellite e Invernale: ogni mappa ha le sue scelte salvate.
 
 export interface MapContent {
   trails: boolean;
@@ -20,6 +20,23 @@ export const MAP_CONTENT_ITEMS: { id: MapContentKey; label: string }[] = [
   { id: 'contours', label: 'Curve di livello' },
 ];
 
+/** Scelte della mappa Invernale: piste e scialpinismo hanno voci loro. */
+export interface WinterContent extends MapContent {
+  pistes: boolean;
+  skitour: boolean;
+}
+
+export const WINTER_CONTENT_ITEMS: { id: keyof WinterContent; label: string }[] = [
+  { id: 'pistes', label: 'Piste da sci e fondo' },
+  { id: 'lifts', label: 'Impianti' },
+  { id: 'skitour', label: 'Scialpinismo' },
+  { id: 'contours', label: 'Curve di livello' },
+  { id: 'trails', label: 'Sentieri estivi e ferrate' },
+  { id: 'points', label: 'Punti e rifugi' },
+  { id: 'roads', label: 'Strade e forestali' },
+  { id: 'names', label: 'Cime e paesi' },
+];
+
 /** Livelli dello stile che ogni voce accende o spegne (le curve hanno una regola loro in mainMap.ts). */
 export const CONTENT_LAYERS: Record<Exclude<MapContentKey, 'contours'>, string[]> = {
   trails: [
@@ -37,22 +54,34 @@ export const CONTENT_LAYERS: Record<Exclude<MapContentKey, 'contours'>, string[]
   lifts: ['aerialway', 'aerialway-dash', 'label-aerialway', 'piste'],
 };
 
+/** Livelli solo dell'Invernale (disegnati in winterStyle.ts). */
+export const WINTER_LAYERS: Record<'pistes' | 'skitour', string[]> = {
+  pistes: ['win-nordic-casing', 'win-nordic', 'win-piste-casing', 'win-piste', 'win-piste-label'],
+  skitour: ['win-skitour-casing', 'win-skitour', 'win-skitour-label'],
+};
+
 const SATELLITE_DEFAULT: MapContent = {
   trails: true, points: true, roads: false, names: true, lifts: false, contours: false,
 };
+const WINTER_DEFAULT: WinterContent = {
+  pistes: true, lifts: true, skitour: true, contours: true, trails: false, points: true, roads: true, names: true,
+};
 const SATELLITE_KEY = 'mountpro_content_satellite_v1';
+const WINTER_KEY = 'mountpro_content_winter_v1';
 
-export function loadSatelliteContent(): MapContent {
+function load<T extends object>(key: string, defaults: T): T {
+  const out = { ...defaults };
   try {
-    const saved = JSON.parse(localStorage.getItem(SATELLITE_KEY) || '{}') ?? {};
-    const out = { ...SATELLITE_DEFAULT };
-    for (const { id } of MAP_CONTENT_ITEMS) if (typeof saved[id] === 'boolean') out[id] = saved[id];
-    return out;
-  } catch {
-    return { ...SATELLITE_DEFAULT };
-  }
+    const saved = JSON.parse(localStorage.getItem(key) || '{}') ?? {};
+    for (const id of Object.keys(defaults) as (keyof T)[]) if (typeof saved[id] === 'boolean') out[id] = saved[id] as T[keyof T];
+  } catch {}
+  return out;
+}
+function save(key: string, content: object) {
+  try { localStorage.setItem(key, JSON.stringify(content)); } catch {}
 }
 
-export function saveSatelliteContent(content: MapContent) {
-  try { localStorage.setItem(SATELLITE_KEY, JSON.stringify(content)); } catch {}
-}
+export const loadSatelliteContent = () => load(SATELLITE_KEY, SATELLITE_DEFAULT);
+export const saveSatelliteContent = (content: MapContent) => save(SATELLITE_KEY, content);
+export const loadWinterContent = () => load(WINTER_KEY, WINTER_DEFAULT);
+export const saveWinterContent = (content: WinterContent) => save(WINTER_KEY, content);

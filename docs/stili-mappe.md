@@ -58,7 +58,7 @@ Nel codice (`services/mapThemes.ts`) ci sono già due varianti di colore di Mont
    - La foto sta sopra colori del suolo, acque, edifici e rilievo: dove manca, si vede la mappa Montagna.
    - Senza la mappa Montagna scaricata si usano strade e nomi Esri e i sentieri Waymarked Trails (con rete).
    - Da fare: il Centro Mappe propone ancora i vecchi pacchetti «Ibrida» (aprendoli si passa al Satellite).
-2. Invernale dai nostri dati, con piste e scialpinismo più visibili.
+2. Invernale dai nostri dati, con piste e scialpinismo più visibili. **Fatto il 22/12/2026 sul ramo `invernale`, non pubblicato: aspetta il giudizio del proprietario.** Vedi «Passo 2: com'è fatto».
 3. Montagna: stesso elenco, passaggio automatico online/offline, via Standard (scura). Menu e Impostazioni con tre nomi; le scelte salvate vecchie vanno convertite.
 4. Neve: trovare un servizio utilizzabile, poi il livello con la data.
 5. Foto offline: solo se licenze e peso lo permettono.
@@ -73,3 +73,15 @@ Dopo ogni passo: prova nel browser, prova sul telefono con «Pro Explorer Test»
 - Piste: il livello `piste` disegna solo `downhill`, con opacità 0,45. Mancano `skitour` e `nordic`, che nei dati ci sono.
 - C'è già un livello piste online (`ovl-pistes`, OpenSnowMap) nel gruppo «Inverno e scialpinismo»: decidere se tenerlo o sostituirlo con i nostri dati.
 - Ordine dei livelli: `contour-label` è la prima scritta dello stile, quindi pendenze, valanghe e piste online stanno sotto acque e strade. Tenerne conto prima di spostare livelli.
+
+## Passo 2: com'è fatto (ramo `invernale`, 22/12/2026)
+
+- Con la mappa Montagna scaricata l'Invernale usa i nostri dati, anche senza rete. Senza, resta OSM online schiarita (e si possono scegliere solo le curve).
+- Colori e linee in `services/winterStyle.ts`. I colori da neve si cambiano al volo in `applyBaseVisibility` e tornano quelli originali sulle altre mappe.
+- Piste: blu facile, rossa media, nera difficile, gialla fuoripista (come Mapy), grigia senza difficoltà. Fondo: verde tratteggiato. Scialpinismo: viola tratteggiato. Tutte con bordo bianco; nome della pista da vicino. Si toccano per la scheda.
+- «Cosa mostrare»: scelte sue in `mountpro_content_winter_v1`. All'inizio tutto acceso tranne i sentieri estivi.
+- «Modalità Scialpinismo» ora accende anche la voce Scialpinismo.
+- Confronto con Mapy (versione web) a Canazei e Pordoi: stesse piste e stessi impianti. Mapy disegna fasce larghe trasparenti, noi linee sottili che lasciano leggere curve e nomi.
+- Limiti dei dati: le piste compaiono da zoom app 13 (per vederle da più lontano va rigenerata la mappa). Itinerari di scialpinismo pochi: 137 tratti in tutto il Nordest, nessuno vicino a Canazei e Pordoi. Fondo 1.742 tratti, discesa 3.618.
+- OpenSnowMap (`ovl-pistes`) è rimasto com'era: con i nostri dati le piste risultano doppie. Decide il proprietario.
+- Prove: `tests/invernale.test.ts` e scenario `invernale` (senza rete, 14 cambi di mappa, colori di Montagna e Satellite identici). Schermate in `docs/screenshot/invernale-*.png`.
