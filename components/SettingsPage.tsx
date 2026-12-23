@@ -9,6 +9,7 @@ import HomePicker from './HomePicker.tsx';
 import type { HomePlace } from '../services/homePlace.ts';
 import { fmtMax, fmtNum } from '../utils/poiText.ts';
 import UpdateChecker from './UpdateChecker.tsx';
+import { VersionHistory } from './WhatsNew.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
 import { getLoadedBundlePois } from '../services/poiBundle.ts';
@@ -22,7 +23,7 @@ const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; 
   { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
   { id: 'guide', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
-  { id: 'info', label: 'Informazioni', hint: 'Versione dell\'app', Icon: Info, color: 'text-zinc-400' },
+  { id: 'info', label: 'Informazioni', hint: 'Versione, aggiornamenti e novità', Icon: Info, color: 'text-zinc-400' },
 ];
 
 export interface SettingsPageProps {
@@ -830,7 +831,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
                   <UpdateChecker />
-
+                  <VersionHistory />
                 </section>)}
               </div>
             </div>

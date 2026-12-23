@@ -516,6 +516,23 @@ const S = {
     await p.js('__mlMap.setBearing(0)'); ok(!p.errors.length, p.errors[0]);
     return 'rilievo acceso e spento con un tocco, centro e nord fermi';
   },
+  /** Dopo un aggiornamento: finestra «Novità» una volta sola; registro in Informazioni */
+  async novita(p) {
+    const K = 'proexplorer_news_seen_v1', D = '[role="dialog"][aria-label="Novità"]', log = JSON.parse(fs.readFileSync(new URL('../../services/changelog.json', import.meta.url), 'utf8'));
+    const start = async v => { await p.js(v ? `localStorage.setItem('${K}','${v}')` : `localStorage.removeItem('${K}')`); await p.reload(); };
+    const shown = () => p.js(`return [...document.querySelectorAll('${D} [data-release]')].map(e=>e.dataset.release)`);
+    await start(log[2].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità');
+    ok((await shown()).join() === [log[0].version, log[1].version].join(), `mostra ${await shown()}`);
+    const box = await p.js(`const d=document.querySelector('${D}').firstElementChild.getBoundingClientRect(); return d.top>0&&d.bottom<=innerHeight+1&&d.right<=innerWidth+1`); ok(box, 'finestra fuori dallo schermo');
+    back(); await p.until(`!document.querySelector('${D}')`, 3000, 'Indietro chiude le novità');
+    await p.reload(); await sleep(3500); ok(!(await shown()).length, 'le novità tornano alla seconda apertura');
+    await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità per chi viene da una versione vecchia'); ok((await shown()).length === 3, 'attese le ultime 3');
+    await p.tap('Tutte le versioni'); await sleep(700);
+    const page = () => p.js('return document.querySelectorAll("[data-release]").length'); const few = await page(); ok(few > 3 && few < log.length, `${few} versioni in Informazioni`);
+    await p.js("[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Mostra le versioni')).scrollIntoView({block:'center'})"); await sleep(300); await p.tap('Mostra le versioni precedenti'); await sleep(400); ok(await page() === log.length, 'elenco incompleto');
+    ok(!p.errors.length, p.errors[0]);
+    return `novità una volta sola, Indietro le chiude, ${log.length} versioni in Informazioni`;
+  },
   async guida(p) {
     // Come chi aggiorna: vede solo le novità (mappe e 3D), poi la guida del menu nuovo la prima volta che lo apre
     const G = '[data-app-tour]', visti = steps.filter(id => id !== 'view3d' && !id.startsWith('maps')), out = [];
@@ -609,7 +626,7 @@ const saved = await ctx.p.js('return JSON.stringify(localStorage)');
 const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
 // La guida che si apre alla prima visita di un menu coprirebbe i pulsanti: la si segna come già vista
 const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
-const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))})`;
+const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0')`; // e niente finestra «Novità»
 let failed = 0;
 for (const name of want.length ? want : Object.keys(S)) {
   const t0 = Date.now(); let res;

@@ -10,8 +10,9 @@
 //   checksum   = hex(RSA_privato(sha256(zip) || sha256(zip cifrato)))
 //
 // Uso (dopo npm run build, e per un nuovo APK anche dopo ./gradlew assembleRelease):
-//   node scripts/publish-update.mjs "Cosa cambia"            -> pubblica
-//   node scripts/publish-update.mjs "Cosa cambia" --dry-run  -> prepara i file senza pubblicare
+//   node scripts/publish-update.mjs            -> pubblica
+//   node scripts/publish-update.mjs --dry-run  -> prepara i file senza pubblicare
+// Le note vengono dalla voce della versione in services/changelog.json (la stessa che si legge nell'app).
 // Richiede: keys/live-update-private.pem, release/ProExplorer.apk, JDK (comando jar) e git con
 // accesso a GitHub. Aumenta "version" in package.json prima di ogni pubblicazione.
 import crypto from 'node:crypto';
@@ -21,7 +22,6 @@ import { execFileSync } from 'node:child_process';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const REPO = 'SimoneLandi01/Pro-Explorer';
-const notes = process.argv[2] || '';
 const dryRun = process.argv.includes('--dry-run');
 const fail = msg => {
   console.error(`Errore: ${msg}`);
@@ -32,8 +32,15 @@ const pkg = JSON.parse(fs.readFileSync(path.join(ROOT, 'package.json'), 'utf8'))
 const version = pkg.version;
 const privateKey = fs.readFileSync(path.join(ROOT, 'keys/live-update-private.pem'), 'utf8');
 const distDir = path.join(ROOT, 'dist');
+const changelogPath = path.join(ROOT, 'services/changelog.json');
+const [latest] = JSON.parse(fs.readFileSync(changelogPath, 'utf8'));
+if (latest.version !== version) fail(`services/changelog.json non ha in cima la versione ${version}: scrivi cosa cambia`);
+const notes = latest.changes.map(([, text]) => text).join(' ');
 const apkPath = path.join(ROOT, 'release/ProExplorer.apk');
 if (!fs.existsSync(path.join(distDir, 'index.html'))) fail('manca dist/index.html: esegui npm run build');
+// Il registro contiene i numeri di tutte le versioni: una build vecchia si riconosce dall'ora dei file
+const builtAt = fs.statSync(path.join(distDir, 'index.html')).mtimeMs;
+for (const f of ['package.json', 'services/changelog.json']) if (fs.statSync(path.join(ROOT, f)).mtimeMs > builtAt) fail(`${f} è più nuovo di dist: rifai npm run build`);
 if (!fs.existsSync(apkPath)) fail('manca release/ProExplorer.apk');
 // Dalla 1.3.0 il menu Mappe nuovo e gli itinerari ci devono essere
 for (const part of ['MapsSheet', 'scialp']) if (!fs.readdirSync(path.join(distDir, 'assets')).some(f => f.startsWith(part))) fail(`dist senza ${part}: build incompleta? Rifai npm run build`);

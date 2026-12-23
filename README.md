@@ -59,7 +59,8 @@ massimo una volta al minuto, legge `update.json` dalla release GitHub più recen
 
 Passi:
 
-1. Aumenta `version` in `package.json` (sempre, a ogni pubblicazione).
+1. Aumenta `version` in `package.json` (sempre, a ogni pubblicazione) e scrivi la voce della versione
+   in cima a `services/changelog.json`: è ciò che l'app mostra dopo l'aggiornamento.
 2. Solo se cambia la parte Android: aumenta `versionCode` e `versionName` in
    `android/app/build.gradle`. Se il codice web usa un plugin Android nuovo, metti lo stesso
    `versionCode` in `proExplorer.minApkVersionCode` di `package.json`: chi ha un APK più vecchio
@@ -67,7 +68,7 @@ Passi:
 3. Compila: `npm run build`, `npx cap sync android`, poi in `android/` `./gradlew assembleRelease`, e
    copia `android/app/build/outputs/apk/release/app-release.apk` in `release/ProExplorer.apk`.
 4. Fai commit e push del ramo.
-5. `node scripts/publish-update.mjs "Cosa cambia"` (con `--dry-run` prepara i file senza
+5. `node scripts/publish-update.mjs`: le note vengono da `services/changelog.json` (con `--dry-run` prepara i file senza
    pubblicare). Crea la release `v<versione>` segnata "latest" con il pacchetto web cifrato,
    `update.json` e `ProExplorer.apk`. Il link fisso
    <https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/ProExplorer.apk>

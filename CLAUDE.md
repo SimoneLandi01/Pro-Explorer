@@ -24,9 +24,9 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Scheda di un punto, segnale: `scheda goccia gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto`
-  - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida: `guida`
+  - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`
   - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
-- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, build, `node scripts/publish-update.mjs "..."`, commit e `git push` su `main`, senza chiedere.
+- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
 - Ogni difetto corretto riceve subito una prova automatica (test in `tests/` o scenario in `scenari.mjs`) che fallisce con il difetto e passa con la correzione, e una riga in `docs/problemi-minori.md` con il nome della prova (richiesta del proprietario, 22/12/2026).

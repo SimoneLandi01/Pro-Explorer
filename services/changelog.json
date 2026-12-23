@@ -1,0 +1,212 @@
+[
+  { "version": "1.6.3", "date": "2026-12-23", "changes": [
+    ["nuovo", "Dopo ogni aggiornamento l'app ti dice cosa è cambiato, una volta sola."],
+    ["nuovo", "In Impostazioni, Informazioni trovi l'elenco di tutte le versioni."]
+  ] },
+  { "version": "1.6.2", "date": "2026-12-23", "changes": [
+    ["migliorato", "Con più filtri accesi i punti raggruppati sono divisi per tipo: un pallino per ognuno, col bordo del colore del filtro."],
+    ["migliorato", "Il punto scelto sulla mappa si ingrandisce e la sua icona piccola sparisce."]
+  ] },
+  { "version": "1.6.1", "date": "2026-12-23", "changes": [
+    ["migliorato", "Panchine, cartelli, bagni, parcheggi, fontane e cime diventano una goccia grande quando li scegli, come rifugi e bivacchi."]
+  ] },
+  { "version": "1.6.0", "date": "2026-12-23", "changes": [
+    ["nuovo", "La scheda si apre in basso, uguale per tutti i punti, con il segnale della tua rete."],
+    ["nuovo", "«Contrasto alto» in Impostazioni, Mappa: si legge meglio al sole."],
+    ["migliorato", "Testi più leggibili; pulsanti, colori e parole uguali in tutta l'app."]
+  ] },
+  { "version": "1.5.0", "date": "2026-12-23", "changes": [
+    ["nuovo", "Mentre disegni un percorso puoi cercare un luogo, aggiungerlo con un tocco e cambiare mappa."],
+    ["nuovo", "Casa si mette nel punto preciso e ha la sua icona sulla mappa."],
+    ["migliorato", "I pulsanti della mappa restano sempre visibili."],
+    ["corretto", "Il mirino indica il punto giusto."]
+  ] },
+  { "version": "1.4.0", "date": "2026-12-23", "changes": [
+    ["nuovo", "Segnale del telefono per operatore, stimato da antenne, montagne e boschi: nella scheda di ogni punto e nel livello Copertura."],
+    ["nuovo", "Casa nel profilo e filtro dei punti per distanza da casa."],
+    ["corretto", "Quota massima delle tracce GPX vicino alle cime."]
+  ] },
+  { "version": "1.3.3", "date": "2026-12-22", "changes": [
+    ["migliorato", "Profilo altimetrico uguale ovunque, con tempo e tipo di sentiero sotto il dito."],
+    ["migliorato", "Acqua, stufa e segnale: si capisce quando il dato manca o è una stima."],
+    ["corretto", "Luna di notte, alba e tramonto."]
+  ] },
+  { "version": "1.3.2", "date": "2026-12-22", "changes": [
+    ["migliorato", "Scelta della mappa iniziale più chiara nelle Impostazioni; tolto il vecchio menu Mappe."]
+  ] },
+  { "version": "1.3.1", "date": "2026-12-22", "changes": [
+    ["migliorato", "Un avviso ti dice se il calcolo notturno della neve si è fermato."]
+  ] },
+  { "version": "1.3.0", "date": "2026-12-22", "changes": [
+    ["nuovo", "Menu Mappe nuovo, con neve stimata, scialpinismo e webcam."],
+    ["nuovo", "Pulsante 3D sulla mappa."]
+  ] },
+  { "version": "1.2.43", "date": "2026-12-22", "changes": [
+    ["migliorato", "Bussola spostata sopra il meteo."],
+    ["corretto", "Il punto cercato sparisce quando chiudi la sua scheda; tasto Indietro più affidabile."]
+  ] },
+  { "version": "1.2.42", "date": "2026-12-22", "changes": [
+    ["corretto", "La ricerca non si blocca più mentre scrivi."]
+  ] },
+  { "version": "1.2.41", "date": "2026-12-22", "changes": [
+    ["migliorato", "Curve di livello più visibili nella mappa Invernale."]
+  ] },
+  { "version": "1.2.40", "date": "2026-12-22", "changes": [
+    ["migliorato", "Piste, scialpinismo e ciaspole sono nella mappa Invernale, anche senza rete; tolto il vecchio livello online."]
+  ] },
+  { "version": "1.2.39", "date": "2026-12-22", "changes": [
+    ["migliorato", "Mappa Invernale più completa: più scialpinismo e fondo, ciaspole e passeggiate, piste visibili da più lontano."]
+  ] },
+  { "version": "1.2.38", "date": "2026-12-22", "changes": [
+    ["corretto", "File GPX rovinati: l'app carica solo la parte buona e ti avvisa."]
+  ] },
+  { "version": "1.2.37", "date": "2026-12-22", "changes": [
+    ["nuovo", "Mappa Invernale con piste, fondo e scialpinismo, anche senza rete: scegli tu cosa mostrare."]
+  ] },
+  { "version": "1.2.36", "date": "2026-12-21", "changes": [
+    ["migliorato", "Avviso se la mappa sul telefono è danneggiata; quote e nomi più leggibili."],
+    ["corretto", "«Annulla» ferma subito il download; il radar mostra solo immagini vere."]
+  ] },
+  { "version": "1.2.35", "date": "2026-12-21", "changes": [
+    ["migliorato", "Satellite con sentieri, punti e nomi della mappa Montagna; elenco «Cosa mostrare»."]
+  ] },
+  { "version": "1.2.34", "date": "2026-12-21", "changes": [
+    ["nuovo", "Meteo e bollettino valanghe anche senza rete, con la data e un avviso se sono scaduti."]
+  ] },
+  { "version": "1.2.33", "date": "2026-12-21", "changes": [
+    ["nuovo", "Ricerca senza rete: cime, passi, laghi, valli, paesi, torrenti e impianti del Nord-Est."]
+  ] },
+  { "version": "1.2.32", "date": "2026-12-21", "changes": [
+    ["migliorato", "Attese più corte quando un servizio online non risponde."]
+  ] },
+  { "version": "1.2.31", "date": "2026-12-21", "changes": [
+    ["corretto", "La X della ricerca toglie dalla mappa i punti trovati."]
+  ] },
+  { "version": "1.2.30", "date": "2026-12-21", "changes": [
+    ["nuovo", "Laghi e laghetti sulla mappa."]
+  ] },
+  { "version": "1.2.29", "date": "2026-12-21", "changes": [
+    ["migliorato", "Icona dei laghi più visibile."]
+  ] },
+  { "version": "1.2.28", "date": "2026-12-21", "changes": [
+    ["migliorato", "Nomi delle stazioni degli impianti visibili da più lontano."]
+  ] },
+  { "version": "1.2.27", "date": "2026-12-21", "changes": [
+    ["migliorato", "Risultati della ricerca più compatti."]
+  ] },
+  { "version": "1.2.26", "date": "2026-12-21", "changes": [
+    ["migliorato", "Scala delle distanze più chiara; tornati i pulsanti + e −."]
+  ] },
+  { "version": "1.2.25", "date": "2026-12-21", "changes": [
+    ["migliorato", "Barra dello zoom allineata con la scala."]
+  ] },
+  { "version": "1.2.24", "date": "2026-12-21", "changes": [
+    ["migliorato", "Barra dello zoom nuova."]
+  ] },
+  { "version": "1.2.23", "date": "2026-12-21", "changes": [
+    ["corretto", "Panchine, bagni e bacheche si vedono da vicino."]
+  ] },
+  { "version": "1.2.22", "date": "2026-12-21", "changes": [
+    ["corretto", "«Riavvia ora» dopo un aggiornamento è più affidabile."]
+  ] },
+  { "version": "1.2.21", "date": "2026-12-21", "changes": [
+    ["migliorato", "Icone di panchine, bagni e bacheche un po' più grandi."]
+  ] },
+  { "version": "1.2.20", "date": "2026-12-21", "changes": [
+    ["nuovo", "Sulla mappa anche panchine, tavoli da picnic, bagni, bacheche, croci, chiesette, antenne, telefoni SOS e alberghi."],
+    ["migliorato", "Icone diverse per ristorante, bar e caffè."]
+  ] },
+  { "version": "1.2.19", "date": "2026-12-21", "changes": [
+    ["migliorato", "Ricerca più rapida e senza doppioni; la tastiera si chiude scorrendo i risultati."],
+    ["corretto", "Indietro chiude la scheda del punto."]
+  ] },
+  { "version": "1.2.18", "date": "2026-12-21", "changes": [
+    ["corretto", "Ricerca: risultati subito anche col GPS acceso."]
+  ] },
+  { "version": "1.2.17", "date": "2026-12-21", "changes": [
+    ["nuovo", "Pulsante «Cerca aggiornamenti»; controllo a ogni apertura dell'app."],
+    ["migliorato", "Ricerca più completa e ordinata."],
+    ["corretto", "Coordinate nella schermata SOS."]
+  ] },
+  { "version": "1.2.16", "date": "2026-12-21", "changes": [
+    ["migliorato", "Ricerca più veloce; numeri e unità scritti tutti allo stesso modo."]
+  ] },
+  { "version": "1.2.15", "date": "2026-12-21", "changes": [
+    ["nuovo", "Rilievo 3D nella mappa principale e mappa «Invernale / Neve»."]
+  ] },
+  { "version": "1.2.14", "date": "2026-12-21", "changes": [
+    ["migliorato", "Testi e numeri più chiari nella lista e nella scheda del punto; nomi delle mappe uguali ovunque."]
+  ] },
+  { "version": "1.2.13", "date": "2026-12-21", "changes": [
+    ["migliorato", "Se la posizione del telefono è spenta, il pulsante della posizione chiede di accenderla."]
+  ] },
+  { "version": "1.2.12", "date": "2026-12-21", "changes": [
+    ["migliorato", "Conferma prima di uscire con Indietro; SOS 112 con la posizione del GPS."],
+    ["corretto", "I cursori non si spostano più mentre scorri; contatori delle mappe scaricate."]
+  ] },
+  { "version": "1.2.11", "date": "2026-12-21", "changes": [
+    ["corretto", "Profilo e taglio della traccia: i pulsanti tornano subito e Indietro esce dal taglio."]
+  ] },
+  { "version": "1.2.10", "date": "2026-12-21", "changes": [
+    ["migliorato", "Le schede si chiudono solo con la X o con Indietro."]
+  ] },
+  { "version": "1.2.9", "date": "2026-12-21", "changes": [
+    ["migliorato", "Impostazioni con profilo e sotto-pagine, menu a gruppi; «Tracce GPX» diventa «Percorsi»."]
+  ] },
+  { "version": "1.2.8", "date": "2026-12-20", "changes": [
+    ["nuovo", "Modifica delle tracce GPX: inverti, taglia, unisci, sposta i punti e annulla."],
+    ["migliorato", "Andatura regolabile e dislivello più preciso."]
+  ] },
+  { "version": "1.2.7", "date": "2026-12-20", "changes": [
+    ["nuovo", "Ricerca: rifugi, bivacchi e fontane più vicini, con «+» per aggiungerli al percorso."],
+    ["migliorato", "I tratti fuori sentiero sono tratteggiati sulla mappa."]
+  ] },
+  { "version": "1.2.6", "date": "2026-12-20", "changes": [
+    ["nuovo", "Disegno del percorso: tocca la mappa per aggiungere tappe, trascinale, annulla, andata e ritorno. Segue i sentieri anche senza rete."]
+  ] },
+  { "version": "1.2.5", "date": "2026-12-17", "changes": [
+    ["nuovo", "Guida dell'app: alla prima apertura e la prima volta che apri un menu."]
+  ] },
+  { "version": "1.2.4", "date": "2026-12-17", "changes": [
+    ["nuovo", "Avviso quando c'è una mappa da scaricare più aggiornata."],
+    ["corretto", "Le icone dei punti non spariscono più ingrandendo la mappa."]
+  ] },
+  { "version": "1.2.3", "date": "2026-12-17", "changes": [
+    ["nuovo", "Sulla mappa si toccano cime, sentieri, ferrate, impianti e piste: la scheda mostra lunghezza, difficoltà e dislivello."]
+  ] },
+  { "version": "1.2.2", "date": "2026-12-17", "changes": [
+    ["migliorato", "Icone della mappa più discrete, con nomi e quote da vicino."]
+  ] },
+  { "version": "1.2.1", "date": "2026-12-17", "changes": [
+    ["nuovo", "Rifugi e bivacchi sempre visibili sulla mappa; toccando l'icona si apre la scheda."]
+  ] },
+  { "version": "1.2.0", "date": "2026-12-17", "changes": [
+    ["nuovo", "Mappa principale nuova: movimenti più fluidi e rotazione naturale."]
+  ] },
+  { "version": "1.1.7", "date": "2026-12-16", "changes": [
+    ["nuovo", "Prova del satellite 3D con curve di livello."]
+  ] },
+  { "version": "1.1.6", "date": "2026-12-16", "changes": [
+    ["nuovo", "Prova della nuova mappa con il 3D."]
+  ] },
+  { "version": "1.1.5", "date": "2026-12-16", "changes": [
+    ["nuovo", "Esporta GPX e backup con Condividi."]
+  ] },
+  { "version": "1.1.4", "date": "2026-12-16", "changes": [
+    ["migliorato", "Lista più veloce."],
+    ["corretto", "La mappa non cambia più da sola all'avvio."]
+  ] },
+  { "version": "1.1.3", "date": "2026-12-16", "changes": [
+    ["migliorato", "Mappa più fluida, zoom con un dito, bussola che gira per la strada più corta."]
+  ] },
+  { "version": "1.1.2", "date": "2026-12-16", "changes": [
+    ["corretto", "Controllo degli aggiornamenti più affidabile."]
+  ] },
+  { "version": "1.1.1", "date": "2026-12-16", "changes": [
+    ["nuovo", "Numero di versione nel menu."]
+  ] },
+  { "version": "1.1.0", "date": "2026-12-16", "changes": [
+    ["nuovo", "L'app si aggiorna da sola."],
+    ["nuovo", "Bollettino valanghe, controllo del pendio e SOS."]
+  ] }
+]

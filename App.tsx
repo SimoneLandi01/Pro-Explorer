@@ -190,6 +190,8 @@ import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { cleanDescription, fmtMax } from './utils/poiText.ts';
+import WhatsNew from './components/WhatsNew.tsx';
+import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
@@ -1885,6 +1887,8 @@ ${wptsXml}
   // Lista di scelta quando il tocco prende più punti vicini (come Mapy)
   const [tapChoices, setTapChoices] = useState<TapChoice[] | null>(null);
   // Guida dell'app: tutta alla prima apertura, poi solo i passi nuovi dopo un aggiornamento
+  // Cosa è cambiato con l'aggiornamento: una volta sola, prima degli eventuali passi nuovi della guida
+  const [whatsNew, setWhatsNew] = useState<Release[] | null>(null);
   const [tour, setTour] = useState<{ steps: TourStep[]; isNews: boolean; section?: TourSection } | null>(null);
   // Crediti delle mappe (obbligatori per OpenStreetMap e gli altri fornitori), mostrati sotto la scala
   const attributionSlotRef = useRef<HTMLDivElement | null>(null);
@@ -2270,14 +2274,23 @@ ${wptsXml}
     if (!isMapReady || tourCheckedRef.current) return;
     tourCheckedRef.current = true;
     const pending = pendingTourSteps();
-    if (!pending.steps.length) return;
-    const t = window.setTimeout(() => setTour(pending), 1500);
+    const news = pendingNews(!pending.isNews);
+    if (!news.length && !pending.steps.length) return;
+    const t = window.setTimeout(() => { if (news.length) setWhatsNew(news); else setTour(pending); }, 1500);
     return () => window.clearTimeout(t);
   }, [isMapReady]);
 
+  const closeWhatsNew = (showAll = false) => {
+    markNewsSeen();
+    setWhatsNew(null);
+    if (showAll) { setIsSettingsOpen(true); setSettingsPage('info'); return; }
+    const pending = pendingTourSteps();
+    if (pending.steps.length) setTour(pending);
+  };
+
   // Guide dei menu: la prima volta che si apre un menu parte la sua guida (dopo la guida principale)
   const tourOpenRef = useRef(false);
-  tourOpenRef.current = !!tour;
+  tourOpenRef.current = !!tour || !!whatsNew;
   const sectionOpen: Partial<Record<TourSection, boolean>> = {
     filters: isSidebarOpen,
     list: viewMode === 'list',
@@ -4532,6 +4545,7 @@ ${trkptsXml}
   }, [menuOpen]);
   const anyOverlayOpen =
     !!tour ||
+    !!whatsNew ||
     isSosOpen ||
     isSettingsOpen ||
     isOfflineManagerOpen ||
@@ -4557,6 +4571,7 @@ ${trkptsXml}
     // Guida aperta: Indietro chiude solo la guida, come «Salta» (problema 33)
     if (tour) { saveSeenTourSteps(tour.steps.map(s => s.id)); setTour(null); return true; }
     if (isSosOpen) { setIsSosOpen(false); return true; }
+    if (whatsNew) { closeWhatsNew(); return true; }
     if (isSettingsOpen) {
       // In una sotto-pagina Indietro torna all'elenco delle Impostazioni
       if (settingsPage) setSettingsPage(null); else setIsSettingsOpen(false);
@@ -5175,6 +5190,7 @@ ${trkptsXml}
 
       <DrawRouteBar {...{ drawPlace, addDrawPlace, clearDrawPlace: () => setDrawPlace(null), addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
 
+      {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew(true)} />}
       {tour && <AppTour steps={tour.steps} isNews={tour.isNews} onClose={() => setTour(null)} />}
 
       {tapChoices && (

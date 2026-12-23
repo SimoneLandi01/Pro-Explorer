@@ -44,6 +44,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 |---|---|---|
 | Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito), alti 48; meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
 | Punto scelto | sulla mappa diventa una goccia grande col suo simbolo, per ogni tipo (rifugi, panchine, cartelli, bagni, parcheggi, cime…), acceso o no nei Filtri; l'icona piccola sotto sparisce (il nome resta) e torna chiudendo la scheda. Il cerchietto resta solo per un punto vuoto | `services/mapIcons.ts` |
+| Novità | dopo un aggiornamento si aprono da sole una volta, prima della guida e mai sopra SOS; X, «Ho capito» o Indietro le chiudono. Elenco completo in Impostazioni, Informazioni | `components/WhatsNew.tsx`, `services/changelog.json` |
 | Gruppi di punti | un pallino nero per ogni tipo, col numero e il bordo del colore del tipo; stesso colore dell'icona nei Filtri. Il tocco ingrandisce | `services/mapIcons.ts` (`POI_COLORS`) |
 | X per chiudere, maniglia, titoli, caselle | un solo disegno: X da 44, titolo come «Mappe», mai tutto maiuscolo | `components/PanelUi.tsx` |
 | Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |
