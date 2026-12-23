@@ -79,6 +79,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 90 | Punti sulla mappa | Solo rifugi e bivacchi scelti diventavano una goccia grande: panchine, cartelli, bagni, parcheggi, fontane e cime avevano un cerchietto, i punti dei Filtri un tondo. Ora sono tutti una goccia col loro simbolo. Prova: `tests/goccia.test.ts`, scenario `goccia` | 2026-12-23 |
 | 89 | Punti sulla mappa | Un rifugio apriva un fumetto sopra la mappa, che copriva la zona, con pulsanti piccoli e diversi tra loro; una cima apriva una scheda in basso. Ora una sola scheda in basso per tutti i punti, quattro pulsanti uguali e il segnale della rete scelta nel profilo. Prova: scenario `scheda`, `tests/datiPunto.test.ts` | 2026-12-23 |
 | 88 | Tutta l'app | Etichette grigie e testo bianco sui pulsanti arancioni poco leggibili (contrasto 3,6–4,1). Ora almeno 4,5; con «Contrasto alto» almeno 7. Prova: `tests/contrasto.test.ts` | 2026-12-23 |
 | 87 | Tutta l'app | Tempi scritti in quattro modi, a volte «3h 60m»; numeri col punto; un dato del meteo mancante poteva diventare 0. Ora «3 h 14 min», virgola, «–» se manca. Prova: `tests/aspetto.test.ts` | 2026-12-23 |

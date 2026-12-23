@@ -38,7 +38,9 @@ export interface MapPointInfo {
   title?: string;
   kindLabel?: string;
   facts?: InspectFact[];
-  /** true se l'elemento è già evidenziato sulla mappa (icona cerchiata, tratto rosso) */
+  /** Tipo del punto toccato (bench, water, peak...): sulla mappa diventa una goccia grande */
+  pinKind?: string;
+  /** true se l'elemento è già evidenziato sulla mappa (goccia, tratto rosso) */
   highlighted?: boolean;
 }
 

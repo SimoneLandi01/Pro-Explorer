@@ -273,6 +273,29 @@ const S = {
       return `4 pulsanti uguali (${acts.map(a => a.t).join(', ')}; ${acts[0].w}×${acts[0].h}), segnale Iliad, X e Indietro chiudono, nel disegno mette la tappa`;
     } finally { await clear(); await p.reload(); }
   },
+  /** Difetto 90: panchine, cartelli, parcheggi, bagni... scelti sulla mappa diventano una goccia grande, tolta con la scheda */
+  async goccia(p) {
+    const card = 'document.querySelector("[data-point-card]")', done = [];
+    await go(p, CANAZEI, 16.3); await sleep(2500); p.errors.length = 0;
+    // Punti isolati (niente lista di scelta) dei tipi chiesti dal proprietario, più altri se mancano
+    const kinds = await p.js(`const m=__mlMap, ids=m.getStyle().layers.filter(l=>/^poi-/.test(l.id)).map(l=>l.id); const fs=m.queryRenderedFeatures({layers:ids}).filter(f=>f.properties.kind&&f.geometry.type==='Point').map(f=>({k:f.properties.kind,c:f.geometry.coordinates,q:m.project(f.geometry.coordinates)}));
+      const alone=fs.filter(f=>!fs.some(g=>(g.k!==f.k||g.c.join()!==f.c.join())&&Math.hypot(g.q.x-f.q.x,g.q.y-f.q.y)<45)); const out={}; for(const f of alone) out[f.k]??=f.c; return out`);
+    const want = [...['bench', 'guidepost', 'parking', 'toilets', 'water'].filter(k => kinds[k]), ...Object.keys(kinds)].filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
+    ok(want.length >= 3, `pochi punti isolati a Canazei: ${Object.keys(kinds)}`);
+    for (const k of want) {
+      await go(p, kinds[k], 16.8); await sleep(1300);
+      const spot = () => p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project(${JSON.stringify(kinds[k])}); return [q.x+r.x,q.y+r.y]`);
+      await press(p, ...await spot()); await p.until(`${card} && document.querySelector('[data-selected-poi][data-kind="${k}"]')`, 5000, `goccia per «${k}»`); await sleep(700);
+      const at = await spot(), pin = await p.js(`const r=document.querySelector('[data-selected-poi]').getBoundingClientRect(); return {w:r.width,x:r.x+r.width/2,tip:r.y+r.height*22/24,b:r.bottom,card:${card}.getBoundingClientRect().top,n:document.querySelectorAll('[data-selected-poi]').length}`);
+      ok(pin.n === 1 && pin.w >= 42, `${k}: ${JSON.stringify(pin)}`);
+      ok(Math.hypot(pin.x - at[0], pin.tip - at[1]) < 3, `${k}: la punta è a ${Math.hypot(pin.x - at[0], pin.tip - at[1]).toFixed(1)} punti dal posto vero`);
+      ok(pin.b <= pin.card, `${k}: la scheda copre la goccia`);
+      if (done.length % 2) back(); else await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`);
+      await p.until(`!${card} && !document.querySelector('[data-selected-poi]')`, 4000, `${k}: chiusa la scheda resta la goccia`); await sleep(400); done.push(k);
+    }
+    ok(!p.errors.length, p.errors[0]);
+    return `goccia col simbolo giusto per ${done.join(', ')}; la punta è sul posto, sparisce con la scheda`;
+  },
   /** Casa: dal paese (senza rete) al punto preciso sulla mappa, icona, filtro per distanza */
   async casa(p) {
     const HOME = 'mountpro_home_v1', FILTERS = 'mountpro_startup_filters_v1';
@@ -552,7 +575,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60 };
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

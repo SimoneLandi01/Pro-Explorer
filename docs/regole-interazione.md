@@ -43,6 +43,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Cosa | Regola | Dove sta |
 |---|---|---|
 | Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito), alti 48; meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
+| Punto scelto | sulla mappa diventa una goccia grande col suo simbolo, per ogni tipo (rifugi, panchine, cartelli, bagni, parcheggi, cime…), acceso o no nei Filtri; sparisce con la scheda. Il cerchietto resta solo per un punto vuoto | `services/mapIcons.ts` |
 | X per chiudere, maniglia, titoli, caselle | un solo disegno: X da 44, titolo come «Mappe», mai tutto maiuscolo | `components/PanelUi.tsx` |
 | Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |
 | Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |

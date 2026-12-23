@@ -236,7 +236,7 @@ import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
-import { createCustomIcon, createClusterIcon } from './services/mapIcons.ts';
+import { createCustomIcon, createClusterIcon, createSelectedPin } from './services/mapIcons.ts';
 import { cardWeather, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon, getWeatherIconLarge } from './components/weatherIcons.tsx';
 import { TrackPoint, TrackStats, RadarFrame, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
@@ -1867,10 +1867,6 @@ ${wptsXml}
     setInspectedLocation(null);
     if (mapRef.current?.getSource(OVERLAY.highlight)) setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([]));
     if (lineIdleRef.current) { mapRef.current?.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
-    if (inspectedMarkerRef.current) {
-      inspectedMarkerRef.current.remove();
-      inspectedMarkerRef.current = null;
-    }
   }, []);
   const markersRef = useRef<Map<string, ProMarker>>(new Map());
   const superclusterRef = useRef<Supercluster<{ poi: POI }> | null>(null);
@@ -2122,7 +2118,7 @@ ${wptsXml}
     }, 240);
   }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation]);
 
-  const ensureMarkerVisible = (poi: POI, map: maplibregl.Map, isRemote: boolean = false) => {
+  const ensureMarkerVisible = (poi: Pick<POI, 'coordinates'>, map: maplibregl.Map, isRemote: boolean = false) => {
       const target: [number, number] = [poi.coordinates.lng, poi.coordinates.lat];
       const container = map.getContainer();
       const mapW = container.clientWidth;
@@ -2371,15 +2367,12 @@ ${wptsXml}
     const map = mapRef.current;
     if (lineIdleRef.current && map) { map.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
     if (!item.line || !map) {
-      // Icona scelta: cerchio sotto l'icona, al posto del mirino
-      if (map?.getSource(OVERLAY.highlight)) {
-        setOverlayData(map, OVERLAY.highlight, featureCollection([
-          { type: 'Feature', properties: {}, geometry: { type: 'Point', coordinates: [item.lng, item.lat] } },
-        ]));
-      }
+      // Punto scelto: diventa una goccia grande, come rifugi e bivacchi (effetto su inspectedLocation)
+      if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
       handleSelectMapPointRef.current(item.lat, item.lng, {
-        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true,
+        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true, pinKind: item.kind,
       });
+      if (map && !drawingTourRef.current) ensureMarkerVisible({ coordinates: { lat: item.lat, lng: item.lng } }, map);
       return;
     }
     const line = item.line;
@@ -3229,6 +3222,7 @@ ${trkptsXml}
       title: info?.title,
       kindLabel: info?.kindLabel,
       facts: info?.facts,
+      pinKind: info?.pinKind,
       altitude: null,
       isLoadingAltitude: true,
       weather: null,
@@ -3238,8 +3232,6 @@ ${trkptsXml}
     // Niente mirino: l'elemento toccato (icona, sentiero, impianto...) è già evidenziato da chi chiama;
     // per un punto vuoto della mappa basta un piccolo cerchio (livello ov-highlight-point)
     if (mapRef.current) {
-      inspectedMarkerRef.current?.remove();
-      inspectedMarkerRef.current = null;
       if (!info?.highlighted && mapRef.current.getSource(OVERLAY.highlight)) {
         setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([
           { type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [lng, lat] } },
@@ -4489,6 +4481,15 @@ ${trkptsXml}
   /** Punto della scheda in basso, che venga dall'elenco o dalla mappa. null: scheda chiusa. */
   const cardPoint = viewMode !== 'map' || isTrackPanelOpen || showSuggestions || isDrawingTour || isDetailOverlayOpen ? null
     : selectedPoi ? poiToPoint(selectedPoi, geoAnalysis, isLoadingAnalysis) : inspectedLocation;
+  // Goccia sul punto della mappa scelto: c'è finché c'è la sua scheda
+  const pinKind = cardPoint?.pinKind, pinLat = cardPoint?.lat, pinLng = cardPoint?.lng;
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !pinKind || pinLat === undefined || pinLng === undefined) return;
+    const pin = new ProMarker(map, [pinLat, pinLng], createSelectedPin(pinKind), { zIndex: 100000 });
+    inspectedMarkerRef.current = pin;
+    return () => { pin.remove(); if (inspectedMarkerRef.current === pin) inspectedMarkerRef.current = null; };
+  }, [isMapReady, pinKind, pinLat, pinLng]);
   // Pulsanti della mappa: regole in docs/regole-interazione.md.
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)

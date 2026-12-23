@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone } from 'lucide-react';
+import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
@@ -72,6 +72,16 @@ const glyphIcon = (inner: string, color: string) =>
 
 const lucideInner = (icon: typeof Droplet) =>
   renderToStaticMarkup(createElement(icon, { size: 24 })).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
+
+/** Simbolo e colore di un punto della mappa (campo kind), per la goccia del punto scelto. */
+export const poiGlyph = (kind: string): { color: string; paths: string } => {
+  if (kind === 'lake') return { color: '#1e88e5', paths: lucideInner(Waves) };
+  if (kind === 'peak' || kind === 'saddle') return { color: '#8a4b1f', paths: lucideInner(Mountain) };
+  const id = `poi-${kind}`;
+  if (POI_GLYPHS[id]) return POI_GLYPHS[id];
+  const lucide = POI_ICONS[id];
+  return lucide ? { color: lucide.color, paths: lucideInner(lucide.icon) } : { color: '#b45309', paths: lucideInner(MapPin) };
+};
 
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 

@@ -11,6 +11,8 @@ export interface CardPoint {
   /** Nome e tipo del punto, se c'è */
   title?: string;
   kindLabel?: string;
+  /** Tipo del punto disegnato nella mappa (bench, water, peak...): la goccia ne mostra il simbolo */
+  pinKind?: string;
   /** Righe della scheda: grado, numero, posti letto, orari... */
   facts?: InspectFact[];
   altitude: number | null;
