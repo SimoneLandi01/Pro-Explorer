@@ -40,6 +40,7 @@ export interface MapPointInfo {
   facts?: InspectFact[];
   /** Tipo del punto toccato (bench, water, peak...): sulla mappa diventa una goccia grande */
   pinKind?: string;
+  mapId?: number;
   /** true se l'elemento è già evidenziato sulla mappa (goccia, tratto rosso) */
   highlighted?: boolean;
 }

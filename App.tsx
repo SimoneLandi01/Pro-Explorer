@@ -167,6 +167,7 @@ import {
   featureAt,
   TAPPABLE_LAYERS,
   HUT_LAYERS,
+  hidePickedIcons,
   markerTappedRecently,
   buildMainStyle,
   applyBaseVisibility,
@@ -236,8 +237,8 @@ import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
-import { createCustomIcon, createClusterIcon, createSelectedPin } from './services/mapIcons.ts';
-import { cardWeather, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
+import { createCustomIcon, createClusterIcon, createSelectedPin, countByType, groupZoom, type TypeCounts } from './services/mapIcons.ts';
+import { cardWeather, mapIdsOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon, getWeatherIconLarge } from './components/weatherIcons.tsx';
 import { TrackPoint, TrackStats, RadarFrame, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
@@ -1869,7 +1870,7 @@ ${wptsXml}
     if (lineIdleRef.current) { mapRef.current?.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
   }, []);
   const markersRef = useRef<Map<string, ProMarker>>(new Map());
-  const superclusterRef = useRef<Supercluster<{ poi: POI }> | null>(null);
+  const superclusterRef = useRef<Supercluster<{ poi: POI }, TypeCounts> | null>(null);
   const updateMapClustersRef = useRef<() => void>(() => {});
   const userLocationMarkerRef = useRef<ProMarker | null>(null);
   const hoverMarkerRef = useRef<ProMarker | null>(null);
@@ -2370,7 +2371,7 @@ ${wptsXml}
       // Punto scelto: diventa una goccia grande, come rifugi e bivacchi (effetto su inspectedLocation)
       if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
       handleSelectMapPointRef.current(item.lat, item.lng, {
-        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true, pinKind: item.kind,
+        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true, pinKind: item.kind, mapId: item.mapId,
       });
       if (map && !drawingTourRef.current) ensureMarkerVisible({ coordinates: { lat: item.lat, lng: item.lng } }, map);
       return;
@@ -3223,6 +3224,7 @@ ${trkptsXml}
       kindLabel: info?.kindLabel,
       facts: info?.facts,
       pinKind: info?.pinKind,
+      mapId: info?.mapId,
       altitude: null,
       isLoadingAltitude: true,
       weather: null,
@@ -3834,7 +3836,8 @@ ${trkptsXml}
       bounds.getEast() + padLng,
       Math.min(85, bounds.getNorth() + padLat),
     ];
-    const zoom = Math.floor(getAppZoom(map));
+    const appZoom = Math.floor(getAppZoom(map));
+    const zoom = groupZoom(appZoom, new Set(filteredPois.map(p => p.type)).size);
 
     const clustersAndPoints = sc.getClusters(bbox, zoom);
     const activeMarkerKeys = new Set<string>();
@@ -3845,35 +3848,34 @@ ${trkptsXml}
       const isCluster = item.properties && 'cluster' in item.properties && (item.properties as any).cluster;
 
       if (isCluster) {
-        const clusterProps = item.properties as ClusterProperties;
+        const clusterProps = item.properties as ClusterProperties & TypeCounts;
         const clusterId = clusterProps.cluster_id;
-        const count = clusterProps.point_count;
+        const icon = createClusterIcon(clusterProps); // un pallino per ogni tipo di punto del gruppo
         const key = `cluster-${clusterId}`;
         activeMarkerKeys.add(key);
 
         if (markers.has(key)) {
           const m = markers.get(key)!;
-          const prevCount = (m as any)._clusterCount;
-          if (prevCount !== count) {
-            m.setIcon(createClusterIcon(count));
-            (m as any)._clusterCount = count;
+          if ((m as any)._clusterHtml !== icon.html) {
+            m.setIcon(icon);
+            (m as any)._clusterHtml = icon.html;
           }
           m.setLatLng([lat, lng]);
         } else {
-          const m = new ProMarker(map, [lat, lng], createClusterIcon(count), {
+          const m = new ProMarker(map, [lat, lng], icon, {
             zIndex: 500,
             onClick: () => {
               if (!mapRef.current || !superclusterRef.current) return;
               const curZoom = getAppZoom(mapRef.current);
-              let expansionZoom = superclusterRef.current.getClusterExpansionZoom(clusterId);
+              let expansionZoom = superclusterRef.current.getClusterExpansionZoom(clusterId) + (appZoom - zoom);
               if (expansionZoom <= curZoom) {
                 expansionZoom = curZoom + 2;
               }
-              mapRef.current.flyTo({ center: [lng, lat], zoom: toMapZoom(Math.min(expansionZoom, 17)), duration: 450 });
+              mapRef.current.flyTo({ center: m.marker.getLngLat(), zoom: toMapZoom(Math.min(expansionZoom, 17)), duration: 450 });
             },
           });
 
-          (m as any)._clusterCount = count;
+          (m as any)._clusterHtml = icon.html;
 
           markers.set(key, m);
         }
@@ -3969,7 +3971,8 @@ ${trkptsXml}
       },
     }));
 
-    const sc = new Supercluster<{ poi: POI }>({
+    const sc = new Supercluster<{ poi: POI }, TypeCounts>({
+      ...countByType,
       radius: 72, // Raggio raggruppamento in pixel (con l'archivio della zona ci sono migliaia di punti: meno icone = mappa fluida)
       maxZoom: 15, // A zoom >= 16 tutti i punti sono sempre visibili singolarmente
       minPoints: 2, // Almeno 2 punti per formare un cluster
@@ -4486,10 +4489,17 @@ ${trkptsXml}
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady || !pinKind || pinLat === undefined || pinLng === undefined) return;
-    const pin = new ProMarker(map, [pinLat, pinLng], createSelectedPin(pinKind), { zIndex: 100000 });
+    const pin = new ProMarker(map, [pinLat, pinLng], createSelectedPin(pinKind), { zIndex: 100000, onClick: () => {} }); // il tocco sulla goccia non passa alla mappa
     inspectedMarkerRef.current = pin;
     return () => { pin.remove(); if (inspectedMarkerRef.current === pin) inspectedMarkerRef.current = null; };
   }, [isMapReady, pinKind, pinLat, pinLng]);
+  // Sotto la goccia l'icona piccola sparisce, come per rifugi e bivacchi
+  const pickedIds = (selectedPoi ? mapIdsOf(selectedPoi.id) : pinKind && cardPoint?.mapId ? [cardPoint.mapId] : []).join();
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !pickedIds) return;
+    return hidePickedIcons(map, pickedIds.split(',').map(Number));
+  }, [isMapReady, pickedIds, styleEpoch]);
   // Pulsanti della mappa: regole in docs/regole-interazione.md.
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)

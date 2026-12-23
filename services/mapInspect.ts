@@ -35,6 +35,8 @@ export interface InspectItem {
   lat: number;
   lng: number;
   facts: InspectFact[];
+  /** Numero del punto nella mappa: serve a nasconderne l'icona sotto la goccia */
+  mapId?: number;
   /** Solo per le linee: l'elemento da cui ricostruire il tratto */
   line?: maplibregl.MapGeoJSONFeature;
 }
@@ -119,7 +121,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
       return {
         key: `peak-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind: isSaddle ? 'saddle' : 'peak',
         title: name || (isSaddle ? 'Passo' : 'Cima'), kindLabel: isSaddle ? 'Passo o forcella' : 'Cima',
-        lat, lng, facts,
+        lat, lng, facts, mapId: Number(f.id) || undefined,
       };
     }
     if (layer === 'pois') {
@@ -127,7 +129,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
       const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
       const facts = contactFacts(p);
       if (kind === 'lift' && p.lift) facts.unshift({ label: 'Impianto', value: LIFT_LABELS[str(p.lift)] || str(p.lift) });
-      return { key: `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind, title: name || kindLabel, kindLabel, lat, lng, facts };
+      return { key: `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind, title: name || kindLabel, kindLabel, lat, lng, facts, mapId: Number(f.id) || undefined };
     }
     return null;
   }

@@ -13,6 +13,8 @@ export interface CardPoint {
   kindLabel?: string;
   /** Tipo del punto disegnato nella mappa (bench, water, peak...): la goccia ne mostra il simbolo */
   pinKind?: string;
+  /** Suo numero nella mappa, per nasconderne l'icona piccola */
+  mapId?: number;
   /** Righe della scheda: grado, numero, posti letto, orari... */
   facts?: InspectFact[];
   altitude: number | null;
@@ -27,6 +29,13 @@ export interface CardPoint {
   } | null;
   isLoadingWeather: boolean;
 }
+
+/** Numeri che un punto dell'elenco (id «osm-123») può avere nella mappa Montagna: Planetiler scrive
+ *  numero OSM × 10 + 1 per i nodi, + 2 per le vie, + 3 per le relazioni («osm-r123»). */
+export const mapIdsOf = (poiId: string): number[] => {
+  const m = /^osm-(r?)(\d+)$/.exec(poiId);
+  return !m ? [] : m[1] ? [+m[2] * 10 + 3] : [+m[2] * 10 + 1, +m[2] * 10 + 2];
+};
 
 /** Meteo della scheda: numeri interi, più il cielo a parole. */
 export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather'] => {

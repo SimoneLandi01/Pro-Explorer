@@ -1,6 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Droplets, Home, Compass, Flame, RefreshCw, Tent, Heart, Unlock, Coins, MapPin, Leaf } from 'lucide-react';
 import { Choice, CloseButton, GRID, PANEL_TITLE, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import { POI_COLORS_ON_DARK } from '../services/mapIcons.ts';
 import { POI, POIType, Exposure } from '../types.ts';
 import MenuGroup from './MenuGroup.tsx';
 import { HOME_DISTANCES, type HomePlace } from '../services/homePlace.ts';
@@ -82,7 +83,7 @@ export default function SideMenu(props: SideMenuProps) {
                   { type: POIType.PICNIC, icon: Leaf },
                   { type: POIType.VIEWPOINT, icon: Compass }
                 ].map(({ type: t, icon: IconComponent }) => {
-                  return <Tile key={t} label={t} icon={<IconComponent size={16} className="shrink-0" />} on={selectedTypes.includes(t)} onToggle={() => toggleType(t)} />;
+                  return <Tile key={t} label={t} icon={<IconComponent size={16} className="shrink-0" color={POI_COLORS_ON_DARK[t]} />} on={selectedTypes.includes(t)} onToggle={() => toggleType(t)} />;
                 })}
               </div>
               {selectedTypes.length === 0 && (

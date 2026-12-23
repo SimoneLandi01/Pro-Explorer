@@ -40,7 +40,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
 
   if (isBivouac) {
     size = 35;
-    baseColor = '#ea580c'; // Arancio Bivacco CAI
+    baseColor = POI_COLORS[POIType.BIVOUAC]; // Arancio Bivacco CAI
     isPin = true;
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
@@ -55,7 +55,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     `;
   } else if (isRefuge) {
     size = 35;
-    baseColor = '#e11d48'; // Rosso Rubino Rifugio Alpino CAI distinto dall'arancione
+    baseColor = POI_COLORS[POIType.REFUGE]; // Rosso Rubino Rifugio Alpino CAI distinto dall'arancione
     isPin = true;
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
@@ -68,7 +68,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     `;
   } else if (isFountain) {
     size = 30;
-    baseColor = '#0284c7'; // Blu Acqua Fontana
+    baseColor = POI_COLORS[POIType.FOUNTAIN]; // Blu Acqua Fontana
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
       <!-- Badge Fontana con icona Droplets Lucide (identica al filtro) -->
@@ -80,7 +80,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     `;
   } else if (isPicnic) {
     size = 30;
-    baseColor = '#16a34a'; // Verde Bosco Area Picnic
+    baseColor = POI_COLORS[POIType.PICNIC]; // Verde Bosco Area Picnic
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
       <!-- Badge Area Picnic con icona Leaf Lucide (identica al filtro) -->
@@ -93,7 +93,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   } else {
     // VIEWPOINT
     size = 30;
-    baseColor = '#9333ea'; // Viola Punto Panoramico
+    baseColor = POI_COLORS[POIType.VIEWPOINT]; // Viola Punto Panoramico
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
       <!-- Badge Punto Panoramico con icona Bussola Compass Lucide (identica al filtro) -->
@@ -122,32 +122,54 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   });
 };
 
-export const createClusterIcon = (count: number) => {
-  let size = 26;
-  let bgClass = 'bg-zinc-900/95 text-orange-400 border-orange-500 shadow-orange-950/40';
-  const badgeText = count > 999 ? '999+' : `${count}`;
+/** Colore di ogni tipo: segnaposto, bordo dei gruppi e icona nei Filtri. L'ordine è quello dei pallini. */
+export const POI_COLORS: Record<string, string> = {
+  [POIType.REFUGE]: '#e11d48', [POIType.BIVOUAC]: '#ea580c', [POIType.FOUNTAIN]: '#0284c7',
+  [POIType.PICNIC]: '#16a34a', [POIType.VIEWPOINT]: '#9333ea',
+};
+/** Gli stessi colori un po' più chiari, per linee e icone sottili su fondo nero */
+export const POI_COLORS_ON_DARK: Record<string, string> = {
+  [POIType.REFUGE]: '#fb3b63', [POIType.BIVOUAC]: '#fb7a24', [POIType.FOUNTAIN]: '#29a9f0',
+  [POIType.PICNIC]: '#22c55e', [POIType.VIEWPOINT]: '#b26bff',
+};
 
-  if (count < 10) {
-    size = 26;
-    bgClass = 'bg-zinc-900/95 text-orange-400 border-orange-500 shadow-orange-950/40';
-  } else if (count < 50) {
-    size = 30;
-    bgClass = 'bg-zinc-900/95 text-orange-300 border-orange-500 shadow-orange-950/50';
-  } else {
-    size = 34;
-    bgClass = 'bg-orange-600 text-white border-white shadow-orange-900/60 font-black';
-  }
+/** Quanti punti di ogni tipo ci sono in un gruppo */
+export interface TypeCounts { byType: Record<string, number> }
+/** Conteggio per tipo dentro i gruppi di Supercluster */
+export const countByType = {
+  map: ({ poi }: { poi: POI }): TypeCounts => ({ byType: { [poi.type]: 1 } }),
+  reduce: (sum: TypeCounts, one: Readonly<TypeCounts>) => {
+    const byType = { ...sum.byType }; // copia: l'oggetto di partenza è condiviso tra i gruppi
+    for (const [type, n] of Object.entries(one.byType)) byType[type] = (byType[type] ?? 0) + n;
+    sum.byType = byType;
+  },
+};
 
-  const fontSizeClass = size <= 26 ? 'text-[10px]' : size <= 30 ? 'text-[11px]' : 'text-xs';
+/** Zoom con cui si chiedono i gruppi: da lontano, con più tipi accesi, ogni gruppo occupa più spazio
+ *  (un pallino per tipo) e quindi se ne fanno di meno, altrimenti coprono la mappa. */
+export const groupZoom = (appZoom: number, types: number) => {
+  const fewer = types < 2 ? 0 : appZoom <= 10 ? (types > 2 ? 2 : 1) : appZoom <= 11 ? 1 : 0;
+  return Math.max(0, appZoom - fewer);
+};
 
+/** Gruppo di punti vicini: un pallino nero per ogni tipo, col numero e il bordo del colore del tipo. */
+export const createClusterIcon = ({ byType }: TypeCounts) => {
+  const order = Object.keys(POI_COLORS);
+  const types = Object.keys(byType).sort((a, b) => order.indexOf(a) - order.indexOf(b));
+  const dots = types.map(type => {
+    const n = byType[type], size = n < 10 ? 28 : n < 100 ? 30 : n < 1000 ? 34 : 38;
+    return { size, html: `<span data-cluster-type="${type}" class="flex shrink-0 items-center justify-center rounded-full bg-zinc-950 text-xs font-bold leading-none text-white shadow-lg" style="width:${size}px;height:${size}px;border:2.5px solid ${POI_COLORS_ON_DARK[type] ?? '#a1a1aa'}">${n > 999 ? '999+' : n}</span>` };
+  });
+  // Fino a 2 in fila; 3 e 4 su due righe da 2; 5 su due righe (3 e 2)
+  const perRow = dots.length > 4 ? 3 : 2;
+  const rows: (typeof dots)[] = [];
+  for (let i = 0; i < dots.length; i += perRow) rows.push(dots.slice(i, i + perRow));
+  const width = Math.max(...rows.map(r => r.reduce((w, d) => w + d.size, 0)));
+  const height = rows.reduce((h, r) => h + Math.max(...r.map(d => d.size)), 0);
   return divIcon({
     className: 'custom-poi-cluster',
-    html: `
-      <div class="relative flex items-center justify-center rounded-full border-[1.5px] shadow-lg ${bgClass} cursor-pointer transition-transform duration-200 hover:scale-110 active:scale-95" style="width: ${size}px; height: ${size}px;">
-        <span class="font-mono ${fontSizeClass} font-black tracking-tight select-none leading-none">${badgeText}</span>
-      </div>
-    `,
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size / 2],
+    html: `<div class="flex h-full w-full cursor-pointer select-none flex-col items-center">${rows.map(r => `<div class="flex items-center">${r.map(d => d.html).join('')}</div>`).join('')}</div>`,
+    iconSize: [width, height],
+    iconAnchor: [width / 2, height / 2],
   });
 };

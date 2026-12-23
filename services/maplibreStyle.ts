@@ -8,6 +8,9 @@ const MED = ['Noto Sans Medium'];
 const ITA = ['Noto Sans Italic'];
 const SMALL_LIFTS = ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'];
 
+/** Il punto scelto diventa una goccia: la sua icona piccola sparisce (stato messo da hidePickedIcons in mainMap.ts); il nome resta. */
+const UNLESS_PICKED: ExpressionSpecification = ['case', ['boolean', ['feature-state', 'picked'], false], 0, 1];
+
 const kind = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 // "T1".."T6" -> 1..6, assente -> 0
 const sac: ExpressionSpecification = ['to-number', ['slice', ['coalesce', ['get', 'sac'], 'T0'], 1], 0];
@@ -336,6 +339,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         id: 'poi-detail', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
         filter: kind('bench', 'toilets', 'board'),
         layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15.9, 0], [16, 0.75], [18, 0.95]]), 'icon-padding': 1 },
+        paint: { 'icon-opacity': UNLESS_PICKED },
       },
       {
         id: 'poi-minor', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 15,
@@ -345,6 +349,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           ['any', ['!=', ['get', 'kind'], 'hotel'], ['!', ['in', 'rifug', ['downcase', ['coalesce', ['get', 'name'], '']]]]],
         ],
         layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
+        paint: { 'icon-opacity': UNLESS_PICKED },
       },
 
       {
@@ -356,7 +361,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'text-field': ['coalesce', ['get', 'name'], ''], 'text-font': ITA, 'text-size': 10,
           'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true, 'text-max-width': 8,
         },
-        paint: { 'text-color': '#2a6f9e', ...halo },
+        paint: { 'text-color': '#2a6f9e', ...halo, 'icon-opacity': UNLESS_PICKED },
       },
       {
         id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
@@ -375,12 +380,12 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1.1], 'text-optional': true,
           'text-max-width': 8,
         },
-        paint: { 'text-color': '#4a4a4a', ...halo },
+        paint: { 'text-color': '#4a4a4a', ...halo, 'icon-opacity': UNLESS_PICKED },
       },
 
       {
         id: 'peak-dot', type: 'circle', source: src, 'source-layer': 'peaks', minzoom: 12,
-        paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1 },
+        paint: { 'circle-radius': 2.5, 'circle-color': '#7a5a3a', 'circle-stroke-color': '#ffffff', 'circle-stroke-width': 1, 'circle-opacity': UNLESS_PICKED, 'circle-stroke-opacity': UNLESS_PICKED },
       },
       {
         id: 'label-peak', type: 'symbol', source: src, 'source-layer': 'peaks',

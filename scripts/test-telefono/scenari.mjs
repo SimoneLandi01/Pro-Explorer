@@ -280,6 +280,7 @@ const S = {
     // Punti isolati (niente lista di scelta) dei tipi chiesti dal proprietario, più altri se mancano
     const kinds = await p.js(`const m=__mlMap, ids=m.getStyle().layers.filter(l=>/^poi-/.test(l.id)).map(l=>l.id); const fs=m.queryRenderedFeatures({layers:ids}).filter(f=>f.properties.kind&&f.geometry.type==='Point').map(f=>({k:f.properties.kind,c:f.geometry.coordinates,q:m.project(f.geometry.coordinates)}));
       const alone=fs.filter(f=>!fs.some(g=>(g.k!==f.k||g.c.join()!==f.c.join())&&Math.hypot(g.q.x-f.q.x,g.q.y-f.q.y)<45)); const out={}; for(const f of alone) out[f.k]??=f.c; return out`);
+    const picked = c => p.js(`const f=__mlMap.querySourceFeatures('outdoor',{sourceLayer:'pois'}).find(f=>f.geometry.type==='Point'&&Math.hypot(f.geometry.coordinates[0]-${c[0]},f.geometry.coordinates[1]-${c[1]})<2e-6); return f ? !!__mlMap.getFeatureState({source:'outdoor',sourceLayer:'pois',id:f.id}).picked : null`);
     const want = [...['bench', 'guidepost', 'parking', 'toilets', 'water'].filter(k => kinds[k]), ...Object.keys(kinds)].filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
     ok(want.length >= 3, `pochi punti isolati a Canazei: ${Object.keys(kinds)}`);
     for (const k of want) {
@@ -290,11 +291,34 @@ const S = {
       ok(pin.n === 1 && pin.w >= 42, `${k}: ${JSON.stringify(pin)}`);
       ok(Math.hypot(pin.x - at[0], pin.tip - at[1]) < 3, `${k}: la punta è a ${Math.hypot(pin.x - at[0], pin.tip - at[1]).toFixed(1)} punti dal posto vero`);
       ok(pin.b <= pin.card, `${k}: la scheda copre la goccia`);
+      ok(await picked(kinds[k]) === true, `${k}: sotto la goccia resta l'icona piccola`);
       if (done.length % 2) back(); else await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`);
-      await p.until(`!${card} && !document.querySelector('[data-selected-poi]')`, 4000, `${k}: chiusa la scheda resta la goccia`); await sleep(400); done.push(k);
+      await p.until(`!${card} && !document.querySelector('[data-selected-poi]')`, 4000, `${k}: chiusa la scheda resta la goccia`); await sleep(400);
+      ok(await picked(kinds[k]) === false, `${k}: chiusa la scheda l'icona piccola non torna`); done.push(k);
     }
     ok(!p.errors.length, p.errors[0]);
-    return `goccia col simbolo giusto per ${done.join(', ')}; la punta è sul posto, sparisce con la scheda`;
+    return `goccia col simbolo giusto per ${done.join(', ')}; la punta è sul posto, l'icona piccola sparisce e torna chiudendo la scheda`;
+  },
+  /** Difetto 91: con più filtri accesi ogni gruppo ha un pallino nero per tipo, col bordo del suo colore */
+  async gruppi(p) {
+    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Tutti'); await sleep(500); await p.tap('Applica e mostra'); await sleep(900);
+    const seen = new Set(); let groups = 0, most = 0, covered = 0;
+    for (const zoom of [8, 10, 12]) {
+      await go(p, CANAZEI, zoom); await sleep(1500);
+      const g = await p.js('return [...document.querySelectorAll(".custom-poi-cluster")].map(c=>[...c.querySelectorAll("[data-cluster-type]")].map(d=>{const r=d.getBoundingClientRect(),s=getComputedStyle(d);return {t:d.dataset.clusterType,n:d.innerText,c:s.borderTopColor,x:r.x+r.width/2,y:r.y+r.height/2,w:r.width}}))');
+      ok(g.length, `nessun gruppo a zoom ${zoom}`); groups += g.length;
+      covered = Math.max(covered, await p.js('const d=[...document.querySelectorAll("[data-cluster-type]")].map(e=>e.getBoundingClientRect()).filter(r=>r.right>0&&r.left<innerWidth&&r.bottom>0&&r.top<innerHeight); return d.reduce((s,r)=>s+Math.PI*r.width*r.width/4,0)/(innerWidth*innerHeight)'));
+      for (const dots of g) {
+        most = Math.max(most, dots.length); dots.forEach(d => { ok(/^\d+\+?$/.test(d.n), `numero «${d.n}»`); seen.add(`${d.t} ${d.c}`); });
+        ok(new Set(dots.map(d => d.t)).size === dots.length, 'due pallini dello stesso tipo nel gruppo');
+        for (const a of dots) for (const b of dots) ok(a === b || Math.hypot(a.x - b.x, a.y - b.y) > (a.w + b.w) / 2 - 6, `pallini uno sull'altro: ${a.t}, ${b.t}`);
+      }
+    }
+    ok(most > 1, 'nessun gruppo con più tipi'); ok(covered < 0.35, `i pallini coprono il ${Math.round(covered * 100)}% della mappa`); ok(seen.size === 5 && new Set([...seen].map(s => s.split(' rgb')[1])).size === 5, `colori: ${[...seen]}`);
+    const z = await p.js('return __mlMap.getZoom()'); const at = await p.js('const r=[...document.querySelectorAll("[data-cluster-type]")].map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).find(([x,y])=>x>40&&x<270&&y>160&&y<600&&document.elementFromPoint(x,y)?.closest("[data-cluster-type]")); return r');
+    ok(at, 'nessun pallino da toccare'); await p.tapXY(...at); await p.until(`__mlMap.getZoom()>${z + 0.5}`, 4000, 'il tocco sul pallino ingrandisce');
+    ok(!p.errors.length, p.errors[0]);
+    return `${groups} gruppi, fino a ${most} pallini l'uno, 5 tipi con 5 colori, mappa coperta al massimo al ${Math.round(covered * 100)}%, il tocco ingrandisce`;
   },
   /** Casa: dal paese (senza rete) al punto preciso sulla mappa, icona, filtro per distanza */
   async casa(p) {
@@ -553,7 +577,9 @@ const S = {
     // Le webcam non devono far sparire il nome del paese vicino (capitava a Canazei), neanche dopo un cambio di mappa
     const acceso = () => p.js('return document.querySelector(\'[role="switch"][aria-label="Webcam"]\').getAttribute("aria-checked")==="true"');
     const menu = async () => { await p.tap('[data-tour="layers"]'); await sleep(500); };
-    await menu(); if (!await acceso()) await p.tap('[role="switch"][aria-label="Webcam"]');
+    await menu();
+    await p.tap('[aria-label="Mappa Montagna"]'); await sleep(600); // dopo «invernale» resta la neve, con un menu più lungo
+    if (!await acceso()) await p.tap('[role="switch"][aria-label="Webcam"]');
     for (const m of ['Montagna', 'Satellite', 'Montagna']) {
       await p.tap(`[aria-label="Mappa ${m}"]`); await sleep(400); await p.tap('[aria-label="Chiudi mappe"]'); await go(p, CANAZEI, 13);
       await p.until('__mlMap.getLayer("ov-webcam-icone")&&__mlMap.queryRenderedFeatures({layers:["ov-webcam-icone"]}).length>0', 10000, `webcam su ${m}`); await sleep(1200);

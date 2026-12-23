@@ -27,7 +27,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 - **Tocco su un segnaposto** (rifugio, bivacco, fontana, punto panoramico…): apre la scheda in basso, uguale per tutti i punti (scelta del proprietario, 23/12/2026; prima un fumetto sopra la mappa). Mentre si disegna aggiunge una tappa; mentre si sceglie la casa non fa nulla.
 - **Tocco singolo** sulla mappa: chiude il menu aperto, se c'è. Non apre informazioni e non nasconde i pulsanti.
-- **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta.
+- **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta. I punti non accesi nei Filtri si aprono solo così, non col tocco singolo (confermato dal proprietario, 23/12/2026).
 - Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della casa (porta lì il mirino), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
 
 ## Altri pulsanti con una scheda aperta
@@ -43,7 +43,8 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Cosa | Regola | Dove sta |
 |---|---|---|
 | Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito), alti 48; meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
-| Punto scelto | sulla mappa diventa una goccia grande col suo simbolo, per ogni tipo (rifugi, panchine, cartelli, bagni, parcheggi, cime…), acceso o no nei Filtri; sparisce con la scheda. Il cerchietto resta solo per un punto vuoto | `services/mapIcons.ts` |
+| Punto scelto | sulla mappa diventa una goccia grande col suo simbolo, per ogni tipo (rifugi, panchine, cartelli, bagni, parcheggi, cime…), acceso o no nei Filtri; l'icona piccola sotto sparisce (il nome resta) e torna chiudendo la scheda. Il cerchietto resta solo per un punto vuoto | `services/mapIcons.ts` |
+| Gruppi di punti | un pallino nero per ogni tipo, col numero e il bordo del colore del tipo; stesso colore dell'icona nei Filtri. Il tocco ingrandisce | `services/mapIcons.ts` (`POI_COLORS`) |
 | X per chiudere, maniglia, titoli, caselle | un solo disegno: X da 44, titolo come «Mappe», mai tutto maiuscolo | `components/PanelUi.tsx` |
 | Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |
 | Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |
