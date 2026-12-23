@@ -224,6 +224,7 @@ import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
+import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
 import { equipmentText } from './utils/pointInfo.ts';
@@ -349,6 +350,9 @@ export default function App() {
     }
     return false;
   });
+  const [home, setHomeState] = useState<HomePlace | null>(loadHome);
+  const [homeMaxKm, setHomeMaxKm] = useState<number>(() => (loadUserSettings().autoSaveFilters && loadSavedFiltersStartupState()?.homeMaxKm) || 0);
+  const setHome = (h: HomePlace | null) => { saveHome(h); setHomeState(h); if (!h) setHomeMaxKm(0); };
   const mapViewState = useRef((() => {
     const initSettings = loadUserSettings();
     if (initSettings.autoSaveMapPosition) {
@@ -1521,8 +1525,10 @@ ${wptsXml}
       filterFee,
       filterOpen,
       showFavoritesOnly,
+      homeMaxKm,
     });
   }, [
+    homeMaxKm,
     userSettings.autoSaveFilters,
     selectedTypes,
     minAltitude,
@@ -1747,6 +1753,7 @@ ${wptsXml}
             setFilterFee(Boolean(fs.filterFee));
             setFilterOpen(Boolean(fs.filterOpen));
             setShowFavoritesOnly(Boolean(fs.showFavoritesOnly));
+            setHomeMaxKm(home ? Number(fs.homeMaxKm) || 0 : 0);
           }
           showToast('Backup JSON ripristinato con successo!');
         } catch (err) {
@@ -3073,6 +3080,7 @@ ${trkptsXml}
     return allPois.filter(p => {
       if (searchPinnedPoiId && p.id === searchPinnedPoiId) return true; // punto scelto dalla ricerca
       if (showFavoritesOnly && !favorites.has(p.id)) return false;
+      if (!withinHome(p.coordinates, home, homeMaxKm)) return false;
       if (filterByTrack && tracks.length > 0) { 
         const { lat, lng } = p.coordinates;
         const isNearAny = trackFilterShapes.some(sh =>
@@ -3085,7 +3093,7 @@ ${trkptsXml}
         water: filterWater, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
       });
     }); 
-  }, [allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  }, [home, homeMaxKm, allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 
   // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
   // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
@@ -4690,7 +4698,7 @@ ${trkptsXml}
         }
       `}</style>
       
-      <SideMenu {...{ exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef, toggleExposure, toggleType }} />
+      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef, toggleExposure, toggleType }} />
 
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
@@ -4742,7 +4750,7 @@ ${trkptsXml}
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
              <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation }} />
              {(() => {
-               const activeCount = selectedTypes.length + (minAltitude > 0 || maxAltitude < 4810 ? 1 : 0) + (filterWater ? 1 : 0) + (filterRoof ? 1 : 0) + (filterFireplace ? 1 : 0) + (filterOpen ? 1 : 0) + (filterFee ? 1 : 0) + (showFavoritesOnly ? 1 : 0) + (minCapacity > 0 ? 1 : 0) + (selectedExposures.length > 0 ? 1 : 0) + (filterByTrack ? 1 : 0);
+               const activeCount = selectedTypes.length + (minAltitude > 0 || maxAltitude < 4810 ? 1 : 0) + (filterWater ? 1 : 0) + (filterRoof ? 1 : 0) + (filterFireplace ? 1 : 0) + (filterOpen ? 1 : 0) + (filterFee ? 1 : 0) + (showFavoritesOnly ? 1 : 0) + (home && homeMaxKm ? 1 : 0) + (minCapacity > 0 ? 1 : 0) + (selectedExposures.length > 0 ? 1 : 0) + (filterByTrack ? 1 : 0);
                return (
                  <>
                    <button
@@ -4787,6 +4795,9 @@ ${trkptsXml}
              })()}
           </div>
           <div className={`relative z-[2900] flex justify-center flex-wrap gap-1.5 animate-in fade-in slide-in-from-top-2 pointer-events-auto max-w-lg mx-auto transition-[opacity,visibility] duration-200 ${hideFilterChips ? hiddenCls : ''}`}> 
+             {home && homeMaxKm > 0 && (
+               <button onClick={() => setHomeMaxKm(0)} aria-label="Togli il filtro distanza da casa" className="h-7 px-2.5 bg-orange-600/95 shadow-md rounded-full text-white text-[11px] font-bold border border-orange-500 cursor-pointer">{homeMaxKm} km da casa</button>
+             )}
              {showFavoritesOnly && (
                <button onClick={() => setShowFavoritesOnly(false)} className="w-7 h-7 bg-red-600/95 hover:bg-red-500 shadow-md rounded-full text-white border border-red-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Solo preferiti (tocca per rimuovere)">
                  <Heart size={13} className="fill-white"/>
@@ -5320,7 +5331,7 @@ ${trkptsXml}
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
+      <SettingsPage {...{ home, setHome, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
 
       {/* Toast Notification Banner */}
       {toastMessage && (

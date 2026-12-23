@@ -181,6 +181,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   settings: [
     { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
+    { id: 'settings.home', since: V14, target: 'text:Il mio profilo', title: 'Casa',
+      text: 'Scegli il paese dove abiti: nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
       text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
     { id: 'settings.sos', since: V, target: 'text:Sicurezza e SOS', title: 'Scheda SOS',

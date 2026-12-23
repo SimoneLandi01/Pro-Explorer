@@ -55,6 +55,8 @@ export interface SavedStartupFiltersState {
   filterFee: boolean;
   filterOpen: boolean;
   showFavoritesOnly: boolean;
+  /** Distanza massima da casa in km, 0 = qualsiasi. Solo la distanza: il luogo è in homePlace.ts */
+  homeMaxKm?: number;
 }
 
 export interface MountProFullBackupPayload {

@@ -5,6 +5,8 @@ import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Inf
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import SafeRange from './SafeRange.tsx';
+import HomePicker from './HomePicker.tsx';
+import type { HomePlace } from '../services/homePlace.ts';
 import { fmtNum } from '../utils/poiText.ts';
 import UpdateChecker from './UpdateChecker.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
@@ -15,7 +17,7 @@ import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
 export type SettingsSubPage = 'profile' | 'sos' | 'map' | 'data' | 'guide' | 'info';
 const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; color: string }[] = [
-  { id: 'profile', label: 'Il mio profilo', hint: 'Contatto di emergenza, passo, peso e zaino', Icon: User, color: 'text-orange-400' },
+  { id: 'profile', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
   { id: 'sos', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
   { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
@@ -56,6 +58,8 @@ export interface SettingsPageProps {
   sosLocating: boolean;
   sosGpsError: string | null;
   outdoorInfo: any;
+  home: HomePlace | null;
+  setHome: (h: HomePlace | null) => void;
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
@@ -456,6 +460,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                         className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
                       />
                     </div>
+                  </div>
+
+                  <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+                    <HomePicker home={props.home} setHome={props.setHome} mapCenter={() => mapViewState.current.center} />
                   </div>
 
                   {/* Operatore del telefono: serve alla stima del segnale nella scheda di un punto */}

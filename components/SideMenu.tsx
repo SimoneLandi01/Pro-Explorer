@@ -2,6 +2,7 @@
 import { Droplets, Home, Filter, Compass, Flame, Download, CheckCircle2, RefreshCw, X, Tent, Database, Heart, Unlock, Coins, ChevronRight, MapPin, Leaf } from 'lucide-react';
 import { POI, POIType, Exposure } from '../types.ts';
 import MenuGroup from './MenuGroup.tsx';
+import { HOME_DISTANCES, type HomePlace } from '../services/homePlace.ts';
 import SafeRange from './SafeRange.tsx';
 
 export interface SideMenuProps {
@@ -31,6 +32,10 @@ export interface SideMenuProps {
   setSelectedTypes: any;
   setShowFavoritesOnly: any;
   showFavoritesOnly: any;
+  home: HomePlace | null;
+  homeMaxKm: number;
+  setHomeMaxKm: (km: number) => void;
+  openProfile: () => void;
   showToast: (msg: string) => void;
   sidebarContentRef: any;
   toggleExposure: (exp: Exposure) => void;
@@ -108,6 +113,20 @@ export default function SideMenu(props: SideMenuProps) {
             </div>
 
             {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
+            <MenuGroup id="filters.home" title="Distanza da casa" badge={props.home && props.homeMaxKm > 0 && <span className="text-[10px] font-mono font-bold text-orange-500">{props.homeMaxKm} km</span>}>
+              {props.home ? (
+                <>
+                  <div role="radiogroup" aria-label="Distanza da casa" className="grid grid-cols-5 gap-1.5">
+                    {[0, ...HOME_DISTANCES].map(km => (
+                      <button key={km} type="button" role="radio" aria-checked={props.homeMaxKm === km} onClick={() => props.setHomeMaxKm(km)} className={`min-h-11 rounded-xl border text-xs font-bold ${props.homeMaxKm === km ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{km ? `${km} km` : 'Tutti'}</button>
+                    ))}
+                  </div>
+                  <p className="mt-1.5 text-[11px] text-zinc-400">In linea d'aria da: {props.home.name}</p>
+                </>
+              ) : (
+                <button type="button" onClick={props.openProfile} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Scegli prima dove abiti</button>
+              )}
+            </MenuGroup>
             <MenuGroup id="filters.alt" title="Quota" badge={(minAltitude > 0 || maxAltitude < 4810) && <span className="text-[10px] font-mono font-bold text-orange-500">{minAltitude}–{maxAltitude} m</span>}>
               <div className="text-right text-xs font-mono font-bold text-orange-500">{minAltitude} m - {maxAltitude} m</div>
               <div className="relative h-8 px-1">
@@ -222,6 +241,7 @@ export default function SideMenu(props: SideMenuProps) {
                   setFilterFee(false);
                   setFilterOpen(false);
                   setShowFavoritesOnly(false);
+                  props.setHomeMaxKm(0);
                   showToast("Filtri reimpostati");
                 }}
                 className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors border border-zinc-700 cursor-pointer"

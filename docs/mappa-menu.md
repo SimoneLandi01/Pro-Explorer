@@ -37,7 +37,7 @@ Menu Filtri dopo la modifica: solo filtri + «Esporta punti filtrati» + «Reimp
 - **Colonna a destra:** Tracce GPX · Mappa e Livelli · SOS · La mia posizione · + / −.
 - **Mappe** (`components/MapsSheet.tsx`, dalla 1.3.0; il vecchio `LayersMenu` è stato tolto nella 1.3.2): quattro mappe con miniatura (Montagna, Satellite, Neve, Neve satellite), «Cosa mostrare» della mappa scelta e strati per tutte le mappe. Il 3D è un pulsante sulla mappa. Dettagli in `docs/stili-mappe.md`.
 - **Tracce GPX** (in `App.tsx`): elenco tracce (statistiche, rimuovi), filtra vicino al percorso con raggio, Aggiungi/Carica GPX, Pianifica sulla mappa, Esporta Preferiti & Note (.GPX) — doppione di Impostazioni › Dati e backup.
-- **Filtri** (`components/SideMenu.tsx`): Tipologia, Altitudine, Dotazioni, Solo preferiti, Posti letto, Esposizione, Esporta punti filtrati, Reimposta, Applica.
+- **Filtri** (`components/SideMenu.tsx`): Tipologia, Solo preferiti, Distanza da casa, Altitudine, Dotazioni, Posti letto, Esposizione, Esporta punti filtrati, Reimposta, Applica.
 - **Centro Mappe** (`components/OfflineManager.tsx`): pagina intera.
 
 ### Proposta

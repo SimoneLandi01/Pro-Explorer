@@ -185,6 +185,33 @@ const S = {
       await p.js(saved === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(saved)})`);
     }
   },
+  /** Casa nel profilo (cercata senza rete), filtro per distanza, e la casa fuori dal backup */
+  async casa(p) {
+    const HOME = 'mountpro_home_v1', FILTERS = 'mountpro_startup_filters_v1';
+    const saved = await p.js(`return ['${HOME}','${FILTERS}'].map(k=>localStorage.getItem(k))`);
+    const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
+    try {
+      await p.js(`localStorage.removeItem('${HOME}')`); await p.reload(SENZA_RETE); p.errors.length = 0;
+      await p.tap('[data-tour="filters"]'); await sleep(500);
+      if (!await p.js('return /Scegli prima dove abiti/.test(document.body.innerText)')) await p.tap('Distanza da casa');
+      await p.tap('Scegli prima dove abiti'); await p.until('document.querySelector("[data-home] input")', 5000, 'casella Casa nel profilo');
+      await p.js('const i=document.querySelector("[data-home] input"); i.scrollIntoView({block:"center"}); i.focus()'); await p.send('Input.insertText', { text: 'canazei' });
+      await p.until('/Canazei/.test(document.querySelector("[data-home-hit]")?.innerText||"")', 8000, 'Canazei trovata senza rete');
+      await p.js('document.querySelector("[data-home-hit]").click()');
+      const home = JSON.parse(await p.js(`return localStorage.getItem('${HOME}')`));
+      ok(Math.abs(home.lat - CANAZEI[1]) < 0.02 && Math.abs(home.lng - CANAZEI[0]) < 0.02, `casa sbagliata: ${home.name}`);
+      await p.reload(SENZA_RETE); await p.tap('[data-tour="filters"]'); await sleep(500);
+      await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500); const all = await count();
+      if (!await p.js('return !!document.querySelector(\'[role="radiogroup"][aria-label="Distanza da casa"]\')')) await p.tap('Distanza da casa');
+      const pick = async t => { await p.js(`[...document.querySelectorAll('[aria-label="Distanza da casa"] [role="radio"]')].find(b=>b.innerText.trim()==='${t}').click()`); await sleep(600); return count(); };
+      const c50 = await pick('50 km'), c10 = await pick('10 km');
+      ok(all > c50 && c50 > c10 && c10 > 0, `rifugi: tutti ${all}, 50 km ${c50}, 10 km ${c10}`);
+      ok(!p.errors.length, p.errors[0]);
+      return `senza rete: casa trovata; rifugi ${all}, entro 50 km ${c50}, entro 10 km ${c10}`;
+    } finally {
+      await p.js(`[['${HOME}',${JSON.stringify(saved[0])}],['${FILTERS}',${JSON.stringify(saved[1])}]].forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload();
+    }
+  },
   /** Livello «Copertura del telefono» senza rete: si accende, cambia rete, si spegne */
   async copertura(p) {
     const KEY = 'mountpro_prova_mappe_v2';
