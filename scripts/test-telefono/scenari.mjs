@@ -157,6 +157,59 @@ const S = {
     const calls = await p.js('return [...new Set(__bloccate.map(u=>new URL(u).hostname))]');
     return `«pordoi» trovato in ${ms} ms, nessun errore; richieste tentate: ${calls.join(', ') || 'nessuna'}`;
   },
+  /** Segnale per operatore senza rete: antenne e boschi dall'app, rilievo dal telefono */
+  async segnale(p) {
+    const KEY = 'mountpro_user_settings_v1';
+    const saved = await p.js(`return localStorage.getItem('${KEY}')`);
+    try {
+      await p.js(`localStorage.setItem('${KEY}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${KEY}') || '{}'), mobileOperator: 'iliad' }))`);
+      await p.reload(SENZA_RETE);
+      const read = async at => {
+        await go(p, at, 15); await sleep(800);
+        const [x, y] = await p.js('const r=__mlMap.getCanvas().getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
+        await press(p, x, y);
+        const row = await p.until('document.querySelector("[data-operator-signal]")', 10000, 'segnale della propria rete nella scheda chiusa');
+        await p.js('document.querySelector(\'[title="Espandi dettagli"]\').click()');
+        const ms = row + await p.until('/antenna a|nessuna antenna/.test(document.querySelector("[data-signal]")?.innerText||"")', 10000, 'segnale calcolato');
+        const text = await p.js('return document.querySelector("[data-signal]").innerText.replace(/\\s+/g," ")');
+        back(); await sleep(900);
+        return { ms, text };
+      };
+      const town = await read(CANAZEI), valley = await read([11.79, 46.503]); // Val Lasties, chiusa tra i monti
+      ok(/stima ?Iliad ?Buono/.test(town.text), `a Canazei: ${town.text}`);
+      ok(/stima ?Iliad ?Assente · antenna a [\d,]+ km, montagna in mezzo/.test(valley.text), `in Val Lasties: ${valley.text}`);
+      for (const n of ['TIM', 'Vodafone', 'WindTre']) ok(town.text.includes(n), `manca ${n}`);
+      ok(/112/.test(town.text), 'manca la riga sul 112');
+      return `senza rete: Canazei buono in ${town.ms} ms, Val Lasties assente (montagna in mezzo) in ${valley.ms} ms`;
+    } finally {
+      await p.js(saved === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(saved)})`);
+    }
+  },
+  /** Livello «Copertura del telefono» senza rete: si accende, cambia rete, si spegne */
+  async copertura(p) {
+    const KEY = 'mountpro_prova_mappe_v2';
+    const saved = await p.js(`return localStorage.getItem('${KEY}')`);
+    const layer = "__mlMap.getStyle().layers.some(l=>l.id==='ovl-coverage')";
+    const tile = `document.querySelector('[role="switch"][aria-label="Copertura del telefono"]')`;
+    const url = () => p.js("return __mlMap.getSource('ovl-coverage')?.url");
+    try {
+      await p.js(`localStorage.setItem('${KEY}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${KEY}') || '{}'), coverage: false }))`);
+      await p.reload(SENZA_RETE); await go(p, CANAZEI, 11); await sleep(800); p.errors.length = 0;
+      ok(!await p.js(`return ${layer}`), 'accesa senza averla scelta');
+      await p.tap('[data-tour="layers"]'); await p.until(tile, 5000, 'menu Mappe');
+      await p.js(`${tile}.click()`);
+      const ms = await p.until(`${layer} && __mlMap.isSourceLoaded('ovl-coverage')`, 15000, 'copertura disegnata');
+      const first = await url();
+      await p.js(`[...document.querySelectorAll('[role="radio"]')].find(b=>b.innerText.trim()==='Iliad').click()`);
+      const swap = await p.until(`__mlMap.getSource('ovl-coverage')?.url !== ${JSON.stringify(first)}`, 10000, 'cambio di rete');
+      await p.js(`${tile}.click()`); await p.until(`!${layer}`, 5000, 'copertura spenta');
+      back(); await sleep(500);
+      ok(!p.errors.length, p.errors[0]);
+      return `senza rete: accesa in ${ms} ms, cambio di rete in ${swap} ms, spenta bene`;
+    } finally {
+      await p.js(saved === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(saved)})`);
+    }
+  },
   async 'meteo-scaduto'(p) {
     const old = Date.now() - 6 * 864e5, day = new Date(old).toISOString().slice(0, 10);
     const h = { time: Array.from({ length: 24 }, (_, i) => `${day}T${String(i).padStart(2, '0')}:00`), temperature_2m: Array(24).fill(77) };
@@ -307,7 +360,7 @@ const S = {
       throw new Error('la guida non finisce');
     };
     await p.until(`document.querySelector('${G}')`, 8000, 'novità all\'avvio'); const main = await scorri(); ok(main.length === 2, `novità: ${main}`);
-    await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('${G}')`, 5000, 'guida del menu mappe'); const menu = await scorri(); ok(menu.length === 7, `guida del menu: ${menu}`);
+    await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('${G}')`, 5000, 'guida del menu mappe'); const menu = await scorri(); ok(menu.length === 8, `guida del menu: ${menu}`);
     await p.tap('[aria-label="Chiudi mappe"]'); await sleep(500); await p.tap('[data-tour="layers"]'); await sleep(1600); ok(!await p.js(`return !!document.querySelector('${G}')`), 'la guida del menu riparte ogni volta');
     return `novità: ${main.join(', ')}; menu: ${menu.join(', ')}`;
   },

@@ -177,6 +177,7 @@ import {
 } from './services/mainMap.ts';
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
+import { applySummits } from './services/summitCalibration';
 import { resetTrailRouter } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
 import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
@@ -1810,11 +1811,6 @@ ${wptsXml}
       savedAt?: number; // meteo salvato (senza rete): quando è stato scaricato
     } | null;
     isLoadingWeather: boolean;
-    signalEstimate?: {
-      level: SignalStrength;
-      reason: string;
-    } | null;
-    isLoadingSignal?: boolean;
   } | null>(null);
   const inspectedMarkerRef = useRef<ProMarker | null>(null);
   const inspectedLocationRef = useRef<typeof inspectedLocation>(null);
@@ -3203,8 +3199,6 @@ ${trkptsXml}
       isLoadingAltitude: true,
       weather: null,
       isLoadingWeather: true,
-      signalEstimate: null,
-      isLoadingSignal: true,
     });
 
     // Niente mirino: l'elemento toccato (icona, sentiero, impianto...) è già evidenziato da chi chiama;
@@ -3246,15 +3240,13 @@ ${trkptsXml}
         });
       });
 
-    // Unificata richiesta meteo + stima copertura rete cellulare (dimezza chiamate di rete in quota)
+    // Meteo del punto
     analyzeLocationPhysics(lat, lng)
       .then(analysis => {
         setInspectedLocation(prev => {
           if (!prev || prev.lat !== lat || prev.lng !== lng) return prev;
           return {
             ...prev,
-            signalEstimate: analysis.signalEstimate,
-            isLoadingSignal: false,
             isLoadingWeather: false,
             weather: analysis.weather
               ? {
@@ -3271,7 +3263,7 @@ ${trkptsXml}
       .catch(() => {
         setInspectedLocation(prev => {
           if (!prev || prev.lat !== lat || prev.lng !== lng) return prev;
-          return { ...prev, isLoadingSignal: false, isLoadingWeather: false };
+          return { ...prev, isLoadingWeather: false };
         });
       });
   }, []);
@@ -4364,8 +4356,7 @@ ${trkptsXml}
         [track.id]: result,
       }));
 
-      // Se la traccia passa per una cima ufficiale OpenStreetMap (es. 2220m) o ha quota calibrata DEM,
-      // riallinea la quota massima della traccia e i vertici del profilo altimetrico
+      // Cime raggiunte: quota ufficiale nel profilo, sfumata sui punti vicini
       const needsMaxUpdate =
         result.calibratedMaxElevation > 0 &&
         result.calibratedMaxElevation !== Math.round(track.stats.maxElevation);
@@ -4374,35 +4365,8 @@ ${trkptsXml}
         setTracks(prevTracks =>
           prevTracks.map(tr => {
             if (tr.id !== track.id) return tr;
-            const updatedPts = tr.points.map(pt => ({ ...pt }));
-
-            for (const upd of result.calibratedPointUpdates) {
-              if (updatedPts[upd.index]) {
-                const delta = upd.newEle - updatedPts[upd.index].ele;
-                updatedPts[upd.index].ele = upd.newEle;
-                // Raccordo morbido sui 2 punti adiacenti per evitare uno spike artificiale sul grafico
-                if (upd.index > 0 && Math.abs(delta) < 120) {
-                  updatedPts[upd.index - 1].ele = Math.round(updatedPts[upd.index - 1].ele + delta * 0.45);
-                }
-                if (upd.index < updatedPts.length - 1 && Math.abs(delta) < 120) {
-                  updatedPts[upd.index + 1].ele = Math.round(updatedPts[upd.index + 1].ele + delta * 0.45);
-                }
-              }
-            }
-
-            // Se la cima è calibrata da una vetta ufficiale OSM (es. 2220m), evita che rumore GPS residuo superi la quota cartografica
-            if (result.maxElevationSource === 'osm_peak' && result.calibratedMaxElevation > 0) {
-              for (let k = 0; k < updatedPts.length; k++) {
-                if (updatedPts[k].ele > result.calibratedMaxElevation) {
-                  updatedPts[k].ele = result.calibratedMaxElevation;
-                }
-              }
-            }
-
-            const actualMax =
-              result.maxElevationSource === 'osm_peak' && result.calibratedMaxElevation > 0
-                ? result.calibratedMaxElevation
-                : Math.max(result.calibratedMaxElevation, ...updatedPts.map(p => p.ele));
+            const { points: updatedPts, max } = applySummits(tr.points, result.calibratedPointUpdates);
+            const actualMax = Math.round(Math.max(max, result.calibratedMaxElevation));
 
             return {
               ...tr,
@@ -4986,14 +4950,14 @@ ${trkptsXml}
              )}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
-             <InspectedPointCard {...{ avalancheError, avalancheLoading, avalancheSet, clearInspectedLocation, customAreaSelecting, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedLocation, inspectedSwipeRef, isInspectedExpanded, isTrackPanelOpen, microRegions, pickingTargetOrigin, refreshAvalanche, selectedPoi, setIsInspectedExpanded, setPickingTargetOrigin, showSuggestions, showToast, toggleWaypointInTour, viewMode, weatherOverlayActive }} />
+             <InspectedPointCard {...{ mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, clearInspectedLocation, customAreaSelecting, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedLocation, inspectedSwipeRef, isInspectedExpanded, isTrackPanelOpen, microRegions, pickingTargetOrigin, refreshAvalanche, selectedPoi, setIsInspectedExpanded, setPickingTargetOrigin, showSuggestions, showToast, toggleWaypointInTour, viewMode, weatherOverlayActive }} />
           </div>
         )}
 
         {viewMode === 'map' && (
           <React.Suspense fallback={null}>
             <MapsSheet
-              {...{ mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
+              {...{ mobileOperator: userSettings.mobileOperator, mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, outdoorArchive, satelliteContent, setSatelliteContent, winterContent, setWinterContent, showContours, setShowContours, showSlopeAngles, setShowSlopeAngles, showAspect, setShowAspect, weatherOverlayActive, setWeatherOverlayActive, showAvalancheLayer, setShowAvalancheLayer, avalancheSet, avalancheLoading, avalancheError, refreshAvalanche, showToast, skiTour, setSkiTour, webcams, setWebcams, webcamTapRef }}
               open={isLayersMenuOpen}
               setOpen={setIsLayersMenuOpen}
               onView={setMapsView}
@@ -5291,7 +5255,7 @@ ${trkptsXml}
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <PoiDetailPanel {...{ detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
+      <PoiDetailPanel {...{ mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
 
       {/* --- [LOCKED FEATURE] WEATHER PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

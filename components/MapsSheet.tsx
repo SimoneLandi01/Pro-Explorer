@@ -12,6 +12,8 @@ import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterCo
 import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
+import { COVERAGE_COLORS, syncCoverage } from '../services/coverageLayer.ts';
+import { NETWORKS, type NetworkId } from '../services/signalModel.ts';
 import { syncWebcams, WebcamCard, webcamsAt } from './WebcamCard.tsx';
 import toursUrl from './dati/scialp.json?url';
 import thumbMontagna from './miniature/montagna.webp';
@@ -47,6 +49,9 @@ const DEFAULTS = {
   satSnow: true,
   satPhoto: false,
   webcams: false,
+  coverage: false,
+  /** '' = la rete scelta nel profilo */
+  coverageNet: '' as NetworkId | '',
   outdoor: { trails: true, points: true, roads: true, names: true, lifts: false, contours: true } as MapContent,
   sat: { pistes: false, lifts: false, skitour: true, hike: false, contours: false, trails: false, points: true, roads: false, names: true } as WinterContent,
 };
@@ -184,6 +189,7 @@ interface Props {
   setSkiTour: (v: SkiTour | null) => void;
   /** Webcam toccate (più di una se sono vicine); webcamTapRef risponde ai tocchi sulla mappa. */
   webcams: Webcam[] | null;
+  mobileOperator: NetworkId | '';
   setWebcams: (v: Webcam[] | null) => void;
   webcamTapRef: React.MutableRefObject<(pt: { x: number; y: number }) => 'scheda' | 'gruppo' | null>;
 }
@@ -297,6 +303,13 @@ export default function MapsSheet(p: Props) {
     syncTours(map, toursOn, skiTour?.id ?? '');
   }, [isMapReady, styleEpoch, snowInfo, reload, snowOn, photoOn, toursOn, prefs.opacity, prefs.sat.contours, photoBase, skiTour]);
   useEffect(() => { if (!toursOn && skiTour) setSkiTour(null); }, [toursOn]);
+
+  const coverageNet: NetworkId = prefs.coverageNet || p.mobileOperator || 'tim';
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !map.getStyle()) return;
+    syncCoverage(map, prefs.coverage ? coverageNet : null).catch(() => p.showToast('Copertura non letta: spegnila e riaccendila'));
+  }, [isMapReady, styleEpoch, prefs.coverage, coverageNet]);
 
   const [camList, setCamList] = useState<Webcam[]>([]);
   useEffect(() => {
@@ -449,6 +462,17 @@ export default function MapsSheet(p: Props) {
         <Tile label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
         {p.showAspect && <Legend items={[['Nord', '#2563eb'], ['Est', '#14b8a6'], ['Sud', '#facc15'], ['Ovest', '#8b5cf6']]} />}
         <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
+        <Tile wide label="Copertura del telefono" note={prefs.coverage ? 'Stima dalle antenne vere, con montagne e boschi in mezzo. Non è una misura' : 'Dove prende la tua rete. Anche senza rete'} on={prefs.coverage} onToggle={() => patch({ coverage: !prefs.coverage })} />
+        {prefs.coverage && (
+          <>
+            <div role="radiogroup" aria-label="Rete" className="col-span-2 grid grid-cols-4 gap-1.5">
+              {NETWORKS.map(n => (
+                <button key={n.id} type="button" role="radio" aria-checked={n.id === coverageNet} onClick={() => patch({ coverageNet: n.id })} className={`min-h-11 rounded-xl border text-xs font-bold ${n.id === coverageNet ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{n.name}</button>
+              ))}
+            </div>
+            <Legend items={[...COVERAGE_COLORS].reverse().map(c => [c.label, c.color] as [string, string])} />
+          </>
+        )}
         <Tile label="Radar precipitazioni" on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
         <Tile label="Pericolo valanghe (bollettino)" on={p.showAvalancheLayer} onToggle={() => {
           p.setShowAvalancheLayer(!p.showAvalancheLayer);
@@ -470,7 +494,7 @@ export default function MapsSheet(p: Props) {
           <Snowflake className="h-4 w-4 text-sky-400" /> Bollettino e pendio al centro mappa
         </button>
         <p className="pt-3 text-[10px] leading-snug text-zinc-500">
-          Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), miniature: contengono dati Copernicus Sentinel modificati 2025–2026, bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
+          Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), miniature: contengono dati Copernicus Sentinel modificati 2025–2026, bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Antenne: Provincia di Bolzano (CC0), APPA Trento, ARPAV (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
         </p>
       </div>
     </div>

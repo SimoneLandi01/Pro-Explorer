@@ -5,11 +5,14 @@ import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, Che
 import { POI, POIType, Exposure } from '../types.ts';
 import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
-import { equipmentText, signalEstimateText } from '../utils/pointInfo.ts';
+import { equipmentText } from '../utils/pointInfo.ts';
+import SignalBox from './SignalBox';
+import type { NetworkId } from '../services/signalModel';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
 export interface PoiDetailPanelProps {
+  mobileOperator: NetworkId | '';
   detailPanelRef: any;
   detailScrollRef: any;
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
@@ -39,7 +42,7 @@ export interface PoiDetailPanelProps {
 }
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
-  const { detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  const { mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
   return (
     <>
       <div ref={detailPanelRef} className={`fixed inset-0 z-[6000] bg-zinc-950 transition-transform duration-300 ease-in-out flex flex-col ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -321,6 +324,9 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                         <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
                             <Mountain size={16} className="text-zinc-500"/> Dati Ambientali & Meteo
                         </h3>
+                        <div className="mb-6">
+                            <SignalBox lat={selectedPoi.coordinates.lat} lng={selectedPoi.coordinates.lng} operator={mobileOperator} />
+                        </div>
                         {isLoadingAnalysis ? (
                             <div className="flex flex-col items-center justify-center gap-3 text-zinc-500 py-8">
                                 <Loader2 size={24} className="animate-spin text-orange-500"/> 
@@ -328,13 +334,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             </div>
                         ) : geoAnalysis ? (
                             <div className="space-y-6">
-                                {/* Signal & Terrain */}
-                                <div className="grid grid-cols-2 gap-4">
-                                    <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Segnale cellulare (stima)</div>
-                                        <div className="text-lg font-bold text-white leading-tight">{signalEstimateText(geoAnalysis.signalEstimate.level)}</div>
-                                        <div className="text-xs text-zinc-500 leading-tight mt-1">{geoAnalysis.signalEstimate.reason}</div>
-                                    </div>
+                                <div className="grid gap-4">
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
                                         <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Morfologia</div>
                                         <div className="text-lg font-bold text-white leading-tight">{geoAnalysis.terrainType}</div>

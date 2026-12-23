@@ -20,7 +20,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 ## Aperti
 
-**Ancora da fare:** 5, 6, 8, 64, 79 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
+**Ancora da fare:** 5, 6, 8, 64 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
 
 | # | Dove | Cosa succede | Come riprodurlo | Priorità | Data |
 |---|------|--------------|-----------------|----------|------|
@@ -73,13 +73,14 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 62 | Tracce GPX | Una quota non numerica nel file rende non validi i dislivelli | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: una quota sbagliata o mancante prende quella del punto prima, con avviso se era sbagliata |
 | 63 | Tracce GPX | Un punto senza coordinate finisce a 0,0 (in mezzo al mare) | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: i punti senza posizione valida si saltano, con avviso |
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
-| 79 | Traccia GPX | La quota ufficiale di una cima viene messa su un punto della traccia anche se si passa solo a 230 m di distanza e molto più in basso: nel profilo compare un dente falso e la quota massima sale. Trovato con una traccia inventata vicino al Sass Ciapel | Limitare il dislivello ammesso e la distanza (`analyzeGpxTrailAndPeaks` in `services/osmService.ts`) | media | 2026-12-23 |
 |   |      |              |                 |          |      |
 
 ## Risolti
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 80 | Scheda di un punto | «Segnale: probabile / possibile / incerto» era vago e uguale per tutti gli operatori: ora per ogni rete dice buono, debole, molto debole o assente, con la distanza dell'antenna e il motivo (in vista, bosco, montagna in mezzo), calcolati dalle antenne vere. Prova: `tests/segnale.test.ts` e scenario `segnale` | 2026-12-23 |
+| 79 | Traccia GPX | La quota ufficiale di una cima finiva sulla traccia anche passando lontano o molto più in basso, e una cima vicina più alta diventava la quota massima: dente falso nel profilo. Ora conta solo entro 60 m di distanza e 40 m di quota, e la correzione è raccordata su 400 m. Le tracce già caricate vanno tolte e ricaricate. Prova: `tests/cimeTraccia.test.ts` | 2026-12-23 |
 | 78 | Profilo altimetrico | Due disegni diversi e, soprattutto, soglie di colore diverse (6/12/20% nel visualizzatore GPX, 10/20/30% nel pianificatore): lo stesso colore voleva dire due pendenze. Ora un solo profilo (`components/RouteProfile.tsx`, calcoli in `services/elevationProfile.ts`), aspetto del visualizzatore GPX, soglie 10/20/30%. Prova: `tests/profilo.test.ts` | 2026-12-23 |
 | 77 | Meteo e scheda completa | Alba e tramonto diversi di circa 12 minuti per lo stesso posto: la scheda anticipava l'alba per la quota, come se intorno ci fosse il mare. Ora un solo calcolo, uguale alle tabelle ufficiali (`utils/geo.ts`). Prova: `tests/datiPunto.test.ts` | 2026-12-23 |
 | 76 | Meteo e scheda completa | Sole anche nelle ore di notte. Ora luna. Prova: `tests/datiPunto.test.ts` | 2026-12-23 |

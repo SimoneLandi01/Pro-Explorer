@@ -1,13 +1,15 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import React from 'react';
-import { Mountain, Signal, Sun, Loader2, Compass, Plus, X, Sunrise, Route, ChevronUp, ChevronDown, MapPin, Copy } from 'lucide-react';
+import { Mountain, Sun, Loader2, Compass, Plus, X, Sunrise, Route, ChevronUp, ChevronDown, MapPin, Copy } from 'lucide-react';
 import AvalancheCard from './AvalancheCard.tsx';
 import { POI } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
-import { signalEstimateText } from '../utils/pointInfo.ts';
+import SignalBox, { OperatorSignal } from './SignalBox';
+import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
 export interface InspectedPointCardProps {
+  mobileOperator: NetworkId | '';
   avalancheError: any;
   avalancheLoading: any;
   avalancheSet: any;
@@ -33,7 +35,7 @@ export interface InspectedPointCardProps {
 }
 
 export default function InspectedPointCard(props: InspectedPointCardProps) {
-  const { avalancheError, avalancheLoading, avalancheSet, clearInspectedLocation, customAreaSelecting, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedLocation, inspectedSwipeRef, isInspectedExpanded, isTrackPanelOpen, microRegions, pickingTargetOrigin, refreshAvalanche, selectedPoi, setIsInspectedExpanded, setPickingTargetOrigin, showSuggestions, showToast, toggleWaypointInTour, viewMode, weatherOverlayActive } = props;
+  const { mobileOperator, avalancheError, avalancheLoading, avalancheSet, clearInspectedLocation, customAreaSelecting, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedLocation, inspectedSwipeRef, isInspectedExpanded, isTrackPanelOpen, microRegions, pickingTargetOrigin, refreshAvalanche, selectedPoi, setIsInspectedExpanded, setPickingTargetOrigin, showSuggestions, showToast, toggleWaypointInTour, viewMode, weatherOverlayActive } = props;
   return (
     <>
       {viewMode === 'map' && inspectedLocation && !selectedPoi && !isTrackPanelOpen && !customAreaSelecting && !showSuggestions && (
@@ -99,6 +101,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                                </button>
                              </>
                            )}
+                           <OperatorSignal lat={inspectedLocation.lat} lng={inspectedLocation.lng} operator={mobileOperator} />
                          </div>
                        )}
                      </div>
@@ -207,28 +210,15 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                        onRefresh={refreshAvalanche}
                      />
 
-                     {/* Rete Cellulare stimata & Effemeridi Solari */}
+                     <SignalBox lat={inspectedLocation.lat} lng={inspectedLocation.lng} operator={mobileOperator} />
+
                      {(() => {
                        const solar = computeSolarTimes(
                          inspectedLocation.lat,
                          inspectedLocation.lng
                        );
-                       const sigLevel = inspectedLocation.signalEstimate?.level;
                        return (
-                         <div className="grid grid-cols-2 gap-2">
-                           <div className="bg-zinc-800/60 border border-zinc-700/50 rounded-xl p-2 flex items-center gap-2">
-                             <Signal size={14} className="text-zinc-400 shrink-0" />
-                             <div className="min-w-0">
-                               <div className="text-[9px] uppercase font-bold text-zinc-400 truncate">
-                                 Segnale (stima)
-                               </div>
-                               <div className="text-[11px] font-bold text-zinc-100 truncate">
-                                 {inspectedLocation.isLoadingSignal
-                                   ? 'Stima...'
-                                   : signalEstimateText(sigLevel)}
-                               </div>
-                             </div>
-                           </div>
+                         <div className="grid gap-2">
                            <div className="bg-zinc-800/60 border border-zinc-700/50 rounded-xl p-2 flex items-center gap-2">
                              <Sunrise size={14} className="text-amber-400 shrink-0" />
                              <div className="min-w-0">

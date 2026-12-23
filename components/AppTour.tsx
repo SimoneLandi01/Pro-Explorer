@@ -28,6 +28,7 @@ const V = '1.2.5';
 const V6 = '1.2.6';
 const V9 = '1.2.9';
 const V13 = '1.3.0';
+const V14 = '1.4.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -48,6 +49,8 @@ const MAPS_LAYERS: TourStep[] = [
     text: 'Pendenze oltre 30°, esposizione dei versanti, radar della pioggia e bollettino valanghe restano accesi anche se cambi mappa.' },
   { id: 'maps.webcam', since: V13, target: 'text:Webcam', title: 'Webcam',
     text: 'Accendile e tocca una macchina fotografica sulla mappa. Verde piena: la foto si apre qui. Bianca: si apre il sito della webcam. Serve la rete.' },
+  { id: 'maps.coverage', since: V14, target: 'text:Copertura del telefono', title: 'Copertura del telefono',
+    text: 'Colora la mappa dove la tua rete dovrebbe prendere: verde buono, grigio assente. È una stima fatta con le antenne vere, le montagne e i boschi. Funziona anche senza rete.' },
   { id: 'maps.drag', since: V13, target: 'maps-drag', title: 'Più grande o chiuso',
     text: 'Trascina questa barra in su per il menu a tutto schermo, in giù per chiuderlo. Lo chiudono anche la X, Indietro e un tocco sulla mappa.' },
 ];
@@ -178,6 +181,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   settings: [
     { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
+    { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
+      text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
     { id: 'settings.sos', since: V, target: 'text:Sicurezza e SOS', title: 'Scheda SOS',
       text: 'Coordinate in due formati (quello in gradi-minuti-secondi è per l\'elicottero), quota e rifugio più vicino. Copia tutto o chiama il 112.' },
     { id: 'settings.backup', since: V, target: 'text:Dati e backup', title: 'Offline e backup',

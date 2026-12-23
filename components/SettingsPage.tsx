@@ -1,5 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
+import { NETWORKS } from '../services/signalModel';
 import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
@@ -454,6 +455,31 @@ export default function SettingsPage(props: SettingsPageProps) {
                         onValueChange={v => updateUserSettings({ pacePreset: 'custom', descentSpeedMh: v })}
                         className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
                       />
+                    </div>
+                  </div>
+
+                  {/* Operatore del telefono: serve alla stima del segnale nella scheda di un punto */}
+                  <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
+                    <div className="text-sm font-bold text-zinc-200">Il mio operatore</div>
+                    <div className="mt-0.5 text-xs text-zinc-400">Toccando un punto vedi per primo il segnale della tua rete.</div>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                      {NETWORKS.map(n => {
+                        const on = userSettings.mobileOperator === n.id;
+                        return (
+                          <button
+                            key={n.id}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => updateUserSettings({ mobileOperator: on ? '' : n.id })}
+                            className={`min-h-[44px] rounded-xl border px-2 text-sm font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}
+                          >
+                            {n.name}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <div className="mt-2 text-xs text-zinc-400">
+                      Altri operatori usano una di queste reti: Fastweb e ho. Vodafone, Kena e CoopVoce TIM, Very WindTre.
                     </div>
                   </div>
 

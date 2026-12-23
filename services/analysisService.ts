@@ -1,5 +1,5 @@
 
-import { POI, Exposure, SignalStrength, HourlyForecast } from '../types.ts';
+import { POI, Exposure, HourlyForecast } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 
 // Config
@@ -10,10 +10,6 @@ const AIR_QUALITY_API = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export interface GeoAnalysis {
   exposure: string;
   terrainType: string; // Cresta, Valle, Versante
-  signalEstimate: {
-    level: SignalStrength;
-    reason: string;
-  };
   aqi: number; // European AQI (0-100+)
   weather: {
     temp: number;
@@ -55,7 +51,7 @@ const MAX_SAVED_POINTS = 40;
 const MAX_SAVED_KM = 5;        // oltre, il meteo di un altro punto non si usa
 const SAME_PLACE_KM = 0.15;    // forma del terreno e segnale valgono solo per lo stesso punto
 
-type Physics = Pick<GeoAnalysis, 'exposure' | 'terrainType' | 'signalEstimate'>;
+type Physics = Pick<GeoAnalysis, 'exposure' | 'terrainType'>;
 interface SavedPoint {
   ts: number;
   aqi: number;
@@ -194,31 +190,20 @@ const physicsFromElevations = (eles: number[]): Physics => {
   if (Math.abs(n - s) < 5 && Math.abs(e - w) < 5) exposure = Exposure.VARIOUS;
 
   let terrainType = 'Versante';
-  let level = SignalStrength.MEDIUM;
-  let reason = 'Versante aperto, senza ostacoli vicini.';
   const diff = c - (n + s + e + w) / 4;
   if (diff > 10) {
     terrainType = 'Cresta / Vetta';
-    level = SignalStrength.HIGH;
-    reason = 'Punto alto, senza ostacoli intorno.';
   } else if (diff < -10) {
     terrainType = 'Conca / Valle Stretta';
-    level = SignalStrength.NONE;
-    reason = 'Conca o valle stretta: i monti coprono il segnale.';
   } else if (maxDrop > 15) {
     terrainType = 'Versante Aperto';
-    reason = `Esposto a ${exposure}, segnale dipendente dalla valle.`;
   }
-  return { exposure, terrainType, signalEstimate: { level, reason } };
+  return { exposure, terrainType };
 };
 
 const UNKNOWN_PHYSICS: Physics = {
   exposure: Exposure.VARIOUS,
   terrainType: 'Non disponibile senza rete',
-  signalEstimate: {
-    level: SignalStrength.LOW,
-    reason: 'Senza rete non si può stimare.',
-  },
 };
 
 /** Meteo, qualità dell'aria e forma del terreno di un punto. Quello che non arriva dalla rete viene dai dati salvati. */

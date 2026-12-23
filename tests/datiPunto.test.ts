@@ -2,9 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { weatherFromForecast } from '../services/analysisService';
 import { createCustomIcon } from '../services/mapIcons';
 import { processOsmElements } from '../services/osmService';
-import { POIType, SignalStrength } from '../types';
+import { POIType } from '../types';
 import { computeSolarTimes, isNightAt } from '../utils/geo';
-import { equipmentText, signalEstimateText } from '../utils/pointInfo';
+import { equipmentText } from '../utils/pointInfo';
 
 const hut = (tags: Record<string, string>) =>
   processOsmElements([{ type: 'node', id: 1, lat: 46.48, lon: 11.81, tags: { tourism: 'alpine_hut', name: 'Rifugio Prova', ele: '2400', ...tags } }], [POIType.REFUGE])[0];
@@ -20,9 +20,8 @@ describe('dati dei punti (difetti 74 e 75)', () => {
     expect(equipmentText(hut({ fireplace: 'no' }).hasFireplace)).toBe('Assente');
   });
 
-  it('segnale: è una stima, mai «4G» o «5G»', () => {
-    for (const level of Object.values(SignalStrength)) expect(signalEstimateText(level)).not.toMatch(/\d|G\b|H\+/);
-    const analysis: any = { signalEstimate: { level: SignalStrength.HIGH, reason: '' }, weather: { temp: -8.2, description: 'Cielo sereno' } };
+  it('sulla mappa temperatura e cielo, mai «4G» o «Meteo OK»', () => {
+    const analysis: any = { weather: { temp: -8.2, description: 'Cielo sereno' } };
     const html = (createCustomIcon(hut({}), true, false, analysis) as any).options?.html ?? JSON.stringify(createCustomIcon(hut({}), true, false, analysis));
     expect(html).toContain('Rifugio Prova');
     expect(html).toContain('-8° · Cielo sereno');

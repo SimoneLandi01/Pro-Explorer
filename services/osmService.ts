@@ -2,6 +2,7 @@
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
 import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem } from './demSample';
+import { applySummits, summitReached } from './summitCalibration';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
@@ -1816,7 +1817,7 @@ export const analyzeGpxTrailAndPeaks = async (
             kind,
           });
 
-          if (kind === 'peak' && Math.abs(officialEle - workingPoints[targetIdx].ele) >= 1) {
+          if (kind === 'peak' && summitReached(effectiveDistKm, officialEle, workingPoints[targetIdx].ele)) {
             calibratedPointUpdates.push({ index: targetIdx, newEle: officialEle });
           }
         }
@@ -1827,39 +1828,24 @@ export const analyzeGpxTrailAndPeaks = async (
   // Ordina cime per quota decrescente
   detectedPeaks.sort((a, b) => b.ele - a.ele);
 
-  // Determina la quota massima reale calibrata (allineata alla cima sulla mappa OSM se presente, es. 2220m)
-  let calibratedMaxElevation = Math.round(effectiveRawMax);
+  // Quota massima: quella della traccia, corretta con le cime raggiunte davvero (services/summitCalibration.ts)
+  const corrected = applySummits(workingPoints, calibratedPointUpdates);
+  let calibratedMaxElevation = Math.round(calibratedPointUpdates.length ? corrected.max : effectiveRawMax);
   let maxElevationSource: 'osm_peak' | 'dem_calibrated' | 'gpx_native' = 'gpx_native';
   let summitName: string | undefined = undefined;
 
-  const highestOsmPeak = detectedPeaks.find(p => p.kind === 'peak');
-  if (
-    highestOsmPeak &&
-    (highestOsmPeak.ele >= calibratedMaxElevation - 95 ||
-      Math.abs(highestOsmPeak.ele - calibratedMaxElevation) <= 130)
-  ) {
-    calibratedMaxElevation = highestOsmPeak.ele;
+  const topKm = workingPoints[corrected.maxIndex].dist;
+  const summit = calibratedPointUpdates.find(u => Math.abs(workingPoints[u.index].dist - topKm) <= 0.06);
+  if (summit) {
     maxElevationSource = 'osm_peak';
-    summitName = highestOsmPeak.name;
-
-    // Assicura che anche il punto di massimo assoluto del GPX non resti sopra/sotto la quota ufficiale della vetta
-    if (!calibratedPointUpdates.some(u => u.index === highestIdx)) {
-      calibratedPointUpdates.push({ index: highestIdx, newEle: highestOsmPeak.ele });
-    }
-  } else {
-    // Verifica DEM sul punto più alto del GPX (con timeout rapido)
-    try {
-      const demAtHighest = await fetchAltitudeForCoordinate(
-        workingPoints[highestIdx].lat,
-        workingPoints[highestIdx].lng
-      );
-      if (demAtHighest && (effectiveRawMax <= 0 || Math.abs(demAtHighest - effectiveRawMax) > 20)) {
-        calibratedMaxElevation = demAtHighest;
-        maxElevationSource = 'dem_calibrated';
-        calibratedPointUpdates.push({ index: highestIdx, newEle: demAtHighest });
-      }
-    } catch {
-      // Fallback silenzioso a quota nativa GPX
+    summitName = detectedPeaks.find(p => p.pointIndex === summit.index)?.name;
+  } else if (effectiveRawMax <= 0) {
+    // Traccia senza quote: almeno la quota massima dal rilievo. Se le quote ci sono, valgono quelle:
+    // sulle cime strette il rilievo sta decine di metri sotto
+    const demAtHighest = await fetchAltitudeForCoordinate(workingPoints[highestIdx].lat, workingPoints[highestIdx].lng).catch(() => null);
+    if (demAtHighest) {
+      calibratedMaxElevation = demAtHighest;
+      maxElevationSource = 'dem_calibrated';
     }
   }
 

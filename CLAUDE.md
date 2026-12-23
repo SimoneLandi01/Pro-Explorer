@@ -20,7 +20,8 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - APK nuovo (solo se cambia `android/`): `bash scripts/apk.sh --prova` per gli scenari, `bash scripts/apk.sh` per `release/ProExplorer.apk`.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
   - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata`
-  - Mappe e livelli: `invernale avviso-neve 3d bussola webcam filtri mappa-incompleta centro-mappe annulla-download`
+  - Mappe e livelli: `invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
+  - Scheda di un punto, segnale: `segnale`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto`
   - Disegno percorso: `disegno`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci`; guida: `guida`

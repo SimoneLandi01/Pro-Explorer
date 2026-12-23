@@ -1,4 +1,5 @@
 import { exportTextFile } from './fileExport';
+import { NETWORKS, type NetworkId } from './signalModel';
 // --- [MODULAR FEATURE 6] USER SETTINGS, CAI PACE CALIBRATION, SOS 112 & FULL BACKUP SERVICE ---
 // Questo modulo gestisce in modo indipendente e retrocompatibile:
 // 1. Profilo Escursionista e calibrazione Passo CAI / Munter (velocità orizzontale, salita, discesa, peso corporeo e zaino)
@@ -23,6 +24,8 @@ export interface UserAppSettings {
   descentSpeedMh: number;
   bodyWeightKg: number;
   backpackWeightKg: number;
+  /** Rete del proprio telefono, per la stima del segnale. '' = non scelta. */
+  mobileOperator: NetworkId | '';
   forceOfflineMode: boolean;
   defaultMapStyle: 'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid';
   rememberMapPositionOnStartup: boolean;
@@ -125,6 +128,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   descentSpeedMh: 500,
   bodyWeightKg: 75,
   backpackWeightKg: 8,
+  mobileOperator: '',
   forceOfflineMode: false,
   defaultMapStyle: 'standard',
   rememberMapPositionOnStartup: true,
@@ -171,6 +175,7 @@ export const loadUserSettings = (): UserAppSettings => {
       descentSpeedMh: Math.max(200, Math.min(1500, Number(parsed.descentSpeedMh) || 500)),
       bodyWeightKg: Math.max(35, Math.min(160, Number(parsed.bodyWeightKg) || 75)),
       backpackWeightKg: Math.max(0, Math.min(45, Number(parsed.backpackWeightKg) ?? 8)),
+      mobileOperator: NETWORKS.some(n => n.id === parsed.mobileOperator) ? parsed.mobileOperator : '',
     };
   } catch {
     return { ...DEFAULT_USER_SETTINGS };
