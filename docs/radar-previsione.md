@@ -44,4 +44,4 @@ Visti sul telefono: The Weather Channel (linea con «Now», +6 ore), Meteoblue (
 ## Da verificare
 
 - La bontà nelle ore successive in un giorno di pioggia vera: il 23/12/2026 era quasi asciutto. Confrontare con il radar misurato.
-- I ritardi degli avvii automatici di GitHub, che accorciano le ore utili.
+- **Difetto aperto:** GitHub salta quasi tutti gli avvii automatici (uno solo in circa 10 ore il 23/12/2026), quindi le ore utili sono spesso meno di 5. Strade possibili in `docs/stato-lavori.md`, «Da qui si riparte».
