@@ -79,6 +79,11 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 85 | Disegno percorso | In orizzontale la barra di disegno copriva tutto lo schermo: ora sta a sinistra, senza grafico. Prova: scenario `pulsanti` | 2026-12-23 |
+| 84 | Disegno percorso | A volte il tocco che chiudeva il menu Mappe cancellava una tappa: la mappa scorreva e la tappa finiva sotto il dito. Prova: scenario `pulsanti` | 2026-12-23 |
+| 83 | Disegno percorso | Il mirino era disegnato più in basso di dove agiva (altezza della barra di stato, per `contain: layout` su `#root`): «Tappa al mirino» metteva la tappa troppo in alto. Prova: scenari `pulsanti` e `casa` | 2026-12-23 |
+| 82 | Pianificatore | Il pianificatore copriva la pagina di ricerca, e durante il disegno non si potevano usare ricerca e Mappe. Prova: scenario `pulsanti` | 2026-12-23 |
+| 81 | Mappa | I pulsanti sparivano col tocco sulla mappa e tenendo premuto un punto: ora restano. Prova: scenario `pulsanti` | 2026-12-23 |
 | 80 | Scheda di un punto | «Segnale: probabile / possibile / incerto» era vago e uguale per tutti gli operatori: ora per ogni rete dice buono, debole, molto debole o assente, con la distanza dell'antenna e il motivo (in vista, bosco, montagna in mezzo), calcolati dalle antenne vere. Prova: `tests/segnale.test.ts` e scenario `segnale` | 2026-12-23 |
 | 79 | Traccia GPX | La quota ufficiale di una cima finiva sulla traccia anche passando lontano o molto più in basso, e una cima vicina più alta diventava la quota massima: dente falso nel profilo. Ora conta solo entro 60 m di distanza e 40 m di quota, e la correzione è raccordata su 400 m. Le tracce già caricate vanno tolte e ricaricate. Prova: `tests/cimeTraccia.test.ts` | 2026-12-23 |
 | 78 | Profilo altimetrico | Due disegni diversi e, soprattutto, soglie di colore diverse (6/12/20% nel visualizzatore GPX, 10/20/30% nel pianificatore): lo stesso colore voleva dire due pendenze. Ora un solo profilo (`components/RouteProfile.tsx`, calcoli in `services/elevationProfile.ts`), aspetto del visualizzatore GPX, soglie 10/20/30%. Prova: `tests/profilo.test.ts` | 2026-12-23 |

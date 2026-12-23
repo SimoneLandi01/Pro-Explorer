@@ -121,7 +121,7 @@ export default function SideMenu(props: SideMenuProps) {
                       <button key={km} type="button" role="radio" aria-checked={props.homeMaxKm === km} onClick={() => props.setHomeMaxKm(km)} className={`min-h-11 rounded-xl border text-xs font-bold ${props.homeMaxKm === km ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{km ? `${km} km` : 'Tutti'}</button>
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[11px] text-zinc-400">In linea d'aria da: {props.home.name}</p>
+                  <p className="mt-1.5 text-[11px] text-zinc-400">In linea d'aria da casa ({props.home.name})</p>
                 </>
               ) : (
                 <button type="button" onClick={props.openProfile} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Scegli prima dove abiti</button>

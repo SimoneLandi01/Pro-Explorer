@@ -185,29 +185,95 @@ const S = {
       await p.js(saved === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(saved)})`);
     }
   },
-  /** Casa nel profilo (cercata senza rete), filtro per distanza, e la casa fuori dal backup */
+  /** Difetti 81 e 82: i pulsanti non spariscono; mentre si disegna si cerca, si cambia mappa e si aggiunge il luogo trovato */
+  async pulsanti(p) {
+    const seen = k => p.js(`const e=document.querySelector('${k}'); if(!e) return false; const r=e.getBoundingClientRect(), t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return getComputedStyle(e).visibility==='visible' && !!t && (e===t||e.contains(t))`);
+    const T = k => `[data-tour="${k}"]`;
+    const all = async (keys, when) => { for (const k of keys) ok(await seen(T(k)), `${when}: il pulsante «${k}» non si può premere`); };
+    const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).map(w=>w.name)`));
+    const search = async text => { await p.tap(T('search')); await sleep(700); await p.send('Input.insertText', { text }); await p.until(`/${text}/i.test(document.body.innerText)`, 8000, 'ricerca'); await sleep(900); };
+    try {
+      await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+      await p.reload(); p.errors.length = 0; await go(p, CANAZEI, 14); await sleep(800);
+      const MAIN = ['list', 'search', 'filters', 'layers', 'trails', 'locate'];
+      await p.tapXY(150, 330); await sleep(700); await all(MAIN, 'dopo un tocco sulla mappa');
+      await press(p, 150, 330); await sleep(1200); await all(['layers', 'trails', 'locate'], 'dopo aver tenuto premuto'); back(); await sleep(700);
+      // Disegno: pulsanti utili sempre lì, il tocco che chiude il menu non mette tappe
+      await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'barra di disegno'); await sleep(900);
+      await all(['search', 'layers', 'locate', 'draw-center'], 'durante il disegno');
+      await p.tapXY(150, 330); await sleep(900); ok((await wps()).length === 1, 'il primo tocco non ha messo la partenza'); await all(['search', 'layers', 'locate'], 'dopo la prima tappa');
+      // Tre volte: la mappa scorre mentre il menu si chiude e la tappa può finire sotto il dito (difetto 84)
+      for (const m of ['Satellite', 'Neve', 'Satellite']) {
+        await p.tap(T('layers')); await p.until('document.querySelector("[data-maps-sheet]")', 4000, 'menu mappe nel disegno'); await sleep(900);
+        await p.tap(`[aria-label="Mappa ${m}"]`); await sleep(1200); await p.tapXY(150, 120); await sleep(900);
+        ok(!await p.js('return !!document.querySelector("[data-maps-sheet]")'), 'il menu mappe non si chiude col tocco');
+        ok((await wps()).join() === 'Partenza', `il tocco che chiude il menu ha cambiato le tappe: «${await wps()}»`);
+      }
+      await p.tap(T('layers')); await sleep(700); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(900); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(900);
+      await search('Passo Pordoi');
+      ok(await p.js("const t=document.elementFromPoint(innerWidth/2,innerHeight-60); return !t?.closest('[data-tour=\"draw-bar\"]')"), 'la barra di disegno copre la ricerca');
+      await p.tap('Jouf de Pordoi'); await p.until('document.querySelector("[data-draw-place]")', 6000, 'proposta di aggiungere il luogo'); await sleep(1000);
+      ok((await wps()).length === 1, 'luogo aggiunto senza chiedere');
+      const cross = () => p.js('const e=[...document.querySelectorAll(".pointer-events-none.fixed")].find(e=>e.className.includes("z-[3550]")), r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
+      const stopAt = (lat, lng) => p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project([${lng},${lat}]); return [q.x+r.x,q.y+r.y]`);
+      const pos = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).map(w=>[w.lat,w.lng])`));
+      const before = await cross();
+      await p.js('document.querySelector("[data-draw-place] button").click()'); await sleep(900);
+      const names = await wps(); ok(names.length === 2 && /Pordoi/.test(names[1]), `tappe: ${names}`);
+      const found = await stopAt(...(await pos())[1]); ok(Math.hypot(found[0] - before[0], found[1] - before[1]) < 8, `luogo trovato a ${Math.round(Math.hypot(found[0] - before[0], found[1] - before[1]))} punti dal mirino`);
+      // Difetto 83: la tappa va dove si vede il mirino
+      await go(p, [11.80, 46.47], 15); await p.until('/\\d+ min|\\d h \\d/.test(document.querySelector(\'[data-tour="draw-bar"]\').innerText)', 15000, 'percorso calcolato'); await sleep(1500); const aim = await cross(); await p.tap(T('draw-center')); await sleep(900);
+      const put = await stopAt(...(await pos()).at(-1)); ok((await wps()).length === 3 && Math.hypot(put[0] - aim[0], put[1] - aim[1]) < 4, `tappa al mirino a ${Math.round(Math.hypot(put[0] - aim[0], put[1] - aim[1]))} punti dal mirino: ${(await wps())[2]}`);
+      // In orizzontale la barra non copre la mappa (difetto 85)
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });
+      try {
+        await sleep(1500); await all(['search', 'layers', 'locate', 'draw-center', 'draw-done'], 'disegno in orizzontale');
+        const c = await cross(); ok(await p.js(`return document.elementFromPoint(${c[0]},${c[1]})?.tagName`) === 'CANVAS', 'in orizzontale il mirino non è sulla mappa');
+      } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(900); }
+      // Pianificatore aperto: la ricerca sta sopra
+      await p.tap(T('draw-done')); await sleep(900); await search('Canazei');
+      ok(await p.js("const h=document.querySelector('[data-tour=\"tour-header\"]').getBoundingClientRect(), t=document.elementFromPoint(h.x+h.width/2,h.y+20); return !t?.closest('[data-tour=\"tour-header\"]')"), 'il pianificatore copre la ricerca');
+      back(); await sleep(600); ok(!p.errors.length, p.errors[0]);
+      return `pulsanti sempre premibili; nel disegno: mappa cambiata, tappe ${names.join(' > ')}`;
+    } finally {
+      await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); await p.reload();
+    }
+  },
+  /** Casa: dal paese (senza rete) al punto preciso sulla mappa, icona, filtro per distanza */
   async casa(p) {
     const HOME = 'mountpro_home_v1', FILTERS = 'mountpro_startup_filters_v1';
     const saved = await p.js(`return ['${HOME}','${FILTERS}'].map(k=>localStorage.getItem(k))`);
     const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
+    const icon = () => p.js('const e=document.querySelector("[data-home-marker]"); if(!e) return null; const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
+    const cross = () => p.js('const e=[...document.querySelectorAll(".pointer-events-none.fixed")].find(e=>e.className.includes("z-[3550]")); const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
     try {
       await p.js(`localStorage.removeItem('${HOME}')`); await p.reload(SENZA_RETE); p.errors.length = 0;
+      ok(!await icon(), 'icona senza casa');
       await p.tap('[data-tour="filters"]'); await sleep(500);
       if (!await p.js('return /Scegli prima dove abiti/.test(document.body.innerText)')) await p.tap('Distanza da casa');
       await p.tap('Scegli prima dove abiti'); await p.until('document.querySelector("[data-home] input")', 5000, 'casella Casa nel profilo');
       await p.js('const i=document.querySelector("[data-home] input"); i.scrollIntoView({block:"center"}); i.focus()'); await p.send('Input.insertText', { text: 'canazei' });
       await p.until('/Canazei/.test(document.querySelector("[data-home-hit]")?.innerText||"")', 8000, 'Canazei trovata senza rete');
-      await p.js('document.querySelector("[data-home-hit]").click()');
+      await p.js('document.querySelector("[data-home-hit]").click()'); await p.until('document.querySelector("[data-home-bar]")', 4000, 'scelta sulla mappa'); await sleep(2200);
+      ok(await p.js('return __mlMap.getZoom()') >= 15.5, 'mappa troppo lontana per scegliere una casa');
+      // Il tocco porta il mirino sul punto toccato
+      const want = await p.js('const r=__mlMap.getContainer().getBoundingClientRect(); const l=__mlMap.unproject([110-r.x,250-r.y]); return [l.lat,l.lng]');
+      await p.tapXY(110, 250); await sleep(1500); const c = await cross();
+      await p.tap('Casa è qui'); await p.until('document.querySelector("[data-home-marker]")', 5000, 'icona della casa'); await sleep(500);
       const home = JSON.parse(await p.js(`return localStorage.getItem('${HOME}')`));
-      ok(Math.abs(home.lat - CANAZEI[1]) < 0.02 && Math.abs(home.lng - CANAZEI[0]) < 0.02, `casa sbagliata: ${home.name}`);
-      await p.reload(SENZA_RETE); await p.tap('[data-tour="filters"]'); await sleep(500);
+      const off = Math.hypot((home.lat - want[0]) * 111320, (home.lng - want[1]) * 111320 * Math.cos(home.lat * Math.PI / 180));
+      ok(off < 5, `casa a ${off.toFixed(0)} m dal punto toccato`);
+      const at = await icon(); ok(Math.hypot(at[0] - c[0], at[1] - c[1]) < 4, `icona in ${at}, mirino in ${c}`);
+      ok(/Canazei/.test(home.name), `paese sbagliato: ${home.name}`);
+      await p.reload(SENZA_RETE); await p.until('document.querySelector("[data-home-marker]")', 6000, 'icona dopo il riavvio');
+      await p.tap('[data-tour="filters"]'); await sleep(500);
       await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500); const all = await count();
       if (!await p.js('return !!document.querySelector(\'[role="radiogroup"][aria-label="Distanza da casa"]\')')) await p.tap('Distanza da casa');
       const pick = async t => { await p.js(`[...document.querySelectorAll('[aria-label="Distanza da casa"] [role="radio"]')].find(b=>b.innerText.trim()==='${t}').click()`); await sleep(600); return count(); };
       const c50 = await pick('50 km'), c10 = await pick('10 km');
       ok(all > c50 && c50 > c10 && c10 > 0, `rifugi: tutti ${all}, 50 km ${c50}, 10 km ${c10}`);
       ok(!p.errors.length, p.errors[0]);
-      return `senza rete: casa trovata; rifugi ${all}, entro 50 km ${c50}, entro 10 km ${c10}`;
+      return `senza rete: casa a ${off.toFixed(1)} m dal punto toccato, icona al suo posto; rifugi ${all}, entro 50 km ${c50}, entro 10 km ${c10}`;
     } finally {
       await p.js(`[['${HOME}',${JSON.stringify(saved[0])}],['${FILTERS}',${JSON.stringify(saved[1])}]].forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload();
     }
@@ -452,7 +518,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60 };
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

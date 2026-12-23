@@ -60,6 +60,7 @@ export interface SettingsPageProps {
   outdoorInfo: any;
   home: HomePlace | null;
   setHome: (h: HomePlace | null) => void;
+  pickHomeOnMap: (start: { lat: number; lng: number } | null) => void;
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
@@ -463,7 +464,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </div>
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-                    <HomePicker home={props.home} setHome={props.setHome} mapCenter={() => mapViewState.current.center} />
+                    <HomePicker home={props.home} setHome={props.setHome} mapCenter={() => mapViewState.current.center} pickOnMap={props.pickHomeOnMap} />
                   </div>
 
                   {/* Operatore del telefono: serve alla stima del segnale nella scheda di un punto */}

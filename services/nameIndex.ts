@@ -77,6 +77,14 @@ const KIND_WEIGHT: Record<string, number> = {
 };
 
 /** Cerca nell'elenco: tutte le parole devono comparire nel nome. I più pertinenti per primi. */
+/** Paese più vicino (entro 10 km), dall'elenco dentro l'app. Vuoto se non c'è. */
+export const nearestSettlement = async (lat: number, lng: number): Promise<string> => {
+  const index = await loadNameIndex();
+  let name = '', best = 10;
+  for (const s of index?.settlements ?? []) { const km = kmBetween(lat, lng, s.lat, s.lng); if (km < best) { best = km; name = s.name; } }
+  return name;
+};
+
 export const searchNames = async (
   term: string,
   center: { lat: number; lng: number },

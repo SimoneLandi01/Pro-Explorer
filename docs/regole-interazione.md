@@ -7,24 +7,27 @@ Richiesta del proprietario (21/12/2026): «molta coerenza». Queste regole valgo
 | Tipo | Quali sono | Si chiude con | Il tocco sulla mappa |
 |---|---|---|---|
 | **Menu** (a comparsa, temporanei) | Mappa e Livelli, Percorsi, Filtri, lista di scelta quando il dito prende più cose | tocco fuori, X, Indietro | chiude il menu e basta |
-| **Schede** (informazioni che si consultano) | scheda del punto tenuto premuto (anche sentieri, cime, rifugi in basso), scheda completa del punto, scheda della traccia (statistiche), pianificatore, meteo, destinazione «Punta» | **solo X** (o la freccia) e Indietro | **non le chiude**: nasconde o mostra i pulsanti |
+| **Schede** (informazioni che si consultano) | scheda del punto tenuto premuto (anche sentieri, cime, rifugi in basso), scheda completa del punto, scheda della traccia (statistiche), pianificatore, meteo, destinazione «Punta» | **solo X** (o la freccia) e Indietro | **non le chiude** |
 | **Pagine intere** | Impostazioni, Centro Mappe, SOS | freccia in alto e Indietro | — |
 
 ## Pulsanti della mappa
 
 I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, meteo in basso a sinistra.
 
-1. **Tocco sulla mappa** (con nessun menu aperto): se qualche pulsante è nascosto, tornano **tutti**; se sono tutti visibili, spariscono **tutti**. Le schede aperte restano.
-2. **Si apre una scheda** (pressione lunga): la colonna a destra si nasconde da sola per lasciare mappa; un tocco sulla mappa la fa tornare (regola 1).
+1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
+2. **Si apre una scheda** (pressione lunga): anche la colonna a destra resta visibile.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
-4. **Situazioni di lavoro** (disegno del percorso, taglia/unisci traccia, dito sul profilo): i pulsanti spariscono da soli e tornano a lavoro finito (dito sul profilo: tornano appena il dito si stacca); il tocco non li richiama perché serve al lavoro (es. mettere tappe).
+4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, Centro Mappe, profilo), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
+   **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
+   **Taglia/unisci traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
+   Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.
 5. **Ricerca aperta**: la barra in alto è sempre visibile.
 
 ## Tocco e pressione lunga
 
-- **Tocco singolo** sulla mappa: solo regola 1 (oppure chiude un menu). Non apre informazioni.
+- **Tocco singolo** sulla mappa: chiude il menu aperto, se c'è. Non apre informazioni e non nasconde i pulsanti.
 - **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta.
-- Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
+- Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della casa (porta lì il mirino), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
 
 ## Altri pulsanti con una scheda aperta
 

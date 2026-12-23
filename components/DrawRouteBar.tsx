@@ -1,5 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Mountain, Loader2, Crosshair, Undo2, ArrowLeftRight, ArrowUpDown, Repeat, Check } from 'lucide-react';
+import { Mountain, Loader2, Plus, X, Crosshair, Undo2, ArrowLeftRight, ArrowUpDown, Repeat, Check } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import RouteProfile from './RouteProfile';
 import { pointsAt } from '../services/mapInspect.ts';
@@ -10,6 +10,10 @@ export interface DrawRouteBarProps {
   computedTourRoute: any;
   crossPos: any;
   drawStraight: any;
+  /** Luogo scelto dalla ricerca durante il disegno: si aggiunge con un tocco */
+  drawPlace: { name: string } | null;
+  addDrawPlace: () => void;
+  clearDrawPlace: () => void;
   finishDrawingTour: () => void;
   isComputingTour: any;
   isDrawingTour: any;
@@ -40,6 +44,7 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
         return (
           <div
             data-tour="draw-bar"
+            data-cross-bar
             className="fixed left-2 right-2 bottom-2 z-[3600] rounded-2xl border border-emerald-500/50 bg-zinc-900/95 p-3 shadow-2xl"
             style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}
           >
@@ -58,6 +63,14 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
               )}
               {isComputingTour && <Loader2 size={16} className="animate-spin text-emerald-400 shrink-0" />}
             </div>
+            {props.drawPlace && (
+              <div data-draw-place className="mt-2 flex gap-1.5">
+                <button type="button" onClick={props.addDrawPlace} className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-[13px] font-black text-white">
+                  <Plus size={17} className="shrink-0" /> <span className="truncate">Aggiungi {props.drawPlace.name}</span>
+                </button>
+                <button type="button" aria-label="Non aggiungerlo" onClick={props.clearDrawPlace} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-700 text-zinc-300"><X size={17} /></button>
+              </div>
+            )}
             {gaps > 0 && !isComputingTour && (
               <div className="mt-1 text-[11px] leading-snug text-amber-300">
                 {computedTourRoute?.routingSource === 'direct_trail'

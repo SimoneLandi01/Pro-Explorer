@@ -29,6 +29,7 @@ const V6 = '1.2.6';
 const V9 = '1.2.9';
 const V13 = '1.3.0';
 const V14 = '1.4.0';
+const V15 = '1.5.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -68,7 +69,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'filters', since: V, target: 'filters', title: 'Filtri',
       text: 'Scegli che punti mettere in evidenza (rifugi, bivacchi, fontane...), la fascia di quota e i servizi: acqua, stufa, accesso libero, posti letto.' },
     { id: 'map-tap-v9', since: V9, title: 'Tocca la mappa',
-      text: 'Un tocco su un punto qualsiasi nasconde i pulsanti per vedere più mappa; un altro tocco li fa tornare. Se è aperto un menu o una scheda, il tocco lo chiude.' },
+      text: 'Se è aperto un menu, il tocco sulla mappa lo chiude. I pulsanti restano sempre al loro posto. Le schede si chiudono con la X o con Indietro.' },
     { id: 'long-press-v9', since: V9, title: 'Tieni premuto',
       text: 'Tieni premuto su un\'icona, una cima, un cartello, un sentiero, una ferrata o un impianto: si colora di rosso e si apre la scheda. Se prende più cose vicine, scegli dalla lista. Su un punto vuoto: quota, coordinate, meteo e, d\'inverno, pericolo valanghe e pendenza.' },
     { id: 'weather-chip', since: V, target: 'weather-chip', title: 'Meteo dell\'area',
@@ -157,6 +158,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
       text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
+    { id: 'draw.search', since: V15, target: 'search', title: 'Cerca una tappa',
+      text: 'Cerca un rifugio, una cima o un paese: la mappa ci va e basta un tocco su «Aggiungi». A destra puoi cambiare mappa anche mentre disegni.' },
     { id: 'draw.insert', since: '1.2.8', title: 'Tappa in mezzo',
       text: 'Tocca la linea verde del percorso: aggiungi una tappa in mezzo a quel tratto, poi trascinala dove vuoi.' },
     { id: 'draw.center', since: V6, target: 'draw-center', title: 'Mirino',
@@ -181,8 +184,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   settings: [
     { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
-    { id: 'settings.home', since: V14, target: 'text:Il mio profilo', title: 'Casa',
-      text: 'Scegli il paese dove abiti: nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
+    { id: 'settings.home-map', since: V15, target: 'text:Il mio profilo', title: 'Casa',
+      text: 'Metti la casa nel punto preciso sulla mappa: appare un\'icona, e nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
       text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
     { id: 'settings.sos', since: V, target: 'text:Sicurezza e SOS', title: 'Scheda SOS',

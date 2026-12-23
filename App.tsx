@@ -5,7 +5,7 @@
 import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
-import { nameParts, normalizeName } from './services/nameIndex.ts';
+import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
 import { enrichPoiWithOsmAndMeta, matchesSearchCategory, normalizeSearchText, searchLocalPois, warmLocalSearch } from './services/localSearch.ts';
 import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
@@ -224,6 +224,7 @@ import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
+import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
@@ -249,7 +250,6 @@ export default function App() {
   const [userSettings, setUserSettings] = useState<UserAppSettings>(() => loadUserSettings());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // A4.4: pulsanti nascosti con un tocco su un punto vuoto della mappa (come Mapy)
-  const [chromeHidden, setChromeHidden] = useState(false);
   const [trackEditActive, setTrackEditActive] = useState(false);
   // Fa uscire la barra taglia/unisci dal lavoro in corso (Indietro, pannello chiuso)
   const [trackEditExitKey, setTrackEditExitKey] = useState(0);
@@ -913,6 +913,13 @@ ${wptsXml}
   const [isDrawingTour, setIsDrawingTour] = useState(false);
   const drawingTourRef = useRef(false);
   drawingTourRef.current = isDrawingTour;
+  const [pickingHome, setPickingHome] = useState(false);
+  const pickingHomeRef = useRef(pickingHome);
+  /** Menu aperto, o chiuso proprio da questo tocco */
+  const menuJustClosedRef = useRef(() => false);
+  pickingHomeRef.current = pickingHome;
+  /** Sulla mappa c'è il mirino: disegno del percorso o scelta della casa */
+  const mapWork = isDrawingTour || pickingHome;
   const [tourProfile, setTourProfile] = useState<TrailProfile>(() =>
     localStorage.getItem('proexplorer_tour_profile_v1') === 'alpine' ? 'alpine' : 'hike'
   );
@@ -1055,23 +1062,65 @@ ${wptsXml}
     if (tourWaypoints.length >= 2) setIsTourPlannerOpen(true);
   };
   // Posizione del mirino: al centro della mappa che si vede, tra il riquadro del tour in alto e la barra in basso
-  const [crossPos, setCrossPos] = useState<{ x: number; y: number } | null>(null);
+  // Luogo cercato durante il disegno: la mappa lo porta sotto il mirino e la barra propone di aggiungerlo
+  const [drawPlace, setDrawPlace] = useState<{ name: string; lat: number; lng: number; altitude: number | null } | null>(null);
+  const [crossPos, setCrossPos] = useState<{ x: number; y: number; barTop: number } | null>(null);
   useEffect(() => {
-    if (!isDrawingTour) { setCrossPos(null); return; }
+    if (!mapWork) { setCrossPos(null); return; }
     const measure = () => {
       const r = mapRef.current?.getContainer().getBoundingClientRect();
       if (!r) return;
-      const bar = document.querySelector('[data-tour="draw-bar"]')?.getBoundingClientRect();
-      const top = Math.max(r.top + 110, document.querySelector('[data-tour="tour-header"]')?.getBoundingClientRect().bottom ?? 0);
-      const bottom = Math.min(r.bottom, bar?.top ?? r.bottom);
-      const next = { x: Math.round(r.left + r.width / 2), y: Math.round((top + bottom) / 2) };
-      setCrossPos(p => (p && p.x === next.x && p.y === next.y ? p : next));
+      const bar = document.querySelector('[data-cross-bar]')?.getBoundingClientRect();
+      const top = r.top + (pickingHome ? 24 : 64);
+      // Telefono in orizzontale: la barra sta a sinistra (index.css), il mirino al centro della mappa che resta
+      const beside = !!bar && bar.right < r.left + r.width * 0.7;
+      const left = beside ? bar.right : r.left;
+      const bottom = beside ? r.bottom : Math.min(r.bottom, bar?.top ?? r.bottom);
+      const next = { x: Math.round((left + r.right) / 2), y: Math.round((top + bottom) / 2), barTop: Math.round(bottom) };
+      setCrossPos(p => (p && p.x === next.x && p.y === next.y && p.barTop === next.barTop ? p : next));
     };
     measure();
     const t = window.setInterval(measure, 500);
     window.addEventListener('resize', measure);
     return () => { window.clearInterval(t); window.removeEventListener('resize', measure); };
-  }, [isDrawingTour]);
+  }, [mapWork, pickingHome, drawPlace]); // con un luogo da aggiungere la barra è più alta: il mirino si sposta
+  /** #root ha contain:layout: gli elementi «fixed» si misurano da lì (sotto la barra di stato), non dallo schermo. Difetto 83 */
+  const rootRect = () => document.getElementById('root')!.getBoundingClientRect();
+  /** Distanza del mirino dal centro della mappa: 0 se il mirino non c'è */
+  const crossOffset = (): [number, number] => {
+    const r = mapRef.current?.getContainer().getBoundingClientRect();
+    return r && crossPos ? [crossPos.x - r.left - r.width / 2, crossPos.y - r.top - r.height / 2] : [0, 0];
+  };
+  const crossOffsetRef = useRef(crossOffset);
+  crossOffsetRef.current = crossOffset;
+  const centerAtCrossRef = useRef<(lat: number, lng: number, minZoom?: number) => void>(() => {});
+  centerAtCrossRef.current = (lat, lng, minZoom = 0) => {
+    const map = mapRef.current;
+    map?.easeTo({ center: [lng, lat], zoom: Math.max(map.getZoom(), minZoom), offset: crossOffset(), duration: 500 });
+  };
+  useEffect(() => { if (!isDrawingTour) setDrawPlace(null); }, [isDrawingTour]);
+  const addDrawPlace = () => {
+    if (!drawPlace) return;
+    appendTapStop({ id: newTapId(), ...drawPlace }, drawPlace);
+    setDrawPlace(null);
+  };
+  // Casa: si sceglie il punto preciso sulla mappa (docs/regole-interazione.md)
+  const pickHomeOnMap = (start: { lat: number; lng: number } | null) => {
+    clearInspectedLocation(); setSelectedPoi(null); setWebcams(null); setSkiTour(null);
+    setIsTrailsMenuOpen(false); setIsLayersMenuOpen(false); setIsTourPlannerOpen(false); setIsTrackPanelOpen(false);
+    setIsSettingsOpen(false); setViewMode('map'); setPickingHome(true);
+    if (start) window.setTimeout(() => centerAtCrossRef.current(start.lat, start.lng, toMapZoom(17)), 600);
+  };
+  const confirmHome = async () => {
+    const map = mapRef.current;
+    if (!map || !crossPos) return;
+    const r = map.getContainer().getBoundingClientRect();
+    const { lat, lng } = map.unproject([crossPos.x - r.left, crossPos.y - r.top]);
+    const town = await nearestSettlement(lat, lng).catch(() => '');
+    setHome({ name: town || 'Punto scelto sulla mappa', lat: +lat.toFixed(6), lng: +lng.toFixed(6) });
+    setPickingHome(false);
+    showToast('Casa salvata, solo su questo telefono');
+  };
   // Tocco sulla mappa mentre si disegna: tappa sul punto toccato (o sul rifugio/cima/fonte toccati)
   const addTapWaypointRef = useRef<(tap: maplibregl.LngLat, hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
   addTapWaypointRef.current = (tap, hits) => {
@@ -1091,6 +1140,9 @@ ${wptsXml}
         break;
       }
     }
+    appendTapStop(named, tap);
+  };
+  const appendTapStop = (named: TourWaypoint | null, tap: { lat: number; lng: number }) => {
     setTourWaypoints(prev => {
       if (prev.length >= 30) {
         showToast('Massimo 30 tappe per singolo Tour');
@@ -2203,8 +2255,15 @@ ${wptsXml}
         results: [], pending: false, started: true,
       };
       setIsRemoteAutocompleteLoading(false);
-      setSearchQuery(poi.name); 
+      setSearchQuery(drawingTourRef.current ? '' : poi.name); 
       savePoiToRecentSearches(poi);
+      if (drawingTourRef.current) {
+        const { lat, lng } = poi.coordinates;
+        setDrawPlace({ name: poi.name || poi.type, lat, lng, altitude: poi.altitude > 0 ? poi.altitude : null });
+        window.setTimeout(() => centerAtCrossRef.current(lat, lng, toMapZoom(15)), 450); // dopo che la tastiera si è chiusa
+        return;
+      }
+      setIsTourPlannerOpen(false); // il pianificatore aperto coprirebbe il luogo trovato
       
       setAllPois(prev => {
           const existingIds = new Set(prev.map(p => p.id));
@@ -2490,6 +2549,23 @@ ${wptsXml}
      });
   }, [tracks, viewMode, isMapReady]);
 
+  // Icona della casa, su tutte le mappe. Non prende il tocco: sotto si può sempre tenere premuto
+  const homeMarkerRef = useRef<MarkerGroup | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady) return;
+    if (!homeMarkerRef.current) homeMarkerRef.current = new MarkerGroup();
+    homeMarkerRef.current.clear();
+    if (!home || pickingHome) return;
+    const icon = divIcon({
+      className: 'custom-poi-marker',
+      html: `<div data-home-marker role="img" aria-label="Casa" style="width:34px;height:34px;border-radius:12px;background:#fff;border:3px solid #ea580c;box-shadow:0 2px 6px rgba(0,0,0,.5);display:flex;align-items:center;justify-content:center"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="#ea580c" stroke="#ea580c" stroke-width="1.5" stroke-linejoin="round"><path d="M3 11.5 12 4l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg></div>`,
+      iconSize: [34, 34],
+      iconAnchor: [17, 17],
+    });
+    homeMarkerRef.current.add(new ProMarker(map, [home.lat, home.lng], icon, { interactive: false, zIndex: 8000 }));
+  }, [home, isMapReady, pickingHome]);
+
   useEffect(() => {
       const map = mapRef.current;
       if (!map || !isMapReady) return;
@@ -2649,7 +2725,10 @@ ${wptsXml}
 
       group.add(new ProMarker(map, [wp.lat, wp.lng], wpIcon, {
         zIndex: 12000 + idx * 10,
-        onClick: () => (drawingTourRef.current ? removeTourWaypointAt(idx) : setIsTourPlannerOpen(true)),
+        onClick: () => {
+          if (!drawingTourRef.current) setIsTourPlannerOpen(true);
+          else if (!menuJustClosedRef.current()) removeTourWaypointAt(idx); // il tocco che chiude un menu non toglie tappe
+        },
         onDragEnd: (lat, lng) => moveTourWaypointTo(idx, lat, lng),
       }));
     });
@@ -3481,6 +3560,10 @@ ${trkptsXml}
               isLongPressTriggeredRef.current = false;
               if (Date.now() - lastLongPressAt < 800) return;
             }
+            // Durante il disegno e la scelta della casa: il tocco che chiude un menu non fa altro
+            if ((drawingTourRef.current || pickingHomeRef.current) && menuJustClosedRef.current()) return;
+            // Scelta della casa: il mirino va sul punto toccato
+            if (pickingHomeRef.current) { centerAtCrossRef.current(e.lngLat.lat, e.lngLat.lng); return; }
             // Disegno del percorso: il tocco mette una tappa
             if (drawingTourRef.current) {
               const hits = pointsAt(map, e.point);
@@ -3527,9 +3610,8 @@ ${trkptsXml}
                 .catch(() => {});
               return;
             }
-            // Regole in docs/regole-interazione.md: il tocco chiude solo i menu (lo fa il tocco fuori) e
-            // nasconde/mostra i pulsanti; le schede si chiudono solo con la X o con Indietro
-            toggleChromeOnEmptyTapRef.current();
+            // Regole in docs/regole-interazione.md: il tocco chiude solo i menu (lo fa il tocco fuori);
+            // le schede si chiudono solo con la X o con Indietro, i pulsanti restano
           });
 
           // Fine movimento: il lavoro pesante (punti, interfaccia, rete) parte dopo il primo fotogramma,
@@ -3991,7 +4073,7 @@ ${trkptsXml}
         const { latitude, longitude } = position.coords;
         setUserLocation({ lat: latitude, lng: longitude });
         if (shouldCenterRef.current && mapRef.current) {
-          mapRef.current.flyTo({ center: [longitude, latitude], zoom: toMapZoom(16), duration: 1000 });
+          mapRef.current.flyTo({ center: [longitude, latitude], zoom: toMapZoom(pickingHomeRef.current ? 18 : 16), offset: crossOffsetRef.current(), duration: 1000 });
           shouldCenterRef.current = false;
         }
         setIsLocating(false);
@@ -4049,7 +4131,7 @@ ${trkptsXml}
     }
     wantsLocationRef.current = true;
     if (userLocation && mapRef.current) {
-      mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: toMapZoom(16), duration: 1000 });
+      mapRef.current.flyTo({ center: [userLocation.lng, userLocation.lat], zoom: toMapZoom(pickingHomeRef.current ? 18 : 16), offset: crossOffsetRef.current(), duration: 1000 });
       shouldCenterRef.current = false;
       setIsLocating(false);
     } else {
@@ -4479,23 +4561,22 @@ ${trkptsXml}
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
   useEffect(() => { if (!isTrackPanelOpen) setTrackEditExitKey(k => k + 1); }, [isTrackPanelOpen]);
-  const hideTop = !showSuggestions && (chromeHidden || isDrawingTour || trackEditActive);
+  // Dal 23/12/2026 il tocco sulla mappa non nasconde più nulla. Mentre si disegna restano ricerca, mappe, 3D, SOS e posizione.
+  const hideTop = !showSuggestions && (pickingHome || trackEditActive);
   // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
   // il numero sul pulsante Filtri resta visibile
-  const hideFilterChips = hideTop || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
-  // Scheda aperta (pressione lunga): la colonna a destra si nasconde da sola; un tocco sulla mappa la richiama
+  const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
+  // Una scheda del punto chiude quelle di scialpinismo e webcam
   const pointCardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
-  const cardKey = pointCardKey || (skiTour ? `sci:${skiTour.id}` : webcams ? `cam:${webcams[0].id}` : '');
-  const [cardSideHidden, setCardSideHidden] = useState(false);
-  useEffect(() => { setCardSideHidden(!!cardKey); }, [cardKey]);
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
   useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
-  const hideSide = hideTop || profileTouching || (!!cardKey && cardSideHidden);
+  const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
   const menuOpenRef = useRef(false);
   const lastMenuClosedAtRef = useRef(0);
+  menuJustClosedRef.current = () => menuOpenRef.current || Date.now() - lastMenuClosedAtRef.current < 600;
   // Webcam (solo in prova): la scheda prende il posto delle altre in basso, un gruppo avvicina solo la mappa
   tapWebcamRef.current = pt => {
     const hit = trackEditActive ? null : webcamTapRef.current(pt);
@@ -4506,15 +4587,6 @@ ${trkptsXml}
     if (menuOpenRef.current && !menuOpen) lastMenuClosedAtRef.current = Date.now();
     menuOpenRef.current = menuOpen;
   }, [menuOpen]);
-  const anyChromeHiddenRef = useRef(false);
-  anyChromeHiddenRef.current = chromeHidden || (!!cardKey && cardSideHidden);
-  const toggleChromeOnEmptyTapRef = useRef<() => void>(() => {});
-  toggleChromeOnEmptyTapRef.current = () => {
-    if (drawingTourRef.current || trackEditActive) return;
-    if (menuOpenRef.current || Date.now() - lastMenuClosedAtRef.current < 600) return;
-    if (anyChromeHiddenRef.current) { setChromeHidden(false); setCardSideHidden(false); }
-    else setChromeHidden(true);
-  };
   const anyOverlayOpen =
     !!tour ||
     isSosOpen ||
@@ -4528,7 +4600,7 @@ ${trkptsXml}
     isLayersMenuOpen ||
     isTrailsMenuOpen ||
     isTourPlannerOpen ||
-    isDrawingTour ||
+    mapWork ||
     !!inspectedLocation ||
     !!skiTour ||
     !!webcams ||
@@ -4578,6 +4650,7 @@ ${trkptsXml}
     // Scheda del punto sulla mappa (es. scelto dalla ricerca): Indietro la chiude, non chiede di uscire (difetto 54)
     if (selectedPoi) { setSelectedPoi(null); return true; }
     // Disegno del percorso: Indietro chiude il disegno (come «Fine»), non l'app
+    if (pickingHome) { setPickingHome(false); return true; }
     if (isDrawingTour) { finishDrawingTour(); return true; }
     if (isTourPlannerOpen) { setIsTourPlannerOpen(false); return true; }
     if (viewMode === 'list') { setViewMode('map'); return true; }
@@ -4703,7 +4776,7 @@ ${trkptsXml}
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
-           <div className={`relative z-[2900] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
+           <div data-map-work={mapWork || undefined} className={`relative ${showSuggestions ? 'z-[7000]' : 'z-[2900]'} flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
              <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
                <form onSubmit={handleGlobalSearch} className="w-full relative">
@@ -4855,7 +4928,7 @@ ${trkptsXml}
           <TargetLockCard {...{ currentStatsTrack, inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings }} />
 
           {/* --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" HUD & DRAWER --- */}
-          <TourPlannerPanel {...{ clearTourPlanner, computedTourRoute, exportPlannedTourToGpx, isComputingTour, isDrawingTour, isTourPlannerOpen, mapRef, moveTourWaypoint, promoteTourToActiveTrack, reverseTourWaypoints, setIsLayersMenuOpen, setIsTourPlannerOpen, setIsTrailsMenuOpen, setTourLoopBack, setTourPace, setTourWaypoints, showProfilePointOnMap, showToast, startDrawingTour, toggleLegStraight, toggleWaypointInTour, tourLoopBack, tourPace, tourWaypoints, userLocation }} />
+          {!isDrawingTour && <TourPlannerPanel {...{ clearTourPlanner, computedTourRoute, exportPlannedTourToGpx, isComputingTour, isDrawingTour, isTourPlannerOpen, mapRef, moveTourWaypoint, promoteTourToActiveTrack, reverseTourWaypoints, setIsLayersMenuOpen, setIsTourPlannerOpen, setIsTrailsMenuOpen, setTourLoopBack, setTourPace, setTourWaypoints, showProfilePointOnMap, showToast, startDrawingTour, toggleLegStraight, toggleWaypointInTour, tourLoopBack, tourPace, tourWaypoints, userLocation }} />}
         </header>
 
         {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
@@ -4906,7 +4979,7 @@ ${trkptsXml}
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${chromeHidden ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -4991,7 +5064,7 @@ ${trkptsXml}
         <WeatherMapStrip {...{ currentFrameIndex, isRadarLoading, isRadarPlaying, isTrackPanelOpen, radarFrames, setCurrentFrameIndex, setIsRadarPlaying, setWeatherOverlayActive, viewMode, weatherOverlayActive }} />
 
         {viewMode === 'map' && (
-          <div className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              <button
@@ -5097,7 +5170,7 @@ ${trkptsXml}
                 {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
 
-            <div className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
+            <div data-zoom className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
                <button onClick={handleZoomIn} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 border-b border-zinc-800 cursor-pointer" title="Ingrandisci"><Plus size={21} /></button>
                <button onClick={handleZoomOut} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 cursor-pointer" title="Riduci"><Minus size={21} /></button>
             </div>
@@ -5131,12 +5204,13 @@ ${trkptsXml}
         </div>
       )}
 
-      {isDrawingTour && viewMode === 'map' && crossPos && (() => {
+      {pickingHome && <HomeBar onConfirm={confirmHome} onCancel={() => setPickingHome(false)} />}
+      {mapWork && viewMode === 'map' && crossPos && (() => {
         // Mirino fisso al centro della mappa visibile: con i guanti si sposta la mappa e si preme «Aggiungi»
         return (
           <div
             className="pointer-events-none fixed z-[3550] -translate-x-1/2 -translate-y-1/2"
-            style={{ left: crossPos.x, top: crossPos.y }}
+            style={{ left: crossPos.x - rootRect().left, top: crossPos.y - rootRect().top }}
           >
             <div className="relative h-10 w-10">
               <div className="absolute left-1/2 top-0 h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
@@ -5147,7 +5221,7 @@ ${trkptsXml}
         );
       })()}
 
-      <DrawRouteBar {...{ addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
+      <DrawRouteBar {...{ drawPlace, addDrawPlace, clearDrawPlace: () => setDrawPlace(null), addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
 
       {tour && <AppTour steps={tour.steps} isNews={tour.isNews} onClose={() => setTour(null)} />}
 
@@ -5331,7 +5405,7 @@ ${trkptsXml}
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ home, setHome, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
+      <SettingsPage {...{ home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
 
       {/* Toast Notification Banner */}
       {toastMessage && (

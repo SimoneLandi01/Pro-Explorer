@@ -306,3 +306,13 @@ input,
 .overflow-auto {
   overscroll-behavior: contain;
 }
+
+/* Mirino sulla mappa (disegno del percorso, scelta della casa): restano solo i pulsanti utili al lavoro */
+[data-map-work] > [data-tour="list"], [data-map-work] > [data-tour="offline"], [data-map-work] > [data-tour="profile"],
+[data-map-side][data-map-work] > :has(> [data-tour="trails"]), [data-map-side][data-map-work] > [data-zoom] { display: none; }
+
+/* Telefono in orizzontale: la barra col mirino sta a sinistra, senza grafico, e lascia libera la mappa (difetto 85) */
+@media (max-height: 480px) and (orientation: landscape) {
+  [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
+  [data-cross-bar] [data-tour="draw-profile-chart"] { display: none; }
+}

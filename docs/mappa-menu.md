@@ -66,6 +66,8 @@ Regola comune: in cima a ogni menu solo le cose usate più spesso; il resto in g
 
 ## A4.4 — Pulsanti che spariscono (approvato il 21/12/2026)
 
+**Superato il 23/12/2026 (1.5.0):** il proprietario ha scelto i pulsanti sempre visibili. Vale `docs/regole-interazione.md`; quello che segue è storia.
+
 Confronto sul telefono: Mapy nasconde/mostra tutti i pulsanti con un tocco su un punto vuoto; OsmAnd no; Komoot aperto su pagina di abbonamento, non toccato; PeakVisor non visto.
 
 - **Mappa normale, come Mapy:** tocco su un punto vuoto → spariscono barra in alto e colonna a destra; altro tocco → tornano. Spostare o zoomare non cambia niente. Se è aperto qualcosa (scheda, menu), il tocco chiude quello come prima.
