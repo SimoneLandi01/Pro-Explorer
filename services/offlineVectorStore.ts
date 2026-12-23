@@ -9,6 +9,7 @@
 
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
+import { fmtNum } from '../utils/poiText.ts';
 
 const DIR_NAME = 'offline-maps';
 
@@ -284,7 +285,7 @@ export const deleteOfflineArchive = async (kind: OfflineArchiveKind): Promise<vo
 };
 
 export const formatBytes = (n: number): string => {
-  if (n >= 1024 ** 3) return `${(n / 1024 ** 3).toFixed(2)} GB`;
+  if (n >= 1024 ** 3) return `${fmtNum(n / 1024 ** 3, 2)} GB`;
   if (n >= 1024 ** 2) return `${(n / 1024 ** 2).toFixed(0)} MB`;
   return `${Math.max(1, Math.round(n / 1024))} KB`;
 };

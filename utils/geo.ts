@@ -1,4 +1,6 @@
 // Calcoli geografici: distanze, direzione, alba e tramonto, tempi di cammino CAI.
+import { fmtDuration } from './poiText.ts';
+
 export const getDistance = (lat1: number, lon1: number, lat2: number, lon2: number) => {
   const R = 6371; 
   const dLat = (lat2 - lat1) * Math.PI / 180;
@@ -125,14 +127,14 @@ export const computeSolarTimes = (lat: number, lng: number, now: Date = new Date
 
   if (nowMin < sunriseMin) {
     const diff = Math.round(sunriseMin - nowMin);
-    remainingLightLabel = `Alba tra ${Math.floor(diff / 60)}h ${diff % 60}m`;
+    remainingLightLabel = `Alba tra ${fmtDuration(diff)}`;
   } else if (nowMin <= sunsetMin) {
     isDaylight = true;
     const diff = Math.round(sunsetMin - nowMin);
-    remainingLightLabel = `${Math.floor(diff / 60)}h ${diff % 60}m di luce residua`;
+    remainingLightLabel = `${fmtDuration(diff)} di luce residua`;
   } else if (nowMin <= civilDuskMin) {
     const diff = Math.round(civilDuskMin - nowMin);
-    remainingLightLabel = `Crepuscolo (${diff}m di luce civile)`;
+    remainingLightLabel = `Crepuscolo (${fmtDuration(diff)} di luce civile)`;
   }
 
   return {
@@ -166,9 +168,7 @@ export const computeCaiWalkingEstimate = (
   const vertHours = deltaH >= 0 ? deltaH / upSpeed : Math.abs(deltaH) / downSpeed;
   const totalHours = Math.max(horizHours, vertHours) + 0.5 * Math.min(horizHours, vertHours);
   const totalMinutes = Math.max(5, Math.round(totalHours * 60));
-  const h = Math.floor(totalMinutes / 60);
-  const m = totalMinutes % 60;
-  const caiTimeFormatted = h > 0 ? `${h}h ${m}m` : `${m} min`;
+  const caiTimeFormatted = fmtDuration(totalMinutes);
   const { deg, cardinal } = computeBearing(fromLat, fromLng, toLat, toLng);
 
   return {

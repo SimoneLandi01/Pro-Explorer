@@ -2,6 +2,7 @@
 import React from 'react';
 import { Map as MapIcon, Mountain, Droplets, Home, ChevronLeft, Loader2, Compass, Plus, X, Tent, Heart, Building, ChevronDown, Waves, MapPin, Leaf, Check } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
+import { ICON_BUTTON } from './PanelUi.tsx';
 import { OVERLAY, setOverlayData, featureCollection } from '../services/mainMap.ts';
 import { POI, POIType } from '../types.ts';
 import { getDistance, computeBearing } from '../utils/geo.ts';
@@ -173,7 +174,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                      <button
                        type="button"
                        onClick={() => setShowSuggestions(false)}
-                       className="w-10 h-10 rounded-full flex items-center justify-center text-zinc-300 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                       className={ICON_BUTTON}
                        title="Torna alla mappa"
                      >
                        <ChevronLeft size={24} />
@@ -212,7 +213,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                      </form>
 
                      {isGlobalSearching || isRemoteAutocompleteLoading ? (
-                       <div className="w-10 h-10 flex items-center justify-center shrink-0">
+                       <div className="w-11 h-11 flex items-center justify-center shrink-0">
                          <Loader2 size={19} className="text-orange-500 animate-spin" />
                        </div>
                      ) : (
@@ -227,7 +228,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                              setShowSuggestions(false);
                            }
                          }}
-                         className="w-10 h-10 rounded-full flex items-center justify-center text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer shrink-0"
+                         className={ICON_BUTTON}
                          title={searchQuery.length > 0 ? 'Cancella testo' : 'Chiudi ricerca'}
                        >
                          <X size={20} />

@@ -3,6 +3,7 @@
 // impianti e piste. Per le linee ricostruisce il tratto intero da evidenziare.
 import type * as maplibregl from 'maplibre-gl';
 import { BASE_POI_LAYERS, HUT_LAYERS } from './mainMap.ts';
+import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 
 /** Sorgente della mappa Montagna nello stile (vedi maplibreStyle.ts). */
 const SRC = 'outdoor';
@@ -114,7 +115,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
     if (layer === 'peaks') {
       const isSaddle = p.kind === 'saddle';
       const facts: InspectFact[] = [];
-      if (Number(p.ele) > 0) facts.push({ label: 'Quota', value: `${p.ele} m` });
+      if (Number(p.ele) > 0) facts.push({ label: 'Quota', value: `${Math.round(Number(p.ele))} m` });
       return {
         key: `peak-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind: isSaddle ? 'saddle' : 'peak',
         title: name || (isSaddle ? 'Passo' : 'Cima'), kindLabel: isSaddle ? 'Passo o forcella' : 'Cima',
@@ -156,7 +157,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
     const kindLabel = LIFT_LABELS[str(p.kind)] || 'Impianto di risalita';
     const facts: InspectFact[] = [];
     if (Number(p.occupancy) > 0) facts.push({ label: 'Posti', value: `${p.occupancy} per ${['chair_lift'].includes(str(p.kind)) ? 'seggiola' : 'cabina'}` });
-    if (Number(p.duration) > 0) facts.push({ label: 'Durata corsa', value: `${p.duration} min` });
+    if (Number(p.duration) > 0) facts.push({ label: 'Durata corsa', value: fmtDuration(Number(p.duration)) });
     if (Number(p.capacity) > 0) facts.push({ label: 'Portata', value: `${p.capacity} persone/ora` });
     if (p.bicycle === 'yes') facts.push({ label: 'Bici', value: 'Trasportate' });
     else if (p.bicycle === 'no') facts.push({ label: 'Bici', value: 'Non trasportate' });
@@ -306,7 +307,7 @@ export function traceLine(map: maplibregl.Map, f: maplibregl.MapGeoJSONFeature):
 }
 
 export function formatLength(m: number) {
-  return m >= 1000 ? `${(m / 1000).toFixed(m >= 10000 ? 0 : 1).replace('.', ',')} km` : `${Math.round(m / 10) * 10} m`;
+  return m >= 1000 ? `${fmtNum(m / 1000, m >= 10000 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`;
 }
 
 /** Punti sotto il dito, dal più vicino. */

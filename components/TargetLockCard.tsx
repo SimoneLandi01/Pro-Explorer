@@ -1,5 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Navigation, X } from 'lucide-react';
+import { Navigation } from 'lucide-react';
+import { CloseButton } from './PanelUi.tsx';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import { computeCaiWalkingEstimate } from '../utils/geo.ts';
 import { fmtNum } from '../utils/poiText.ts';
@@ -66,10 +67,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                   </div>
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-cyan-500/20 text-cyan-300 border border-cyan-500/30">
-                        TARGET
-                      </span>
-                      <span className="text-xs font-bold text-white truncate group-hover:text-cyan-300 transition-colors">
+                      <span className="text-base font-bold text-zinc-100 truncate group-hover:text-cyan-300 transition-colors">
                         {targetLock.name}
                       </span>
                     </div>
@@ -82,7 +80,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                       {targetLock.altitude ? (
                         <>
                           <span>•</span>
-                          <span className={cai.deltaH >= 0 ? 'text-emerald-400' : 'text-orange-400'}>
+                          <span className={cai.deltaH >= 0 ? 'text-orange-400' : 'text-sky-400'}>
                             {cai.deltaH >= 0 ? `+${cai.deltaH} m` : `${cai.deltaH} m`}
                           </span>
                         </>
@@ -92,16 +90,10 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                     </div>
                   </div>
                 </button>
-                <button
-                  onClick={() => {
-                    setTargetLock(null);
-                    showToast("Target Lock disattivato");
-                  }}
-                  className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-white border border-zinc-800 shrink-0 cursor-pointer"
-                  title="Sblocca Target"
-                >
-                  <X size={14} />
-                </button>
+                <CloseButton label="Togli destinazione" className="-my-1 -mr-2" onClick={() => {
+                  setTargetLock(null);
+                  showToast('Destinazione tolta');
+                }} />
               </div>
             );
           })()}

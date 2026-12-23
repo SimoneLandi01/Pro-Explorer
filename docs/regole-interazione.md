@@ -25,6 +25,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 
 ## Tocco e pressione lunga
 
+- **Tocco su un segnaposto** (rifugio, bivacco, fontana, punto panoramico…): apre la scheda in basso, uguale per tutti i punti (scelta del proprietario, 23/12/2026; prima un fumetto sopra la mappa). Mentre si disegna aggiunge una tappa; mentre si sceglie la casa non fa nulla.
 - **Tocco singolo** sulla mappa: chiude il menu aperto, se c'è. Non apre informazioni e non nasconde i pulsanti.
 - **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta.
 - Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della casa (porta lì il mirino), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
@@ -34,6 +35,22 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 - Aprire un menu (Livelli, Percorsi, Filtri): il menu si apre sopra, la scheda resta; chiuso il menu, la scheda è ancora lì.
 - Aprire una pagina intera (Impostazioni, Centro Mappe, SOS): copre tutto; tornando, la scheda è ancora lì.
 - La mia posizione, + e −: agiscono sulla mappa, la scheda resta.
+
+## Aspetto uguale
+
+Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si disegna e si chiama sempre allo stesso modo. Controllo automatico: `tests/aspetto.test.ts` e `tests/contrasto.test.ts`.
+
+| Cosa | Regola | Dove sta |
+|---|---|---|
+| Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito), alti 48; meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
+| X per chiudere, maniglia, titoli, caselle | un solo disegno: X da 44, titolo come «Mappe», mai tutto maiuscolo | `components/PanelUi.tsx` |
+| Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |
+| Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |
+| Numeri | virgola; se il dato manca «–», mai 0 | `fmtNum`, `fmtMax` in `utils/poiText.ts` |
+| Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
+| Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |
+
+Le X piccole che non chiudono (svuotare una casella, togliere una tappa) possono essere diverse.
 
 ## Tasto Indietro
 

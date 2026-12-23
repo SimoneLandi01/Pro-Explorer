@@ -4,7 +4,7 @@
 import { useId, useMemo, useState, type PointerEvent } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
 import { profileData, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
-import { fmtNum } from '../utils/poiText.ts';
+import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 
 export type { ProfilePoint };
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -26,11 +26,6 @@ interface Props {
 
 const W = 1000, H = 200;
 const PLAIN = '#ea580c';
-
-const fmtTime = (s: number) => {
-  const m = Math.round(s / 60);
-  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`;
-};
 
 export default function RouteProfile({ points, segments, totalSeconds, heightClass = 'h-20', colored = true, index, onIndex, onHover }: Props) {
   const gradId = useId().replace(/\W/g, '');
@@ -119,7 +114,7 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
                 <b className="text-white">{Math.round(p.ele)} m</b> · {p.dist < 1 ? `${Math.round(p.dist * 1000)} m` : `${fmtNum(p.dist, 1)} km`}
               </div>
               <div>
-                <b style={{ color: gradeColor }}>{grade > 0 ? '+' : ''}{Math.round(grade)}%</b> · {fmtTime(data.secs[idx!])}
+                <b style={{ color: gradeColor }}>{grade > 0 ? '+' : ''}{Math.round(grade)}%</b> · {fmtDuration(data.secs[idx!] / 60)}
               </div>
               {segText && <div className="truncate">{segText}</div>}
               {(p.hr || p.temp != null) && (

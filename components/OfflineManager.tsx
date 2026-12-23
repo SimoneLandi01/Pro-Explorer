@@ -5,6 +5,7 @@ import { Map as MapIcon, Mountain, Navigation, ChevronLeft, Loader2, Download, C
 import { formatBytes, isOpfsSupported } from '../services/offlineVectorStore.ts';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_LATEST_SIZES, outdoorStale } from '../services/appShared.ts';
 import { POI } from '../types.ts';
+import { fmtNum } from '../utils/poiText.ts';
 
 export interface OfflineManagerProps {
   activeDownloadProgress: any;
@@ -79,7 +80,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                       Mappe offline
                     </h1>
                     <span
-                      className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border ${
+                      className={`px-2 py-0.5 rounded-md text-xs font-bold border ${
                         isOffline
                           ? 'bg-orange-950/60 border-orange-500/50 text-orange-300'
                           : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
@@ -191,7 +192,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                     <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                       <Mountain size={16} className="text-emerald-400" />
                       Mappa OSM Montagna · Nord-Est
-                      <span className="text-[10px] font-bold uppercase px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300">consigliata</span>
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300">consigliata</span>
                     </h2>
                     <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
                       Trentino, Alto Adige, Veneto e dintorni. Sentieri con difficoltà CAI, ferrate, impianti, cime,
@@ -385,7 +386,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                         {savedOfflinePackages
                           .filter(p => downloadedTypeFilter === 'all' || p.mapStyle === downloadedTypeFilter)
                           .map(pkg => {
-                            const sizeMB = (pkg.sizeBytes / (1024 * 1024)).toFixed(1);
+                            const sizeMB = fmtNum(pkg.sizeBytes / (1024 * 1024));
                             const dateStr = new Date(pkg.downloadedAt).toLocaleDateString('it-IT', {
                               day: '2-digit',
                               month: 'short',

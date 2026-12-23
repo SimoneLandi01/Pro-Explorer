@@ -1,5 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Loader2, X, Play, Pause } from 'lucide-react';
+import { Loader2, Play, Pause } from 'lucide-react';
+import { CloseButton } from './PanelUi.tsx';
+import { fmtDuration } from '../utils/poiText.ts';
 
 export interface WeatherMapStripProps {
   currentFrameIndex: any;
@@ -23,7 +25,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
             {isRadarLoading ? (
               <div className="flex items-center justify-center gap-2 text-xs font-semibold text-zinc-300 py-1 px-2">
                 <Loader2 size={16} className="animate-spin text-blue-400" />
-                <span>Caricamento radar (-2h)...</span>
+                <span>Caricamento radar (ultime 2 h)...</span>
               </div>
             ) : radarFrames.length > 0 ? (
               <>
@@ -45,7 +47,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                             : '--:--'}
                         </span>
                         {currentFrameIndex === radarFrames.length - 1 ? (
-                          <span className="text-[9px] uppercase font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 rounded">
+                          <span className="text-xs font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 rounded">
                             Adesso (Live)
                           </span>
                         ) : currentFrameIndex >= 0 && radarFrames[currentFrameIndex] ? (
@@ -53,16 +55,12 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                             {(() => {
                               const latestT = radarFrames[radarFrames.length - 1]?.time || radarFrames[currentFrameIndex].time;
                               const diffMins = Math.max(10, Math.round((latestT - radarFrames[currentFrameIndex].time) / 60));
-                              const h = Math.floor(diffMins / 60);
-                              const m = diffMins % 60;
-                              if (h === 0) return `-${m}m`;
-                              if (m === 0) return `-${h}h`;
-                              return `-${h}h ${m}m`;
+                              return `-${fmtDuration(diffMins)}`;
                             })()}
                           </span>
                         ) : null}
                       </div>
-                      <span className="text-[9px] text-zinc-400 font-medium">Storico Radar (-2h → Adesso)</span>
+                      <span className="text-[9px] text-zinc-400 font-medium">Storico Radar (ultime 2 h)</span>
                     </div>
                   </div>
 
@@ -70,13 +68,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
                     <span className="text-[10px] font-mono text-zinc-400">
                       {currentFrameIndex + 1}/{radarFrames.length}
                     </span>
-                    <button
-                      onClick={() => setWeatherOverlayActive(false)}
-                      className="p-1.5 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
-                      title="Chiudi radar"
-                    >
-                      <X size={15} />
-                    </button>
+                    <CloseButton label="Chiudi radar" onClick={() => setWeatherOverlayActive(false)} className="-my-1.5 -mr-2" />
                   </div>
                 </div>
 
@@ -119,8 +111,8 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
 
                   {/* -2h to Adesso timeline labels */}
                   <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500 px-0.5 pt-0.5">
-                    <span>-2h</span>
-                    <span>-1h</span>
+                    <span>-2 h</span>
+                    <span>-1 h</span>
                     <span className="text-emerald-400/90 font-bold">● Adesso</span>
                   </div>
                 </div>
@@ -128,12 +120,7 @@ export default function WeatherMapStrip(props: WeatherMapStripProps) {
             ) : (
               <div className="flex items-center justify-between gap-3 text-xs text-zinc-400 px-1 py-1">
                 <span>Radar temporaneamente non disponibile</span>
-                <button
-                  onClick={() => setWeatherOverlayActive(false)}
-                  className="p-1 text-zinc-400 hover:text-white rounded hover:bg-zinc-800"
-                >
-                  <X size={14} />
-                </button>
+                <CloseButton label="Chiudi radar" onClick={() => setWeatherOverlayActive(false)} className="-my-2.5 -mr-2" />
               </div>
             )}
           </div>

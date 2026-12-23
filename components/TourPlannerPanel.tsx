@@ -3,7 +3,7 @@ import { fetchAltitudeForCoordinate } from '../services/osmService.ts';
 import { Loader2, Download, RefreshCw, X, Trash2, Route, BarChart3, Locate, ChevronUp, ChevronDown, PenLine } from 'lucide-react';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import RouteProfile from './RouteProfile';
-import { fmtNum } from '../utils/poiText.ts';
+import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 
 export interface TourPlannerPanelProps {
   clearTourPlanner: any;
@@ -53,16 +53,14 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                     })
                   }
                   className="flex items-center gap-2.5 min-w-0 text-left cursor-pointer flex-1"
-                  title="Apri / Chiudi dettagli Pianificatore Tour"
+                  title="Apri o chiudi i dettagli del percorso"
                 >
                   <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/40 flex items-center justify-center text-emerald-400 shrink-0 font-mono text-xs font-black">
                     {isComputingTour ? <Loader2 size={14} className="animate-spin" /> : tourWaypoints.length}
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-1.5">
-                      <span className="text-[9px] font-mono font-bold uppercase px-1.5 py-0.2 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
-                        TOUR PLANNER
-                      </span>
+                      <span className="text-xs font-bold text-emerald-300">Percorso</span>
                       <span className="text-xs font-bold text-white truncate">
                         {tourWaypoints.length === 1
                           ? `1. ${tourWaypoints[0].name} (Aggiungi 2ª tappa)`
@@ -80,15 +78,14 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                         <span className="text-sky-400">-{computedTourRoute.stats.elevationLoss} m</span>
                         <span>•</span>
                         <span className="text-zinc-300">
-                          ~{Math.floor((computedTourRoute.stats.totalTimeSeconds || 0) / 3600)}h{' '}
-                          {Math.round(((computedTourRoute.stats.totalTimeSeconds || 0) % 3600) / 60)}m
+                          ~{fmtDuration((computedTourRoute.stats.totalTimeSeconds || 0) / 60)}
                         </span>
                       </div>
                     ) : (
                       <div className="text-[10px] text-zinc-400 mt-0.5">
                         {isComputingTour
                           ? 'Calcolo percorso sui sentieri OSM in corso...'
-                          : 'Seleziona un altro Bivacco, Rifugio o Punto sulla mappa e premi +Tour'}
+                          : 'Tieni premuto un altro punto sulla mappa e premi «Percorso»'}
                       </div>
                     )}
                   </div>
@@ -100,7 +97,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                       type="button"
                       onClick={promoteTourToActiveTrack}
                       className="px-2 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-bold transition-colors cursor-pointer shadow"
-                      title="Analizza profilo altimetrico, fondo, grado SAC e meteo di questo Tour"
+                      title="Analizza profilo altimetrico, fondo, grado SAC e meteo di questo percorso"
                     >
                       Analizza
                     </button>
@@ -136,7 +133,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                     type="button"
                     onClick={clearTourPlanner}
                     className="p-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 text-zinc-400 hover:text-red-400 border border-zinc-800 cursor-pointer"
-                    title="Svuota Tour"
+                    title="Svuota il percorso" aria-label="Svuota il percorso"
                   >
                     <Trash2 size={13} />
                   </button>
@@ -180,7 +177,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                             className="px-2 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 text-[10px] font-bold flex items-center gap-1 cursor-pointer"
                             title="Inverti ordine tappe"
                           >
-                            <RefreshCw size={10} /> Inverti Giro
+                            <RefreshCw size={10} /> Inverti
                           </button>
                           <button
                             type="button"
@@ -190,7 +187,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                                 ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300'
                                 : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-700 text-zinc-400'
                             }`}
-                            title="Chiudi l'itinerario tornando alla prima tappa"
+                            title="Chiudi il percorso tornando alla prima tappa"
                           >
                             <Route size={11} /> {tourLoopBack ? 'Anello Attivo ✓' : 'Chiudi ad Anello'}
                           </button>
@@ -310,7 +307,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                           {/* Inter-tappa: distanza, dislivello e tempo parziale CAI */}
                           {legAfter && (
                             <div className="pl-6 flex items-center gap-2 text-[9px] font-mono text-zinc-400">
-                              <span className="text-emerald-500">↓</span>
+                              <span aria-hidden className="text-zinc-500">│</span>
                               <span>{fmtNum(legAfter.distanceKm, 1)} km</span>
                               <span>·</span>
                               <span className="text-orange-400">+{legAfter.elevationGain} m</span>
@@ -318,8 +315,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                               <span className="text-sky-400">-{legAfter.elevationLoss} m</span>
                               <span>·</span>
                               <span>
-                                ~{Math.floor(legAfter.durationMinutes / 60) > 0 ? `${Math.floor(legAfter.durationMinutes / 60)}h ` : ''}
-                                {legAfter.durationMinutes % 60}m
+                                ~{fmtDuration(legAfter.durationMinutes)}
                               </span>
                               {idx + 1 < tourWaypoints.length && (
                                 <button
@@ -357,7 +353,7 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                         onClick={exportPlannedTourToGpx}
                         className="py-2 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-200 text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                       >
-                        <Download size={14} className="text-orange-400" /> Esporta Tour .GPX
+                        <Download size={14} className="text-orange-400" /> Esporta GPX
                       </button>
                     </div>
                   )}

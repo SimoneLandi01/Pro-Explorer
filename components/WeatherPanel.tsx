@@ -1,5 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, X, Sunrise, Sunset, Clock, ThermometerSun, Gauge, Leaf, CloudSun } from 'lucide-react';
+import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, Sunrise, Sunset, Clock, ThermometerSun, Gauge, Leaf } from 'lucide-react';
+import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
 import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
 import { fmtNum } from '../utils/poiText.ts';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
@@ -20,8 +21,8 @@ export default function WeatherPanel(props: WeatherPanelProps) {
         <div className="fixed inset-0 z-[6000] bg-zinc-950 flex flex-col animate-in fade-in slide-in-from-bottom-10 duration-300">
             {/* Header */}
             <div className="p-4 flex justify-between items-center bg-zinc-950/80 backdrop-blur z-10 sticky top-0 border-b border-zinc-900">
-                <h2 className="font-bold text-xl flex items-center gap-3"><CloudSun size={24} className="text-blue-400"/> Meteo Area</h2>
-                <button onClick={() => setIsWeatherPanelOpen(false)} className="p-2 bg-zinc-900 hover:bg-zinc-800 rounded-full text-zinc-400 transition-colors border border-zinc-800"><X size={24}/></button>
+                <h2 className={PANEL_TITLE}>Meteo</h2>
+                <CloseButton label="Chiudi meteo" onClick={() => setIsWeatherPanelOpen(false)} className="-my-2 -mr-2" />
             </div>
             
             {/* Content */}
@@ -41,13 +42,13 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                             </div>
                             <h3 className="text-6xl font-bold text-white mb-2 tracking-tighter">{Math.round(areaWeatherInfo.weather.temp)}°</h3>
                             <p className="text-zinc-400 text-xl font-medium">{areaWeatherInfo.weather.description}</p>
-                            <p className="text-sm text-zinc-500 mt-2">Percepita: {areaWeatherInfo.weather.apparentTemp}°C</p>
+                            <p className="text-sm text-zinc-500 mt-2">Percepita: {fmtNum(areaWeatherInfo.weather.apparentTemp, 0)}°C</p>
                         </div>
 
                         {/* HOURLY FORECAST (Weather Panel Version) */}
                         {areaWeatherInfo.weather.hourly && areaWeatherInfo.weather.hourly.length > 0 && (
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800 mb-6">
-                                <h4 className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4 flex items-center gap-2"><Clock size={14}/> Previsione Oraria</h4>
+                                <h4 className="text-xs font-bold text-zinc-500 mb-4 flex items-center gap-2"><Clock size={14}/> Previsione Oraria</h4>
                                 <div className="flex overflow-x-auto pb-2 gap-4 hide-scrollbar snap-x">
                                     {areaWeatherInfo.weather.hourly.map((h, i) => (
                                         <div key={i} className="flex flex-col items-center min-w-[50px] snap-start">
@@ -68,52 +69,52 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                             {/* Wind Extended */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><Wind size={14}/> Vento</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><Wind size={14}/> Vento</span>
                                     <span className="text-xs font-mono text-zinc-400">{areaWeatherInfo.weather.windDirText}</span>
                                 </div>
-                                <div className="text-2xl font-bold text-white">{areaWeatherInfo.weather.windSpeed} <span className="text-sm font-normal text-zinc-500">km/h</span></div>
-                                <div className="text-xs text-zinc-500 mt-1">Raffiche: <span className="text-zinc-300">{areaWeatherInfo.weather.windGusts} km/h</span></div>
+                                <div className="text-2xl font-bold text-white">{fmtNum(areaWeatherInfo.weather.windSpeed)} <span className="text-sm font-normal text-zinc-500">km/h</span></div>
+                                <div className="text-xs text-zinc-500 mt-1">Raffiche: <span className="text-zinc-300">{fmtNum(areaWeatherInfo.weather.windGusts)} km/h</span></div>
                             </div>
 
                             {/* Precipitation / Clouds */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><CloudRain size={14}/> Cielo</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><CloudRain size={14}/> Cielo</span>
                                     <span className="text-xs font-mono text-zinc-400">{areaWeatherInfo.weather.cloudCover}% Cop.</span>
                                 </div>
                                 <div className="text-2xl font-bold text-blue-400">{areaWeatherInfo.weather.precipProb}% <span className="text-sm font-normal text-zinc-500">Prob.</span></div>
                                 {areaWeatherInfo.weather.snowDepth > 0 && (
-                                    <div className="text-xs text-zinc-500 mt-1">Neve: <span className="text-white">{areaWeatherInfo.weather.snowDepth} m</span></div>
+                                    <div className="text-xs text-zinc-500 mt-1">Neve: <span className="text-white">{fmtNum(areaWeatherInfo.weather.snowDepth, 2)} m</span></div>
                                 )}
                             </div>
 
                             {/* Atmosphere (Pressure + Vis) */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><Gauge size={14}/> Atmosfera</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><Gauge size={14}/> Atmosfera</span>
                                 </div>
-                                <div className="text-xl font-bold text-white">{areaWeatherInfo.weather.pressure} <span className="text-sm font-normal text-zinc-500">hPa</span></div>
+                                <div className="text-xl font-bold text-white">{fmtNum(areaWeatherInfo.weather.pressure, 0)} <span className="text-sm font-normal text-zinc-500">hPa</span></div>
                                 <div className="text-xs text-zinc-500 mt-1">Visibilità: <span className="text-zinc-300">{fmtNum((areaWeatherInfo.weather.visibility / 1000), 1)} km</span></div>
                             </div>
 
                             {/* Air (Hum + Dew) */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><Droplets size={14}/> Aria</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><Droplets size={14}/> Aria</span>
                                 </div>
                                 <div className="text-xl font-bold text-white">{areaWeatherInfo.weather.humidity}% <span className="text-sm font-normal text-zinc-500">Umid.</span></div>
-                                <div className="text-xs text-zinc-500 mt-1">Dew Point: <span className="text-zinc-300">{areaWeatherInfo.weather.dewPoint}°</span></div>
+                                <div className="text-xs text-zinc-500 mt-1">Punto di rugiada: <span className="text-zinc-300">{fmtNum(areaWeatherInfo.weather.dewPoint, 0)}°</span></div>
                             </div>
 
                             {/* AQI + UV */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><Leaf size={14}/> Qualità</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><Leaf size={14}/> Qualità</span>
                                 </div>
                                 <div className="flex items-end justify-between">
                                     <div>
                                         <div className="text-xl font-bold text-white">AQI {areaWeatherInfo.aqi}</div>
-                                        <div className="text-xs text-zinc-500 mt-1">UV Index: <span className={areaWeatherInfo.weather.uvIndex > 6 ? "text-orange-400" : "text-zinc-300"}>{areaWeatherInfo.weather.uvIndex}</span></div>
+                                        <div className="text-xs text-zinc-500 mt-1">UV Index: <span className={areaWeatherInfo.weather.uvIndex > 6 ? "text-orange-400" : "text-zinc-300"}>{fmtNum(areaWeatherInfo.weather.uvIndex)}</span></div>
                                     </div>
                                 </div>
                             </div>
@@ -121,9 +122,9 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                             {/* Zero Termico */}
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800">
                                 <div className="flex justify-between items-start mb-2">
-                                    <span className="text-xs font-bold text-zinc-500 uppercase flex items-center gap-2"><ThermometerSun size={14}/> 0° Termico</span>
+                                    <span className="text-xs font-bold text-zinc-500 flex items-center gap-2"><ThermometerSun size={14}/> 0° Termico</span>
                                 </div>
-                                <div className="text-2xl font-bold text-white">{areaWeatherInfo.weather.freezingLevel} <span className="text-sm font-normal text-zinc-500">m</span></div>
+                                <div className="text-2xl font-bold text-white">{fmtNum(areaWeatherInfo.weather.freezingLevel, 0)} <span className="text-sm font-normal text-zinc-500">m</span></div>
                             </div>
                         </div>
 
@@ -131,13 +132,13 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                         <div className="bg-zinc-900 p-6 rounded-3xl border border-zinc-800 flex justify-between items-center">
                             <div className="flex flex-col items-center">
                                 <Sunrise size={28} className="text-orange-400 mb-2"/>
-                                <span className="text-xs text-zinc-500 uppercase font-bold">Alba</span>
+                                <span className="text-xs text-zinc-500 font-bold">Alba</span>
                                 <span className="text-xl font-bold text-white">{areaWeatherInfo.weather.sunrise}</span>
                             </div>
                             <div className="h-12 w-px bg-zinc-800"></div>
                             <div className="flex flex-col items-center">
                                 <Sunset size={28} className="text-purple-400 mb-2"/>
-                                <span className="text-xs text-zinc-500 uppercase font-bold">Tramonto</span>
+                                <span className="text-xs text-zinc-500 font-bold">Tramonto</span>
                                 <span className="text-xl font-bold text-white">{areaWeatherInfo.weather.sunset}</span>
                             </div>
                         </div>
@@ -145,8 +146,8 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                         {/* Meteoblue & Weather Provider Reference */}
                         <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800 space-y-2.5">
                             <div className="text-left">
-                                <span className="text-[10px] font-bold uppercase tracking-wider text-zinc-500">Fonti Previsioni</span>
-                                <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2.2km / ECMWF) & Radar RainViewer</p>
+                                <span className="text-xs font-bold text-zinc-500">Fonti Previsioni</span>
+                                <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2,2 km / ECMWF) & Radar RainViewer</p>
                             </div>
                             <a 
                                 href={`https://www.meteoblue.com/it/tempo/settimana/${(mapRef.current ? mapRef.current.getCenter().lat : 46.2).toFixed(4)}N${(mapRef.current ? mapRef.current.getCenter().lng : 11.4).toFixed(4)}E`}

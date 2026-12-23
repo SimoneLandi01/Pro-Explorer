@@ -59,7 +59,7 @@ export default function UpdateChecker() {
           <p className="flex-1 text-xs text-zinc-300">Versione {st.version} scaricata.</p>
           <button
             type="button"
-            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
+            className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}
             onClick={() => applyWebUpdateNow(st.id).catch(() => setSt({ kind: 'msg', text: 'Si attiverà alla prossima apertura dell\'app.' }))}
           >
             Riavvia ora
@@ -71,7 +71,7 @@ export default function UpdateChecker() {
           <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.</p>
           <button
             type="button"
-            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
+            className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}
             onClick={() => {
               setSt({ kind: 'busy', text: 'Scarico la nuova app…' });
               downloadAndInstallApk(st.url).catch(() => setSt({ kind: 'msg', text: 'Download non riuscito: riprova con una connessione migliore.' }));

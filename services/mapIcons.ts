@@ -1,9 +1,7 @@
 // Icone HTML dei punti di interesse e dei raggruppamenti.
 import { divIcon } from './mainMap.ts';
 import { POI, POIType } from '../types.ts';
-import type { GeoAnalysis } from './analysisService.ts';
-import { escapeHtml, jsArgAttr, safeCssColor } from '../utils/html.ts';
-export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, analysis?: GeoAnalysis | null) => {
+export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean) => {
   const rawType = (poi.type || '').toString().toLowerCase();
   const rawName = (poi.name || '').toString().toLowerCase();
   const isBivouac = poi.type === POIType.BIVOUAC || rawType.includes('bivacco') || rawName.includes('bivacco');
@@ -11,94 +9,6 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   const isFountain = poi.type === POIType.FOUNTAIN || rawType.includes('fontan') || rawType.includes('sorgente') || rawType.includes('drinking_water') || rawName.includes('fontana') || rawName.includes('sorgente');
   const isPicnic = poi.type === POIType.PICNIC || rawType.includes('picnic') || rawName.includes('picnic');
   const isViewpoint = poi.type === POIType.VIEWPOINT || rawType.includes('panoram') || rawType.includes('viewpoint') || rawType.includes('peak') || rawName.includes('cima');
-
-  if (isSelected) {
-    const cardWidth = Math.min(195, typeof window !== 'undefined' ? window.innerWidth - 32 : 195);
-    
-    // Solo dati veri: il segnale stimato sta nella scheda completa, chiamato «stima»
-    const w = analysis?.weather;
-    const weatherText = w ? `${Math.round(w.temp)}° · ${w.description}${w.savedAt ? ' (salvato)' : ''}` : '';
-
-    const favBtnClass = isFavorite 
-      ? 'bg-red-900/30 border-red-500/50 text-red-500' 
-      : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-zinc-200';
-
-    const favIconFill = isFavorite ? '#ef4444' : 'none';
-    const altText = poi.altitude > 0 ? `${poi.altitude} m` : 'Rilevamento...';
-
-    // Mini icona tipologia coerente con i filtri per l'header del popup
-    let typeIconSvg = '';
-    let typeTextColor = 'text-orange-500';
-
-    if (isBivouac) {
-      typeTextColor = 'text-orange-500';
-      typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M3.5 21 14 3"/><path d="M20.5 21 10 3"/><path d="M15.5 21 12 15l-3.5 6"/><path d="M2 21h20"/></svg>`;
-    } else if (isRefuge) {
-      typeTextColor = 'text-rose-400';
-      typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="m3 9 9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>`;
-    } else if (isFountain) {
-      typeTextColor = 'text-sky-400';
-      typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/><path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/></svg>`;
-    } else if (isPicnic) {
-      typeTextColor = 'text-emerald-400';
-      typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z"/><path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12"/></svg>`;
-    } else {
-      typeTextColor = 'text-purple-400';
-      typeIconSvg = `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="shrink-0"><circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/></svg>`;
-    }
-
-    return divIcon({
-      className: 'custom-poi-marker-expanded',
-      html: `
-        <div style="position: absolute; bottom: 0; left: 50%; transform: translate(-50%, 0) rotate(var(--map-counter-rotation, 0deg)); width: ${cardWidth}px; max-width: calc(100vw - 32px); box-sizing: border-box;" class="flex flex-col items-center pointer-events-auto origin-bottom transition-all duration-200 ease-out z-[9999]">
-            <div class="bg-zinc-900 border border-orange-500 rounded-xl shadow-2xl p-3 flex flex-col justify-between cursor-default w-full" style="min-height: 120px;">
-                <div>
-                   <div class="flex justify-between items-center gap-1 mb-1">
-                      <div class="text-xs font-bold ${typeTextColor} uppercase tracking-wide truncate max-w-[115px] flex items-center gap-1">
-                         ${typeIconSvg}
-                         <span class="truncate">${escapeHtml(poi.categoryLabel || poi.type)}</span>
-                      </div>
-                      <div class="flex items-center gap-1 shrink-0">
-                         <div class="text-[11px] font-mono text-zinc-300 bg-zinc-800 border border-orange-500/30 px-1.5 py-0.5 rounded">${escapeHtml(altText)}</div>
-                         <button onclick="window.closeMountProPopup(event)" class="w-5 h-5 rounded-md bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white flex items-center justify-center border border-zinc-700 cursor-pointer" title="Chiudi">
-                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
-                         </button>
-                      </div>
-                   </div>
-                   <h3 class="font-bold text-sm text-white leading-tight mb-2 pr-1 line-clamp-2">${escapeHtml(poi.name)}</h3>
-                   
-                   <div class="flex items-center gap-1.5 mb-2 flex-wrap">
-                      ${poi.userNote ? `<span class="text-[9px] font-bold text-emerald-400 bg-emerald-950/60 border border-emerald-700/50 px-1.5 py-0.5 rounded">Nota</span>` : ''}
-                      ${weatherText ? `<span class="text-xs text-zinc-300">${escapeHtml(weatherText)}</span>` : ''}
-                   </div>
-                </div>
-                <div class="flex gap-1.5 mt-auto pt-1">
-                    <button onclick="window.openMountProDetails(event, ${jsArgAttr(poi.id)})" class="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold py-1.5 rounded-lg transition-colors flex items-center justify-center gap-1 cursor-pointer shadow">
-                       Dettagli
-                    </button>
-                    <button onclick="window.toggleMountProTourWaypoint(event, ${jsArgAttr(poi.id)})" class="px-1.5 h-7 flex items-center justify-center gap-0.5 rounded-lg border border-emerald-500/40 bg-emerald-950/40 text-emerald-400 hover:bg-emerald-900/50 text-[9px] font-bold transition-all cursor-pointer" title="Aggiungi / Rimuovi Tappa dal Tour">
-                       +Tour
-                    </button>
-                    <button onclick="window.toggleMountProTargetLock(event, ${jsArgAttr(poi.id)})" class="w-7 h-7 flex items-center justify-center rounded-lg border border-cyan-500/40 bg-cyan-950/40 text-cyan-400 hover:bg-cyan-900/50 transition-all cursor-pointer" title="Punta con Bussola (Target Lock)">
-                       <svg xmlns="http://www.w3.org/2000/svg" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                          <circle cx="12" cy="12" r="10"/><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
-                       </svg>
-                    </button>
-                    <button onclick="window.toggleMountProFavorite(event, ${jsArgAttr(poi.id)})" class="w-7 h-7 flex items-center justify-center rounded-lg border transition-all cursor-pointer ${favBtnClass}" title="Preferito">
-                       <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="${favIconFill}" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                          <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>
-                       </svg>
-                    </button>
-                </div>
-            </div>
-            <!-- Punta arancio del popup, posizionata precisamente all'altezza del punto POI -->
-            <div class="w-0 h-0 border-l-[7px] border-l-transparent border-r-[7px] border-r-transparent border-t-[8px] border-t-orange-500 -mt-px shrink-0"></div>
-        </div>
-      `,
-      iconSize: [cardWidth, 0], 
-      iconAnchor: [cardWidth / 2, 0], 
-    });
-  }
 
   let size = 30;
   let baseColor = '#0284c7';
@@ -172,10 +82,13 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     `;
   }
 
+  // Punto scelto: più grande e con alone arancione, i dati stanno nella scheda in basso
+  if (isSelected) size = 44;
+
   return divIcon({
     className: 'custom-poi-marker',
     html: `
-      <div class="w-full h-full drop-shadow-lg transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
+      <div ${isSelected ? 'data-selected-poi style="filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 5px #f97316)"' : ''} class="w-full h-full ${isSelected ? '' : 'drop-shadow-lg'} transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
           ${innerSvg}
           ${isFavorite ? `<circle cx="${isPin ? 18 : 19}" cy="${isPin ? 6 : 5}" r="3" fill="#ef4444" stroke="white" stroke-width="1"/>` : ''}

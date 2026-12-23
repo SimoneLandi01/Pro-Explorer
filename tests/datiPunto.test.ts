@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { weatherFromForecast } from '../services/analysisService';
-import { createCustomIcon } from '../services/mapIcons';
 import { processOsmElements } from '../services/osmService';
 import { POIType } from '../types';
 import { computeSolarTimes, isNightAt } from '../utils/geo';
+import { poiToPoint } from '../utils/mapPoint';
 import { equipmentText } from '../utils/pointInfo';
 
 const hut = (tags: Record<string, string>) =>
@@ -20,12 +20,12 @@ describe('dati dei punti (difetti 74 e 75)', () => {
     expect(equipmentText(hut({ fireplace: 'no' }).hasFireplace)).toBe('Assente');
   });
 
-  it('sulla mappa temperatura e cielo, mai «4G» o «Meteo OK»', () => {
-    const analysis: any = { weather: { temp: -8.2, description: 'Cielo sereno' } };
-    const html = (createCustomIcon(hut({}), true, false, analysis) as any).options?.html ?? JSON.stringify(createCustomIcon(hut({}), true, false, analysis));
-    expect(html).toContain('Rifugio Prova');
-    expect(html).toContain('-8° · Cielo sereno');
-    expect(html).not.toMatch(/4G|Meteo OK/);
+  it('nella scheda in basso temperatura e cielo, mai «4G» o «Meteo OK»', () => {
+    const analysis: any = { weather: { temp: -8.2, humidity: 70, windSpeed: 3, conditionCode: 0, description: 'Cielo sereno' } };
+    const p = poiToPoint(hut({ capacity: '40' }), analysis, false);
+    expect(p).toMatchObject({ title: 'Rifugio Prova', kindLabel: 'Rifugio', altitude: 2400, weather: { temp: -8, description: 'Cielo sereno' } });
+    expect(p.facts).toEqual([{ label: 'Posti letto', value: '40' }]); // acqua e stufa non note: nessuna riga
+    expect(JSON.stringify(p)).not.toMatch(/4G|Meteo OK|Assente/);
   });
 });
 

@@ -96,7 +96,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             </div>
                         )}
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
-                            <span className={`font-bold uppercase tracking-wider px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
+                            <span className={`font-bold px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
                             <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude} m s.l.m.` : 'Rilevamento altitudine...'}</span>
                             {selectedPoi.exposure && selectedPoi.exposure !== Exposure.VARIOUS && <span>Esposizione {selectedPoi.exposure}</span>}
                             {/* HEADER SNOW/ICE BADGE */}
@@ -114,7 +114,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                     <BedDouble size={18} className="text-orange-500 shrink-0"/>
                                     <div>
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold">Posti Letto</div>
+                                        <div className="text-xs text-zinc-500 font-bold">Posti Letto</div>
                                         <div className="text-xs font-bold text-zinc-200">{selectedPoi.capacity} posti</div>
                                     </div>
                                 </div>
@@ -123,7 +123,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                     <Building size={18} className="text-blue-400 shrink-0"/>
                                     <div className="min-w-0">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold">Gestione</div>
+                                        <div className="text-xs text-zinc-500 font-bold">Gestione</div>
                                         <div className="text-xs font-bold text-zinc-200 truncate">{selectedPoi.operator}</div>
                                     </div>
                                 </div>
@@ -132,7 +132,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                     <Footprints size={18} className="text-amber-500 shrink-0"/>
                                     <div>
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold">Difficoltà</div>
+                                        <div className="text-xs text-zinc-500 font-bold">Difficoltà</div>
                                         <div className="text-xs font-bold text-zinc-200">{selectedPoi.hikingDifficulty.toUpperCase()}</div>
                                     </div>
                                 </div>
@@ -141,7 +141,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                     <Home size={18} className="text-zinc-400 shrink-0"/>
                                     <div>
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold">Materiale</div>
+                                        <div className="text-xs text-zinc-500 font-bold">Materiale</div>
                                         <div className="text-xs font-bold text-zinc-200 capitalize">{selectedPoi.material}</div>
                                     </div>
                                 </div>
@@ -149,20 +149,20 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                 <Droplets size={18} className={selectedPoi.hasWater ? "text-blue-400 shrink-0" : "text-zinc-600 shrink-0"}/>
                                 <div>
-                                    <div className="text-[10px] text-zinc-500 uppercase font-bold">Acqua</div>
+                                    <div className="text-xs text-zinc-500 font-bold">Acqua</div>
                                     <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasWater)}</div>
                                 </div>
                             </div>
                             <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
                                 <Flame size={18} className={selectedPoi.hasFireplace ? "text-yellow-500 shrink-0" : "text-zinc-600 shrink-0"}/>
                                 <div>
-                                    <div className="text-[10px] text-zinc-500 uppercase font-bold">Stufa</div>
+                                    <div className="text-xs text-zinc-500 font-bold">Stufa</div>
                                     <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasFireplace)}</div>
                                 </div>
                             </div>
                         </div>
 
-                        {/* Link Esterni, Pianificatore Tour, Navigazione Bussola & Export GPX */}
+                        {/* Link Esterni, Pianificatore del percorso, Navigazione Bussola & Export GPX */}
                         <div className="flex flex-wrap gap-2 pt-3">
                             <button
                                 onClick={() => {
@@ -246,7 +246,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                         return (
                             <div className="bg-zinc-900 rounded-3xl p-5 border border-zinc-800 space-y-4">
                                 <div className="flex items-center justify-between flex-wrap gap-2">
-                                    <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider flex items-center gap-2">
+                                    <h3 className="text-sm font-bold text-zinc-400 flex items-center gap-2">
                                         <Sunrise size={16} className="text-amber-400"/> Ore di luce
                                     </h3>
                                     <span className="text-xs font-mono font-semibold text-amber-300">{solar.remainingLightLabel}</span>
@@ -254,15 +254,15 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
 
                                 <div className="grid grid-cols-3 gap-3">
                                     <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Alba</div>
+                                        <div className="text-xs text-zinc-500 font-bold mb-1">Alba</div>
                                         <div className="text-lg font-bold text-amber-300 font-mono">☀ {solar.sunrise}</div>
                                     </div>
                                     <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Tramonto</div>
+                                        <div className="text-xs text-zinc-500 font-bold mb-1">Tramonto</div>
                                         <div className="text-lg font-bold text-orange-400 font-mono">☾ {solar.sunset}</div>
                                     </div>
                                     <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-1">Fine Crepuscolo</div>
+                                        <div className="text-xs text-zinc-500 font-bold mb-1">Fine Crepuscolo</div>
                                         <div className="text-lg font-bold text-indigo-300 font-mono">{solar.civilTwilightEnd}</div>
                                     </div>
                                 </div>
@@ -273,7 +273,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     {/* NEAREST WATER SOURCES */}
                     {nearestWaterSources.length > 0 && (
                         <div>
-                            <h3 className="text-sm font-bold text-zinc-500 uppercase tracking-wider mb-4 flex items-center gap-2"><Droplets size={16}/> Fonti d'acqua più vicine</h3>
+                            <h3 className="text-sm font-bold text-zinc-500 mb-4 flex items-center gap-2"><Droplets size={16}/> Fonti d'acqua più vicine</h3>
                             <div className="space-y-3">
                                 {nearestWaterSources.map(water => {
                                     const distKm = (water as any).distance as number;
@@ -321,7 +321,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
 
                     {/* ENVIRONMENT ANALYSIS (PHYSICS BASED) */}
                     <div className="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
-                        <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider mb-6 flex items-center gap-2">
+                        <h3 className="text-sm font-bold text-zinc-400 mb-6 flex items-center gap-2">
                             <Mountain size={16} className="text-zinc-500"/> Dati Ambientali & Meteo
                         </h3>
                         <div className="mb-6">
@@ -336,7 +336,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             <div className="space-y-6">
                                 <div className="grid gap-4">
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
-                                        <div className="text-[10px] text-zinc-500 uppercase font-bold mb-2">Morfologia</div>
+                                        <div className="text-xs text-zinc-500 font-bold mb-2">Morfologia</div>
                                         <div className="text-lg font-bold text-white leading-tight">{geoAnalysis.terrainType}</div>
                                         <div className="text-xs text-zinc-500 leading-tight mt-1">Esposizione: {geoAnalysis.exposure}</div>
                                     </div>
@@ -374,7 +374,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                         <Snowflake size={24} className={geoAnalysis.weather.snowDepth > 0 ? "text-white" : "text-cyan-400"} />
                                                     </div>
                                                     <div>
-                                                        <h4 className="font-bold text-zinc-100 text-sm uppercase tracking-wide">
+                                                        <h4 className="font-bold text-zinc-100 text-sm">
                                                             {geoAnalysis.weather.snowDepth > 0 ? 'Copertura Nevosa' : 'Rischio Ghiaccio'}
                                                         </h4>
                                                         <p className="text-xs text-zinc-400">
@@ -387,7 +387,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                 {geoAnalysis.weather.snowDepth > 0 && (
                                                     <div className="text-right">
                                                         <span className="block text-2xl font-bold text-white leading-none">{fmtNum(geoAnalysis.weather.snowDepth, 2)}</span>
-                                                        <span className="text-[10px] text-blue-200 uppercase">Metri</span>
+                                                        <span className="text-xs text-blue-200">Metri</span>
                                                     </div>
                                                 )}
                                             </div>
@@ -396,7 +396,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                         {/* HOURLY FORECAST SCROLL (Timeline Style) */}
                                         {geoAnalysis.weather.hourly && geoAnalysis.weather.hourly.length > 0 && (
                                             <div className="mb-6">
-                                                <h4 className="text-xs font-bold text-zinc-400 uppercase tracking-wider mb-3 pl-1 flex items-center gap-2">
+                                                <h4 className="text-xs font-bold text-zinc-400 mb-3 pl-1 flex items-center gap-2">
                                                     <Clock size={12}/> Prossime 24 Ore
                                                 </h4>
                                                 <div className="flex overflow-x-auto pb-4 gap-3 hide-scrollbar snap-x">
@@ -425,14 +425,14 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                         
                                         <div className="grid grid-cols-2 gap-3 text-center mb-3">
                                             <div className="bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50">
-                                                <div className="text-[10px] text-zinc-500 uppercase mb-1">Vento</div>
+                                                <div className="text-xs text-zinc-500 mb-1">Vento</div>
                                                 <div className="text-sm font-bold text-white">{fmtNum(geoAnalysis.weather.windSpeed)}</div>
                                                 <div className="text-[10px] text-zinc-500">km/h {itCardinal(geoAnalysis.weather.windDirText || '')}</div>
                                             </div>
                                             
                                             <div className={`bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50 ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'border-blue-500/30 bg-blue-900/10' : ''}`}>
-                                                <div className="text-[10px] text-zinc-500 uppercase mb-1">Zero Termico</div>
-                                                <div className={`text-sm font-bold ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'text-blue-300' : 'text-white'}`}>{geoAnalysis.weather.freezingLevel} m</div>
+                                                <div className="text-xs text-zinc-500 mb-1">Zero Termico</div>
+                                                <div className={`text-sm font-bold ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'text-blue-300' : 'text-white'}`}>{fmtNum(geoAnalysis.weather.freezingLevel, 0)} m</div>
                                             </div>
                                         </div>
 
@@ -441,7 +441,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                             <div className="flex items-center justify-between text-[11px] text-zinc-400">
                                                 <span className="flex items-center gap-1.5 text-zinc-300">
                                                     <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                                                    Dati Live: Open-Meteo (DWD ICON-D2 2.2km / ECMWF)
+                                                    Dati Live: Open-Meteo (DWD ICON-D2 2,2 km / ECMWF)
                                                 </span>
                                             </div>
                                             <a 
@@ -465,7 +465,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     {/* Note Personali & Tag Rapidi da Campo */}
                     <div className="pb-8">
                         <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-sm font-bold text-zinc-400 uppercase tracking-wider">Le tue note da campo</h3>
+                            <h3 className="text-sm font-bold text-zinc-400">Le tue note da campo</h3>
                             <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded-md">
                                 Salvate Offline + Backup
                             </span>

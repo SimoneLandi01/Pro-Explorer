@@ -1,7 +1,8 @@
 // Webcam sulla mappa e scheda con la foto (solo in prova, dentro MapsSheet). Dati: services/webcams.ts
 import React, { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
-import { Camera, ChevronLeft, ChevronRight, ExternalLink, RefreshCw, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
+import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
 import { loadWebcamPhoto, photoAge, type Webcam, type WebcamPhoto } from '../services/webcams.ts';
 
 const SRC = 'ov-webcam';
@@ -85,8 +86,8 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
   return (
     <div role="dialog" aria-label={`Webcam ${cam.nome}`} data-webcam-card className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-[4500] mx-auto max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="flex min-w-0 items-center gap-2 text-sm font-bold leading-snug"><Camera className="h-4 w-4 shrink-0 text-teal-400" /><span>{cam.nome}{cam.quota ? <span className="font-normal text-zinc-400"> · {cam.quota} m</span> : null}</span></h3>
-        <button type="button" onClick={onClose} aria-label="Chiudi webcam" className="-m-3 p-3 text-zinc-400"><X className="h-5 w-5" /></button>
+        <h3 className={`${PANEL_TITLE} min-w-0 leading-snug`}><span>{cam.nome}{cam.quota ? <span className="font-normal text-zinc-400"> · {cam.quota} m</span> : null}</span></h3>
+        <CloseButton label="Chiudi webcam" onClick={onClose} className="-m-3" />
       </div>
       {cam.img ? (
         <div ref={box} className="mt-3 flex min-h-40 items-center overflow-x-auto rounded-xl bg-black">

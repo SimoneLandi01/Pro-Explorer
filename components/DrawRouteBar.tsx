@@ -3,7 +3,7 @@ import { Mountain, Loader2, Plus, X, Crosshair, Undo2, ArrowLeftRight, ArrowUpDo
 import * as maplibregl from 'maplibre-gl';
 import RouteProfile from './RouteProfile';
 import { pointsAt } from '../services/mapInspect.ts';
-import { fmtNum } from '../utils/poiText.ts';
+import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 
 export interface DrawRouteBarProps {
   addTapWaypointRef: any;
@@ -38,7 +38,7 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
       {isDrawingTour && (() => {
         const st = computedTourRoute && tourWaypoints.length >= 2 ? computedTourRoute.stats : null;
         const mins = st ? Math.round(st.totalTimeSeconds / 60) : 0;
-        const time = mins < 60 ? `${mins} min` : `${Math.floor(mins / 60)} h ${String(mins % 60).padStart(2, '0')}`;
+        const time = fmtDuration(mins);
         const gaps = computedTourRoute?.gapLegs ?? 0;
         const btn = 'flex flex-col items-center justify-center gap-0.5 rounded-xl border border-zinc-700 bg-zinc-800/90 py-1.5 text-[10px] font-bold text-zinc-100 active:bg-zinc-700 disabled:opacity-40';
         return (
@@ -52,9 +52,9 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
               {st ? (
                 <>
                   <span className="text-base font-black">{st.totalDistance < 1 ? `${Math.round(st.totalDistance * 1000)} m` : `${fmtNum(st.totalDistance, 1)} km`}</span>
-                  <span className="text-base font-black">{time}</span>
-                  <span className="text-sm font-bold text-emerald-300">↑ {st.elevationGain} m</span>
-                  <span className="text-sm font-bold text-sky-300">↓ {st.elevationLoss} m</span>
+                  <span className="text-base font-black whitespace-nowrap">{time}</span>
+                  <span className="text-sm font-bold whitespace-nowrap text-orange-400">↑ {st.elevationGain} m</span>
+                  <span className="text-sm font-bold whitespace-nowrap text-sky-400">↓ {st.elevationLoss} m</span>
                 </>
               ) : (
                 <span className="text-xs text-zinc-300">

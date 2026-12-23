@@ -79,6 +79,10 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 89 | Punti sulla mappa | Un rifugio apriva un fumetto sopra la mappa, che copriva la zona, con pulsanti piccoli e diversi tra loro; una cima apriva una scheda in basso. Ora una sola scheda in basso per tutti i punti, quattro pulsanti uguali e il segnale della rete scelta nel profilo. Prova: scenario `scheda`, `tests/datiPunto.test.ts` | 2026-12-23 |
+| 88 | Tutta l'app | Etichette grigie e testo bianco sui pulsanti arancioni poco leggibili (contrasto 3,6–4,1). Ora almeno 4,5; con «Contrasto alto» almeno 7. Prova: `tests/contrasto.test.ts` | 2026-12-23 |
+| 87 | Tutta l'app | Tempi scritti in quattro modi, a volte «3h 60m»; numeri col punto; un dato del meteo mancante poteva diventare 0. Ora «3 h 14 min», virgola, «–» se manca. Prova: `tests/aspetto.test.ts` | 2026-12-23 |
+| 86 | Tutta l'app | Stessa cosa disegnata in modi diversi: X, maniglie, titoli, caselle, colori di salita e discesa, «Tour» o «Giro» al posto di «percorso». Prova: `tests/aspetto.test.ts` | 2026-12-23 |
 | 85 | Disegno percorso | In orizzontale la barra di disegno copriva tutto lo schermo: ora sta a sinistra, senza grafico. Prova: scenario `pulsanti` | 2026-12-23 |
 | 84 | Disegno percorso | A volte il tocco che chiudeva il menu Mappe cancellava una tappa: la mappa scorreva e la tappa finiva sotto il dito. Prova: scenario `pulsanti` | 2026-12-23 |
 | 83 | Disegno percorso | Il mirino era disegnato più in basso di dove agiva (altezza della barra di stato, per `contain: layout` su `#root`): «Tappa al mirino» metteva la tappa troppo in alto. Prova: scenari `pulsanti` e `casa` | 2026-12-23 |

@@ -12,9 +12,22 @@ export function cleanDescription(desc?: string | null): string {
   return d;
 }
 
-/** Numero all'italiana: virgola per i decimali (es. 5,5). */
-export function fmtNum(n: number, decimals = 1): string {
-  return n.toLocaleString('it-IT', { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+/** Numero all'italiana: virgola per i decimali (es. 5,5). Un dato che manca si vede come «–», mai come 0. */
+export function fmtNum(n: number | null | undefined, decimals = 1): string {
+  if (n == null || !Number.isFinite(n)) return '–';
+  return n.toLocaleString('it-IT', { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false });
+}
+
+/** Come fmtNum, ma i decimali si vedono solo se servono (2 km, 1,5 km). */
+export function fmtMax(n: number, maxDecimals = 1): string {
+  return n.toLocaleString('it-IT', { maximumFractionDigits: maxDecimals, useGrouping: false });
+}
+
+/** Durata, uguale in tutta l'app: «27 min», «3 h», «3 h 14 min». Il «circa» (~) lo mette chi la mostra. */
+export function fmtDuration(minutes: number): string {
+  const t = Math.max(0, Math.round(minutes));
+  const h = Math.floor(t / 60), m = t % 60;
+  return h === 0 ? `${m} min` : m === 0 ? `${h} h` : `${h} h ${m} min`;
 }
 
 /** Punti cardinali in italiano (W → O). */

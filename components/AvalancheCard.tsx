@@ -103,7 +103,7 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
     <div className="flex items-center justify-between gap-2">
       <div className="flex items-center gap-1.5 min-w-0">
         <Snowflake size={14} className="text-sky-400 shrink-0" />
-        <span className="text-[11px] font-bold uppercase tracking-wide text-zinc-300 truncate">
+        <span className="text-xs font-bold text-zinc-300 truncate">
           Valanghe{shown ? ` · ${shown.regionName}` : ''}
         </span>
       </div>

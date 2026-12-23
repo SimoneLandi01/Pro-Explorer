@@ -67,7 +67,7 @@ const S = {
     await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
     await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
     await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
-    const ms = await p.until('/\\d+ min/.test(document.body.innerText)&&/tieni premuto/.test(document.body.innerText)', 15000, 'percorso calcolato');
+    const ms = await p.until('/\\d+ (min|h)\\b/.test(document.body.innerText)&&/tieni premuto/.test(document.body.innerText)', 15000, 'percorso calcolato');
     await p.tap('[data-tour="draw-done"]'); await sleep(500);
     const wps = await p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`));
     ok(wps === 2, `tappe salvate: ${wps}`);
@@ -222,7 +222,7 @@ const S = {
       const names = await wps(); ok(names.length === 2 && /Pordoi/.test(names[1]), `tappe: ${names}`);
       const found = await stopAt(...(await pos())[1]); ok(Math.hypot(found[0] - before[0], found[1] - before[1]) < 8, `luogo trovato a ${Math.round(Math.hypot(found[0] - before[0], found[1] - before[1]))} punti dal mirino`);
       // Difetto 83: la tappa va dove si vede il mirino
-      await go(p, [11.80, 46.47], 15); await p.until('/\\d+ min|\\d h \\d/.test(document.querySelector(\'[data-tour="draw-bar"]\').innerText)', 15000, 'percorso calcolato'); await sleep(1500); const aim = await cross(); await p.tap(T('draw-center')); await sleep(900);
+      await go(p, [11.80, 46.47], 15); await p.until('/\\d+ (min|h)\\b/.test(document.querySelector(\'[data-tour="draw-bar"]\').innerText)', 15000, 'percorso calcolato'); await sleep(1500); const aim = await cross(); await p.tap(T('draw-center')); await sleep(900);
       const put = await stopAt(...(await pos()).at(-1)); ok((await wps()).length === 3 && Math.hypot(put[0] - aim[0], put[1] - aim[1]) < 4, `tappa al mirino a ${Math.round(Math.hypot(put[0] - aim[0], put[1] - aim[1]))} punti dal mirino: ${(await wps())[2]}`);
       // In orizzontale la barra non copre la mappa (difetto 85)
       await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });
@@ -238,6 +238,40 @@ const S = {
     } finally {
       await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); await p.reload();
     }
+  },
+  /** Difetto 89: un tocco su un rifugio apre la scheda in basso, uguale per tutti i punti; mentre si disegna mette una tappa */
+  async scheda(p) {
+    const KEY = 'mountpro_user_settings_v1', T = k => `[data-tour="${k}"]`;
+    const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).map(w=>w.name)`));
+    const clear = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+    const card = 'document.querySelector("[data-point-card]")';
+    // Il primo rifugio da solo (i gruppi hanno un numero), portato al centro della mappa
+    const PINS = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>e.querySelector("svg")&&!/\\d/.test(e.innerText)&&!e.closest("[data-home-marker]")&&!e.querySelector("[data-home-marker]"))';
+    const hut = async () => {
+      await go(p, [11.812, 46.488], 13.5); await p.until(`${PINS}.length`, 6000, 'segnaposto di un rifugio');
+      await p.js(`const r=${PINS}[0].getBoundingClientRect(), m=__mlMap.getContainer().getBoundingClientRect(); __mlMap.jumpTo({center:__mlMap.unproject([r.x+r.width/2-m.x,r.y+r.height/2-m.y]),zoom:15})`); await sleep(1500);
+      const at = await p.js(`const m=[innerWidth/2,innerHeight/2]; return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`);
+      ok(at && Math.hypot(at[0] - 180, at[1] - 400) < 120, `segnaposto lontano dal centro: ${at}`); return at;
+    };
+    try {
+      await p.js(`localStorage.setItem('${KEY}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${KEY}') || '{}'), mobileOperator: 'iliad' }))`);
+      await clear(); await p.reload(); p.errors.length = 0;
+      await p.tap(T('filters')); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('Applica e mostra'); await sleep(900);
+      await p.tapXY(...await hut()); await p.until(card, 4000, 'scheda in basso'); await sleep(900);
+      ok(await p.js('return document.querySelectorAll("[data-point-card]").length') === 1, 'più di una scheda');
+      const acts = await p.js('return [...document.querySelectorAll("[data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:Math.round(r.height),w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
+      ok(acts.length === 4 && acts.every(a => a.h >= 44 && !a.cut && a.y === acts[0].y && Math.abs(a.w - acts[0].w) <= 1), `pulsanti della scheda: ${JSON.stringify(acts)}`);
+      await p.until(`/Iliad/i.test(${card}.innerText) && document.querySelector("[data-operator-signal]")`, 10000, 'segnale della rete scelta');
+      ok(await p.js(`const m=document.querySelector("[data-selected-poi]").getBoundingClientRect(), c=${card}.getBoundingClientRect(); return m.bottom<=c.top`), 'la scheda copre il segnaposto');
+      back(); await p.until(`!${card}`, 4000, 'Indietro chiude la scheda');
+      await p.tapXY(...await hut()); await p.until(card, 4000, 'scheda riaperta'); await sleep(600);
+      await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'la X chiude la scheda');
+      await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'barra di disegno'); await sleep(900);
+      await p.tapXY(...await hut()); await sleep(1200);
+      const names = await wps(); ok(names.length === 1, `tappe dopo il tocco sul rifugio: ${names}`); ok(!await p.js(`return !!${card}`), 'scheda aperta mentre si disegna');
+      ok(!p.errors.length, p.errors[0]);
+      return `4 pulsanti uguali (${acts.map(a => a.t).join(', ')}; ${acts[0].w}×${acts[0].h}), segnale Iliad, X e Indietro chiudono, nel disegno mette la tappa`;
+    } finally { await clear(); await p.reload(); }
   },
   /** Casa: dal paese (senza rete) al punto preciso sulla mappa, icona, filtro per distanza */
   async casa(p) {
@@ -518,7 +552,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60 };
+const LIMITE = { 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

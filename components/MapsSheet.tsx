@@ -7,7 +7,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
-import { Check, Snowflake, X } from 'lucide-react';
+import { Check, Snowflake } from 'lucide-react';
+import { Choice, CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
 import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
@@ -62,9 +63,6 @@ function loadPrefs(): Prefs {
     return { ...DEFAULTS, ...s, outdoor: { ...DEFAULTS.outdoor, ...s.outdoor }, sat: { ...DEFAULTS.sat, ...s.sat } };
   } catch { return DEFAULTS; }
 }
-
-/** Due colonne; dense: la voce dopo un riquadro largo riempie il posto vuoto. */
-const GRID = 'grid grid-flow-row-dense grid-cols-2 gap-2';
 
 const day = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const span = (a: string, b: string) => (a === b ? `del ${day(a)}` : `dal ${day(a)} al ${day(b)}`);
@@ -136,21 +134,6 @@ const THUMBS: Record<MapId, { name: string; img: string }> = {
   neve: { name: 'Neve', img: thumbNeve },
   nevesat: { name: 'Neve satellite', img: thumbNevesat },
 };
-
-/** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe. */
-function Tile({ label, note, on, onToggle, wide }: { key?: React.Key; label: string; note?: string; on: boolean; onToggle: () => void; wide?: boolean }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${wide ? 'col-span-2' : ''} ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300'}`}>
-      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? 'border-orange-500 bg-orange-500 text-white' : 'border-zinc-500'}`}>
-        {on && <Check className="h-4 w-4" strokeWidth={3} />}
-      </span>
-      <span className="min-w-0">
-        <span className="block text-[13px] leading-tight">{label}</span>
-        {note && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{note}</span>}
-      </span>
-    </button>
-  );
-}
 
 const openActions = () => { window.open(SNOW_ACTIONS_PAGE, '_blank', 'noopener'); };
 
@@ -418,10 +401,10 @@ export default function MapsSheet(p: Props) {
           onPointerCancel={() => { drag.current = null; setDragY(null); }}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setFull(!full); }}
         >
-          <span className="mx-auto mb-2 block h-1 w-10 translate-x-6 rounded-full bg-zinc-600" />
-          <span className="text-base font-bold">Mappe</span>
+          <SheetHandle className="mb-2 translate-x-6" />
+          <span className={PANEL_TITLE}>Mappe</span>
         </button>
-        <button type="button" aria-label="Chiudi mappe" onClick={() => setOpen(false)} className="p-4 text-zinc-400"><X className="h-5 w-5" /></button>
+        <CloseButton label="Chiudi mappe" onClick={() => setOpen(false)} className="mr-2" />
       </div>
       <div data-tour="maps-four" className="grid shrink-0 grid-cols-4 gap-2 px-4 pb-3">
         {(Object.keys(THUMBS) as MapId[]).map(id => {
@@ -467,7 +450,7 @@ export default function MapsSheet(p: Props) {
           <>
             <div role="radiogroup" aria-label="Rete" className="col-span-2 grid grid-cols-4 gap-1.5">
               {NETWORKS.map(n => (
-                <button key={n.id} type="button" role="radio" aria-checked={n.id === coverageNet} onClick={() => patch({ coverageNet: n.id })} className={`min-h-11 rounded-xl border text-xs font-bold ${n.id === coverageNet ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{n.name}</button>
+                <Choice key={n.id} label={n.name} on={n.id === coverageNet} onPick={() => patch({ coverageNet: n.id })} />
               ))}
             </div>
             <Legend items={[...COVERAGE_COLORS].reverse().map(c => [c.label, c.color] as [string, string])} />
@@ -503,8 +486,8 @@ export default function MapsSheet(p: Props) {
   const card = skiTour && !open && (
     <div role="dialog" aria-label="Itinerario di scialpinismo" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-[4500] mx-auto max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
-        <h3 className="text-sm font-bold leading-snug">{skiTour.nome}</h3>
-        <button type="button" onClick={() => setSkiTour(null)} aria-label="Chiudi itinerario" className="-m-3 p-3 text-zinc-400"><X className="h-5 w-5" /></button>
+        <h3 className={`${PANEL_TITLE} leading-snug`}>{skiTour.nome}</h3>
+        <CloseButton label="Chiudi itinerario" onClick={() => setSkiTour(null)} className="-m-3" />
       </div>
       <p className="mt-1 flex items-center gap-2 text-xs text-zinc-300">
         <span className="h-3 w-3 rounded-full ring-1 ring-white" style={{ background: LEVELS[skiTour.liv].color }} />

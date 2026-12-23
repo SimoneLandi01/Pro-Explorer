@@ -62,7 +62,7 @@ export default function HomePicker({ home, setHome, mapCenter, pickOnMap }: {
 export function HomeBar({ onConfirm, onCancel }: { onConfirm: () => void; onCancel: () => void }) {
   return (
     <div data-cross-bar data-home-bar className="fixed bottom-2 left-2 right-2 z-[3600] mx-auto max-w-xl rounded-2xl border border-zinc-700 bg-zinc-900/95 p-3 shadow-2xl" style={{ paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) + 12px)' }}>
-      <p className="text-sm font-bold text-white">Porta il mirino su casa tua</p>
+      <p className="text-base font-bold text-zinc-100">Porta il mirino su casa tua</p>
       <p className="mt-0.5 text-xs leading-snug text-zinc-400">Avvicina la mappa e tocca l'edificio. Sei a casa adesso? Premi il pulsante della posizione. Col satellite si vede meglio.</p>
       <div className="mt-2 grid grid-cols-2 gap-2">
         <button type="button" onClick={onCancel} className="min-h-[44px] rounded-xl border border-zinc-700 text-sm font-bold text-zinc-200">Annulla</button>

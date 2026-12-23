@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { AlertTriangle, Copy, Loader2, MessageSquare, Phone, X } from 'lucide-react';
+import { AlertTriangle, Copy, Loader2, MessageSquare, Phone } from 'lucide-react';
+import { CloseButton } from './PanelUi.tsx';
 import { UserAppSettings, buildSosEmergencyReport, formatCoordinatesDms } from '../services/settingsService.ts';
 import { sampleTerrainAt } from '../services/contourLayer.ts';
 import { fmtNum } from '../utils/poiText.ts';
@@ -138,12 +139,10 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
         aria-label="Emergenza SOS"
       >
         <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-red-400 font-black text-lg">
-            <AlertTriangle size={22} /> Emergenza
-          </div>
-          <button type="button" onClick={onClose} className="p-2 rounded-xl text-zinc-400 hover:text-white hover:bg-zinc-800 cursor-pointer" aria-label="Chiudi">
-            <X size={20} />
-          </button>
+          <h2 className="flex items-center gap-2 text-base font-bold text-red-400">
+            <AlertTriangle size={20} /> Emergenza
+          </h2>
+          <CloseButton label="Chiudi" onClick={onClose} className="-my-1 -mr-1" />
         </div>
 
         <a href="tel:112" className="w-full py-4 rounded-2xl bg-red-600 active:bg-red-700 text-white text-xl font-black flex items-center justify-center gap-3 shadow-lg shadow-red-900/40">
@@ -151,7 +150,7 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
         </a>
 
         <div className={`rounded-2xl border p-3 space-y-1 ${fix.source === 'mappa' ? 'border-amber-500/60 bg-amber-500/10' : 'border-zinc-800 bg-zinc-900'}`}>
-          <div className="flex items-center justify-between text-[11px] uppercase font-bold text-zinc-400">
+          <div className="flex items-center justify-between text-xs font-bold text-zinc-400">
             <span>La tua posizione</span>
             {locating && (
               <span className="flex items-center gap-1 normal-case font-semibold text-sky-300">

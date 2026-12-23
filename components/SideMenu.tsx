@@ -1,5 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Droplets, Home, Filter, Compass, Flame, Download, CheckCircle2, RefreshCw, X, Tent, Database, Heart, Unlock, Coins, ChevronRight, MapPin, Leaf } from 'lucide-react';
+import { Droplets, Home, Compass, Flame, RefreshCw, Tent, Heart, Unlock, Coins, MapPin, Leaf } from 'lucide-react';
+import { Choice, CloseButton, GRID, PANEL_TITLE, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import { POI, POIType, Exposure } from '../types.ts';
 import MenuGroup from './MenuGroup.tsx';
 import { HOME_DISTANCES, type HomePlace } from '../services/homePlace.ts';
@@ -49,14 +50,14 @@ export default function SideMenu(props: SideMenuProps) {
       <aside className={`fixed inset-0 z-[6000] transition-all duration-300 ${isSidebarOpen ? 'pointer-events-auto bg-black/60 backdrop-blur-[2px]' : 'pointer-events-none bg-transparent'}`}>
         <div ref={sidebarContentRef} className={`h-full w-full max-w-sm mr-auto bg-zinc-900 border-r border-zinc-800 pointer-events-auto flex flex-col shadow-2xl transition-transform duration-300 ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}`}>
           <div className="p-4 border-b border-zinc-800 flex justify-between items-center bg-zinc-900/50 backdrop-blur shrink-0">
-            <h2 className="font-bold text-lg flex items-center gap-2"><Filter size={18} className="text-orange-500"/> Filtri & Ricerca</h2>
-            <button onClick={() => setIsSidebarOpen(false)} className="p-2 hover:bg-zinc-800 rounded-lg text-zinc-400 hover:text-white transition-colors cursor-pointer"><X size={20}/></button>
+            <h2 className={PANEL_TITLE}>Filtri</h2>
+            <CloseButton label="Chiudi filtri" onClick={() => setIsSidebarOpen(false)} className="-my-2 -mr-2" />
           </div>
           <div className="flex-1 overflow-y-auto p-5 space-y-6">
             {/* Rimossa sezione 'Installa MountPro' da Filtri come richiesto dall'utente */}
             <section>
               <div className="flex items-center justify-between mb-3">
-                <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider">Tipologia</h3>
+                <h3 className={SECTION_TITLE}>Tipologia</h3>
                 <div className="flex items-center gap-2">
                   <button 
                     onClick={() => setSelectedTypes([POIType.BIVOUAC, POIType.REFUGE, POIType.FOUNTAIN, POIType.PICNIC, POIType.VIEWPOINT])}
@@ -73,7 +74,7 @@ export default function SideMenu(props: SideMenuProps) {
                   </button>
                 </div>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className={GRID}>
                 {[
                   { type: POIType.BIVOUAC, icon: Tent },
                   { type: POIType.REFUGE, icon: Home },
@@ -81,20 +82,7 @@ export default function SideMenu(props: SideMenuProps) {
                   { type: POIType.PICNIC, icon: Leaf },
                   { type: POIType.VIEWPOINT, icon: Compass }
                 ].map(({ type: t, icon: IconComponent }) => {
-                  const isSelected = selectedTypes.includes(t);
-                  return (
-                    <button 
-                      key={t} 
-                      onClick={() => toggleType(t)} 
-                      className={`py-2 px-2.5 text-xs font-semibold rounded-xl border transition-all flex items-center justify-between cursor-pointer ${isSelected ? 'bg-orange-600 border-orange-500 text-white shadow-sm' : 'bg-zinc-800/80 border-zinc-700/80 text-zinc-400 hover:border-zinc-600 hover:text-zinc-200'}`}
-                    >
-                      <div className="flex items-center gap-1.5 truncate">
-                        <IconComponent size={13} className={isSelected ? 'text-white shrink-0' : 'text-zinc-500 shrink-0'}/>
-                        <span className="truncate">{t}</span>
-                      </div>
-                      {isSelected && <CheckCircle2 size={13} className="shrink-0 text-white ml-1" />}
-                    </button>
-                  );
+                  return <Tile key={t} label={t} icon={<IconComponent size={16} className="shrink-0" />} on={selectedTypes.includes(t)} onToggle={() => toggleType(t)} />;
                 })}
               </div>
               {selectedTypes.length === 0 && (
@@ -102,14 +90,8 @@ export default function SideMenu(props: SideMenuProps) {
               )}
             </section>
 
-            <div className="space-y-2">
-                <button 
-                  onClick={() => setShowFavoritesOnly(!showFavoritesOnly)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${showFavoritesOnly ? 'bg-red-900/30 border-red-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Heart size={14} className={showFavoritesOnly ? "text-red-400 fill-red-400" : "text-zinc-500"}/> Solo i miei preferiti</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${showFavoritesOnly ? 'bg-red-500 border-red-400' : 'border-zinc-600'}`}>{showFavoritesOnly && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
+            <div className={GRID}>
+              <Tile wide label="Solo i miei preferiti" icon={<Heart size={16} className="shrink-0" />} on={showFavoritesOnly} onToggle={() => setShowFavoritesOnly(!showFavoritesOnly)} />
             </div>
 
             {/* Gruppi che si aprono con un tocco (A4.3, approvato il 21/12/2026) */}
@@ -118,7 +100,7 @@ export default function SideMenu(props: SideMenuProps) {
                 <>
                   <div role="radiogroup" aria-label="Distanza da casa" className="grid grid-cols-5 gap-1.5">
                     {[0, ...HOME_DISTANCES].map(km => (
-                      <button key={km} type="button" role="radio" aria-checked={props.homeMaxKm === km} onClick={() => props.setHomeMaxKm(km)} className={`min-h-11 rounded-xl border text-xs font-bold ${props.homeMaxKm === km ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{km ? `${km} km` : 'Tutti'}</button>
+                      <Choice key={km} label={km ? `${km} km` : 'Tutti'} on={props.homeMaxKm === km} onPick={() => props.setHomeMaxKm(km)} />
                     ))}
                   </div>
                   <p className="mt-1.5 text-[11px] text-zinc-400">In linea d'aria da casa ({props.home.name})</p>
@@ -138,58 +120,17 @@ export default function SideMenu(props: SideMenuProps) {
             </MenuGroup>
 
             <MenuGroup id="filters.equip" title="Dotazioni e posti letto" badge={[filterWater, filterRoof, filterFireplace, filterOpen, filterFee, minCapacity > 0].some(Boolean) && <span className="text-[10px] font-mono font-bold text-orange-500">attivi</span>}>
-              <div className="space-y-2">
-                <button 
-                  onClick={() => setFilterWater(!filterWater)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${filterWater ? 'bg-blue-900/30 border-blue-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Droplets size={14} className={filterWater ? "text-blue-400" : "text-zinc-500"}/> Acqua potabile nelle vicinanze</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterWater ? 'bg-blue-500 border-blue-400' : 'border-zinc-600'}`}>{filterWater && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
-
-                <button 
-                  onClick={() => setFilterRoof(!filterRoof)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${filterRoof ? 'bg-orange-900/30 border-orange-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Home size={14} className={filterRoof ? "text-orange-400" : "text-zinc-500"}/> Struttura con tetto / Chiusa</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterRoof ? 'bg-orange-500 border-orange-400' : 'border-zinc-600'}`}>{filterRoof && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
-
-                <button 
-                  onClick={() => setFilterFireplace(!filterFireplace)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${filterFireplace ? 'bg-yellow-900/30 border-yellow-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Flame size={14} className={filterFireplace ? "text-yellow-400" : "text-zinc-500"}/> Stufa / Camino presente</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterFireplace ? 'bg-yellow-500 border-yellow-400' : 'border-zinc-600'}`}>{filterFireplace && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
-
-                <button 
-                  onClick={() => setFilterOpen(!filterOpen)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${filterOpen ? 'bg-emerald-900/30 border-emerald-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Unlock size={14} className={filterOpen ? "text-emerald-400" : "text-zinc-500"}/> Accesso libero / Senza chiavi</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterOpen ? 'bg-emerald-500 border-emerald-400' : 'border-zinc-600'}`}>{filterOpen && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
-
-                <button 
-                  onClick={() => setFilterFee(!filterFee)} 
-                  className={`w-full flex items-center justify-between p-2.5 rounded-xl border text-xs font-medium transition-all cursor-pointer ${filterFee ? 'bg-emerald-900/30 border-emerald-500 text-white' : 'bg-zinc-800/60 border-zinc-700/60 text-zinc-400 hover:text-zinc-200'}`}
-                >
-                  <span className="flex items-center gap-2"><Coins size={14} className={filterFee ? "text-emerald-400" : "text-zinc-500"}/> Gratuito (senza tariffa)</span>
-                  <div className={`w-4 h-4 rounded border flex items-center justify-center ${filterFee ? 'bg-emerald-500 border-emerald-400' : 'border-zinc-600'}`}>{filterFee && <CheckCircle2 size={12} className="text-white"/>}</div>
-                </button>
-
+              <div className={GRID}>
+                <Tile wide label="Acqua potabile nelle vicinanze" icon={<Droplets size={16} className="shrink-0" />} on={filterWater} onToggle={() => setFilterWater(!filterWater)} />
+                <Tile label="Con tetto, chiusa" icon={<Home size={16} className="shrink-0" />} on={filterRoof} onToggle={() => setFilterRoof(!filterRoof)} />
+                <Tile label="Stufa o camino" icon={<Flame size={16} className="shrink-0" />} on={filterFireplace} onToggle={() => setFilterFireplace(!filterFireplace)} />
+                <Tile label="Accesso senza chiavi" icon={<Unlock size={16} className="shrink-0" />} on={filterOpen} onToggle={() => setFilterOpen(!filterOpen)} />
+                <Tile label="Gratuito" icon={<Coins size={16} className="shrink-0" />} on={filterFee} onToggle={() => setFilterFee(!filterFee)} />
               </div>
-              <div className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider pt-1">Posti letto minimi</div>
-              <div className="grid grid-cols-5 gap-1.5">
+              <div className={`${SECTION_TITLE} pt-1`}>Posti letto minimi</div>
+              <div role="radiogroup" aria-label="Posti letto minimi" className="grid grid-cols-5 gap-1.5">
                 {[0, 2, 4, 6, 10].map((cap) => (
-                  <button
-                    key={cap}
-                    onClick={() => setMinCapacity(cap)}
-                    className={`py-1.5 text-xs font-bold rounded-lg border transition-all cursor-pointer ${minCapacity === cap ? 'bg-orange-600 border-orange-500 text-white' : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:border-zinc-600'}`}
-                  >
-                    {cap === 0 ? 'Tutti' : `${cap}+`}
-                  </button>
+                  <Choice key={cap} label={cap === 0 ? 'Tutti' : `${cap}+`} on={minCapacity === cap} onPick={() => setMinCapacity(cap)} />
                 ))}
               </div>
             </MenuGroup>
@@ -197,22 +138,14 @@ export default function SideMenu(props: SideMenuProps) {
             <MenuGroup id="filters.expo" title="Esposizione del versante" badge={selectedExposures.length > 0 && <span className="text-[10px] font-mono font-bold text-orange-500">{selectedExposures.join(' ')}</span>}>
               <div className="grid grid-cols-4 gap-1.5">
                 {[Exposure.NORTH, Exposure.SOUTH, Exposure.EAST, Exposure.WEST].map((exp) => (
-                  <button
-                    key={exp}
-                    onClick={() => toggleExposure(exp)}
-                    className={`py-2 text-xs font-bold rounded-lg border transition-all cursor-pointer ${selectedExposures.includes(exp) ? 'bg-orange-600 border-orange-500 text-white' : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:border-zinc-600'}`}
-                  >
-                    {exp}
-                  </button>
+                  <Choice key={exp} role="switch" label={exp} on={selectedExposures.includes(exp)} onPick={() => toggleExposure(exp)} />
                 ))}
               </div>
             </MenuGroup>
 
             {/* Esportazione GPX dei Waypoint & Note */}
             <section className="pt-2 border-t border-zinc-800 space-y-2">
-              <h3 className="text-xs font-bold text-zinc-500 uppercase tracking-wider flex items-center gap-1.5">
-                <Download size={13} className="text-orange-500" /> Esportazione GPX (Garmin / Suunto)
-              </h3>
+              <h3 className={SECTION_TITLE}>Esportazione GPX (Garmin, Suunto)</h3>
               <div className="grid grid-cols-1 gap-2">
                 <button
                   onClick={() => exportPoisToGpx('filtered')}
@@ -220,7 +153,7 @@ export default function SideMenu(props: SideMenuProps) {
                   className="w-full py-2 px-3 bg-zinc-800 hover:bg-zinc-700 disabled:opacity-40 disabled:cursor-not-allowed text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
                 >
                   <span className="flex items-center gap-2">
-                    <MapPin size={13} className="text-orange-400" /> Esporta Punti Filtrati ({filteredPois.length})
+                    <MapPin size={13} className="text-orange-400" /> Esporta i punti filtrati ({filteredPois.length})
                   </span>
                   <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>
                 </button>
@@ -246,7 +179,7 @@ export default function SideMenu(props: SideMenuProps) {
                 }}
                 className="w-full py-2.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors border border-zinc-700 cursor-pointer"
               >
-                <RefreshCw size={14}/> Reimposta Tutti i Filtri
+                <RefreshCw size={14}/> Azzera tutti i filtri
               </button>
 
             </section>

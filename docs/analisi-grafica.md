@@ -2,7 +2,9 @@
 
 Fatta il 23/12/2026 su «Pro Explorer Test» 1.3.2, sul telefono (360 × 800 punti), zona Canazei e Pordoi. Confronto con Mapy sullo stesso punto. I problemi descritti sono quelli trovati quel giorno.
 
-**Fatti il 23/12/2026 (difetti 73–78 in `docs/problemi-minori.md`):** punto 1 (dati che ingannano), punto 2 (profilo unico, soglie 10/20/30%), punto 7 (barra di scorrimento). Il resto aspetta la scelta del proprietario.
+**Fatti il 23/12/2026 (difetti 73–78 in `docs/problemi-minori.md`):** punto 1 (dati che ingannano), punto 2 (profilo unico, soglie 10/20/30%), punto 7 (barra di scorrimento).
+
+**Fatti il 23/12/2026 con la 1.6.0 (difetti 86–89):** punto 3 (elementi uguali, regole in `docs/regole-interazione.md`, «Aspetto uguale») e il contrasto del punto 4, con in più la scelta «Contrasto alto» nelle impostazioni. **Restano:** testi e pulsanti ancora piccoli (punto 4), schermate deboli (punto 5), colori e misure (punto 6).
 
 ## In breve
 
@@ -12,6 +14,8 @@ La mappa è buona e il menu Mappe nuovo è la parte più moderna. L'impressione 
 
 - **23/12/2026: tra i due profili altimetrici preferisce quello del visualizzatore GPX.** È il modello per tutta l'app. Soglie dei colori 10/20/30%, approvate lo stesso giorno.
 - **23/12/2026: vuole una stima affidabile del segnale, per operatore.** Progetto in `docs/stima-segnale.md`.
+- **23/12/2026: tutti i punti si aprono con la scheda in basso**, uguale per rifugi, bivacchi, cime e sentieri. Il fumetto sopra la mappa si toglie. Nella scheda: pulsanti grandi, meteo e segnale dell'operatore scelto nel profilo.
+- **23/12/2026: salita arancione e discesa azzurra** in tutta l'app.
 
 ## Problemi in ordine di importanza
 
@@ -46,7 +50,7 @@ La traccia è la stessa. Le quote sono diverse perché quelle del GPX di prova e
 
 **Da decidere: le soglie.** Consiglio 10/20/30: sui sentieri di montagna il 12–20% è normale, e con 6/12/20 quasi tutto diventa arancione o rosso.
 
-### 3. Altri elementi uguali disegnati in modo diverso
+### 3. Altri elementi uguali disegnati in modo diverso — fatto, 1.6.0
 
 | Elemento | Differenze trovate | Proposta |
 |---|---|---|
@@ -65,7 +69,7 @@ La traccia è la stessa. Le quote sono diverse perché quelle del GPX di prova e
 ### 4. Leggibilità al sole e con i guanti
 
 - **Testi piccoli:** circa 4 su 10 sono sotto i 12 punti; molti a 9 e 10, qualcuno a 8. Proposta: minimo 12, e 14 per i dati importanti.
-- **Contrasto basso:** le etichette grigie (Vento, Atmosfera, Acqua, Alba…) sono a 3,7–4,1; il minimo consigliato è 4,5. Il testo bianco sui pulsanti arancioni è a 3,6. Proposta: grigio più chiaro (`zinc-400` al posto di `zinc-500`) e arancione un po' più scuro.
+- **Contrasto basso (fatto, 1.6.0):** le etichette grigie (Vento, Atmosfera, Acqua, Alba…) sono a 3,7–4,1; il minimo consigliato è 4,5. Il testo bianco sui pulsanti arancioni è a 3,6. Proposta: grigio più chiaro (`zinc-400` al posto di `zinc-500`) e arancione un po' più scuro.
 - **Pulsanti piccoli** (minimo consigliato 44, con i guanti meglio 48):
   - scheda del rifugio: X da 20, pulsanti alti 28–32;
   - tappe del pianificatore: frecce e X da 20, una attaccata all'altra;

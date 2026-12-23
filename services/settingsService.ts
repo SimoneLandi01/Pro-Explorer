@@ -34,6 +34,8 @@ export interface UserAppSettings {
   autoSaveFilters: boolean;
   coordFormat: 'dd' | 'dms';
   coordinateFormat: 'dd' | 'dms';
+  /** Testi più chiari e bordi più netti, per il sole forte. */
+  highContrast: boolean;
 }
 
 export interface SavedStartupMapState {
@@ -139,6 +141,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   autoSaveFilters: true,
   coordFormat: 'dd',
   coordinateFormat: 'dd',
+  highContrast: false,
 };
 
 export const loadUserSettings = (): UserAppSettings => {

@@ -93,7 +93,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Tieni solo i punti in una fascia di quota, per esempio i bivacchi sopra i 2500 m.' },
     { id: 'filters.equip', since: V, target: 'text:Dotazioni', title: 'Dotazioni',
       text: 'Acqua vicina, tetto, stufa, accesso senza chiavi, gratuito, posti letto minimi, esposizione del versante. Utile per scegliere dove dormire.' },
-    { id: 'filters.export', since: V, target: 'text:Esporta Punti Filtrati', title: 'Esporta sull\'orologio',
+    { id: 'filters.export', since: V, target: 'text:Esporta i punti filtrati', title: 'Esporta sull\'orologio',
       text: 'Salva i punti che passano i filtri in un file GPX da caricare su Garmin o Suunto. I preferiti si esportano da Impostazioni › Dati e backup.' },
   ],
   list: [
@@ -114,14 +114,14 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Se hai già il file .pmtiles (per esempio copiato dal computer) lo carichi da qui senza scaricarlo.' },
   ],
   planner: [
-    { id: 'planner.add', since: V, title: 'Pianificatore',
-      text: 'Aggiungi le tappe toccando la mappa (Percorsi → «Pianifica sulla mappa») o dalla scheda di un punto con «+Tour». Il percorso segue i sentieri, anche offline.' },
+    { id: 'planner.add', since: V, title: 'Il tuo percorso',
+      text: 'Aggiungi le tappe toccando la mappa (Percorsi → «Pianifica sulla mappa») o dalla scheda di un punto con «Percorso». Il percorso segue i sentieri, anche offline.' },
     { id: 'planner.pace', since: '1.2.8', target: 'planner-pace', title: 'Andatura',
       text: 'Normale usa la formula CAI/DIN dei cartelli. Lenta allunga i tempi di un quarto, Veloce li accorcia di un quinto.' },
     { id: 'planner.profile', since: V6, target: 'planner-profile', title: 'Profilo del percorso',
       text: 'I colori dicono la pendenza. Tieni premuto e scorri: vedi km, quota, pendenza, tempo e tipo di sentiero, e un pallino rosso ti mostra il punto sulla mappa.' },
     { id: 'planner.order', since: V, title: 'Ordina le tappe',
-      text: 'Sposta su e giù, togli tappe, inverti il giro o chiudilo ad anello tornando alla prima tappa.' },
+      text: 'Sposta su e giù, togli tappe, inverti il percorso o chiudilo ad anello tornando alla prima tappa.' },
     { id: 'planner.analyze', since: V, target: 'text:Analizza', title: 'Profilo e meteo',
       text: 'Dislivello, profilo altimetrico, tempi con il tuo passo e meteo lungo il percorso. Poi esporta il GPX.' },
   ],
@@ -130,8 +130,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Trascina la scheda in su per vedere tutti i dati, in giù per ridurla. La X la chiude.' },
     { id: 'card.maps', since: V, target: 'text:Maps', title: 'Maps',
       text: 'Apre il punto in Google Maps, per arrivarci in auto.' },
-    { id: 'card.tour', since: V, target: 'text:+Tour', title: '+Tour',
-      text: 'Aggiunge il punto come tappa del pianificatore.' },
+    { id: 'card.tour', since: V, target: 'text:Percorso', title: 'Percorso',
+      text: 'Aggiunge il punto come tappa del percorso.' },
     { id: 'card.aim', since: V, target: 'text:Punta', title: 'Punta',
       text: 'Poi tocca un altro punto: vedi direzione, distanza, dislivello e tempo CAI da qui a lì. Utile per riconoscere cime e valli.' },
     { id: 'card.save', since: V, target: 'text:Salva', title: 'Salva',
@@ -152,8 +152,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   track: [
     { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',
       text: 'Inverti cambia il senso. Taglia: tocca il profilo nel punto giusto e scegli se tenere l\'inizio o la fine. Unisci mette in coda un\'altra traccia caricata. Annulla torna indietro di una modifica.' },
-    { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Punti nel pianificatore',
-      text: '«Punti» trasforma la traccia in tappe: tra una tappa e l\'altra la linea segue la traccia originale. Le trascini, le togli toccandole, e puoi rifare un tratto sui sentieri. Poi la salvi di nuovo come traccia dal pianificatore.' },
+    { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Modifica i punti',
+      text: '«Punti» trasforma la traccia in tappe: tra una tappa e l\'altra la linea segue la traccia originale. Le trascini, le togli toccandole, e puoi rifare un tratto sui sentieri. Poi la salvi di nuovo come traccia con «Analizza».' },
   ],
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
@@ -165,7 +165,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'draw.center', since: V6, target: 'draw-center', title: 'Mirino',
       text: 'Con i guanti o per essere precisi: sposta la mappa finché il mirino al centro è sul punto giusto, poi premi qui.' },
     { id: 'draw.mode', since: V6, target: 'draw-mode', title: 'Fuori sentiero',
-      text: 'Scegli se i prossimi tratti seguono i sentieri o vanno in linea retta: per traversate fuori sentiero e scialpinismo. Nel pianificatore puoi cambiare ogni tratto con il pulsante «Sentiero / Linea retta».' },
+      text: 'Scegli se i prossimi tratti seguono i sentieri o vanno in linea retta: per traversate fuori sentiero e scialpinismo. Nei dettagli del percorso puoi cambiare ogni tratto con il pulsante «Sentiero / Linea retta».' },
     { id: 'draw.drag', since: V6, title: 'Sposta o togli',
       text: 'Trascina un numero per spostare la tappa. Toccalo per toglierla.' },
     { id: 'draw.bar', since: V6, target: 'draw-bar', title: 'Riepilogo',
@@ -175,11 +175,11 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'draw.undo', since: V6, target: 'draw-undo', title: 'Annulla',
       text: 'Torna indietro di un passo: tocco, spostamento, inverti, anello...' },
     { id: 'draw.back', since: V6, target: 'draw-back', title: 'Andata e ritorno',
-      text: 'Aggiunge il rientro per la stessa via. «Anello» invece chiude il giro tornando alla partenza per la strada più breve.' },
+      text: 'Aggiunge il rientro per la stessa via. «Anello» invece chiude il percorso tornando alla partenza per la strada più breve.' },
     { id: 'draw.profile', since: V6, target: 'draw-profile', title: 'Escursionismo o alpinismo',
       text: 'Escursionismo evita ferrate e tratti T5–T6 se c\'è un\'alternativa. Alpinismo li usa.' },
     { id: 'draw.done', since: V6, target: 'draw-done', title: 'Fine',
-      text: 'Chiude il disegno e apre il pianificatore: profilo, meteo lungo il percorso ed esportazione GPX.' },
+      text: 'Chiude il disegno e apre i dettagli del percorso: tappe, profilo, meteo ed esportazione GPX.' },
   ],
   settings: [
     { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
@@ -199,7 +199,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
 export const TOUR_SECTION_LABELS: Partial<Record<TourSection, string>> = {
   filters: 'Filtri', layers: 'Mappe', trails: 'Percorsi', offline: 'Mappe offline',
   list: 'Lista', weather: 'Meteo', card: 'Scheda del punto', detail: 'Scheda completa',
-  planner: 'Pianificatore', draw: 'Disegna percorso', track: 'Traccia GPX', settings: 'Impostazioni',
+  planner: 'Dettagli del percorso', draw: 'Disegna percorso', track: 'Traccia GPX', settings: 'Impostazioni',
 };
 
 /** La guida principale */
@@ -261,7 +261,7 @@ const findElement = (target?: string): HTMLElement | null => {
   if (!target) return null;
   if (target.startsWith('text:')) {
     const want = target.slice(5).toLowerCase();
-    const els = Array.from(document.querySelectorAll<HTMLElement>('button, h2, h3, h4, label, summary'));
+    const els = Array.from(document.querySelectorAll<HTMLElement>('button, a, h2, h3, h4, label, summary'));
     // Il più piccolo che corrisponde: evita di prendere un contenitore intero
     let best: HTMLElement | null = null;
     let bestArea = Infinity;

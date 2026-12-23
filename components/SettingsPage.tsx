@@ -7,7 +7,7 @@ import { POIType } from '../types.ts';
 import SafeRange from './SafeRange.tsx';
 import HomePicker from './HomePicker.tsx';
 import type { HomePlace } from '../services/homePlace.ts';
-import { fmtNum } from '../utils/poiText.ts';
+import { fmtMax, fmtNum } from '../utils/poiText.ts';
 import UpdateChecker from './UpdateChecker.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
@@ -19,7 +19,7 @@ export type SettingsSubPage = 'profile' | 'sos' | 'map' | 'data' | 'guide' | 'in
 const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; color: string }[] = [
   { id: 'profile', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
   { id: 'sos', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
-  { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
   { id: 'guide', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
   { id: 'info', label: 'Informazioni', hint: 'Versione dell\'app', Icon: Info, color: 'text-zinc-400' },
@@ -229,7 +229,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div>
                         <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                           <span>Strumento Rapido Coordinate SOS 112</span>
-                          <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 text-[10px] font-mono uppercase">
+                          <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 text-xs font-mono">
                             Soccorso Alpino
                           </span>
                         </h3>
@@ -252,7 +252,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 space-y-2.5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                       <div className="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2.5">
-                        <div className="text-[10px] font-bold uppercase text-zinc-500">
+                        <div className="text-xs font-bold text-zinc-500">
                           Gradi Decimali (WGS84 DD)
                         </div>
                         <div className="text-xs sm:text-sm font-mono font-bold text-white mt-0.5 select-all">
@@ -260,7 +260,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         </div>
                       </div>
                       <div className="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2.5">
-                        <div className="text-[10px] font-bold uppercase text-zinc-500">
+                        <div className="text-xs font-bold text-zinc-500">
                           Gradi Minuti Secondi (DMS Elicottero)
                         </div>
                         <div className="text-xs sm:text-sm font-mono font-bold text-orange-400 mt-0.5 select-all">
@@ -272,7 +272,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
                       <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5 flex items-center justify-between">
                         <div>
-                          <div className="text-[10px] font-bold uppercase text-zinc-500">Quota Altimetrica</div>
+                          <div className="text-xs font-bold text-zinc-500">Quota Altimetrica</div>
                           <div className="text-sm font-mono font-bold text-emerald-400">
                             {isResolvingSosAltitude
                               ? 'Rilevamento...'
@@ -285,7 +285,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       </div>
 
                       <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5">
-                        <div className="text-[10px] font-bold uppercase text-zinc-500">Punto d'Appoggio Vicino</div>
+                        <div className="text-xs font-bold text-zinc-500">Punto d'Appoggio Vicino</div>
                         {nearestShelterInfo ? (
                           <div className="text-xs font-bold text-zinc-200 break-words" title={nearestShelterInfo.name}>
                             {nearestShelterInfo.name}{' '}
@@ -431,7 +431,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <div>
                       <div className="flex justify-between text-xs mb-1">
                         <span className="text-zinc-400 font-medium">Velocità Verticale Salita (VAM)</span>
-                        <span className="font-mono font-bold text-emerald-400">
+                        <span className="font-mono font-bold text-orange-400">
                           +{userSettings.ascentSpeedMh} m/h
                         </span>
                       </div>
@@ -441,7 +441,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         step="25"
                         value={userSettings.ascentSpeedMh}
                         onValueChange={v => updateUserSettings({ pacePreset: 'custom', ascentSpeedMh: v })}
-                        className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-emerald-500"
+                        className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
                       />
                     </div>
 
@@ -495,7 +495,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   {/* Peso Corporeo & Peso Zaino */}
                   <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-                      <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+                      <label className="block text-xs font-bold text-zinc-500 mb-1">
                         Peso Corporeo (kg)
                       </label>
                       <input
@@ -513,7 +513,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
 
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
-                      <label className="block text-[10px] font-bold uppercase text-zinc-500 mb-1">
+                      <label className="block text-xs font-bold text-zinc-500 mb-1">
                         Peso Zaino (kg)
                       </label>
                       <input
@@ -531,12 +531,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
 
                     <div className="col-span-2 sm:col-span-1 bg-zinc-950 border border-zinc-800 rounded-xl p-3 flex flex-col justify-center">
-                      <div className="text-[10px] font-bold uppercase text-zinc-500">Dispendio Stimato</div>
+                      <div className="text-xs font-bold text-zinc-500">Dispendio Stimato</div>
                       <div className="text-sm font-mono font-bold text-emerald-400 mt-0.5">
                         ~{approxKcalPerHourAscent} kcal/h
                       </div>
                       <div className="text-[10px] text-zinc-500">
-                        Carico tot: {totalWeightKg} kg
+                        Carico tot: {fmtMax(totalWeightKg)} kg
                       </div>
                     </div>
                   </div>
@@ -601,21 +601,21 @@ export default function SettingsPage(props: SettingsPageProps) {
                   {/* Riepilogo Dati Salvati nel Dispositivo */}
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-zinc-500">Preferiti</div>
+                      <div className="text-xs font-bold text-zinc-500">Preferiti</div>
                       <div className="text-sm font-mono font-bold text-red-400">{favorites.size}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-zinc-500">Tracce GPX</div>
+                      <div className="text-xs font-bold text-zinc-500">Tracce GPX</div>
                       <div className="text-sm font-mono font-bold text-orange-400">{tracks.length}</div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-zinc-500">Mappe Offline</div>
+                      <div className="text-xs font-bold text-zinc-500">Mappe Offline</div>
                       <div className="text-sm font-mono font-bold text-emerald-400">
                         {savedOfflinePackages.length + (outdoorInfo?.vector ? 1 : 0)}
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase font-bold text-zinc-500">Punti in DB</div>
+                      <div className="text-xs font-bold text-zinc-500">Punti in DB</div>
                       <div className="text-sm font-mono font-bold text-sky-400">{allPois.length}</div>
                     </div>
                   </div>
@@ -722,6 +722,24 @@ export default function SettingsPage(props: SettingsPageProps) {
                       </div>
                     </button>
 
+                    {/* Contrasto alto: colori in index.css, classe messa da App (23/12/2026) */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={userSettings.highContrast}
+                      aria-label="Contrasto alto"
+                      onClick={() => updateUserSettings({ highContrast: !userSettings.highContrast })}
+                      className="w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-white">Contrasto alto</div>
+                        <div className="text-[11px] text-zinc-400">Testi più chiari e bordi più netti, per leggere al sole</div>
+                      </div>
+                      <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.highContrast ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
+                        <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.highContrast ? 'left-5' : 'left-0.5'}`} />
+                      </div>
+                    </button>
+
                     {/* Salva automaticamente filtri preferiti */}
                     <button
                       type="button"
@@ -755,7 +773,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   {/* Stile Mappa Predefinito & Formato Coordinate */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
-                      <div className="text-[10px] font-bold uppercase text-zinc-500">
+                      <div className="text-xs font-bold text-zinc-500">
                         Livello Mappa Predefinito
                       </div>
                       <div className="grid grid-cols-3 gap-1.5">
@@ -780,7 +798,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
 
                     <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3 space-y-2">
-                      <div className="text-[10px] font-bold uppercase text-zinc-500">
+                      <div className="text-xs font-bold text-zinc-500">
                         Formato Coordinate Preferito
                       </div>
                       <div className="grid grid-cols-2 gap-1.5">

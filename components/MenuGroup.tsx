@@ -30,12 +30,12 @@ export default function MenuGroup({ id, title, icon, badge, defaultOpen = false,
         type="button"
         onClick={toggle}
         aria-expanded={open}
-        className="w-full flex items-center gap-1.5 py-1.5 text-left cursor-pointer"
+        className="w-full min-h-11 flex items-center gap-1.5 text-left cursor-pointer"
       >
         {icon}
-        <span className="flex-1 text-[11px] font-bold uppercase tracking-wider text-zinc-400">{title}</span>
+        <span className="flex-1 text-sm font-semibold text-zinc-200">{title}</span>
         {badge}
-        <ChevronRight size={14} className={`text-zinc-500 transition-transform ${open ? 'rotate-90' : ''}`} />
+        <ChevronRight size={18} className={`text-zinc-400 transition-transform ${open ? 'rotate-90' : ''}`} />
       </button>
       {open && <div className="pt-1 pb-1 space-y-2">{children}</div>}
     </section>

@@ -188,7 +188,7 @@ import { loadSatelliteContent, loadWinterContent, saveSatelliteContent, saveWint
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
-import { cleanDescription } from './utils/poiText.ts';
+import { cleanDescription, fmtMax } from './utils/poiText.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
@@ -211,6 +211,7 @@ import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
+import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/PanelUi.tsx';
 import TrackEditBar from './components/TrackEditBar.tsx';
 import { trackToWaypoints } from './services/trackEdit.ts';
 import SideMenu from './components/SideMenu.tsx';
@@ -236,6 +237,7 @@ import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
 import { createCustomIcon, createClusterIcon } from './services/mapIcons.ts';
+import { cardWeather, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon, getWeatherIconLarge } from './components/weatherIcons.tsx';
 import { TrackPoint, TrackStats, RadarFrame, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
@@ -945,7 +947,7 @@ ${wptsXml}
       const exists = prev.some(item => item.id === wp.id);
       if (exists) {
         const next = prev.filter(item => item.id !== wp.id);
-        showToast(`Rimosso dal Tour: ${wp.name}`);
+        showToast(`Tolto dal percorso: ${wp.name}`);
         if (next.length === 0) {
           setIsTourPlannerOpen(false);
           setComputedTourRoute(null);
@@ -953,11 +955,11 @@ ${wptsXml}
         return next;
       }
       if (prev.length >= 30) {
-        showToast("Massimo 30 tappe per singolo Tour");
+        showToast('Massimo 30 tappe per percorso');
         return prev;
       }
       const next = [...prev, wp];
-      showToast(`Tappa #${next.length} aggiunta al Tour: ${wp.name}`);
+      showToast(`Tappa ${next.length} aggiunta al percorso: ${wp.name}`);
       if (next.length >= 2) {
         setIsTourPlannerOpen(true);
       }
@@ -979,7 +981,7 @@ ${wptsXml}
 
   const reverseTourWaypoints = useCallback(() => {
     setTourWaypoints(prev => reverseWaypointLegs(prev));
-    showToast("Ordine tappe del Tour invertito");
+    showToast('Percorso invertito');
   }, []);
 
   const clearTourPlanner = useCallback(() => {
@@ -987,7 +989,7 @@ ${wptsXml}
     setComputedTourRoute(null);
     setIsTourPlannerOpen(false);
     setTourLoopBack(false);
-    showToast("Pianificatore Tour azzerato");
+    showToast('Percorso svuotato');
   }, []);
   useEffect(() => {
     const cur = { wps: tourWaypoints, loop: tourLoopBack };
@@ -1049,6 +1051,7 @@ ${wptsXml}
   }, []);
   const startDrawingTour = () => {
     clearInspectedLocation();
+    setSelectedPoi(null);
     setWebcams(null);
     setSkiTour(null);
     setIsTrailsMenuOpen(false);
@@ -1145,7 +1148,7 @@ ${wptsXml}
   const appendTapStop = (named: TourWaypoint | null, tap: { lat: number; lng: number }) => {
     setTourWaypoints(prev => {
       if (prev.length >= 30) {
-        showToast('Massimo 30 tappe per singolo Tour');
+        showToast('Massimo 30 tappe per percorso');
         return prev;
       }
       const wp = named ?? { id: newTapId(), name: prev.length === 0 ? 'Partenza' : `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null };
@@ -1170,7 +1173,7 @@ ${wptsXml}
     let leg = br.length - 2;
     for (let i = 0; i < br.length - 1; i++) if (best < br[i + 1]) { leg = i; break; }
     setTourWaypoints(prev => {
-      if (prev.length >= 30) { showToast('Massimo 30 tappe per singolo Tour'); return prev; }
+      if (prev.length >= 30) { showToast('Massimo 30 tappe per percorso'); return prev; }
       if (leg >= prev.length - 1) {
         // tratto di rientro dell'anello: la tappa va in fondo
         return [...prev, { id: newTapId(), name: `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null }];
@@ -1192,65 +1195,12 @@ ${wptsXml}
     return true;
   };
 
-  useEffect(() => {
-    (window as any).openMountProDetails = (e: MouseEvent, id: string) => {
-      e.stopPropagation();
-      const p = allPois.find(item => item.id === id);
-      if (p) {
-        setSelectedPoi(p);
-        setIsDetailPanelOpen(true);
-      }
-    };
-
-    (window as any).toggleMountProFavorite = (e: MouseEvent, id: string) => {
-        e.stopPropagation();
-        const p = allPois.find(item => item.id === id);
-        if (p) {
-            toggleFavorite(e as any, p);
-        }
-    };
-
-    (window as any).toggleMountProTargetLock = (e: MouseEvent, id: string) => {
-        e.stopPropagation();
-        const p = allPois.find(item => item.id === id);
-        if (p) {
-            setTargetLock(prev => {
-                if (prev?.id === p.id) {
-                    showToast("Target Lock disattivato");
-                    return null;
-                }
-                showToast(`Target bloccato: ${p.name}`);
-                return {
-                    id: p.id,
-                    name: p.name,
-                    lat: p.coordinates.lat,
-                    lng: p.coordinates.lng,
-                    altitude: p.altitude || null,
-                };
-            });
-        }
-    };
-
-    (window as any).toggleMountProTourWaypoint = (e: MouseEvent, id: string) => {
-        e.stopPropagation();
-        const p = allPois.find(item => item.id === id);
-        if (p) {
-            toggleWaypointInTour({
-                id: p.id,
-                name: p.name,
-                lat: p.coordinates.lat,
-                lng: p.coordinates.lng,
-                altitude: p.altitude || null,
-                category: p.type,
-            });
-        }
-    };
-
-    (window as any).closeMountProPopup = (e: MouseEvent) => {
-        e.stopPropagation();
-        setSelectedPoi(null);
-    };
-  }, [allPois, toggleWaypointInTour]); 
+  /** «Punta» su un punto dell'elenco: direzione e distanza dalla mia posizione. Un altro tocco la toglie. */
+  const toggleTarget = (p: POI) => {
+    if (targetLock?.id === p.id) { setTargetLock(null); showToast('Destinazione tolta'); return; }
+    setTargetLock({ id: p.id, name: p.name, lat: p.coordinates.lat, lng: p.coordinates.lng, altitude: p.altitude || null });
+    showToast(`Destinazione: ${p.name}`);
+  };
 
   const [confirmClearDb, setConfirmClearDb] = useState(false); 
 
@@ -1852,25 +1802,7 @@ ${wptsXml}
   }, [allPois]);
 
   // Inspected arbitrary map point state
-  const [inspectedLocation, setInspectedLocation] = useState<{
-    lat: number;
-    lng: number;
-    /** Nome e tipo del punto della mappa toccato (acqua, panorama...), se c'è */
-    title?: string;
-    kindLabel?: string;
-    /** Righe della scheda: grado, numero, lunghezza, orari... */
-    facts?: InspectFact[];
-    altitude: number | null;
-    isLoadingAltitude: boolean;
-    weather: {
-      temp: number;
-      code: number;
-      humidity: number;
-      windSpeed?: number;
-      savedAt?: number; // meteo salvato (senza rete): quando è stato scaricato
-    } | null;
-    isLoadingWeather: boolean;
-  } | null>(null);
+  const [inspectedLocation, setInspectedLocation] = useState<CardPoint | null>(null);
   const inspectedMarkerRef = useRef<ProMarker | null>(null);
   const inspectedLocationRef = useRef<typeof inspectedLocation>(null);
   useEffect(() => {
@@ -2197,14 +2129,14 @@ ${wptsXml}
       const mapH = container.clientHeight;
       if (!mapW || !mapH) return;
 
-      // Dimensioni reali della card popup espansa (larghezza max 195px, altezza ~180px con padding e freccia)
-      const cardWidth = Math.min(195, window.innerWidth - 32);
-      const cardHeight = 180;
+      // Il segnaposto scelto deve restare visibile sopra la scheda in basso
+      const cardWidth = 44;
+      const cardHeight = 44;
 
       // Margini di sicurezza rigorosi e dinamici in base ai pannelli attivi:
       const extraTop = (tourWaypoints.length > 0 ? 52 : 0) + (targetLock ? 48 : 0);
       const safeTop = 135 + extraTop;
-      const safeBottom = weatherOverlayActive ? 155 : (isTrackPanelOpen ? Math.round(mapH * 0.42) : (inspectedLocation ? 125 : 85));
+      const safeBottom = weatherOverlayActive ? 380 : 260;
       const safeLeft = 24;
       const safeRight = 84;
 
@@ -2314,11 +2246,26 @@ ${wptsXml}
     const map = mapRef.current;
     const poi = allPoisRef.current.find(p => p.id === id);
     if (!map || !poi) return;
+    openPoiCard(poi, map);
+  };
+  /** Tocco su un segnaposto: scheda in basso, uguale per tutti i punti. Mentre si disegna mette una tappa. */
+  const openPoiCard = (poi: POI, map: maplibregl.Map) => {
+    if (pickingHomeRef.current) return;
+    if (drawingTourRef.current) {
+      const { lat, lng } = poi.coordinates;
+      appendTapStop({ id: newTapId(), name: poi.name || poi.type, lat, lng, altitude: poi.altitude > 0 ? poi.altitude : null }, poi.coordinates);
+      return;
+    }
     clearInspectedLocation();
     setSelectedPoi(poi);
     setIsDetailPanelOpen(false);
     ensureMarkerVisible(poi, map);
   };
+  const openPoiCardRef = useRef(openPoiCard);
+  openPoiCardRef.current = openPoiCard;
+  useEffect(() => { setIsInspectedExpanded(false); }, [selectedPoi?.id]);
+  // Come per i punti della mappa: la scheda del punto prende il posto di quella della traccia
+  useEffect(() => { if (selectedPoi && !isDetailPanelOpen) setIsTrackPanelOpen(false); }, [selectedPoi?.id, isDetailPanelOpen]);
 
   // Avvio della guida: a mappa pronta, una volta per apertura, se ci sono passi da vedere
   const tourCheckedRef = useRef(false);
@@ -2738,7 +2685,7 @@ ${wptsXml}
     updateTourPlannerLayer();
   }, [updateTourPlannerLayer, viewMode]);
 
-  // Promuove il Tour pianificato in una traccia GPX attiva completa (con Profilo 1.1, Analisi Fondo/SAC 1.2 e Meteo Orario)
+  // Promuove il percorso pianificato in una traccia GPX attiva completa (con Profilo 1.1, Analisi Fondo/SAC 1.2 e Meteo Orario)
   const promoteTourToActiveTrack = useCallback(() => {
     if (!computedTourRoute || tourWaypoints.length < 2) {
       showToast("Aggiungi almeno 2 tappe per generare la traccia completa.");
@@ -2750,7 +2697,7 @@ ${wptsXml}
     const tourName =
       tourLoopBack
         ? `Anello: ${firstWp.name} (${tourWaypoints.length} tappe)`
-        : `Tour: ${firstWp.name} → ${lastWp.name}`;
+        : `Percorso: ${firstWp.name} → ${lastWp.name}`;
 
     const newTrack: LoadedTrack = {
       id: `tour-${Date.now()}`,
@@ -2769,13 +2716,13 @@ ${wptsXml}
     setIsTourPlannerOpen(false);
     setIsDetailPanelOpen(false);
     centerOnTrack(newTrack, true);
-    showToast("Tour caricato nel Profilo Altimetrico e Analisi Percorso!");
+    showToast('Percorso aggiunto alle tue tracce');
   }, [computedTourRoute, tourWaypoints, tourLoopBack, tracks.length]);
 
-  // Esporta il Tour pianificato (Tappe + Tracciato completo sui sentieri con quote DEM) in un file .GPX standard
+  // Esporta il percorso pianificato (Tappe + Tracciato completo sui sentieri con quote DEM) in un file .GPX standard
   const exportPlannedTourToGpx = useCallback(() => {
     if (!computedTourRoute || tourWaypoints.length < 2) {
-      showToast("Aggiungi almeno 2 tappe per esportare il Tour in .GPX");
+      showToast('Aggiungi almeno 2 tappe per esportare il percorso in GPX');
       return;
     }
 
@@ -2792,7 +2739,7 @@ ${wptsXml}
         (w, i) => `  <wpt lat="${w.lat.toFixed(6)}" lon="${w.lng.toFixed(6)}">
     <ele>${w.altitude || 0}</ele>
     <name>${escapeXml(`${i + 1}. ${w.name}`)}</name>
-    <type>${escapeXml(w.category || 'Tappa Tour')}</type>
+    <type>${escapeXml(w.category || 'Tappa')}</type>
   </wpt>`
       )
       .join('\n');
@@ -2807,10 +2754,10 @@ ${wptsXml}
 
     const firstWp = tourWaypoints[0];
     const lastWp = tourLoopBack ? tourWaypoints[0] : tourWaypoints[tourWaypoints.length - 1];
-    const tourTitle = `Pro Explorer Tour: ${firstWp.name} - ${lastWp.name}`;
+    const tourTitle = `Percorso: ${firstWp.name} - ${lastWp.name}`;
 
     const gpxContent = `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Pro Explorer - Tour Planner" xmlns="http://www.topografix.com/GPX/1/1">
+<gpx version="1.1" creator="Pro Explorer" xmlns="http://www.topografix.com/GPX/1/1">
   <metadata>
     <name>${escapeXml(tourTitle)}</name>
     <time>${new Date().toISOString()}</time>
@@ -2825,8 +2772,8 @@ ${trkptsXml}
 </gpx>`;
 
     const dateStr = new Date().toISOString().slice(0, 10);
-    exportTextFile(`proexplorer_tour_${dateStr}.gpx`, gpxContent, 'application/gpx+xml')
-      .then(r => { if (r !== 'cancelled') showToast('File .GPX del Tour esportato'); })
+    exportTextFile(`proexplorer_percorso_${dateStr}.gpx`, gpxContent, 'application/gpx+xml')
+      .then(r => { if (r !== 'cancelled') showToast('Percorso esportato in GPX'); })
       .catch(() => showToast('Esportazione GPX non riuscita'));
   }, [computedTourRoute, tourWaypoints, tourLoopBack]);
 
@@ -3335,15 +3282,7 @@ ${trkptsXml}
           return {
             ...prev,
             isLoadingWeather: false,
-            weather: analysis.weather
-              ? {
-                  temp: Math.round(analysis.weather.temp),
-                  code: analysis.weather.conditionCode,
-                  humidity: Math.round(analysis.weather.humidity),
-                  windSpeed: Math.round(analysis.weather.windSpeed || 0),
-                  savedAt: analysis.weather.savedAt,
-                }
-              : prev.weather,
+            weather: cardWeather(analysis) ?? prev.weather,
           };
         });
       })
@@ -3363,7 +3302,7 @@ ${trkptsXml}
     if (!inspectedLocation) return;
     const newWaypoint: POI = {
       id: `custom-${Date.now()}`,
-      name: `Punto Quota ${inspectedLocation.altitude ? `${inspectedLocation.altitude} m` : 'Mappa'}`,
+      name: inspectedLocation.title || `Punto ${inspectedLocation.altitude ? `${inspectedLocation.altitude} m` : 'sulla mappa'}`,
       type: POIType.VIEWPOINT,
       coordinates: { lat: inspectedLocation.lat, lng: inspectedLocation.lng },
       altitude: inspectedLocation.altitude || 0,
@@ -3380,10 +3319,12 @@ ${trkptsXml}
     };
     setAllPois(prev => [newWaypoint, ...prev]);
     await dbService.savePois([newWaypoint]);
-    showToast("Punto salvato come Waypoint!");
+    showToast('Punto salvato');
     setSelectedPoi(newWaypoint);
     clearInspectedLocation();
   };
+
+  useEffect(() => { document.documentElement.classList.toggle('alto-contrasto', userSettings.highContrast); }, [userSettings.highContrast]);
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
   
@@ -3951,35 +3892,29 @@ ${trkptsXml}
 
         const isSelected = selectedPoi?.id === poi.id;
         const isFav = favorites.has(poi.id);
-        const analysis = isSelected ? geoAnalysis : null;
 
         if (markers.has(key)) {
           const m = markers.get(key)!;
           const prevState = (m as any)._customState || {};
-          if (prevState.isSelected !== isSelected || prevState.isFav !== isFav || (isSelected && prevState.analysis !== analysis)) {
-            m.setIcon(createCustomIcon(poi, isSelected, isFav, analysis));
+          if (prevState.isSelected !== isSelected || prevState.isFav !== isFav) {
+            m.setIcon(createCustomIcon(poi, isSelected, isFav));
             m.setZIndex(isSelected ? 100000 : (isFav ? 500 : 0));
-            (m as any)._customState = { isSelected, isFav, analysis };
+            (m as any)._customState = { isSelected, isFav };
           }
           m.setLatLng([poi.coordinates.lat, poi.coordinates.lng]);
         } else {
-          const m = new ProMarker(map, [poi.coordinates.lat, poi.coordinates.lng], createCustomIcon(poi, isSelected, isFav, analysis), {
+          const m = new ProMarker(map, [poi.coordinates.lat, poi.coordinates.lng], createCustomIcon(poi, isSelected, isFav), {
             zIndex: isSelected ? 100000 : (isFav ? 500 : 0),
-            onClick: () => {
-              clearInspectedLocation();
-              setSelectedPoi(poi);
-              setIsDetailPanelOpen(false);
-              ensureMarkerVisible(poi, map);
-            },
+            onClick: () => openPoiCardRef.current(poi, map),
           });
-          (m as any)._customState = { isSelected, isFav, analysis };
+          (m as any)._customState = { isSelected, isFav };
 
           markers.set(key, m);
         }
       }
     });
 
-    // 2. Se un POI è selezionato (es. da ricerca globale/offline o click), renderizzalo sempre unclustered con la sua card espansa attiva
+    // 2. Se un POI è selezionato (es. da ricerca globale/offline o click), disegnalo sempre, fuori dai gruppi, con il segnaposto grande
     if (selectedPoi) {
       const isPoiRendered = true;
       if (isPoiRendered) {
@@ -3989,22 +3924,17 @@ ${trkptsXml}
 
         if (markers.has(key)) {
           const m = markers.get(key)!;
-          m.setIcon(createCustomIcon(selectedPoi, true, isFav, geoAnalysis));
+          m.setIcon(createCustomIcon(selectedPoi, true, isFav));
           m.setZIndex(100000);
-          (m as any)._customState = { isSelected: true, isFav, analysis: geoAnalysis };
+          (m as any)._customState = { isSelected: true, isFav };
           m.setLatLng([selectedPoi.coordinates.lat, selectedPoi.coordinates.lng]);
         } else {
-          const m = new ProMarker(map, [selectedPoi.coordinates.lat, selectedPoi.coordinates.lng], createCustomIcon(selectedPoi, true, isFav, geoAnalysis), {
+          const m = new ProMarker(map, [selectedPoi.coordinates.lat, selectedPoi.coordinates.lng], createCustomIcon(selectedPoi, true, isFav), {
             zIndex: 100000,
-            onClick: () => {
-              clearInspectedLocation();
-              setSelectedPoi(selectedPoi);
-              setIsDetailPanelOpen(false);
-              ensureMarkerVisible(selectedPoi, map);
-            },
+            onClick: () => openPoiCardRef.current(selectedPoi, map),
           });
 
-          (m as any)._customState = { isSelected: true, isFav, analysis: geoAnalysis };
+          (m as any)._customState = { isSelected: true, isFav };
 
           markers.set(key, m);
         }
@@ -4018,7 +3948,7 @@ ${trkptsXml}
         markers.delete(key);
       }
     });
-  }, [isMapReady, viewMode, selectedPoi, favorites, geoAnalysis, filteredPois]);
+  }, [isMapReady, viewMode, selectedPoi, favorites, filteredPois]);
 
   useEffect(() => {
     updateMapClustersRef.current = updateMapClusters;
@@ -4160,7 +4090,6 @@ ${trkptsXml}
   // --- [MODULAR FEATURE 1.1] KOMOOT-STYLE SLOPE-COLORED ELEVATION PROFILE ---
   const [colorChartBySlope, setColorChartBySlope] = useState(true);
 
-  const formatDuration = (seconds: number) => { const h = Math.floor(seconds / 3600); const m = Math.floor((seconds % 3600) / 60); return h > 0 ? `${h}h ${m}m` : `${m}m`; };
 
   const nearestWaterSources = useMemo(() => {
       if (!selectedPoi) return [];
@@ -4557,6 +4486,9 @@ ${trkptsXml}
   // Senza una voce nella cronologia, "Indietro" con un pannello aperto chiudeva l'intera app.
   // Quando si apre un pannello si aggiunge una voce; "Indietro" chiude il pannello più in alto.
   const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
+  /** Punto della scheda in basso, che venga dall'elenco o dalla mappa. null: scheda chiusa. */
+  const cardPoint = viewMode !== 'map' || isTrackPanelOpen || showSuggestions || isDrawingTour || isDetailOverlayOpen ? null
+    : selectedPoi ? poiToPoint(selectedPoi, geoAnalysis, isLoadingAnalysis) : inspectedLocation;
   // Pulsanti della mappa: regole in docs/regole-interazione.md.
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
@@ -4567,7 +4499,7 @@ ${trkptsXml}
   // il numero sul pulsante Filtri resta visibile
   const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
   // Una scheda del punto chiude quelle di scialpinismo e webcam
-  const pointCardKey = isDetailOverlayOpen ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
+  const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
   useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
   const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
@@ -4648,7 +4580,7 @@ ${trkptsXml}
     // Scheda del punto tenuto premuto: si chiude con la X o con Indietro (docs/regole-interazione.md)
     if (inspectedLocation) { clearInspectedLocation(); return true; }
     // Scheda del punto sulla mappa (es. scelto dalla ricerca): Indietro la chiude, non chiede di uscire (difetto 54)
-    if (selectedPoi) { setSelectedPoi(null); return true; }
+    if (selectedPoi) { setSelectedPoi(null); if (viewMode === 'map') return true; }
     // Disegno del percorso: Indietro chiude il disegno (come «Fine»), non l'app
     if (pickingHome) { setPickingHome(false); return true; }
     if (isDrawingTour) { finishDrawingTour(); return true; }
@@ -4928,7 +4860,7 @@ ${trkptsXml}
           <TargetLockCard {...{ currentStatsTrack, inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings }} />
 
           {/* --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" HUD & DRAWER --- */}
-          {!isDrawingTour && <TourPlannerPanel {...{ clearTourPlanner, computedTourRoute, exportPlannedTourToGpx, isComputingTour, isDrawingTour, isTourPlannerOpen, mapRef, moveTourWaypoint, promoteTourToActiveTrack, reverseTourWaypoints, setIsLayersMenuOpen, setIsTourPlannerOpen, setIsTrailsMenuOpen, setTourLoopBack, setTourPace, setTourWaypoints, showProfilePointOnMap, showToast, startDrawingTour, toggleLegStraight, toggleWaypointInTour, tourLoopBack, tourPace, tourWaypoints, userLocation }} />}
+          {!isDrawingTour && !isTrackPanelOpen && <TourPlannerPanel {...{ clearTourPlanner, computedTourRoute, exportPlannedTourToGpx, isComputingTour, isDrawingTour, isTourPlannerOpen, mapRef, moveTourWaypoint, promoteTourToActiveTrack, reverseTourWaypoints, setIsLayersMenuOpen, setIsTourPlannerOpen, setIsTrailsMenuOpen, setTourLoopBack, setTourPace, setTourWaypoints, showProfilePointOnMap, showToast, startDrawingTour, toggleLegStraight, toggleWaypointInTour, tourLoopBack, tourPace, tourWaypoints, userLocation }} />}
         </header>
 
         {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
@@ -4944,7 +4876,7 @@ ${trkptsXml}
                       onClick={() => { setSelectedPoi(p); setIsDetailPanelOpen(true); }} 
                       className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
                     >
-                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wide border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
+                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-xs font-bold border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
                       {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasFireplace === false ? 'Senza stufa' : 'Stufa n.d.'}</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Gestore n.d.</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasWater === false ? 'Senza acqua' : 'Acqua n.d.'}</span> </div> )} </div>)}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>
@@ -5009,15 +4941,15 @@ ${trkptsXml}
                      </button>
                    )}
                    {!isTrackPanelOpen && (<>
-                   {centerWeather && !isOffline && !inspectedLocation && (
+                   {centerWeather && !isOffline && !cardPoint && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
-                         <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{centerWeather.temp}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
+                         <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{Math.round(centerWeather.temp)}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
                    {/* Scala delle distanze stile Mapy (21/12/2026): righello senza riquadro, sotto il meteo,
                        con il fondo allineato all'ultimo pulsante a destra (stesso bottom dei due contenitori) */}
-                   <div className={`pl-1 ${inspectedLocation ? 'hidden' : ''}`}>
+                   <div className={`pl-1 ${cardPoint ? 'hidden' : ''}`}>
                      <ScaleBar mapRef={mapRef} />
                    </div>
                    <div
@@ -5034,7 +4966,13 @@ ${trkptsXml}
              )}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
-             <InspectedPointCard {...{ mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, clearInspectedLocation, customAreaSelecting, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedLocation, inspectedSwipeRef, isInspectedExpanded, isTrackPanelOpen, microRegions, pickingTargetOrigin, refreshAvalanche, selectedPoi, setIsInspectedExpanded, setPickingTargetOrigin, showSuggestions, showToast, toggleWaypointInTour, viewMode, weatherOverlayActive }} />
+             <InspectedPointCard {...{ point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, toggleWaypointInTour, weatherOverlayActive }}
+               onClose={() => { setPickingTargetOrigin(null); clearInspectedLocation(); setSelectedPoi(null); }}
+               openDetails={() => setIsDetailPanelOpen(true)}
+               isFavorite={!!selectedPoi && favorites.has(selectedPoi.id)}
+               isTarget={!!selectedPoi && targetLock?.id === selectedPoi.id}
+               isInRoute={id => tourWaypoints.some(w => w.id === id)}
+             />
           </div>
         )}
 
@@ -5089,14 +5027,8 @@ ${trkptsXml}
                {isTrailsMenuOpen && (
                   <div style={{ maxHeight: menuMaxHeight(trailsMenuRef.current) }} className="absolute right-14 -bottom-36 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-115px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-tondo z-[4000] animate-in fade-in slide-in-from-right-3">
                     <div className="flex items-center justify-between mb-3">
-                      <h4 className="text-[10px] font-bold uppercase text-zinc-400 tracking-wider flex items-center gap-2"><Route size={12} className="text-orange-500"/> Percorsi</h4>
-                      <button 
-                        onClick={() => setIsTrailsMenuOpen(false)} 
-                        className="p-1 text-zinc-400 hover:text-white rounded-lg hover:bg-zinc-800 transition-colors cursor-pointer"
-                        title="Chiudi"
-                      >
-                        <X size={14}/>
-                      </button>
+                      <h2 className={PANEL_TITLE}>Percorsi</h2>
+                      <CloseButton label="Chiudi percorsi" onClick={() => setIsTrailsMenuOpen(false)} className="-my-2 -mr-2" />
                     </div>
                     {/* Pianifica in cima (A4.3, approvato il 21/12/2026) */}
                     <div className="mb-3">
@@ -5112,7 +5044,7 @@ ${trkptsXml}
                         </span>
                       </button>
                     </div>
-                    <div className="text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">Le mie tracce</div>
+                    <h3 className={`${SECTION_TITLE} mb-2`}>Le mie tracce</h3>
                     {tracks.length === 0 ? (
                         <div className="text-center p-4 border border-dashed border-zinc-700 rounded-xl bg-zinc-800/30"> <p className="text-xs text-zinc-400 mb-3">Nessuna traccia caricata.</p> <button onClick={() => fileInputRef.current?.click()} className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"> <FileUp size={14}/> Carica GPX </button> </div>
                     ) : (
@@ -5142,8 +5074,17 @@ ${trkptsXml}
                         </div>
                     )}
                     {tracks.length > 0 && (
-                      <MenuGroup id="trails.near" title="Cerca vicino al percorso" icon={<Filter size={12} className="text-purple-400" />}>
-                         <button onClick={() => setFilterByTrack(!filterByTrack)} className={`w-full flex items-center justify-between p-3 rounded-xl border transition-all cursor-pointer ${filterByTrack ? 'bg-purple-900/30 border-purple-500' : 'bg-zinc-800 border-zinc-700'}`}> <span className="flex items-center gap-2 text-xs font-bold"><Filter size={14} className={filterByTrack ? "text-purple-400" : "text-zinc-500"}/> Filtra vicino al percorso</span> <div className={`w-8 h-4 rounded-full relative transition-colors ${filterByTrack ? 'bg-purple-500' : 'bg-zinc-600'}`}> <div className={`absolute top-0.5 w-3 h-3 bg-white rounded-full transition-all ${filterByTrack ? 'left-4.5' : 'left-0.5'}`}/> </div> </button> {filterByTrack && ( <div className="px-1 animate-in slide-in-from-top-2 fade-in"> <div className="flex justify-between text-[10px] uppercase font-bold text-zinc-500 mb-2"> <span>Raggio di Ricerca</span> <span className="text-purple-400">{trackBuffer < 1 ? `${trackBuffer*1000} m` : `${trackBuffer} km`}</span> </div> <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="w-full h-1 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-purple-500" /> </div> )} 
+                      <MenuGroup id="trails.near" title="Cerca vicino al percorso">
+                        <Tile wide label="Filtra vicino al percorso" on={filterByTrack} onToggle={() => setFilterByTrack(!filterByTrack)} />
+                        {filterByTrack && (
+                          <div className="px-1">
+                            <div className="mb-2 flex justify-between text-xs text-zinc-400">
+                              <span>Distanza massima</span>
+                              <b className="text-zinc-100">{trackBuffer < 1 ? `${trackBuffer * 1000} m` : `${fmtMax(trackBuffer)} km`}</b>
+                            </div>
+                            <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-orange-500" />
+                          </div>
+                        )}
                       </MenuGroup>
                     )}
                   </div>
@@ -5228,6 +5169,10 @@ ${trkptsXml}
       {tapChoices && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
           <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-zinc-800 pl-4 pr-1">
+              <h2 className={PANEL_TITLE}>Quale vuoi aprire?</h2>
+              <CloseButton label="Chiudi lista" onClick={() => setTapChoices(null)} />
+            </div>
             {tapChoices.map(c => {
               const Icon = c.kind === 'rifugio' || c.kind === 'food' || c.kind === 'restaurant' || c.kind === 'cafe' || c.kind === 'bar' || c.kind === 'hotel' ? Home : c.kind === 'bivacco' || c.kind === 'camp' || c.kind === 'shelter' ? Tent
                 : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye
@@ -5294,13 +5239,11 @@ ${trkptsXml}
                 setApkUpdateProgress(undefined);
               }
             }}
-            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-800 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
           >
             Aggiorna
           </button>
-          <button type="button" onClick={() => setApkUpdateDismissed(true)} className="p-1.5 text-zinc-400 hover:text-white cursor-pointer" aria-label="Più tardi">
-            <X size={16} />
-          </button>
+          <CloseButton label="Più tardi" onClick={() => setApkUpdateDismissed(true)} className="-my-1 -ml-2 -mr-2" />
         </div>
       )}
 
@@ -5322,13 +5265,11 @@ ${trkptsXml}
               applyWebUpdateNow(id).catch(fail);
               window.setTimeout(() => { applyWebUpdateNow(id).catch(fail); }, 2500);
             }}
-            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
           >
             Riavvia ora
           </button>
-          <button type="button" onClick={() => setWebUpdateReady(null)} className="p-1.5 text-zinc-400 hover:text-white cursor-pointer" aria-label="Più tardi">
-            <X size={16} />
-          </button>
+          <CloseButton label="Più tardi" onClick={() => setWebUpdateReady(null)} className="-my-1 -ml-2 -mr-2" />
         </div>
       )}
 
@@ -5336,7 +5277,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, formatDuration, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
@@ -5376,10 +5317,9 @@ ${trkptsXml}
               <button
                 type="button"
                 onClick={cancelOfflinePackageDownload}
-                className="p-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-zinc-400 hover:text-white cursor-pointer"
-                title="Annulla download"
+                className="min-h-11 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-200 active:bg-zinc-800 cursor-pointer"
               >
-                <X size={13} />
+                Annulla
               </button>
             </div>
           </div>
