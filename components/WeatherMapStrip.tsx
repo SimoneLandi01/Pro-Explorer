@@ -1,130 +1,84 @@
-// Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Loader2, Play, Pause } from 'lucide-react';
+// Barra del radar: misurato a sinistra, previsto a destra, «Adesso» in mezzo (docs/radar-previsione.md).
+import { Loader2, Pause, Play } from 'lucide-react';
 import { CloseButton } from './PanelUi.tsx';
+import type { RadarFrame } from '../services/trackTypes.ts';
 import { fmtDuration } from '../utils/poiText.ts';
 
 export interface WeatherMapStripProps {
-  currentFrameIndex: any;
-  isRadarLoading: any;
-  isRadarPlaying: any;
-  isTrackPanelOpen: any;
-  radarFrames: any;
-  setCurrentFrameIndex: any;
-  setIsRadarPlaying: any;
-  setWeatherOverlayActive: any;
-  viewMode: any;
-  weatherOverlayActive: any;
+  visible: boolean;
+  frames: RadarFrame[];
+  index: number;
+  nowIndex: number;
+  setIndex: (i: number) => void;
+  playing: boolean;
+  setPlaying: (on: boolean) => void;
+  loading: boolean;
+  forecastRun: number | null | undefined;
+  onClose: () => void;
 }
 
-export default function WeatherMapStrip(props: WeatherMapStripProps) {
-  const { currentFrameIndex, isRadarLoading, isRadarPlaying, isTrackPanelOpen, radarFrames, setCurrentFrameIndex, setIsRadarPlaying, setWeatherOverlayActive, viewMode, weatherOverlayActive } = props;
+const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+const LEGEND = [['Debole', '#36bae5'], ['Moderata', '#0070a3'], ['Forte', '#ffaa00'], ['Molto forte', '#ff4400'], ['Neve', 'linear-gradient(90deg,#bfffff,#3f7fff)']];
+
+/** Testo di un istante: misurato o previsto, e quanto dista dall'ora vera. */
+export const frameLabel = (f: RadarFrame, isNow: boolean, now = Date.now() / 1000) => {
+  const min = Math.round((f.time - now) / 60);
+  return f.isForecast
+    ? { title: 'Previsto', note: min > 0 ? `tra ${fmtDuration(min)}` : min >= -5 ? 'adesso' : `${fmtDuration(-min)} fa`, late: min < -5 }
+    : { title: isNow ? 'Adesso' : 'Misurato', note: `${isNow ? 'misurato ' : ''}${fmtDuration(Math.max(0, -min))} fa`, late: isNow && -min > 25 };
+};
+
+export default function WeatherMapStrip({ visible, frames, index, nowIndex, setIndex, playing, setPlaying, loading, forecastRun, onClose }: WeatherMapStripProps) {
+  if (!visible) return null;
+  const frame = frames[index];
+  const label = frame && frameLabel(frame, index === nowIndex);
+  const hasForecast = nowIndex < frames.length - 1;
+  const at = `calc(12px + (100% - 24px) * ${frames.length > 1 ? nowIndex / (frames.length - 1) : 1})`; // centro del cursore su «Adesso»
+  const go = (i: number) => { setPlaying(false); setIndex(i); };
   return (
-    <>
-      {viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen && (
-          <div className="absolute bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 z-[3400] pointer-events-auto flex flex-col gap-1.5 bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-2xl px-3.5 py-2.5 shadow-2xl animate-in fade-in slide-in-from-bottom-2 w-auto sm:min-w-[400px] max-w-lg">
-            {isRadarLoading ? (
-              <div className="flex items-center justify-center gap-2 text-xs font-semibold text-zinc-300 py-1 px-2">
-                <Loader2 size={16} className="animate-spin text-blue-400" />
-                <span>Caricamento radar (ultime 2 h)...</span>
-              </div>
-            ) : radarFrames.length > 0 ? (
-              <>
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <button
-                      onClick={() => setIsRadarPlaying(!isRadarPlaying)}
-                      className="w-8 h-8 rounded-xl bg-blue-600 hover:bg-blue-500 active:bg-blue-700 text-white flex items-center justify-center transition-colors shrink-0 shadow-md cursor-pointer"
-                      title={isRadarPlaying ? 'Pausa animazione' : 'Avvia animazione'}
-                    >
-                      {isRadarPlaying ? <Pause size={14} className="fill-white" /> : <Play size={14} className="fill-white ml-0.5" />}
-                    </button>
-
-                    <div className="flex flex-col min-w-0">
-                      <div className="flex items-center gap-1.5 flex-wrap">
-                        <span className="text-xs font-mono font-bold text-white">
-                          {currentFrameIndex >= 0 && radarFrames[currentFrameIndex]
-                            ? new Date(radarFrames[currentFrameIndex].time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-                            : '--:--'}
-                        </span>
-                        {currentFrameIndex === radarFrames.length - 1 ? (
-                          <span className="text-xs font-bold text-emerald-400 bg-emerald-500/15 border border-emerald-500/30 px-1.5 py-0.2 rounded">
-                            Adesso (Live)
-                          </span>
-                        ) : currentFrameIndex >= 0 && radarFrames[currentFrameIndex] ? (
-                          <span className="text-[9px] font-mono font-bold text-zinc-300 bg-zinc-800 border border-zinc-700 px-1.5 py-0.2 rounded">
-                            {(() => {
-                              const latestT = radarFrames[radarFrames.length - 1]?.time || radarFrames[currentFrameIndex].time;
-                              const diffMins = Math.max(10, Math.round((latestT - radarFrames[currentFrameIndex].time) / 60));
-                              return `-${fmtDuration(diffMins)}`;
-                            })()}
-                          </span>
-                        ) : null}
-                      </div>
-                      <span className="text-[9px] text-zinc-400 font-medium">Storico Radar (ultime 2 h)</span>
-                    </div>
-                  </div>
-
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-[10px] font-mono text-zinc-400">
-                      {currentFrameIndex + 1}/{radarFrames.length}
-                    </span>
-                    <CloseButton label="Chiudi radar" onClick={() => setWeatherOverlayActive(false)} className="-my-1.5 -mr-2" />
-                  </div>
-                </div>
-
-                {/* Scroller Slider + Clickable dots (-2h to Adesso) */}
-                <div className="flex flex-col gap-1 w-full pt-0.5">
-                  <input
-                    type="range"
-                    min={0}
-                    max={radarFrames.length - 1}
-                    step={1}
-                    value={currentFrameIndex >= 0 ? currentFrameIndex : 0}
-                    onChange={(e) => {
-                      setIsRadarPlaying(false);
-                      setCurrentFrameIndex(Number(e.target.value));
-                    }}
-                    className="radar-slider w-full h-4"
-                    title="Scorri il radar da 2 ore fa ad adesso"
-                  />
-
-                  {/* Interactive timeline step dots */}
-                  <div className="flex items-center justify-between px-1 w-full">
-                    {radarFrames.map((frame, idx) => (
-                      <button
-                        key={frame.time}
-                        onClick={() => {
-                          setIsRadarPlaying(false);
-                          setCurrentFrameIndex(idx);
-                        }}
-                        className={`h-1.5 rounded-full transition-all cursor-pointer ${
-                          idx === currentFrameIndex
-                            ? 'w-3.5 bg-blue-500 ring-2 ring-blue-400/40'
-                            : idx === radarFrames.length - 1
-                            ? 'w-1.5 bg-emerald-500/80 hover:bg-emerald-400'
-                            : 'w-1.5 bg-zinc-700 hover:bg-zinc-500'
-                        }`}
-                        title={`${new Date(frame.time * 1000).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
-                      />
-                    ))}
-                  </div>
-
-                  {/* -2h to Adesso timeline labels */}
-                  <div className="flex items-center justify-between text-[9px] font-mono text-zinc-500 px-0.5 pt-0.5">
-                    <span>-2 h</span>
-                    <span>-1 h</span>
-                    <span className="text-emerald-400/90 font-bold">● Adesso</span>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <div className="flex items-center justify-between gap-3 text-xs text-zinc-400 px-1 py-1">
-                <span>Radar temporaneamente non disponibile</span>
-                <CloseButton label="Chiudi radar" onClick={() => setWeatherOverlayActive(false)} className="-my-2.5 -mr-2" />
-              </div>
-            )}
+    <div data-radar-strip className="absolute bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 z-[3400] pointer-events-auto flex flex-col bg-zinc-900/95 backdrop-blur-md border border-zinc-700/80 rounded-2xl px-3 py-2 shadow-2xl w-auto sm:min-w-[400px] max-w-lg">
+      {loading ? (
+        <div className="flex items-center justify-center gap-2 py-2 text-xs font-semibold text-zinc-300">
+          <Loader2 size={16} className="animate-spin text-blue-400" /> Carico il radar…
+        </div>
+      ) : !frame || !label ? (
+        <div className="flex items-center justify-between gap-3 text-xs text-zinc-400">
+          <span>Radar temporaneamente non disponibile</span>
+          <CloseButton label="Chiudi radar" onClick={onClose} className="-mr-2" />
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-2.5">
+            <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pausa animazione' : 'Avvia animazione'} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-white active:bg-blue-700">
+              {playing ? <Pause size={18} className="fill-white" /> : <Play size={18} className="ml-0.5 fill-white" />}
+            </button>
+            <div className="min-w-0 flex-1" data-radar-label={label.title}>
+              <p className={`text-sm font-bold leading-tight ${frame.isForecast ? 'text-amber-400' : 'text-white'}`}>{label.title} <span className="tabular-nums">{hhmm(frame.time)}</span></p>
+              <p className={`text-xs ${label.late ? 'font-bold text-amber-400' : 'text-zinc-400'}`}>{label.note}</p>
+            </div>
+            <button type="button" onClick={() => go(nowIndex)} className="min-h-11 shrink-0 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-100 active:bg-zinc-700">Adesso</button>
+            <CloseButton label="Chiudi radar" onClick={onClose} className="-ml-1.5 -mr-2" />
           </div>
-        )}
-    </>
+          <div className="relative">
+            <div aria-hidden="true" className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-zinc-500">
+              <div className="absolute inset-y-0 right-0" style={{ left: at, background: 'repeating-linear-gradient(135deg,#f59e0b 0 5px,#78350f 5px 9px)' }} />
+            </div>
+            <div aria-hidden="true" className="absolute top-1/2 h-6 w-1 -translate-x-1/2 -translate-y-1/2 rounded bg-white" style={{ left: at }} />
+            <input type="range" min={0} max={frames.length - 1} step={1} value={index} onChange={e => go(Number(e.target.value))} aria-label="Ora del radar" aria-valuetext={`${label.title} ${hhmm(frame.time)}`} className="radar-slider relative block h-11 w-full" />
+          </div>
+          <div className="flex items-center justify-between text-[11px] tabular-nums text-zinc-400">
+            <span>{hhmm(frames[0].time)} misurato</span>
+            <span className={hasForecast ? 'text-amber-400' : ''}>{hasForecast ? `previsto ${hhmm(frames[frames.length - 1].time)}` : forecastRun === undefined ? 'Carico la previsione…' : 'Previsione non disponibile'}</span>
+          </div>
+          <div className="mt-1.5 flex items-center justify-between gap-1 overflow-hidden whitespace-nowrap text-[11px] text-zinc-300">
+            {LEGEND.map(([name, color]) => (
+              <span key={name} className="flex items-center gap-1"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />{name}</span>
+            ))}
+          </div>
+          {/* Sempre una riga: la barra non cambia altezza e i pulsanti della mappa, spostati sopra (App.tsx), restano liberi */}
+          <p className="mt-1 truncate text-[11px] leading-snug text-zinc-400">{frame.isForecast && forecastRun ? `Stima delle ${hhmm(forecastRun)}, solo Nord-Est · Météo-France, Open-Meteo` : 'Pioggia misurata dai radar · RainViewer'}</p>
+        </>
+      )}
+    </div>
   );
 }

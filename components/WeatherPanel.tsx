@@ -147,7 +147,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                         <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800 space-y-2.5">
                             <div className="text-left">
                                 <span className="text-xs font-bold text-zinc-500">Fonti Previsioni</span>
-                                <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2,2 km / ECMWF) & Radar RainViewer</p>
+                                <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2,2 km / ECMWF) & Radar RainViewer, pioggia prevista Météo-France AROME</p>
                             </div>
                             <a 
                                 href={`https://www.meteoblue.com/it/tempo/settimana/${(mapRef.current ? mapRef.current.getCenter().lat : 46.2).toFixed(4)}N${(mapRef.current ? mapRef.current.getCenter().lng : 11.4).toFixed(4)}E`}

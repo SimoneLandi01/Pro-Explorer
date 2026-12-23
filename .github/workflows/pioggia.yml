@@ -1,0 +1,63 @@
+# Pioggia prevista per il radar dell'app: un file piccolo nella release «pioggia» (docs/radar-previsione.md).
+name: Pioggia prevista
+on:
+  schedule:
+    - cron: '36,53 * * * *' # la fonte esce ogni ora verso il minuto 31; il secondo giro serve se il primo tarda o fallisce
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: pioggia
+  cancel-in-progress: false
+env:
+  FILE: https://github.com/${{ github.repository }}/releases/download/pioggia/pioggia.json
+jobs:
+  prepara:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      nuova: ${{ steps.calcolo.outputs.nuova }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/pioggia
+      - name: Librerie
+        run: npm ci --ignore-scripts
+        working-directory: scripts/pioggia
+      - name: Prepara
+        id: calcolo
+        working-directory: scripts/pioggia
+        run: |
+          prima=$(curl -fsSL --retry 2 "$FILE" | jq -r .run || true)
+          mkdir -p uscita
+          node prepara.mjs uscita/pioggia.json "$prima"
+          if [ -f uscita/pioggia.json ]; then echo nuova=si >> "$GITHUB_OUTPUT"; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.calcolo.outputs.nuova == 'si'
+        with:
+          name: pioggia
+          path: scripts/pioggia/uscita/
+          if-no-files-found: error
+          retention-days: 1
+  pubblica:
+    needs: prepara
+    if: needs.prepara.outputs.nuova == 'si'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write # release «pioggia»
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: pioggia
+          path: nuovi
+      - name: Pubblica
+        run: |
+          gh release view pioggia >/dev/null 2>&1 || gh release create pioggia --prerelease --latest=false --title 'Pioggia prevista' --notes 'Pioggia e neve previste nelle prossime ore nel Nord-Est, per il radar dell'"'"'app. Aggiornata ogni ora da scripts/pioggia. Dati: Météo-France AROME France HD, via Open-Meteo.com (CC BY 4.0).'
+          for i in 1 2 3 4; do gh release upload pioggia nuovi/pioggia.json --clobber && exit 0; sleep $((i * 10)); done
+          exit 1

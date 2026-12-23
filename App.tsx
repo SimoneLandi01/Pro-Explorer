@@ -172,9 +172,6 @@ import {
   buildMainStyle,
   applyBaseVisibility,
   replaceBaseStyle,
-  setRadarFrames as setMapRadarFrames,
-  showRadarFrame,
-  clearRadar,
 } from './services/mainMap.ts';
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
@@ -233,7 +230,7 @@ import { loadHome, saveHome, withinHome, type HomePlace } from './services/homeP
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
 import { equipmentText } from './utils/pointInfo.ts';
-import { radarFramesFrom } from './services/radarFrames';
+import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
 import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import type { Webcam } from './services/webcams.ts';
@@ -242,7 +239,7 @@ import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CE
 import { createCustomIcon, createClusterIcon, createSelectedPin, countByType, groupZoom, type TypeCounts } from './services/mapIcons.ts';
 import { cardWeather, mapIdsOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon, getWeatherIconLarge } from './components/weatherIcons.tsx';
-import { TrackPoint, TrackStats, RadarFrame, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
+import { TrackPoint, TrackStats, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
 // DO NOT MODIFY GEOMETRY FUNCTIONS WITHOUT PERMISSION
@@ -294,12 +291,6 @@ export default function App() {
   // Remove unused Ref for weather panel since we are full screen now
   const weatherPanelRef = useRef<HTMLDivElement>(null); 
 
-  // Radar Animation State
-  const [radarFrames, setRadarFrames] = useState<RadarFrame[]>([]);
-  const [currentFrameIndex, setCurrentFrameIndex] = useState<number>(-1);
-  const [isRadarPlaying, setIsRadarPlaying] = useState(false);
-  const [isRadarLoading, setIsRadarLoading] = useState(false);
-  const radarLayersRef = useRef<string[]>([]); 
 
   // Location State
   const [isLocating, setIsLocating] = useState(false);
@@ -3678,66 +3669,7 @@ ${trkptsXml}
     // Gira con la mappa: la freccia indica la direzione reale (bussola) anche a mappa ruotata
     userLocationMarkerRef.current = new ProMarker(map, [userLocation.lat, userLocation.lng], userIcon, { zIndex: 1000, interactive: false, rotationAlignment: 'map' });
   }, [userLocation, viewMode, isMapReady]);
-  useEffect(() => { 
-    if (weatherOverlayActive && radarFrames.length === 0) { 
-      setIsRadarLoading(true);
-      fetch('https://api.rainviewer.com/public/weather-maps.json')
-        .then(res => res.json())
-        .then((data) => { 
-          const { host, frames } = radarFramesFrom(data);
-          if (frames.length > 0) {
-            setRadarFrames(frames); 
-
-            const map = mapRef.current;
-            if (map) {
-              const urls = frames.map(frame => `${host}${frame.path}/256/{z}/{x}/{y}/2/1_1.png`);
-              const lastIdx = Math.max(0, frames.length - 1);
-              // Lo stile può essere ancora in caricamento (es. cambio di mappa): si aspetta che sia pronto
-              const apply = () => {
-                setMapRadarFrames(map, urls);
-                radarLayersRef.current = urls;
-                showRadarFrame(map, lastIdx);
-              };
-              if (map.isStyleLoaded()) apply(); else map.once('idle', apply);
-              setCurrentFrameIndex(lastIdx);
-              setIsRadarPlaying(true);
-            }
-          } 
-        })
-        .catch(err => {
-          console.error("RainViewer Fetch Error", err);
-          showToast("Errore di caricamento radar precipitazioni");
-        })
-        .finally(() => {
-          setIsRadarLoading(false);
-        }); 
-    } else if (!weatherOverlayActive) { 
-      if (mapRef.current) clearRadar(mapRef.current);
-      radarLayersRef.current = [];  
-      setRadarFrames([]); 
-      setCurrentFrameIndex(-1); 
-      setIsRadarPlaying(false); 
-      setIsRadarLoading(false);
-    } 
-  }, [weatherOverlayActive]);
-
-  useEffect(() => { 
-    let interval: ReturnType<typeof setInterval>; 
-    if (isRadarPlaying && radarFrames.length > 0) { 
-      interval = setInterval(() => { 
-        setCurrentFrameIndex(prev => { 
-          const next = prev + 1; 
-          return next >= radarFrames.length ? 0 : next; 
-        }); 
-      }, 650); 
-    } 
-    return () => clearInterval(interval); 
-  }, [isRadarPlaying, radarFrames]);
-
-  useEffect(() => { 
-    if (!mapRef.current || !isMapReady) return; 
-    if (radarLayersRef.current.length > 0) showRadarFrame(mapRef.current, currentFrameIndex); 
-  }, [currentFrameIndex, radarFrames, isMapReady]); 
+  const radar = useRadar({ mapRef, isMapReady, active: weatherOverlayActive, showToast });
   // Il file "OSM Montagna" o il rilievo sono cambiati (scaricati o cancellati): si ricarica lo stile,
   // tenendo tracce, percorsi e radar
   const [styleEpoch, setStyleEpoch] = useState(0);
@@ -4937,7 +4869,7 @@ ${trkptsXml}
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[120px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5025,10 +4957,10 @@ ${trkptsXml}
         )}
 
         {/* Floating Radar Player Bar */}
-        <WeatherMapStrip {...{ currentFrameIndex, isRadarLoading, isRadarPlaying, isTrackPanelOpen, radarFrames, setCurrentFrameIndex, setIsRadarPlaying, setWeatherOverlayActive, viewMode, weatherOverlayActive }} />
+        <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}>
+          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              <button

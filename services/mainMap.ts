@@ -343,9 +343,22 @@ export function setRadarFrames(map: maplibregl.Map, urls: string[]) {
     }, before);
   });
 }
-export function showRadarFrame(map: maplibregl.Map, index: number) {
+/** Ore previste: immagini del Nord-Est dopo le `start` misurate; fuori zona la mappa si scurisce, perché vuoto non sembri «asciutto». */
+export function addForecastFrames(map: maplibregl.Map, start: number, images: string[], a: { north: number; south: number; west: number; east: number }) {
+  const before = map.getLayer('ov-gpx-line') ? 'ov-gpx-line' : undefined;
+  const corners: [[number, number], [number, number], [number, number], [number, number]] = [[a.west, a.north], [a.east, a.north], [a.east, a.south], [a.west, a.south]];
+  if (!map.getSource('radar-fuori')) map.addSource('radar-fuori', { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [[[-180, -85], [180, -85], [180, 85], [-180, 85], [-180, -85]], [...corners, corners[0]]] } } });
+  if (!map.getLayer('radar-fuori')) map.addLayer({ id: 'radar-fuori', type: 'fill', source: 'radar-fuori', paint: { 'fill-color': '#18181b', 'fill-opacity': 0, 'fill-opacity-transition': { duration: 0, delay: 0 } } as any }, before);
+  images.forEach((url, i) => {
+    const id = `radar-${start + i}`;
+    map.addSource(id, { type: 'image', url, coordinates: corners });
+    map.addLayer({ id, type: 'raster', source: id, paint: { 'raster-opacity': 0, 'raster-fade-duration': 0, 'raster-opacity-transition': { duration: 0, delay: 0 } } as any }, before);
+  });
+}
+export function showRadarFrame(map: maplibregl.Map, index: number, forecast = false) {
+  if (map.getLayer('radar-fuori')) map.setPaintProperty('radar-fuori', 'fill-opacity', forecast ? 0.4 : 0);
   for (const l of styleLayers(map)) {
-    if (!l.id.startsWith('radar-')) continue;
+    if (!l.id.startsWith('radar-') || l.type !== 'raster') continue;
     map.setPaintProperty(l.id, 'raster-opacity', l.id === `radar-${index}` ? 0.85 : 0);
   }
 }

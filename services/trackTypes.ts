@@ -31,6 +31,8 @@ export interface RadarFrame {
   time: number;
   path: string;
   isForecast: boolean;
+  /** numero del livello sulla mappa, se diverso dalla posizione */
+  layer?: number;
 }
 
 export interface LoadedTrack {

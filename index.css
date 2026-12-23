@@ -204,7 +204,7 @@ input[type="range"].radar-slider {
 input[type="range"].radar-slider::-webkit-slider-runnable-track {
   height: 6px;
   border-radius: 9999px;
-  background: #27272a;
+  background: transparent; /* la linea la disegna WeatherMapStrip */
 }
 
 input[type="range"].radar-slider::-webkit-slider-thumb {
@@ -230,7 +230,7 @@ input[type="range"].radar-slider::-webkit-slider-thumb:active {
 input[type="range"].radar-slider::-moz-range-track {
   height: 6px;
   border-radius: 9999px;
-  background: #27272a;
+  background: transparent;
 }
 
 input[type="range"].radar-slider::-moz-range-thumb {

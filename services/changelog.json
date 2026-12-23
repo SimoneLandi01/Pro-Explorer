@@ -1,4 +1,9 @@
 [
+  { "version": "1.7.0", "date": "2026-12-23", "changes": [
+    ["nuovo", "Il radar va anche avanti: dopo «Adesso» vedi la pioggia e la neve previste nelle prossime ore, nel Nord-Est."],
+    ["migliorato", "Nella barra del radar la parte grigia è misurata, quella arancione è una stima."],
+    ["migliorato", "Il radar si aggiorna da solo, ha pulsanti più grandi e una legenda dei colori."]
+  ] },
   { "version": "1.6.3", "date": "2026-12-23", "changes": [
     ["nuovo", "Dopo ogni aggiornamento l'app ti dice cosa è cambiato, una volta sola."],
     ["nuovo", "In Impostazioni, Informazioni trovi l'elenco di tutte le versioni."]

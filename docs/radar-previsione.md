@@ -1,0 +1,47 @@
+# Radar: ore previste dopo «Adesso»
+
+Richiesta del proprietario, 23/12/2026: il radar si fermava ad «Adesso», deve andare avanti di qualche ora.
+
+## Fonte scelta: AROME France HD, 15 minuti
+
+- Modello di Météo-France, griglia 0,01° (circa 1 km), passi di 15 minuti, +6 ore, una corsa ogni ora. Esce circa 31 minuti dopo l'ora della corsa. Copre tutto il Nord-Est, pianura compresa.
+- Si legge dai file aperti di Open-Meteo su Amazon S3 (`data_spatial/meteofrance_arome_france_hd_15min`), senza chiave. Licenza CC BY 4.0: citare Météo-France e Open-Meteo.
+- È un **modello**, non il radar spinto in avanti: tra l'ultima misura e il primo istante previsto la pioggia può «saltare». Per questo nell'app misurato e previsto sono sempre distinti.
+- Ogni immagine prevista è la pioggia caduta nei 15 minuti prima dell'ora scritta, come nella fonte.
+- Sotto 0,1 mm in 15 minuti (0,4 mm/h) la fonte scrive zero: la pioviggine debole non si vede.
+
+## Perché non le altre (provate il 23/12/2026)
+
+| Fonte | Motivo |
+|---|---|
+| RainViewer | nessuna previsione: l'elenco `nowcast` è vuoto |
+| GeoSphere Austria, nowcast 1 km | **perde pioggia sul Bellunese.** Ottobre 2026 a Belluno: pluviometro ARPAV 94 mm, analisi austriaca 17, AROME 128. Inoltre si ferma a circa 45,6° N |
+| Protezione Civile | solo osservazioni, nessuna previsione |
+| DWD (radar tedesco), MeteoSwiss | la previsione a breve non arriva alle Dolomiti |
+| Meteoblue | +2 ore, a pagamento |
+| Rainbow.ai, Tomorrow.io | servono account e chiave |
+| API di Open-Meteo dal telefono | un punto = una richiesta: griglia troppo larga per i limiti gratuiti |
+
+Riserva: ICON-D2-RUC del servizio tedesco (2 km, +27 ore).
+
+## Come funziona
+
+1. `.github/workflows/pioggia.yml` parte due volte l'ora. `scripts/pioggia/prepara.mjs` ritaglia 44,7–47,2° N, 10–14° E e scrive `pioggia.json` (26 KB in un giorno quasi asciutto) nella release `pioggia`, mai «latest».
+2. L'app scarica il file quando si accende il radar (`services/rainForecast.ts`), lo colora con la stessa scala di RainViewer e aggiunge gli istanti dopo l'ultima misura (`hooks/useRadar.ts`).
+3. Gli istanti già passati si tolgono, anche senza rete. Se il download fallisce resta l'ultima copia salvata finché ha ore utili; poi il radar misurato resta e la barra dice «Previsione non disponibile». Un aggiornamento non sposta l'ora scelta.
+4. Fuori dalla zona, e dove manca il dato, la mappa si scurisce: il vuoto non deve sembrare «asciutto».
+
+Il lettore dei file (`@openmeteo/file-reader`) è GPL-2.0: sta solo in `scripts/pioggia`, mai dentro l'app.
+
+## Aspetto
+
+Visti sul telefono: The Weather Channel (linea con «Now», +6 ore), Meteoblue (passi da 15 minuti, legenda a parole, ma misurato e previsto uguali). Da MeteoSwiss l'idea di dire sempre a parole se è misurato o previsto.
+
+- Linea grigia = misurato, arancione a righe = previsto, segno bianco su «Adesso».
+- Scritta grande: «Misurato», «Adesso» o «Previsto», con l'ora e quanto manca. Se l'ultima misura ha più di 25 minuti diventa arancione.
+- L'animazione si ferma un momento su «Adesso» e alla fine.
+
+## Da verificare
+
+- La bontà nelle ore successive in un giorno di pioggia vera: il 23/12/2026 era quasi asciutto. Confrontare con il radar misurato.
+- I ritardi degli avvii automatici di GitHub, che accorciano le ore utili.
