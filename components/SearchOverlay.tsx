@@ -3,6 +3,7 @@ import React from 'react';
 import { Map as MapIcon, Mountain, Droplets, Home, ChevronLeft, Loader2, Compass, Plus, X, Tent, Heart, Building, ChevronDown, Waves, MapPin, Leaf, Check } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
 import { ICON_BUTTON } from './PanelUi.tsx';
+import StayWhileKeyboardCloses from './StayWhileKeyboardCloses.tsx';
 import { OVERLAY, setOverlayData, featureCollection } from '../services/mainMap.ts';
 import { POI, POIType } from '../types.ts';
 import { getDistance, computeBearing } from '../utils/geo.ts';
@@ -41,8 +42,8 @@ export interface SearchOverlayProps {
 export default function SearchOverlay(props: SearchOverlayProps) {
   const { activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation } = props;
   return (
-    <>
-      {showSuggestions && (() => {
+    <StayWhileKeyboardCloses>
+      {!!showSuggestions && (() => {
                const refOrigin = userLocation || mapViewState.current.center;
                const isShortQuery = searchQuery.trim().length < 2;
                const showingRecents =
@@ -168,7 +169,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                };
 
                return (
-                 <div className="fixed inset-0 z-[7000] bg-[#141517] text-zinc-100 flex flex-col pointer-events-auto animate-in fade-in duration-150">
+                 <div data-search-screen className="fixed inset-0 z-[7000] bg-[#141517] text-zinc-100 flex flex-col pointer-events-auto animate-in fade-in duration-150">
                    {/* 1. Barra Superiore Stile OsmAnd: Freccia Indietro + Input Largo + X */}
                    <div className="h-14 px-3 border-b border-zinc-800/90 bg-[#1c1d21] flex items-center gap-3 shrink-0">
                      <button
@@ -443,6 +444,6 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                  </div>
                );
              })()}
-    </>
+    </StayWhileKeyboardCloses>
   );
 }

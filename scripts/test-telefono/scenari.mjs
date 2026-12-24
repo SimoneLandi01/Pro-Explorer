@@ -41,7 +41,16 @@ const S = {
     await p.until('document.querySelector(\'[title="Cancella testo"]\')', 8000, 'X per cancellare');
     await p.tap('[title="Cancella testo"]'); await sleep(300); await type('marmolada');
     const ms = await p.until('/Punta Penia/i.test(document.body.innerText)', 8000, 'risultato Marmolada');
+    // Difetto 111: chiusa la tastiera la mappa restava bassa per 0,2 s e sotto si vedeva nero. Si misura in
+    // millisecondi, non in fotogrammi: in quel momento la pagina ne disegna solo un paio
+    ok(await p.js('return innerHeight < screen.height * 0.75'), 'tastiera non aperta: prova del nero non valida');
+    await p.js(`window.__nero={ms:0,da:0,visti:0,scoperta:0};const t0=performance.now(),f=()=>{const c=document.querySelector('.maplibregl-canvas'),o=c.closest('.maplibregl-map').parentElement;
+      const ora=performance.now(),basso=c.clientHeight<o.clientHeight-20;const r=document.querySelector('[data-search-screen]');if(innerHeight<screen.height*0.75&&!(r&&getComputedStyle(r.parentElement).zIndex==='7000'))__nero.scoperta++;__nero.visti++;if(__nero.da)__nero.ms=Math.max(__nero.ms,Math.round(ora-__nero.da));__nero.da=basso?(__nero.da||ora):0;if(ora-t0<2300)requestAnimationFrame(f)};f()`);
     await p.tap('Marmolada - Punta Penia'); await sleep(2500);
+    const nero = await p.js('return __nero');
+    ok(await p.js('return innerHeight > screen.height * 0.75'), 'la tastiera non si è chiusa');
+    ok(nero.scoperta === 0, 'la mappa si vede prima che la tastiera sia chiusa: sotto resta nero');
+    ok(nero.visti > 30 && nero.ms <= 40, `mappa più bassa dello schermo per ${nero.ms} ms dopo la scelta (mezzo schermo nero)`);
     const c = await p.js('const c=__mlMap.getCenter();return [c.lat,c.lng]');
     ok(Math.abs(c[0] - 46.434) < 0.03 && Math.abs(c[1] - 11.85) < 0.03, `mappa non portata sulla Marmolada (${c})`);
     // Chiusa la scheda, il segnaposto del punto cercato deve sparire (restava e sembrava un filtro acceso)
@@ -51,7 +60,7 @@ const S = {
     back(); await sleep(1200);
     const left = await p.js(`const t=__mlMap.project(${JSON.stringify(at)});return [...document.querySelectorAll('.maplibregl-marker')].filter(e=>{const r=e.getBoundingClientRect();return Math.hypot(r.x+r.width/2-t.x,r.y+r.height/2-t.y)<12}).length`);
     ok(left === 0, 'chiusa la scheda resta il segnaposto del punto cercato');
-    return `lettera più lenta ${slow} ms, primo risultato in ${ms} ms, mappa sul punto, segnaposto tolto chiudendo la scheda`;
+    return `lettera più lenta ${slow} ms, primo risultato in ${ms} ms, mappa sul punto e mai a metà schermo, segnaposto tolto chiudendo la scheda`;
   },
   async filtri(p) {
     await p.tap('[data-tour="filters"]'); await sleep(400);

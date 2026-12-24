@@ -229,6 +229,7 @@ import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_L
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
+import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
 import { equipmentText } from './utils/pointInfo.ts';
@@ -3326,6 +3327,12 @@ ${trkptsXml}
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
   
+  // Con la tastiera aperta la mappa resta alta: alla chiusura si vedeva mezzo schermo nero (difetto 111)
+  useEffect(() => {
+    const outer = mapOuterWrapperRef.current, inner = mapContainerRef.current;
+    return outer && inner ? holdHeightUnderKeyboard(outer, inner) : undefined;
+  }, []);
+
   // Tornando dalla lista la mappa era nascosta (dimensione 0): ricalcola le dimensioni
   useEffect(() => {
     if (viewMode !== 'map' || !mapRef.current) return;
@@ -4671,7 +4678,7 @@ ${trkptsXml}
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
-           <div data-map-work={mapWork || undefined} className={`relative ${showSuggestions ? 'z-[7000]' : 'z-[2900]'} flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
+           <div data-map-work={mapWork || undefined} className={`relative z-[2900] has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
              <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
                <form onSubmit={handleGlobalSearch} className="w-full relative">

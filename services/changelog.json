@@ -1,4 +1,7 @@
 [
+  { "version": "1.9.1", "date": "2026-12-24", "changes": [
+    ["corretto", "Scegliendo un risultato della ricerca non appare più per un attimo mezzo schermo nero."]
+  ] },
   { "version": "1.9.0", "date": "2026-12-24", "changes": [
     ["nuovo", "Curve di livello quattro volte più fini: torri, creste e forcelle hanno una forma molto più vicina al vero."],
     ["corretto", "Quasi 6000 cime rimesse al loro posto: quasi tutte stanno ora sulla vetta disegnata. Per alcune centinaia la quota scritta può ancora non tornare."],
