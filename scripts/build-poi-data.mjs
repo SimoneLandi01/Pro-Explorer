@@ -106,8 +106,10 @@ function compactElement(el) {
   };
 }
 
-const parseEle = (raw) => {
+export const parseEle = (raw) => {
   if (raw === undefined) return null;
+  const it = /^\s*(\d)\.(\d{3})\s*m?\s*$/i.exec(String(raw)); // «1.450 m»: punto delle migliaia
+  if (it) return Number(it[1] + it[2]);
   const n = parseFloat(String(raw).replace(',', '.'));
   return Number.isFinite(n) && n > -500 && n < 9000 ? Math.round(n) : null;
 };
@@ -200,7 +202,7 @@ async function main() {
   console.log(`Scritto ${OUTPUT}: ${elements.length} punti, dati OSM del ${bundle.meta.osmDate}`);
 }
 
-(process.argv.includes('--quote') ? onlyElevation() : main()).catch((err) => {
+if (process.argv[1]?.endsWith('build-poi-data.mjs')) (process.argv.includes('--quote') ? onlyElevation() : main()).catch((err) => {
   console.error(err.message);
   process.exit(1);
 });

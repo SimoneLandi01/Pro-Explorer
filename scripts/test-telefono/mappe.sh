@@ -9,7 +9,7 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; PKG=it.mountpro.explorer
 OUT="$(cygpath -m ../../maps-build/out)"
 a(){ "$ADB" -d "$@"; }
 [ "$(node cdp.mjs "return (await Capacitor.Plugins.App.getInfo()).id")" = "$PKG" ] || { echo "La porta 9333 non è sull'app di prova"; exit 1; }
-[ $# -gt 0 ] || set -- "$OUT/itinerari/montagna-nordest.pmtiles" "$OUT/rilievo-nordest.pmtiles" "$OUT/sentieri-nordest.bin.gz"
+[ $# -gt 0 ] || set -- "$OUT/itinerari/montagna-nordest.pmtiles" "$OUT/rilievo/rilievo-nordest.pmtiles" "$OUT/rilievo/sentieri-nordest.bin.gz"
 for f in "$@"; do
   n=$(basename "$f")
   a push "$f" "/data/local/tmp/$n" >/dev/null

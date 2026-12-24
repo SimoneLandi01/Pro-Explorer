@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { buildDemUrl, halveTerrarium } from '../services/demOnline';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildDemUrl, fetchOnlineDem, halveTerrarium } from '../services/demOnline';
 
 // Difetto 93: scheda, isoipse e profili usavano fonti diverse, e senza rete la quota era la media dei punti vicini
 const elevationsFromDem = vi.fn();
@@ -12,6 +12,7 @@ beforeEach(() => {
   elevationsFromDem.mockReset(); net.mockReset();
   vi.stubGlobal('fetch', net); vi.stubGlobal('navigator', { onLine: true });
 });
+afterEach(() => { vi.useRealTimers(); });
 const P = { lat: 46.53635, lng: 11.82153 }, Q = { lat: 46.53627, lng: 11.8219 };
 
 describe('una sola fonte per le quote (difetto 93)', () => {
@@ -59,4 +60,80 @@ describe('quote dentro l\'app', () => {
     expect(all.filter((v: number) => !(v > -20 && v <= 3905))).toEqual([]);
   });
   it('le quote stimate vengono dal rilievo controllato', () => expect(pois.meta.elevationSource).toContain('Mapterhorn'));
+});
+
+// Difetti 96-98, trovati rileggendo il lavoro
+const mai = (_u: unknown, o?: RequestInit) => new Promise<Response>((_, ko) => o?.signal?.addEventListener('abort', () => ko(new Error('interrotto'))));
+describe('rete lenta o assente (difetto 96)', () => {
+  it('il service worker pubblicato salva le tessere del rilievo', () => expect(readFileSync('public/sw.js', 'utf8')).toContain("url.hostname === 'tiles.mapterhorn.com'"));
+  it('senza rete chiede lo stesso: risponde la copia salvata', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    net.mockRejectedValue(new TypeError('Failed to fetch'));
+    expect(await fetchOnlineDem(12, 1, 2)).toBeNull();
+    expect(net).toHaveBeenCalledTimes(1);
+  });
+  it('rilievo e quote non aspettano più di 8 secondi', async () => {
+    vi.useFakeTimers();
+    net.mockImplementation(mai);
+    const dem = fetchOnlineDem(12, 1, 2);
+    elevationsFromDem.mockResolvedValue([null]);
+    const alt = (await load()).fetchAltitudes([P]);
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(await dem).toBeNull();
+    expect(await alt).toEqual([null]);
+  });
+  it('un rilievo bloccato non nasconde il meteo', async () => {
+    vi.useFakeTimers();
+    elevationsFromDem.mockReturnValue(new Promise(() => {}));
+    net.mockResolvedValue(new Response('{}', { status: 500 }));
+    let done = false;
+    (await import('../services/analysisService')).analyzeLocationPhysics(P.lat, P.lng).then(() => { done = true; }, () => { done = true; });
+    await vi.advanceTimersByTimeAsync(8100);
+    expect(done).toBe(true);
+  });
+});
+
+describe('quote di un percorso (difetto 97)', () => {
+  it('con più di 160 punti chiede quote lungo tutto il percorso, fino in fondo', async () => {
+    const pts = Array.from({ length: 400 }, (_, i) => ({ lat: 46 + i / 1000, lng: 11 }));
+    elevationsFromDem.mockResolvedValue(pts.map(() => null));
+    net.mockImplementation(async (u: string) => new Response(JSON.stringify({ elevation: new URL(u).searchParams.get('latitude')!.split(',').map(() => 1500) })));
+    const out = await (await load()).fetchAltitudes(pts);
+    expect(out[399]).toBe(1500);
+    const known = out.flatMap((e, i) => (e === null ? [] : [i]));
+    expect(known).toHaveLength(160);
+    expect(Math.max(...known.slice(1).map((k, i) => k - known[i]))).toBeLessThanOrEqual(3);
+  });
+  const tappe = [{ id: 'a', name: 'A', ...P }, { id: 'b', name: 'B', lat: 46.55, lng: 11.85 }] as any[];
+  const percorso = async () => (await load()).computeHikingTourRoute(tappe);
+  it('senza nessuna quota lo dice, invece di mostrare dislivello zero', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    net.mockRejectedValue(new TypeError('Failed to fetch'));
+    elevationsFromDem.mockImplementation(async (p: unknown[]) => p.map(() => null));
+    const r = (await percorso())!;
+    expect(r.profileUnknown).toBe(true);
+    expect(r.stats.elevationUnknown).toBe(true);
+  });
+  it('col rilievo il dislivello è noto', async () => {
+    vi.stubGlobal('navigator', { onLine: false });
+    net.mockRejectedValue(new TypeError('Failed to fetch'));
+    elevationsFromDem.mockImplementation(async (p: { lat: number }[]) => p.map(q => Math.round((q.lat - 46) * 4000)));
+    const r = (await percorso())!;
+    expect(r.stats.elevationUnknown).toBeUndefined();
+    expect(r.stats.elevationGain).toBeGreaterThan(30);
+  });
+});
+
+describe('quote scritte in OSM (difetto 98)', () => {
+  const pois = JSON.parse(readFileSync('public/data/poi-nordest.json', 'utf8')).elements;
+  it('«1.450 m» è 1450 m, non 1: resta e l\'app la legge giusta', async () => {
+    const e = pois.find((x: any) => x.id === 12622887101);
+    expect(e.tags.ele).toBe('1.450 m');
+    expect((await load()).processOsmElements([e], 'All')[0].altitude).toBe(1450);
+  });
+  it('una quota impossibile per il terreno è sostituita da quella del rilievo', () => {
+    const e = pois.find((x: any) => x.id === 199514203); // rifugio scritto a 2160 m, terreno 2059-2096
+    expect(e.tags.ele).toBeUndefined();
+    expect(e.demEle).toBeGreaterThan(2050); expect(e.demEle).toBeLessThan(2100);
+  });
 });

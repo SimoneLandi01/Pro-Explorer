@@ -53,8 +53,8 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
                 <>
                   <span className="text-base font-black">{st.totalDistance < 1 ? `${Math.round(st.totalDistance * 1000)} m` : `${fmtNum(st.totalDistance, 1)} km`}</span>
                   <span className="text-base font-black whitespace-nowrap">{time}</span>
-                  <span className="text-sm font-bold whitespace-nowrap text-orange-400">↑ {st.elevationGain} m</span>
-                  <span className="text-sm font-bold whitespace-nowrap text-sky-400">↓ {st.elevationLoss} m</span>
+                  <span className="text-sm font-bold whitespace-nowrap text-orange-400">↑ {st.elevationUnknown ? '–' : st.elevationGain} m</span>
+                  <span className="text-sm font-bold whitespace-nowrap text-sky-400">↓ {st.elevationUnknown ? '–' : st.elevationLoss} m</span>
                 </>
               ) : (
                 <span className="text-xs text-zinc-300">

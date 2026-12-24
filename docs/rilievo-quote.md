@@ -31,6 +31,7 @@ Difetti trovati in Mapterhorn e riparati: buchi profondi 200-750 m (il più gran
 
 ## Limiti che restano
 
+- Il primo controllo saltava il 18,7% della zona (a est del 13° meridiano e a sud del 45° parallelo) perché mancavano i dati Copernicus. Completati e rifatto: nessun buco, tutti i limiti rispettati. Ora il controllo fallisce se il confronto non copre tutta la zona.
 - Dettaglio di 26 m: una cima stretta può risultare più bassa (tipico 7 m sopra i 1800 m) e spostata di circa 18 m. Circa l'1,5% delle cime resta oltre 100 m sotto la quota scritta: torri sottili o errori di OSM.
 - Senza il file salvato, l'app legge Mapterhorn dalla rete: lì i pochi buchi riparati ci sono ancora.
 - Sotto i 25 m di profondità un buco finto non si riconosce.
@@ -62,7 +63,7 @@ Provata la risposta, non la correttezza di meteo, radar e bollettini.
 ## Dopo la pubblicazione delle mappe
 
 - Neve (`scripts/neve/comune.py`, `URL_RILIEVO`) e copertura del telefono (`scripts/antenne/`) usano ancora il rilievo vecchio: passarli al nuovo e rifare i calcoli.
-- `build-names.mjs` legge la mappa: alla prossima mappa correggere anche le quote OSM qui sotto (o in OpenStreetMap).
+- Alla prossima mappa correggere le quote OSM qui sotto (o in OpenStreetMap): la scheda le legge dalla mappa.
 
 ## Quote sospette in OpenStreetMap (le più grandi tra cime, passi, laghi, grotte, stazioni)
 
@@ -94,4 +95,4 @@ Provata la risposta, non la correttezza di meteo, radar e bollettini.
 | Cima Punta Ellie | peak | 46.58171, 12.28041 | 2650 | 2292-2540 |
 | Croda dei Zestelis | peak | 46.57001, 12.15071 | 2432 | 1956-2324 |
 
-Le torri sottili possono comparire qui pur avendo la quota giusta. Nei punti dell'app (fontane, sorgenti, un rifugio) 13 quote sbagliate sono già sostituite da `build-poi-data.mjs`.
+Le torri sottili possono comparire qui pur avendo la quota giusta. Nei punti dell'app (fontane, sorgenti, un rifugio) 12 quote sbagliate sono già sostituite da `build-poi-data.mjs`, e 32 nell'elenco dei nomi da `build-names.mjs`. La mappa però contiene ancora le quote OSM originali e la scheda di un punto toccato mostra quelle: si correggono alla prossima mappa.

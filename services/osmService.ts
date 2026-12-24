@@ -198,10 +198,13 @@ export const fetchAltitudes = async (points: { lat: number; lng: number }[]): Pr
   points.forEach((p, i) => { out[i] ??= knownAltitude(p.lat, p.lng); });
   const missing = out.flatMap((e, i) => (e === null ? [i] : []));
   if (typeof navigator !== 'undefined' && !navigator.onLine) return out;
-  for (let k = 0; k < Math.min(missing.length, 160); k += 80) {
-    const part = missing.slice(k, k + 80);
+  // Al massimo 160 punti, presi lungo tutto l'elenco: i primi 160 lasciavano piatto il resto di un percorso lungo
+  const wanted = missing.length <= 160 ? missing : Array.from({ length: 160 }, (_, i) => missing[Math.round((i * (missing.length - 1)) / 159)]);
+  for (let k = 0; k < wanted.length; k += 80) {
+    const part = wanted.slice(k, k + 80);
+    const stop = new AbortController(), timer = setTimeout(() => stop.abort(), 8000);
     try {
-      const res = await fetch(`${ELEVATION_API_URL}?latitude=${part.map(i => points[i].lat.toFixed(5)).join(',')}&longitude=${part.map(i => points[i].lng.toFixed(5)).join(',')}`);
+      const res = await fetch(`${ELEVATION_API_URL}?latitude=${part.map(i => points[i].lat.toFixed(5)).join(',')}&longitude=${part.map(i => points[i].lng.toFixed(5)).join(',')}`, { signal: stop.signal });
       const list = res.ok ? (await res.json())?.elevation : null;
       if (!Array.isArray(list) || list.length !== part.length) continue;
       list.forEach((e, j) => {
@@ -213,6 +216,8 @@ export const fetchAltitudes = async (points: { lat: number; lng: number }[]): Pr
       persistDemCache();
     } catch (err) {
       console.warn('Quote dalla rete non lette:', err);
+    } finally {
+      clearTimeout(timer);
     }
   }
   return out;
@@ -245,7 +250,7 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
         if (allowedTypes && !allowedTypes.includes(type)) return null;
 
         // Quota dal tag OSM "ele"; altrimenti quella del modello del terreno calcolata per l'archivio della zona
-        const parsedEle = el.tags.ele ? parseInt(el.tags.ele) : NaN;
+        const parsedEle = parseOsmElevationTag(el.tags.ele) ?? NaN; // anche «1.450 m»
         const osmAltitude = Number.isFinite(parsedEle) && parsedEle > 0 ? parsedEle : (typeof el.demEle === 'number' ? el.demEle : 0);
         const isBasicHut = el.tags.amenity === 'shelter' && el.tags.shelter_type === 'basic_hut' && type === POIType.BIVOUAC;
         const lat = el.lat || el.center?.lat;
@@ -2124,8 +2129,12 @@ export interface ComputedTourRoute {
     avgGrade: number;
     isEstimatedTime: boolean;
     vam?: number;
+    /** Salita e discesa non note (niente rilievo né rete): non vanno mostrate */
+    elevationUnknown?: boolean;
   };
   legs: TourLegSummary[];
+  /** Quote dei punti non note (niente rilievo né rete): non vanno scritte nel GPX */
+  profileUnknown?: boolean;
   routingSource: RoutingSource;
   /** Tratti rimasti in linea retta (tappa lontana dai sentieri o rete dei sentieri non scaricata) */
   gapLegs?: number;
@@ -3067,8 +3076,10 @@ export const computeHikingTourRoute = async (
   }
 
   // 6. Punti ancora senza quota: tra due quote note si va in linea retta, in testa e in coda vale la più vicina.
-  //    Se non se ne sa nessuna restano a zero: dislivello nullo, non una quota finta.
+  //    Se un pezzo lungo resta senza quote il profilo non è credibile: si dice (profileUnknown) invece di mostrare numeri.
   const known = sampledCoords.flatMap((p, i) => (p.ele === undefined ? [] : [i]));
+  const longestGap = [...known, sampledCoords.length].reduce((max, at, i) => Math.max(max, at - (i ? known[i - 1] : -1) - 1), 0);
+  const profileUnknown = longestGap > Math.max(3, sampledCoords.length * 0.05);
   for (let i = 0, k = 0; i < sampledCoords.length; i++) {
     while (k < known.length && known[k] < i) k++;
     if (sampledCoords[i].ele !== undefined) continue;
@@ -3211,6 +3222,8 @@ export const computeHikingTourRoute = async (
       maxGrade,
       avgGrade: gradeCount > 0 ? gradeSum / gradeCount : 0,
       isEstimatedTime: true,
+      // Con la rete dei sentieri salita e discesa sono già nei tratti: servono le quote solo per le linee rette
+      elevationUnknown: (profileUnknown && !(graphComplete && graphLegs!.length === legs.length && !legs.some((_, i) => isStraight(i)))) || undefined,
       vam,
     },
     legs,
@@ -3218,6 +3231,7 @@ export const computeHikingTourRoute = async (
     gapLegs,
     segments: segments.length ? segments : undefined,
     legBreaks: waypointVertexIndices,
+    profileUnknown: profileUnknown || undefined,
   };
 };
 

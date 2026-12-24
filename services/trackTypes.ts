@@ -21,6 +21,8 @@ export interface TrackStats {
   maxGrade?: number;
   avgGrade?: number;
   isEstimatedTime?: boolean;
+  /** Salita e discesa non note: si mostra «–» */
+  elevationUnknown?: boolean;
   vam?: number;
   avgHr?: number;
   maxHr?: number;

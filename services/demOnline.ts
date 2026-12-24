@@ -21,11 +21,15 @@ export function halveTerrarium(px: Uint8ClampedArray): Uint8ClampedArray<ArrayBu
   return out;
 }
 
-/** Tessera PNG da 256 come quelle del file salvato, o null se la rete non la dà. */
+/** Tessera PNG da 256 come quelle del file salvato, o null se non arriva entro 8 secondi.
+ *  Si prova anche senza rete: il service worker (public/sw.js) risponde con le tessere già scaricate. */
 export async function fetchOnlineDem(z: number, x: number, y: number, signal?: AbortSignal): Promise<ArrayBuffer | null> {
-  if (z > ONLINE_DEM_MAX_ZOOM || (typeof navigator !== 'undefined' && !navigator.onLine)) return null;
+  if (z > ONLINE_DEM_MAX_ZOOM || signal?.aborted) return null;
+  const stop = new AbortController(), abort = () => stop.abort();
+  const timer = setTimeout(abort, 8000);
+  signal?.addEventListener('abort', abort);
   try {
-    const res = await fetch(buildDemUrl(z, x, y), { signal, mode: 'cors' });
+    const res = await fetch(buildDemUrl(z, x, y), { signal: stop.signal, mode: 'cors' });
     if (!res.ok || !(res.headers.get('content-type') || 'webp').includes('webp')) return null;
     const bmp = await createImageBitmap(await res.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
     const { width, height } = bmp;
@@ -38,5 +42,8 @@ export async function fetchOnlineDem(z: number, x: number, y: number, signal?: A
     return await (await small.convertToBlob({ type: 'image/png' })).arrayBuffer();
   } catch {
     return null;
+  } finally {
+    clearTimeout(timer);
+    signal?.removeEventListener('abort', abort);
   }
 }

@@ -26,13 +26,15 @@ export default function TargetLockCard(props: TargetLockCardProps) {
   const from = !targetLock ? null : targetLock.originLat !== undefined && targetLock.originLng !== undefined
     ? { lat: targetLock.originLat, lng: targetLock.originLng } : userLocation || mapViewState.current.center;
   const fromKey = from ? `${from.lat.toFixed(4)},${from.lng.toFixed(4)}` : '';
-  const [fromAlt, setFromAlt] = useState<{ key: string; alt: number | null } | null>(null);
+  const [fromAlt, setFromAlt] = useState<{ lat: number; lng: number; alt: number | null } | null>(null);
   useEffect(() => {
     if (!from) return;
     let live = true;
-    fetchAltitudeForCoordinate(from.lat, from.lng).then(alt => { if (live) setFromAlt({ key: fromKey, alt }); }).catch(() => {});
+    fetchAltitudeForCoordinate(from.lat, from.lng).then(alt => { if (live) setFromAlt({ lat: from.lat, lng: from.lng, alt }); }).catch(() => {});
     return () => { live = false; };
   }, [fromKey]);
+  // Camminando si tiene la quota di pochi passi prima mentre arriva la nuova; da più lontano no
+  const nearAlt = fromAlt && from && Math.hypot(fromAlt.lat - from.lat, fromAlt.lng - from.lng) < 0.001 ? fromAlt.alt : null;
   return (
     <>
       {targetLock && (() => {
@@ -47,8 +49,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
               inspectedLocation.lng === targetLock.originLng
                 ? inspectedLocation.altitude
                 : null;
-            // Vicino alla quota precedente si tiene quella mentre arriva la nuova (camminando cambia ogni 10 m)
-            const knownOriginAlt: number | null = (hasCustomOrigin ? targetLock.originAltitude ?? liveInspectedOriginAlt : null) ?? fromAlt?.alt ?? null;
+            const knownOriginAlt: number | null = (hasCustomOrigin ? targetLock.originAltitude ?? liveInspectedOriginAlt : null) ?? nearAlt;
             // Senza le due quote niente dislivello: il tempo vale solo per la distanza
             const heights = knownOriginAlt !== null && !!targetLock.altitude;
             const originAlt = heights ? knownOriginAlt! : 0;

@@ -717,8 +717,7 @@ export default function App() {
           .filter(Boolean)
           .join(' | ');
 
-        return `  <wpt lat="${p.coordinates.lat.toFixed(6)}" lon="${p.coordinates.lng.toFixed(6)}">
-    <ele>${p.altitude || 0}</ele>
+        return `  <wpt lat="${p.coordinates.lat.toFixed(6)}" lon="${p.coordinates.lng.toFixed(6)}">${p.altitude ? `\n    <ele>${p.altitude}</ele>` : ''}
     <name>${escapeXml(p.name)}</name>
     <type>${escapeXml(p.type)}</type>
     <desc>${escapeXml(details)}</desc>
@@ -2735,8 +2734,7 @@ ${wptsXml}
 
     const wptsXml = tourWaypoints
       .map(
-        (w, i) => `  <wpt lat="${w.lat.toFixed(6)}" lon="${w.lng.toFixed(6)}">
-    <ele>${w.altitude || 0}</ele>
+        (w, i) => `  <wpt lat="${w.lat.toFixed(6)}" lon="${w.lng.toFixed(6)}">${w.altitude ? `\n    <ele>${w.altitude}</ele>` : ''}
     <name>${escapeXml(`${i + 1}. ${w.name}`)}</name>
     <type>${escapeXml(w.category || 'Tappa')}</type>
   </wpt>`
@@ -2745,8 +2743,7 @@ ${wptsXml}
 
     const trkptsXml = computedTourRoute.points
       .map(
-        pt => `      <trkpt lat="${pt.lat.toFixed(6)}" lon="${pt.lng.toFixed(6)}">
-        <ele>${Math.round(pt.ele)}</ele>
+        pt => `      <trkpt lat="${pt.lat.toFixed(6)}" lon="${pt.lng.toFixed(6)}">${computedTourRoute.profileUnknown ? '' : `\n        <ele>${Math.round(pt.ele)}</ele>`}
       </trkpt>`
       )
       .join('\n');

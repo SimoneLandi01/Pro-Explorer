@@ -73,9 +73,9 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                           {fmtNum(computedTourRoute.stats.totalDistance, 1)} km
                         </span>
                         <span>•</span>
-                        <span className="text-orange-400">+{computedTourRoute.stats.elevationGain} m</span>
+                        <span className="text-orange-400">{computedTourRoute.stats.elevationUnknown ? 'dislivello non noto' : `+${computedTourRoute.stats.elevationGain} m`}</span>
                         <span>•</span>
-                        <span className="text-sky-400">-{computedTourRoute.stats.elevationLoss} m</span>
+                        <span className="text-sky-400">{computedTourRoute.stats.elevationUnknown ? '–' : `-${computedTourRoute.stats.elevationLoss} m`}</span>
                         <span>•</span>
                         <span className="text-zinc-300">
                           ~{fmtDuration((computedTourRoute.stats.totalTimeSeconds || 0) / 60)}
@@ -310,9 +310,9 @@ export default function TourPlannerPanel(props: TourPlannerPanelProps) {
                               <span aria-hidden className="text-zinc-500">│</span>
                               <span>{fmtNum(legAfter.distanceKm, 1)} km</span>
                               <span>·</span>
-                              <span className="text-orange-400">+{legAfter.elevationGain} m</span>
+                              <span className="text-orange-400">{computedTourRoute?.stats.elevationUnknown ? '–' : `+${legAfter.elevationGain} m`}</span>
                               <span>·</span>
-                              <span className="text-sky-400">-{legAfter.elevationLoss} m</span>
+                              <span className="text-sky-400">{computedTourRoute?.stats.elevationUnknown ? '–' : `-${legAfter.elevationLoss} m`}</span>
                               <span>·</span>
                               <span>
                                 ~{fmtDuration(legAfter.durationMinutes)}

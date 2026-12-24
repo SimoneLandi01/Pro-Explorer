@@ -155,25 +155,37 @@ const demPixel = (px, x, y) => {
 };
 const byDemTile = new Map();
 for (const row of out) {
-  if (row.length > 4) continue;
+  if (row.length > 4 && row[1] === KINDS.indexOf('peak')) continue; // torri e cime possono superare il rilievo
   const x = lngToX(row[3] / 1e5) / 4, y = latToY(row[2] / 1e5) / 4;
   const k = `${Math.floor(x)}/${Math.floor(y)}`;
   if (!byDemTile.has(k)) byDemTile.set(k, []);
   byDemTile.get(k).push({ row, u: (x % 1) * 256, v: (y % 1) * 256 });
 }
-let withoutEle = 0;
+let withoutEle = 0, wrongEle = 0;
 for (const [k, items] of byDemTile) {
   const f = `${DEM_DIR}/${k}.png`;
   if (!existsSync(f)) { withoutEle += items.length; continue; }
   const px = PNG.sync.read(readFileSync(f)).data;
   for (const { row, u, v } of items) {
+    // Quota scritta in OSM fuori di oltre 60 m da tutto il terreno entro 100 m: è sbagliata (stessa regola di build-poi-data.mjs)
+    if (row.length > 4) {
+      const cx = Math.floor(u), cy = Math.floor(v);
+      let lo = Infinity, hi = -Infinity;
+      for (let b = Math.max(0, cy - 4); b <= Math.min(255, cy + 4); b++) for (let a = Math.max(0, cx - 4); a <= Math.min(255, cx + 4); a++) {
+        const q = demPixel(px, a, b);
+        lo = Math.min(lo, q); hi = Math.max(hi, q);
+      }
+      if (row[4] > lo - 60 && row[4] < hi + 60) continue;
+      console.log(`quota OSM scartata: ${KINDS[row[1]]} ${row[0]} ${row[4]} (terreno ${Math.round(lo)}-${Math.round(hi)} m)`);
+      row.length = 4; wrongEle++;
+    }
     const x = Math.max(0, u - 0.5), y = Math.max(0, v - 0.5);
     const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
     const ele = Math.round(
       (demPixel(px, x0, y0) * (1 - fx) + demPixel(px, x0 + 1, y0) * fx) * (1 - fy) +
       (demPixel(px, x0, y0 + 1) * (1 - fx) + demPixel(px, x0 + 1, y0 + 1) * fx) * fy
     );
-    if (ele > 0 && ele < 4900) row.push(ele); else withoutEle++;
+    if (ele > 0 && ele < 4900) row.push(ele, 1); else withoutEle++; // 1 = quota stimata dal rilievo, non scritta in OSM (la salta controlla-rilievo.py)
   }
 }
 out.sort((a, b) => a[1] - b[1] || (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : a[2] - b[2]));
@@ -187,4 +199,4 @@ const counts = {};
 out.forEach(r => { const k = KINDS[r[1]]; counts[k] = (counts[k] || 0) + 1; });
 console.log(`Tessere ${tiles}, nomi ${out.length}, ${((await stat(OUT)).size / 1e6).toFixed(2)} MB`);
 console.log(JSON.stringify(counts));
-console.log(`Senza quota: ${withoutEle}`);
+console.log(`Senza quota: ${withoutEle}, quote OSM scartate: ${wrongEle}`);

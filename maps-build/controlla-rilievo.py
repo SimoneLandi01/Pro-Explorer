@@ -49,7 +49,8 @@ def copernicus(forma):
     """Copernicus sulla stessa griglia; scaricato una volta sola (circa un minuto)."""
     if os.path.exists(COP):
         c = np.load(COP)
-        if c.shape == forma:
+        # Una copia incompleta non vale: il 24/12/2026 mancava il 18,7% della zona e il controllo la saltava zitto
+        if c.shape == forma and np.isfinite(c).all():
             return c
     import rasterio
     from rasterio.transform import from_origin
@@ -245,6 +246,7 @@ def main():
     peggio = max((z[0] for z in finte), default=0)
     limite(not finte, f'nessun buco della fonte (trovati {len(finte)}, il peggiore {peggio:.0f} m)')
     v = np.isfinite(cop)
+    limite(v.all() and np.isfinite(vecchio).all(), f'confronto su tutta la zona (Copernicus {v.mean() * 100:.1f}%, rilievo vecchio {np.isfinite(vecchio).mean() * 100:.1f}%)')
     d = np.abs(nuovo - cop)[v]
     limite(np.median(d) < 8 and np.percentile(d, 99) < 70 and d.max() < 800, f'contro Copernicus: mediana {np.median(d):.1f} m, 99% entro {np.percentile(d, 99):.0f} m, massimo {d.max():.0f} m')
     for tipo, r in osm(nuovo, vecchio).items():

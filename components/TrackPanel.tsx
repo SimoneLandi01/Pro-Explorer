@@ -127,7 +127,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
                         <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-xs'}`}>Salita</span>
                         <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
-                            +{Math.round(currentStatsTrack.stats.elevationGain)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                            {currentStatsTrack.stats.elevationUnknown ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                     </div>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>

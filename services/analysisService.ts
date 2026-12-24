@@ -215,7 +215,8 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
 
   // Ogni servizio per conto suo: se manca la qualità dell'aria, il meteo si vede lo stesso
   const [ele, forecast, air] = await Promise.all([
-    fetchAltitudes(cross),
+    // Al massimo 8 secondi: un rilievo lento non deve nascondere il meteo già arrivato
+    Promise.race([fetchAltitudes(cross), new Promise<null[]>(done => setTimeout(() => done(cross.map(() => null)), 8000))]),
     ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`),
     ask(`${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`),
   ]);
