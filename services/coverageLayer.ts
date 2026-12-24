@@ -2,6 +2,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { COVERAGE, COVERAGE_CORNERS } from './coverageGrid';
 import { readGzip } from './gzip';
+import { encodePng } from './png';
 import { NETWORKS, type NetworkId } from './signalModel';
 
 const ID = 'ovl-coverage';
@@ -30,9 +31,7 @@ const imageUrl = async (network: NetworkId): Promise<string> => {
   if (shown?.network === network) return shown.url;
   file ||= readGzip('/data/copertura.dat');
   const data = await file.catch(e => { file = null; throw e; });
-  const canvas = new OffscreenCanvas(COVERAGE.cols, COVERAGE.rows);
-  canvas.getContext('2d')!.putImageData(new ImageData(coveragePixels(data, network) as Uint8ClampedArray<ArrayBuffer>, COVERAGE.cols), 0, 0);
-  const url = URL.createObjectURL(await canvas.convertToBlob({ type: 'image/png' }));
+  const url = URL.createObjectURL(await encodePng(coveragePixels(data, network), COVERAGE.cols, COVERAGE.rows));
   if (shown) URL.revokeObjectURL(shown.url);
   shown = { network, url };
   return url;

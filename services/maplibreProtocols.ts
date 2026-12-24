@@ -8,6 +8,7 @@ import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { PMTiles } from 'pmtiles';
 import { renderAspectTile, renderSlopeTile } from './contourLayer';
 import { fetchOnlineDem } from './demOnline';
+import { encodePng } from './png';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -49,10 +50,8 @@ const demLoader = async (params: { url: string }, abort: AbortController) => {
   return { data };
 };
 
-const canvasToPng = (canvas: HTMLCanvasElement) =>
-  new Promise<ArrayBuffer>((resolve, reject) =>
-    canvas.toBlob(b => (b ? b.arrayBuffer().then(resolve, reject) : reject(new Error('PNG non creato'))), 'image/png'),
-  );
+const canvasToPng = async (canvas: HTMLCanvasElement) =>
+  (await encodePng(canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height)).arrayBuffer();
 
 const terrainLoader = (render: typeof renderSlopeTile) => async (params: { url: string }) => {
   const { z, x, y } = parse(params.url);

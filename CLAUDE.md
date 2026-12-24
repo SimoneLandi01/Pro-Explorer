@@ -33,4 +33,4 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Ogni difetto corretto riceve subito una prova automatica (test in `tests/` o scenario in `scenari.mjs`) che fallisce con il difetto e passa con la correzione, e una riga in `docs/problemi-minori.md` con il nome della prova (richiesta del proprietario, 22/12/2026).
 - Mai PIN, password, chiavi di firma, token. Mai luoghi o coordinate del proprietario (Canazei e Pordoi sì, per le prove).
 - Inizio lavori: telefono sempre acceso col cavo (`adb shell svc power stayon usb`, prima leggere `settings get global stay_on_while_plugged_in`). Fine lavori: rimettere il valore letto (di solito `0`). Dettagli in `docs/stato-lavori.md`.
-- Non toccare dati delle altre app né altre impostazioni del telefono. Filtro punti salvato: rimetterlo com'era dopo le prove.
+- Non toccare dati delle altre app né altre impostazioni del telefono. La posizione si può attivare senza chiedere quando serve a una prova (decisione del 24/12/2026): leggere prima `settings get secure location_mode` e rimetterla com'era. Filtro punti salvato: rimetterlo com'era dopo le prove.

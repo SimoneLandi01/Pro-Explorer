@@ -243,6 +243,7 @@ const S = {
   /** Difetto 89: un tocco su un rifugio apre la scheda in basso, uguale per tutti i punti; mentre si disegna mette una tappa */
   async scheda(p) {
     const KEY = 'mountpro_user_settings_v1', T = k => `[data-tour="${k}"]`;
+    const impostazioni = await p.js(`return localStorage.getItem('${KEY}')`);
     const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).map(w=>w.name)`));
     const clear = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
     const card = 'document.querySelector("[data-point-card]")';
@@ -272,7 +273,7 @@ const S = {
       const names = await wps(); ok(names.length === 1, `tappe dopo il tocco sul rifugio: ${names}`); ok(!await p.js(`return !!${card}`), 'scheda aperta mentre si disegna');
       ok(!p.errors.length, p.errors[0]);
       return `4 pulsanti uguali (${acts.map(a => a.t).join(', ')}; ${acts[0].w}×${acts[0].h}), segnale Iliad, X e Indietro chiudono, nel disegno mette la tappa`;
-    } finally { await clear(); await p.reload(); }
+    } finally { await clear(); await p.reload(`if(!sessionStorage.__imp){sessionStorage.__imp=1;${impostazioni === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(impostazioni)})`}}`); }
   },
   /** Difetto 92: la scheda di una cima mostra solo la quota scritta nella mappa, non anche quella stimata dal rilievo */
   async quota(p) {
@@ -407,8 +408,10 @@ const S = {
       await p.tap('[data-tour="layers"]'); await p.until(tile, 5000, 'menu Mappe');
       await p.js(`${tile}.click()`);
       const ms = await p.until(`${layer} && __mlMap.isSourceLoaded('ovl-coverage')`, 15000, 'copertura disegnata');
+      ok(ms < 4000, `copertura accesa solo dopo ${ms} ms`); // difetto 99: 4 o 13 s quando il browser rimanda la conversione in PNG
       const first = await url();
-      await p.js(`[...document.querySelectorAll('[role="radio"]')].find(b=>b.innerText.trim()==='Iliad').click()`);
+      // Una rete diversa da quella accesa: con «Iliad» fisso, se era già scelta non cambiava niente
+      await p.js(`const b=[...document.querySelectorAll('[role="radio"]')].filter(b=>/^(Iliad|TIM|Vodafone|WindTre)$/i.test(b.innerText.trim())); if(b.length<2) throw new Error('reti nel menu: '+b.length); b.find(x=>x.getAttribute('aria-checked')!=='true').click()`);
       const swap = await p.until(`__mlMap.getSource('ovl-coverage')?.url !== ${JSON.stringify(first)}`, 10000, 'cambio di rete');
       await p.js(`${tile}.click()`); await p.until(`!${layer}`, 5000, 'copertura spenta');
       back(); await sleep(500);
@@ -477,8 +480,9 @@ const S = {
     const scelte = await p.js("return localStorage.getItem('mountpro_prova_mappe_v2')");
     const rimetti = `if(!sessionStorage.__scelte){sessionStorage.__scelte=1;${scelte === null ? "localStorage.removeItem('mountpro_prova_mappe_v2')" : `localStorage.setItem('mountpro_prova_mappe_v2',${JSON.stringify(scelte)})`}}`;
     const at = await p.js("return ['layers','trails','filters','list','layers'].map(k=>{const r=document.querySelector('[data-tour=\"'+k+'\"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})");
-    // I tocchi alla cieca possono finire su «Scarica Waypoint .GPX»: la finestra di Android che si apre è giusta, ma sembrerebbe un'uscita
-    await p.js("document.addEventListener('click',e=>{if(/gpx/i.test(e.target.closest('button')?.innerText||'')){e.stopImmediatePropagation();e.preventDefault()}},true)");
+    // I tocchi alla cieca possono finire su «Scarica Waypoint .GPX» o su un link (Wikipedia, 112): la finestra di Android che si apre
+    // sopra l'app è giusta, ma ferma i tocchi e sembrerebbe un blocco
+    await p.js("document.addEventListener('click',e=>{if(e.target.closest('a[href]')||/gpx/i.test(e.target.closest('button')?.innerText||'')){e.stopImmediatePropagation();e.preventDefault()}},true)");
     p.errors.length = 0;
     for (let i = 0; i < 80; i++) { await p.tapXY(...at[i % at.length]); if (i % 7 === 0) await p.tapXY(180, 400); await sleep(25); }
     await sleep(1500); ok(!p.errors.length, p.errors[0]); ok(inFront(), 'app uscita');

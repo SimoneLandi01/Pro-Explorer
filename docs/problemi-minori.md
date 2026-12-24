@@ -79,6 +79,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 99 | Copertura e pendenze | Dopo qualche minuto di uso il livello arrivava anche 14 s dopo il tocco: `convertToBlob`/`toBlob` sul filo principale vengono rimandati dal browser. Ora il PNG si crea con `services/png.ts`. Prova: `tests/png.test.ts`, scenario `copertura` (fallisce oltre 4 s) | 2026-12-24 |
 | 98 | Quote dei dati | «1.450 m» letto come 1 m; 32 quote OSM sbagliate rimaste nell'elenco dei nomi; il controllo del rilievo saltava zitto il 18,7% della zona (Copernicus incompleto) e contava come scritte a mano quote stimate. Corretti, rilievo ricontrollato sul 100% (1.8.0). Prova: `tests/quoteUniche.test.ts`, limiti in `controlla-rilievo.py` | 2026-12-24 |
 | 97 | Percorsi | Senza rilievo: oltre 160 punti il profilo diventava piatto, senza quote si mostrava dislivello 0 come vero, e il GPX scriveva quota 0. Ora «–» e niente quota nel GPX; «Punta» non riusa la quota di un'altra partenza (1.8.0). Prova: `tests/quoteUniche.test.ts` | 2026-12-24 |
 | 96 | Rilievo dalla rete | Le tessere nuove non erano tra quelle salvate dal service worker giusto (`public/sw.js`; la copia `sw.js` in radice, mai usata, è stata tolta), senza rete non si leggevano quelle già scaricate, e un rilievo lento teneva fermo il meteo. Limite di 8 secondi (1.8.0). Prova: `tests/quoteUniche.test.ts` | 2026-12-24 |

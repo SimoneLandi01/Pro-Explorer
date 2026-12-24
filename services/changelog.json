@@ -1,4 +1,7 @@
 [
+  { "version": "1.8.1", "date": "2026-12-24", "changes": [
+    ["corretto", "Copertura del telefono e pendenze si accendono subito anche dopo un uso lungo: prima potevano metterci fino a 14 secondi."]
+  ] },
   { "version": "1.8.0", "date": "2026-12-24", "changes": [
     ["nuovo", "Rilievo rifatto: curve di livello, 3D e pendenze più precisi su cime e pareti. Scaricalo dal Centro Mappe, circa 164 MB, meglio in Wi-Fi."],
     ["corretto", "Le pendenze sembravano più dolci del vero. Per vederle giuste serve il rilievo nuovo: finché non lo scarichi restano le vecchie."],

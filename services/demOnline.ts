@@ -1,6 +1,8 @@
 // Rilievo dalla rete, quando sul telefono non c'è il file salvato (o si è fuori dalla sua zona).
 // Fonte: Mapterhorn, la stessa del file salvato (maps-build/build-terrain.mjs), così le quote coincidono.
 // Fino al 24/12/2026 era AWS Terrain Tiles: sbagliava di 100-300 m su torri e pareti (docs/rilievo-quote.md).
+import { encodePng } from './png';
+
 export const DEM_HOST = 'tiles.mapterhorn.com';
 export const buildDemUrl = (z: number, x: number, y: number) => `https://${DEM_HOST}/${z}/${x}/${y}.webp`;
 /** Oltre questo zoom la fonte non copre tutta la zona: si ingrandisce questo */
@@ -37,9 +39,7 @@ export async function fetchOnlineDem(z: number, x: number, y: number, signal?: A
     const big = new OffscreenCanvas(512, 512).getContext('2d', { willReadFrequently: true })!;
     big.drawImage(bmp, 0, 0);
     bmp.close();
-    const small = new OffscreenCanvas(256, 256);
-    small.getContext('2d')!.putImageData(new ImageData(halveTerrarium(big.getImageData(0, 0, 512, 512).data), 256, 256), 0, 0);
-    return await (await small.convertToBlob({ type: 'image/png' })).arrayBuffer();
+    return await (await encodePng(halveTerrarium(big.getImageData(0, 0, 512, 512).data), 256, 256)).arrayBuffer();
   } catch {
     return null;
   } finally {
