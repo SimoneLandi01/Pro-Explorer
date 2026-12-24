@@ -9,7 +9,7 @@ OGGI = dt.datetime.now(dt.timezone.utc).date()
 os.makedirs(USCITA, exist_ok=True)
 
 REPO = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download'
-URL_RILIEVO = f'{REPO}/mappe-2026-12-16/rilievo-nordest.pmtiles'
+URL_RILIEVO = f'{REPO}/mappe-2026-12-24/rilievo-nordest.pmtiles'
 URL_STATICI = f'{REPO}/mappe-neve-statici-2/neve-statici-2.npz'
 # Nomi locali con la versione: la cache di GitHub viene ripresa ogni notte e un file nuovo con lo stesso nome non verrebbe letto
 def _locale(url): return f"{DATI}/fissi/{'-'.join(url.split('/')[-2:])}"

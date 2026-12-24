@@ -1,4 +1,7 @@
 [
+  { "version": "1.8.2", "date": "2026-12-24", "changes": [
+    ["migliorato", "Copertura del telefono ricalcolata sul rilievo nuovo: tiene conto di creste e pareti più precise, come la scheda di un punto."]
+  ] },
   { "version": "1.8.1", "date": "2026-12-24", "changes": [
     ["corretto", "Copertura del telefono e pendenze si accendono subito anche dopo un uso lungo: prima potevano metterci fino a 14 secondi."]
   ] },

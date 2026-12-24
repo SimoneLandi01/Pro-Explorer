@@ -13,7 +13,7 @@ Richiesta del proprietario (23/12/2026): stima **affidabile** della connessione,
 
 ## Quanto è affidabile
 
-- Confronto con 395 celle di OpenCelliD misurate da telefoni veri: la stima dice «assente», sbagliando, nel 5% dei casi.
+- Confronto con 18.971 celle di OpenCelliD misurate da telefoni veri (24/12/2026, rilievo nuovo): la stima dice «assente», sbagliando, nel 2,0% dei casi; in montagna 6,8% (4,4% contando solo il 4G), sopra i 1000 m 14%. Accettando un errore di posizione di 300 m: 0,3%, in montagna 0,9%. Col rilievo vecchio 1,9% e 6,2%, a 300 m uguale. Sostituisce il primo confronto (395 celle, 5%).
 - **Non misurato:** quante volte dice «buono» dove invece non prende. Non esistono dati pubblici su dove il segnale manca. Serve una camminata con misure vere.
 - Non conta: frequenza e tipo di rete (4G o 5G), antenne in Austria, Lombardia e Friuli (vicino al confine la scheda lo dice), siti autorizzati ma forse spenti, edifici, traffico sulla rete.
 - Il 112 passa da qualunque rete disponibile: la scheda lo ricorda sempre.

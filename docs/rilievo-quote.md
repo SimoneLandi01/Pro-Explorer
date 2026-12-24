@@ -62,7 +62,11 @@ Provata la risposta, non la correttezza di meteo, radar e bollettini.
 
 ## Dopo la pubblicazione delle mappe
 
-- Neve (`scripts/neve/comune.py`, `URL_RILIEVO`) e copertura del telefono (`scripts/antenne/`) usano ancora il rilievo vecchio: passarli al nuovo e rifare i calcoli.
+- **Fatto (24/12/2026):** neve e copertura del telefono passate al rilievo nuovo (difetto 100).
+  - Copertura: circa il 10% delle celle cambia per ogni rete; «assente» da circa 19% a 21%. Contro i telefoni veri è alla pari (`docs/stima-segnale.md`).
+  - Neve, contro 300 foto Sentinel-2 di inverni passati in 4 zone: celle giuste 92,7% prima e 92,6% dopo, riuscita equilibrata 74,9% e 77,1%. Tra 40 e 50 gradi perde circa mezzo punto, oltre i 50 gradi 4 punti (83,1% e 79,1%): lì la stima mette meno neve del vero. Sul satellite quelle pareti sono disegnate come roccia, sulle mappe chiare si vedono scoperte.
+  - `parametri.json` non cambia: scegliendo `ripido` solo sugli inverni 2022, 2024 e 2025 vince ancora il valore attuale. Con 40 le pareti migliorano, ma la riuscita equilibrata scende di circa 2 punti.
+- Usano ancora il rilievo vecchio: quote e dislivelli degli itinerari di scialpinismo (`components/dati/scialp.json`, fatto da `maps-build/neve/scialp.py`) e quote delle webcam (`scripts/webcam/elenco.py`).
 - Alla prossima mappa correggere le quote OSM qui sotto (o in OpenStreetMap): la scheda le legge dalla mappa.
 
 ## Quote sospette in OpenStreetMap (le più grandi tra cime, passi, laghi, grotte, stazioni)

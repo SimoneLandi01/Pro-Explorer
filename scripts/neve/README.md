@@ -15,7 +15,7 @@ Nessun account e nessuna chiave: tutti i dati sono pubblici.
 
 Se fallisce un controllo sulla neve non si pubblica niente e l'app continua con la stima precedente, avvisando quando ha più di due giorni. Se fallisce solo la foto (`mosaico.py`), si pubblica la neve nuova con la foto di prima.
 
-Dati fissi: `rilievo-nordest.pmtiles` (release `mappe-2026-12-16`) e `neve-statici-2.npz` (bosco, laghi e piste, release
+Dati fissi: `rilievo-nordest.pmtiles` (release `mappe-2026-12-24`) e `neve-statici-2.npz` (bosco, laghi e piste, release
 `mappe-neve-statici-2`, creato con `statici.py`). Valori del calcolo in `parametri.json`, tarati sugli inverni passati a Canazei
 (`docs/prova-neve.md`).
 
