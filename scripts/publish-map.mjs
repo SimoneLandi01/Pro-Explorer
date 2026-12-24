@@ -2,6 +2,7 @@
 // la release «latest» deve restare quella dell'app, da cui i telefoni leggono update.json.
 // Uso: node scripts/publish-map.mjs <tag, es. mappe-2026-12-21> <file...> [--note "testo"]
 // Il token si legge con `git credential fill` e non viene mai stampato.
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
@@ -14,6 +15,13 @@ const [tag, ...files] = args;
 const fail = (m) => { console.error('ERRORE: ' + m); process.exit(1); };
 if (!tag || !/^mappe-/.test(tag) || files.length === 0) fail('uso: node scripts/publish-map.mjs mappe-AAAA-MM-GG <file...>');
 for (const f of files) if (!fs.existsSync(f)) fail(`manca ${f}`);
+// Il rilievo si pubblica solo dopo un controllo riuscito su questo stesso file (docs/rilievo-quote.md)
+for (const f of files.filter(f => path.basename(f).startsWith('rilievo-'))) {
+  const report = path.join(path.dirname(f), 'controllo.json');
+  const r = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, 'utf8')) : null;
+  const sha = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+  if (!r?.buono || r.sha256 !== sha) fail(`${f} non ha superato il controllo: python maps-build/controlla-rilievo.py`);
+}
 
 const cred = execFileSync('git', ['credential', 'fill'], { input: 'protocol=https\nhost=github.com\n\n', encoding: 'utf8' });
 const token = /password=(.*)/.exec(cred)?.[1]?.trim();

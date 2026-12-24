@@ -5,7 +5,7 @@ Il pacchetto offline dell'app è fatto di due file [PMTiles](https://docs.protom
 | File | Contenuto | Dimensione | Fonte |
 |------|-----------|-----------|-------|
 | `montagna-nordest.pmtiles` | Mappa vettoriale: sentieri con difficoltà CAI/SAC, ferrate, strade, carrarecce, impianti, piste, boschi, rocce, ghiacciai, acque, cime, località | ~290 MB | OpenStreetMap (estratto Geofabrik "Nord-Est"), licenza ODbL |
-| `rilievo-nordest.pmtiles` | Quote del terreno (Terrarium, zoom 8-12) per curve di livello, ombreggiatura, pendenze ed esposizione | ~210 MB | AWS Terrain Tiles (Mapzen; SRTM, EU-DEM e altre) |
+| `rilievo-nordest.pmtiles` | Quote del terreno (Terrarium, zoom 8-12) per curve di livello, ombreggiatura, pendenze ed esposizione | ~117 MB | Mapterhorn (rilievi ufficiali di Trento, Bolzano, Lombardia, Austria, Slovenia, TINITALY/INGV, Copernicus) |
 
 Riquadro: 10.25-13.25 E, 44.75-47.25 N (Trentino, Alto Adige, Veneto e dintorni), uguale a quello dei punti di interesse in `public/data/poi-nordest.json`.
 
@@ -24,7 +24,8 @@ Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/
    ```
    npm run maps:build
    ```
-3. Genera il rilievo. Le tessere scaricate restano in `maps-build/data/terrarium/`, quindi le volte successive è immediato:
+3. Genera il rilievo. Le tessere scaricate restano in `maps-build/data/mapterhorn/`; il risultato va in `maps-build/out/rilievo/`.
+   Poi `python maps-build/controlla-rilievo.py`: senza esito buono non si pubblica (`docs/rilievo-quote.md`):
    ```
    npm run maps:terrain
    ```

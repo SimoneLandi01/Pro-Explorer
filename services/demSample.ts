@@ -30,6 +30,8 @@ const tile = (z: number, x: number, y: number) => {
     if (cache.size > 64) cache.delete(cache.keys().next().value as string);
     p = loadTile(z, x, y);
     cache.set(key, p);
+    // Una tessera non letta (rete assente un attimo) non si ricorda: la prossima volta si riprova
+    p.then(t => { if (!t && cache.get(key) === p) cache.delete(key); });
   }
   return p;
 };
@@ -39,6 +41,7 @@ const terrarium = (d: Uint8ClampedArray, i: number) => d[i] * 256 + d[i + 1] + d
 let demZoom = 12;
 /** Zoom massimo del rilievo salvato (dal Centro Mappe): oltre non ci sono tessere. */
 export function setDemSampleZoom(z: number) {
+  cache.clear(); // il file può essere cambiato: via le tessere di quello di prima
   demZoom = Math.max(8, Math.min(12, Math.round(z)));
 }
 

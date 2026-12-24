@@ -9,15 +9,16 @@ export const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
   terrain: 'Rilievo (curve di livello e ombre)',
   trails: 'Rete sentieri (percorsi senza rete)',
 };
-export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-16';
+// Rilievo e rete sentieri rifatti il 24/12/2026 (docs/rilievo-quote.md): pubblicare questa release PRIMA dell'app
+export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-24';
 // Mappa Montagna aggiornata il 22/12/2026 (itinerari di scialpinismo e fondo dalle relazioni, ciaspole, piste da zoom 10): release a parte
 export const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-22';
 // Dimensione dei file pubblicati: se il file sul telefono è diverso, c'è una versione nuova da scaricare.
 // Va aggiornata insieme agli indirizzi quando si pubblica una mappa nuova.
 export const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
   vector: 319508931,
-  terrain: 220109033,
-  trails: 41657914,
+  terrain: 122351824,
+  trails: 41492608,
 };
 export const OUTDOOR_UPDATE_DISMISSED_KEY = 'proexplorer_map_update_dismissed_v1';
 export const outdoorStale = (kind: OfflineArchiveKind, info?: OfflineArchiveInfo) => !!info && (!!info.damaged || info.sizeBytes !== OUTDOOR_LATEST_SIZES[kind]);

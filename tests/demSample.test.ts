@@ -65,4 +65,19 @@ describe('demSample', () => {
     await elevationsFromDem([P, { lat: P.lat + 0.0001, lng: P.lng }, P], 12);
     expect(getDemTile).toHaveBeenCalledTimes(1);
   });
+  // Difetto 95: restava «senza rilievo» fino al riavvio dopo un attimo senza rete
+  it('una tessera non letta si richiede di nuovo', async () => {
+    height = () => 2590;
+    getDemTile.mockResolvedValueOnce(null);
+    const { elevationsFromDem } = await load();
+    expect(await elevationsFromDem([P], 12)).toEqual([null]);
+    expect(await elevationsFromDem([P], 12)).toEqual([2590]);
+  });
+  // Difetto 95: dopo aver scaricato un rilievo nuovo si leggevano ancora le tessere del vecchio
+  it('con un rilievo nuovo si dimenticano le tessere del vecchio', async () => {
+    const { elevationsFromDem, setDemSampleZoom } = await load();
+    height = () => 2102; expect(await elevationsFromDem([P], 12)).toEqual([2102]);
+    setDemSampleZoom(12);
+    height = () => 2380; expect(await elevationsFromDem([P], 12)).toEqual([2380]);
+  });
 });

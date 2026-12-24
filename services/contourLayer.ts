@@ -2,15 +2,11 @@
 // - tessere di pendenza (>30°) ed esposizione dei versanti, disegnate nel telefono e servite
 //   alla mappa con i protocolli slope:// e aspect:// (vedi services/mainMap.ts);
 // - analisi di un punto (quota, pendenza, esposizione).
-// Le quote arrivano dal rilievo salvato nel telefono (PMTiles) o, in mancanza, dalla rete (AWS Open Data).
-
-
-export const TERRARIUM_HOST = 'elevation-tiles-prod';
-export const buildTerrariumUrl = (z: number, x: number, y: number) =>
-  `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// Le quote arrivano dal rilievo salvato nel telefono (PMTiles) o, in mancanza, dalla rete (vedi demOnline.ts).
+import { fetchOnlineDem, ONLINE_DEM_MAX_ZOOM } from './demOnline';
 
 const TILE = 256;
-const MAX_SOURCE_ZOOM = 14;
+const MAX_SOURCE_ZOOM = ONLINE_DEM_MAX_ZOOM;
 const MIN_SOURCE_ZOOM = 9;
 
 // Cache in memoria (LRU semplice) dei tasselli DEM decodificati in metri
@@ -63,11 +59,8 @@ const loadDemTile = (z: number, x: number, y: number): Promise<Float32Array | nu
         const buf = await localDem.getTile(z, x, y).catch(() => null);
         if (buf && buf.byteLength > 0) return await decodeTerrarium(new Blob([buf], { type: 'image/png' }));
       }
-      const res = await fetch(buildTerrariumUrl(z, x, y), { mode: 'cors' });
-      if (!res.ok) return null;
-      const type = res.headers.get('content-type') || '';
-      if (type && !type.includes('png')) return null; // es. tassello SVG di fallback offline del Service Worker
-      return await decodeTerrarium(await res.blob());
+      const net = await fetchOnlineDem(z, x, y);
+      return net ? await decodeTerrarium(new Blob([net], { type: 'image/png' })) : null;
     } catch {
       return null;
     }

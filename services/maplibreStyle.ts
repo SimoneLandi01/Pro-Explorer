@@ -65,6 +65,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         type: 'raster-dem',
         tiles: ['dem-local://terrain/{z}/{x}/{y}'],
         encoding: 'terrarium',
+        attribution: 'Rilievo: <a href="https://mapterhorn.com/attribution" target="_blank">Mapterhorn</a> (Provincia di Trento, Provincia di Bolzano, TINITALY/INGV, Copernicus e altri)',
         tileSize: 256,
         maxzoom: opts.demMaxZoom,
       },

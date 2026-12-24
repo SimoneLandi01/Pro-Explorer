@@ -175,6 +175,7 @@ import {
 } from './services/mainMap.ts';
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
+import { ONLINE_DEM_MAX_ZOOM } from './services/demOnline';
 import { applySummits } from './services/summitCalibration';
 import { resetTrailRouter } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
@@ -1374,7 +1375,7 @@ ${wptsXml}
   };
 
   // Zoom massimo del rilievo: quello del file salvato, altrimenti 13 dalla rete
-  const demMaxZoomRef = useRef(13);
+  const demMaxZoomRef = useRef(ONLINE_DEM_MAX_ZOOM);
   const mapThemeRef = useRef<MapTheme>((localStorage.getItem('pro_map_theme') as MapTheme) || 'classica');
   const trailsSigRef = useRef<string | undefined>(undefined);
   const refreshOutdoorArchives = useCallback(async () => {
@@ -1394,7 +1395,7 @@ ${wptsXml}
     ]);
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     registerLocalProtocols(vector, terrain);
-    demMaxZoomRef.current = terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 13;
+    demMaxZoomRef.current = terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : ONLINE_DEM_MAX_ZOOM;
     setDemSampleZoom(terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 12);
     setLocalDemSource(
       terrain && terrainInfo
@@ -1931,7 +1932,7 @@ ${wptsXml}
         })
         .catch(() => setIsLoadingAnalysis(false));
 
-      // Auto-risoluzione altitudine con modello DEM (online o interpolazione IDW offline) se non indicata
+      // Auto-risoluzione altitudine dal rilievo se non indicata
       if (!selectedPoi.altitude || selectedPoi.altitude === 0) {
         fetchAltitudeForCoordinate(selectedPoi.coordinates.lat, selectedPoi.coordinates.lng)
           .then(ele => {

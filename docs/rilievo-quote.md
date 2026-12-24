@@ -1,40 +1,97 @@
-# Quote e isoipse sbagliate (24 dicembre 2026)
+# Quote e isoipse: controlli e scelte (24 dicembre 2026)
 
-Partenza: su Sfornioi di Mezzo (2425 m) la scheda diceva 2256 m e le isoipse passavano a circa 2100 m.
+Partenza: su Sfornioi di Mezzo (2425 m) la scheda diceva 2256 m e le isoipse circa 2100 m. Il proprietario ha poi visto cime fuori posto (Piz Pisciadù) e quote diverse tra punti vicini (rifugio Pisciadù). Richiesta: l'app deve essere affidabile, controllare tutto.
 
-## Causa
+**Stato:** rilievo e rete sentieri nuovi pronti e controllati, app adattata sul ramo `rilievo-nuovo`, in prova in «Pro Explorer Test». Non pubblicati: serve il sì del proprietario per la release `mappe-2026-12-24`.
 
-- **Scheda:** quota stimata da Open-Meteo al posto di quella della mappa. Corretta con la 1.7.1 (difetto 92).
-- **Isoipse, ombre, 3D, pendenze:** vengono da `rilievo-nordest.pmtiles` (AWS Terrain Tiles). In quel punto il rilievo dice 2102 m; EU-DEM a 25 m, interrogato a parte, dice 2112 m. Non è un difetto del disegno: è il dato di partenza.
+## Cosa c'era di sbagliato
 
-## Quanto è diffuso
+1. **Rilievo di prima (AWS Terrain Tiles):** su torri e pareti sbaglia di 100-300 m, sposta le cime (tipico 44 m) e vicino al confine con l'Austria contiene quote impossibili, da -20.775 a +11.298 m. I punti di OSM erano al posto giusto.
+2. **Pendenze sottostimate:** nel riquadro centrale le zone oltre 30° erano il 18,0%, col rilievo nuovo sono il 23,3%. La mappa delle pendenze era troppo ottimista: conta per le valanghe.
+3. **Tre fonti di quote nella stessa app:** mappa, Open-Meteo (quadretti di 90 m: 2598 e 2587 m a 20 m di distanza) e rilievo.
+4. **Quote inventate:** senza rete la quota era la media dei punti noti entro 3,5 km; in mancanza, 1200 o 1400 m fissi (percorsi, tempo di «Punta»).
+5. **File dell'app con le quote del rilievo vecchio:** 176 punti e 1015 nomi sbagliati di oltre 50 m (fino a 413 m). Nella rete sentieri un tratto aveva 20.460 m di salita.
+6. **Errori dentro OpenStreetMap:** 81 quote sospette su 12.928 controllate (elenco sotto).
 
-Confronto tra le 7985 cime con quota in `public/data/nomi-nordest.json` e il punto più alto del rilievo di oggi (zoom 12) entro circa 100 m:
+## Confronto dei rilievi
 
-- 304 cime stanno oltre 100 m sopra il rilievo, 21 oltre 200 m. Quasi tutte torri e pareti (Roda di Vaèl, Cima Grande, Piz Ciavazes, Croda da Lago).
-- 117 cime stanno oltre 100 m sotto: possono essere quote o posizioni sbagliate in OpenStreetMap, non controllate.
+Quote scritte a mano in OSM (non riempite da un rilievo), scarto tipico e parte oltre 100 m:
 
-## Rilievo sostitutivo provato: Mapterhorn
-
-Tessere aperte (`https://tiles.mapterhorn.com/{z}/{x}/{y}.webp`, 512 px, stessa codifica Terrarium). Tra le fonti elencate ci sono `ittrentino` e TINITALY a 10 m. Al dettaglio di oggi (zoom 11 da 512 px = zoom 12 da 256 px):
-
-| Cima | Quota mappa | Rilievo di oggi | Mapterhorn |
-|---|---|---|---|
-| Sfornioi di Mezzo | 2425 | 2102 | 2394 |
-| Sfornioi Nord | 2410 | 2277 | 2394 |
-| Sfornioi Sud | 2407 | 2240 | 2386 |
-
-| Gruppo | Scarto mediano di oggi | Scarto mediano Mapterhorn |
+| Fonte | Cime | Passi |
 |---|---|---|
-| 60 cime peggiori | 185 m | 22 m |
-| 60 cime a caso | 27 m | 8 m |
+| AWS (prima) | 42 m, 13,6% | 13 m, 1,8% |
+| Copernicus GLO-30 | 22 m, 11,9% | 8 m, 1,4% |
+| **Mapterhorn (scelto)** | **11 m, 1,6%** | **4 m, 0,9%** |
 
-9 delle 60 peggiori restano oltre 100 m anche con Mapterhorn (non controllate una per una).
+Nei 602 punti dove Mapterhorn è da solo contro gli altri due, le quote OSM gli danno ragione 584 volte: AWS e Copernicus sbagliano insieme, quindi due fonti d'accordo non bastano come prova.
 
-## Da fare (serve il sì del proprietario: release nuova delle mappe)
+Mapterhorn unisce i rilievi ufficiali: Provincia di Trento (CC BY 2.5), Bolzano (CC0), Lombardia, Austria, Slovenia (CC BY 4.0), TINITALY/INGV a 10 m nel resto d'Italia (CC BY 4.0), Copernicus dove manca altro. Usabile citando le fonti: crediti in `services/maplibreStyle.ts` e nel file.
 
-1. Leggere le licenze delle fonti (`https://download.mapterhorn.com/attribution.json`) e aggiornare i crediti nell'app.
-2. `maps-build/build-terrain.mjs`: tessere da Mapterhorn, convertite nel formato di oggi (PNG 256 px, zoom 8–12). Cambiare anche il ripiego in rete (`services/contourLayer.ts`).
-3. Prova in «Pro Explorer Test»: isoipse su Sfornioi, 3D, pendenze, profilo di una traccia, dimensione del file (oggi 220 MB).
-4. Per i punti senza quota nella mappa, usare lo stesso rilievo (`elevationsFromDem`) prima di Open-Meteo, così scheda e isoipse coincidono.
-5. Pubblicare e avvisare: chi ha il rilievo vecchio deve riscaricarlo.
+Difetti trovati in Mapterhorn e riparati: buchi profondi 200-750 m (il più grande a 46.067, 11.014, vicino a Vezzano). `controlla-rilievo.py --ripara` li riempie (`maps-build/rilievo-correzioni.json`); si ripete, insieme a `build-terrain.mjs`, finché non ne trova più. Forre, laghi e cave sembrano buchi ma sono veri: si distinguono al dettaglio di 7 m.
+
+## Limiti che restano
+
+- Dettaglio di 26 m: una cima stretta può risultare più bassa (tipico 7 m sopra i 1800 m) e spostata di circa 18 m. Circa l'1,5% delle cime resta oltre 100 m sotto la quota scritta: torri sottili o errori di OSM.
+- Senza il file salvato, l'app legge Mapterhorn dalla rete: lì i pochi buchi riparati ci sono ancora.
+- Sotto i 25 m di profondità un buco finto non si riconosce.
+
+## Regole da ora
+
+- Una sola fonte: `fetchAltitudes` (`services/osmService.ts`) legge il rilievo; Open-Meteo solo dove manca. Se non si sa, si scrive che non si sa.
+- La quota scritta nella mappa vince sulla stima (difetto 92).
+- `python maps-build/controlla-rilievo.py` dopo ogni rilievo nuovo. `publish-map.mjs` rifiuta un rilievo che non ha superato il controllo su quel file.
+- Dopo un rilievo nuovo rifare, nell'ordine: `build-terrain.mjs`, controllo, `build-trails.mjs`, `build-names.mjs`, `build-poi-data.mjs --quote`.
+
+## Servizi esterni, prova del 24/12/2026
+
+| Servizio | Uso | Esito | Scelta |
+|---|---|---|---|
+| Mapterhorn | rilievo | risponde | fonte unica, copia nel telefono |
+| AWS Terrain Tiles | rilievo prima | risponde, dati sbagliati | tolto |
+| Open-Meteo | meteo, aria | risponde | resta; per le quote solo ripiego |
+| Bollettini valanghe EAWS | pericolo valanghe | IT-34, IT-36, IT-32-BZ, IT-32-TN rispondono | resta |
+| RainViewer | radar | risponde | resta |
+| Esri | foto satellitari | risponde | resta |
+| BRouter, OSRM (osm.de) | percorsi | rispondono | restano, prima la rete salvata |
+| Photon, Nominatim | ricerca | rispondono | restano, prima i dati dell'app |
+| Overpass | punti fuori zona | 3 server su 3 in errore (406, 504, 504) | inaffidabile: solo fuori zona e fondo delle tracce |
+| Neve, webcam, pioggia (GitHub) | nostri calcoli | file presenti | pioggia: avvii saltati, vedi `stato-lavori.md` |
+
+Provata la risposta, non la correttezza di meteo, radar e bollettini.
+
+## Dopo la pubblicazione delle mappe
+
+- Neve (`scripts/neve/comune.py`, `URL_RILIEVO`) e copertura del telefono (`scripts/antenne/`) usano ancora il rilievo vecchio: passarli al nuovo e rifare i calcoli.
+- `build-names.mjs` legge la mappa: alla prossima mappa correggere anche le quote OSM qui sotto (o in OpenStreetMap).
+
+## Quote sospette in OpenStreetMap (le più grandi tra cime, passi, laghi, grotte, stazioni)
+
+| Nome | Tipo | Posizione | OSM | Terreno entro 100 m |
+|---|---|---|---|---|
+| Spiz Piccolo Belvedere | peak | 46.32533, 12.18623 | 1093 | 1872-2050 |
+| Buso degli Ambrosi | cave | 45.60864, 11.21556 | 1015 | 456-592 |
+| Col delle Mandre | peak | 45.98606, 11.68355 | 1074 | 415-687 |
+| La Crusc 2 | station | 46.61286, 11.92426 | 1460 | 1810-1857 |
+| Cuel Preses | peak | 46.24133, 12.77066 | 610 | 891-991 |
+| Rote Nase - Naso Rosso | peak | 46.86905, 12.04394 | 2624 | 2226-2375 |
+| Punta del Vècio | peak | 45.79327, 11.21671 | 1688 | 1197-1441 |
+| Torre Gabrisa | peak | 45.79415, 11.21734 | 1650 | 1127-1406 |
+| Crodaccia Alta - Hohe Schlecht Gaisl | peak | 46.64419, 12.13409 | 3015 | 2628-2780 |
+| Grotta Tif-Tal | cave | 45.65537, 11.14741 | 1170 | 1399-1472 |
+| Torrione dei GIR | peak | 46.34554, 12.05034 | 2400 | 1766-2187 |
+| Buso dela Vaca | cave | 45.60364, 11.19122 | 635 | 839-914 |
+| Buso dela Berta | cave | 45.61158, 11.19275 | 500 | 703-806 |
+| Grontonel | peak | 46.36072, 11.72727 | 2195 | 1919-2018 |
+| Forcella della Finestra | saddle | 46.40666, 12.48003 | 2407 | 2070-2234 |
+| Terzo Salino del Corno | peak | 46.28683, 10.98249 | 1761 | 1183-1600 |
+| Torre Jandi | peak | 46.1467, 10.87022 | 2829 | 2539-2673 |
+| Col de la Casera | peak | 46.21409, 12.34286 | 1153 | 905-1006 |
+| Cima de Toni | peak | 46.37127, 12.04651 | 3169 | 2712-3031 |
+| I Noni | peak | 46.32718, 12.27328 | 2034 | 1778-1911 |
+| Zwölferscharte - Forcella Dodici | saddle | 46.69063, 12.26765 | 2377 | 2496-2671 |
+| Fratòn di Sorapache | peak | 45.79229, 11.21457 | 1645 | 1230-1530 |
+| Monte Castelliero | peak | 45.75386, 11.19875 | 1220 | 988-1108 |
+| Cima Punta Ellie | peak | 46.58171, 12.28041 | 2650 | 2292-2540 |
+| Croda dei Zestelis | peak | 46.57001, 12.15071 | 2432 | 1956-2324 |
+
+Le torri sottili possono comparire qui pur avendo la quota giusta. Nei punti dell'app (fontane, sorgenti, un rifugio) 13 quote sbagliate sono già sostituite da `build-poi-data.mjs`.

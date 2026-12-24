@@ -111,7 +111,7 @@ self.addEventListener('fetch', (event) => {
   if (
     (url.hostname.includes('openstreetmap.org') && url.pathname.endsWith('.png')) ||
     (url.hostname.includes('opentopomap.org') && url.pathname.endsWith('.png')) ||
-    (url.hostname.includes('amazonaws.com') && url.pathname.includes('/elevation-tiles-prod/')) ||
+    url.hostname === 'tiles.mapterhorn.com' ||
     url.hostname.includes('arcgisonline.com') ||
     url.hostname.includes('waymarkedtrails.org') ||
     url.hostname.includes('opensnowmap.org') ||

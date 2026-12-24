@@ -1,5 +1,5 @@
 // Costruisce la "rete dei sentieri" per il calcolo dei percorsi senza rete (planner offline).
-// Legge l'estratto OSM (data/nord-est-latest.osm.pbf) e il rilievo già scaricato (data/terrarium/12),
+// Legge l'estratto OSM (data/nord-est-latest.osm.pbf) e il rilievo già scaricato (data/rilievo/12),
 // tiene sentieri, carrarecce, ferrate e strade minori del riquadro, e scrive out/sentieri-nordest.bin.gz.
 //
 // Formato del file (little-endian), letto da services/trailGraph.ts:
@@ -21,8 +21,8 @@ import { PNG } from 'pngjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PBF = path.join(HERE, 'data', 'nord-est-latest.osm.pbf');
-const DEM_DIR = path.join(HERE, 'data', 'terrarium', '12');
-const OUT = path.join(HERE, 'out', 'sentieri-nordest.bin.gz');
+const DEM_DIR = path.join(HERE, 'data', 'rilievo', '12');
+const OUT = path.join(HERE, 'out', 'rilievo', 'sentieri-nordest.bin.gz');
 const BBOX = [10.25, 44.75, 13.25, 47.25];
 const SIMPLIFY_M = 4;
 
@@ -132,7 +132,7 @@ function demTile(x, y) {
   const f = path.join(DEM_DIR, String(x), `${y}.png`);
   let px = null;
   if (fs.existsSync(f)) px = PNG.sync.read(fs.readFileSync(f)).data;
-  if (demCache.size > 400) demCache.delete(demCache.keys().next().value);
+  if (demCache.size > 1600) demCache.delete(demCache.keys().next().value);
   demCache.set(k, px);
   return px;
 }

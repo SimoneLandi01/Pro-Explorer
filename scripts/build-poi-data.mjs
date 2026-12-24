@@ -27,9 +27,8 @@ const OVERPASS_SERVERS = [
   'https://overpass.kumi.systems/api/interpreter',
   'https://maps.mail.ru/osm/tools/overpass/api/interpreter',
 ];
-// Modello del terreno a tasselli (Terrarium, dati SRTM/Copernicus e altri; servizio pubblico su AWS, senza limiti
-// di richieste). Zoom 12: circa 25-30 m per pixel a queste latitudini.
-const TERRAIN_TILE_URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+// Quote: lo stesso rilievo dell'app (vedi maps-build/build-terrain.mjs, da lanciare prima)
+const DEM_DIR = 'maps-build/data/rilievo/12';
 const TERRAIN_ZOOM = 12;
 const USER_AGENT = 'MountPro-data-build/1.0';
 
@@ -113,46 +112,50 @@ const parseEle = (raw) => {
   return Number.isFinite(n) && n > -500 && n < 9000 ? Math.round(n) : null;
 };
 
-// Quota dal modello del terreno per i punti senza tag "ele": legge il pixel del tassello che contiene il punto
+// Quota dal rilievo per i punti senza tag "ele": media dei 4 pixel attorno, come fa l'app (services/demSample.ts)
 async function addDemElevation(elements) {
-  const missing = elements.filter((e) => parseEle(e.tags.ele) === null);
-  const n = 2 ** TERRAIN_ZOOM;
-  const byTile = new Map();
-  for (const e of missing) {
-    const latRad = (e.lat * Math.PI) / 180;
-    const px = ((e.lon + 180) / 360) * n * 256;
-    const py = ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * n * 256;
-    const key = `${Math.floor(px / 256)}/${Math.floor(py / 256)}`;
-    if (!byTile.has(key)) byTile.set(key, []);
-    byTile.get(key).push({ e, px: Math.floor(px) % 256, py: Math.floor(py) % 256 });
-  }
-  const tiles = [...byTile.keys()];
-  console.log(`Quota dal modello del terreno per ${missing.length} punti senza "ele" (${tiles.length} tasselli)...`);
-  let done = 0;
-  const worker = async () => {
-    while (tiles.length) {
-      const key = tiles.pop();
-      const [x, y] = key.split('/');
-      for (let attempt = 1; attempt <= 4; attempt++) {
-        try {
-          const res = await fetch(TERRAIN_TILE_URL(TERRAIN_ZOOM, x, y), { headers: { 'User-Agent': USER_AGENT } });
-          if (!res.ok) throw new Error(`HTTP ${res.status}`);
-          const png = PNG.sync.read(Buffer.from(await res.arrayBuffer()));
-          for (const { e, px, py } of byTile.get(key)) {
-            const i = (py * png.width + px) * 4;
-            const ele = png.data[i] * 256 + png.data[i + 1] + png.data[i + 2] / 256 - 32768;
-            if (Number.isFinite(ele) && ele > -100) e.demEle = Math.round(ele);
-          }
-          break;
-        } catch (err) {
-          if (attempt === 4) console.warn(`  tassello ${key} non disponibile: ${err.message}`);
-          else await sleep(1000 * attempt);
-        }
+  const n = 2 ** TERRAIN_ZOOM, tiles = new Map();
+  let count = 0, without = 0;
+  for (const e of elements) {
+    delete e.demEle;
+    const written = parseEle(e.tags.ele);
+    if (written !== null && e.tags.natural === 'peak') continue; // torri e cime possono superare il rilievo
+    const s = Math.sin((e.lat * Math.PI) / 180);
+    const fx = ((e.lon + 180) / 360) * n, fy = (0.5 - Math.log((1 + s) / (1 - s)) / (4 * Math.PI)) * n;
+    const key = `${Math.floor(fx)}/${Math.floor(fy)}`;
+    if (!tiles.has(key)) tiles.set(key, await readFile(`${DEM_DIR}/${key}.png`).then((b) => PNG.sync.read(b).data, () => null));
+    const d = tiles.get(key);
+    if (!d) { without++; continue; }
+    // Quota scritta in OSM fuori di oltre 60 m da tutto il terreno entro 100 m: è un errore di battitura (una fontana a «1.45»)
+    if (written !== null) {
+      const cx = Math.floor((fx % 1) * 256), cy = Math.floor((fy % 1) * 256);
+      let lo = Infinity, hi = -Infinity;
+      for (let y = Math.max(0, cy - 4); y <= Math.min(255, cy + 4); y++) for (let x = Math.max(0, cx - 4); x <= Math.min(255, cx + 4); x++) {
+        const i = (y * 256 + x) * 4, v = d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
+        lo = Math.min(lo, v); hi = Math.max(hi, v);
       }
-      if (++done % 100 === 0) console.log(`  ${done}/${byTile.size} tasselli`);
+      if (written > lo - 60 && written < hi + 60) continue;
+      console.log(`  quota OSM scartata: ${e.type}/${e.id} ${e.tags.name ?? ''} ${e.tags.ele} (terreno ${Math.round(lo)}-${Math.round(hi)} m)`);
+      delete e.tags.ele;
     }
-  };
-  await Promise.all(Array.from({ length: 8 }, worker));
+    const px = Math.min(254.999, Math.max(0, (fx % 1) * 256 - 0.5)), py = Math.min(254.999, Math.max(0, (fy % 1) * 256 - 0.5));
+    const x0 = Math.floor(px), y0 = Math.floor(py), ax = px - x0, ay = py - y0;
+    const at = (x, y) => { const i = (y * 256 + x) * 4; return d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768; };
+    e.demEle = Math.round((at(x0, y0) * (1 - ax) + at(x0 + 1, y0) * ax) * (1 - ay) + (at(x0, y0 + 1) * (1 - ax) + at(x0 + 1, y0 + 1) * ax) * ay);
+    count++;
+  }
+  console.log(`Quota dal rilievo per ${count} punti senza "ele", ${without} fuori dal rilievo`);
+}
+
+const DEM_SOURCE = 'tag OSM "ele"; altrimenti rilievo dell\'app (Mapterhorn, zoom 12)';
+
+/** --quote: rifà solo le quote stimate, senza riscaricare i punti da OpenStreetMap */
+async function onlyElevation() {
+  const bundle = JSON.parse(await readFile(OUTPUT, 'utf8'));
+  await addDemElevation(bundle.elements);
+  bundle.meta.elevationSource = DEM_SOURCE;
+  bundle.meta.builtAt = new Date().toISOString();
+  await writeFile(OUTPUT, JSON.stringify(bundle));
 }
 
 async function main() {
@@ -184,7 +187,7 @@ async function main() {
     meta: {
       source: 'OpenStreetMap',
       license: 'ODbL 1.0 – © OpenStreetMap contributors',
-      elevationSource: 'tag OSM "ele"; altrimenti modello del terreno Terrarium (SRTM/Copernicus) a ~30 m',
+      elevationSource: DEM_SOURCE,
       osmDate: data.osm3s?.timestamp_osm_base ?? null,
       builtAt: new Date().toISOString(),
       bbox: BUNDLE_BBOX,
@@ -197,7 +200,7 @@ async function main() {
   console.log(`Scritto ${OUTPUT}: ${elements.length} punti, dati OSM del ${bundle.meta.osmDate}`);
 }
 
-main().catch((err) => {
+(process.argv.includes('--quote') ? onlyElevation() : main()).catch((err) => {
   console.error(err.message);
   process.exit(1);
 });

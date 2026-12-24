@@ -286,6 +286,27 @@ const S = {
     ok(!p.errors.length, p.errors[0]);
     return 'Sfornioi di Mezzo: una sola quota, 2425 m';
   },
+  /** Difetto 93: rilievo giusto sulle torri e una sola fonte di quote per scheda e isoipse */
+  async rilievo(p) {
+    const card = 'document.querySelector("[data-point-card]")', out = [];
+    // Punto del rilievo sotto la cima: col rilievo vecchio Sfornioi di Mezzo stava a 2102 m e Piz Pisciadù a 2888
+    for (const [nome, c, quota] of [['Sfornioi di Mezzo', [12.26729, 46.34869], 2425], ['Piz Pisciadù', [11.82482, 46.53149], 2985], ['Sfornioi Nord', [12.26555, 46.35088], 2410]]) {
+      await go(p, c, 15); await sleep(3500);
+      const top = await p.js(`const f=__mlMap.querySourceFeatures('contours',{sourceLayer:'contours'}); const d=(a)=>Math.hypot((a[0]-(${c[0]}))*76500,(a[1]-${c[1]})*111200); let m=0; for(const x of f){const L=x.geometry.type==='LineString'?[x.geometry.coordinates]:x.geometry.coordinates; if(L.some(l=>l.some(q=>d(q)<120))) m=Math.max(m,x.properties.ele)} return m`);
+      ok(top > quota - 60 && top <= quota + 20, `${nome} ${quota} m: l'isoipsa più alta è ${top}`); out.push(`${nome} ${top}/${quota}`);
+    }
+    // Quattro punti vicini al rifugio Pisciadù: prima 2598 e 2587 a 20 m di distanza (quadretti di Open-Meteo)
+    const read = async c => {
+      await go(p, c, 17.5); await sleep(1500);
+      const at = await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project(${JSON.stringify(c)}); return [q.x+r.x,q.y+r.y]`);
+      await press(p, ...at); await p.until(`${card} && /\\d{3,4} m\\b/.test(${card}.innerText)`, 6000, 'quota nella scheda');
+      const v = await p.js(`return +${card}.innerText.match(/(\\d{3,4}) m\\b/)[1]`); await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await sleep(400); return v;
+    };
+    const w = await read([11.82153, 46.53635]), s = await read([11.8219, 46.53627]);
+    ok(Math.abs(w - 2590) <= 3 && Math.abs(s - 2585) <= 3, `cartelli al Pisciadù: ${w} e ${s} m, il rilievo dice 2590 e 2585`);
+    ok(!p.errors.length, p.errors[0]);
+    return `isoipsa più alta/quota: ${out.join(', ')}; cartelli al Pisciadù ${w} e ${s} m`;
+  },
   /** Difetto 90: panchine, cartelli, parcheggi, bagni... scelti sulla mappa diventano una goccia grande, tolta con la scheda */
   async goccia(p) {
     const card = 'document.querySelector("[data-point-card]")', done = [];

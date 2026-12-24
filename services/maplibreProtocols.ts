@@ -6,7 +6,8 @@ import * as maplibregl from 'maplibre-gl';
 // MapLibre 6 (ESM) vuole l'indirizzo del suo worker: Vite lo impacchetta in un file a parte
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { PMTiles } from 'pmtiles';
-import { buildTerrariumUrl, renderAspectTile, renderSlopeTile } from './contourLayer';
+import { renderAspectTile, renderSlopeTile } from './contourLayer';
+import { fetchOnlineDem } from './demOnline';
 
 maplibregl.setWorkerUrl(workerUrl);
 
@@ -30,14 +31,7 @@ export async function getDemTile(z: number, x: number, y: number, signal?: Abort
     const tile = await terrain.getZxy(z, x, y, signal).catch(() => null);
     if (tile?.data && tile.data.byteLength > 0) return tile.data;
   }
-  if (!navigator.onLine) return null;
-  try {
-    const res = await fetch(buildTerrariumUrl(z, x, y), { signal });
-    if (!res.ok || !(res.headers.get('content-type') || 'png').includes('png')) return null;
-    return await res.arrayBuffer();
-  } catch {
-    return null;
-  }
+  return fetchOnlineDem(z, x, y, signal);
 }
 
 const vectorLoader = async (params: { url: string }, abort: AbortController) => {

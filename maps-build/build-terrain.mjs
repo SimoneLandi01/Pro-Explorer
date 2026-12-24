@@ -1,27 +1,32 @@
 // Crea l'archivio offline del rilievo (rilievo-nordest.pmtiles) per curve di livello,
 // ombreggiatura, pendenze ed esposizione.
-// Fonte: AWS Terrain Tiles (formato Terrarium), dati aperti del Registry of Open Data di AWS
-// (Mapzen; fonti SRTM, EU-DEM e altre: vedi https://github.com/tilezen/joerd/blob/master/docs/attribution.md).
+// Fonte: Mapterhorn (formato Terrarium, tessere WebP da 512), dal 24/12/2026: prima AWS Terrain Tiles, sbagliato
+// di 100-300 m su torri e pareti (vedi docs/rilievo-quote.md). Fonti e licenze: https://mapterhorn.com/attribution
+// Ogni tessera da 512 diventa una PNG da 256 dello stesso zoom (il formato che l'app legge), con la media di 4 punti:
+// Mapterhorn arrotonda le quote (al metro a zoom 11), la media dal dettaglio doppio le rende di nuovo lisce.
 //
 // Uso: node maps-build/build-terrain.mjs [zoomMax]   (default 12)
-// Le tessere scaricate restano in maps-build/data/terrarium/ e non vengono riscaricate.
+// Le tessere scaricate restano in maps-build/data/mapterhorn/ e non vengono riscaricate.
+// Le vecchie di AWS in data/terrarium/ servono solo al confronto (controlla-rilievo.py) e alle prove della neve.
 
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { zxyToTileId } from 'pmtiles';
+import sharp from 'sharp';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_DIR = path.join(HERE, 'data', 'terrarium');
-const OUT = path.join(HERE, 'out', 'rilievo-nordest.pmtiles');
+const CACHE_DIR = path.join(HERE, 'data', 'mapterhorn');
+const PNG_DIR = path.join(HERE, 'data', 'rilievo');
+const OUT = path.join(HERE, 'out', 'rilievo', 'rilievo-nordest.pmtiles');
 
 // Stesso riquadro della mappa e dei dati POI: ovest, sud, est, nord
 const BBOX = [10.25, 44.75, 13.25, 47.25];
 const MIN_ZOOM = 8;
 const MAX_ZOOM = Number(process.argv[2] || 12);
 const WORKERS = 8;
-const URL = (z, x, y) => `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${z}/${x}/${y}.png`;
+const URL = (z, x, y) => `https://tiles.mapterhorn.com/${z}/${x}/${y}.webp`;
 
 const lon2x = (lon, z) => Math.floor(((lon + 180) / 360) * 2 ** z);
 const lat2y = (lat, z) => {
@@ -37,8 +42,9 @@ for (let z = MIN_ZOOM; z <= MAX_ZOOM; z++) {
 }
 console.log(`Tessere da preparare: ${tiles.length} (zoom ${MIN_ZOOM}-${MAX_ZOOM})`);
 
+/** Tessera da 512, scaricata una volta sola */
 const fetchTile = async ({ z, x, y }) => {
-  const file = path.join(CACHE_DIR, String(z), String(x), `${y}.png`);
+  const file = path.join(CACHE_DIR, String(z), String(x), `${y}.webp`);
   if (fs.existsSync(file) && fs.statSync(file).size > 0) return fs.readFileSync(file);
   for (let attempt = 1; attempt <= 4; attempt++) {
     try {
@@ -58,16 +64,66 @@ const fetchTile = async ({ z, x, y }) => {
 
 const data = new Map();
 let done = 0;
-const queue = [...tiles];
-await Promise.all(
+const missing = [];
+// Buchi della fonte trovati da controlla-rilievo.py: pixel dello zoom massimo da sostituire; gli zoom più bassi
+// si rifanno dalla media dei 4 pixel sotto
+const FIX_FILE = path.join(HERE, 'rilievo-correzioni.json');
+const fixes = new Map(); // "z/x/y" -> Map(indice pixel -> quota)
+const setFix = (z, X, Y, v) => {
+  const k = `${z}/${X >> 8}/${Y >> 8}`;
+  if (!fixes.has(k)) fixes.set(k, new Map());
+  fixes.get(k).set((Y & 255) * 256 + (X & 255), v);
+};
+const fixPixels = MAX_ZOOM === 12 && fs.existsSync(FIX_FILE) ? JSON.parse(fs.readFileSync(FIX_FILE, 'utf8')).pixel : [];
+for (const [X, Y, v] of fixPixels) setFix(MAX_ZOOM, X, Y, v + 32768);
+const kept = new Map(); // quote dei tasselli corretti, per rifare gli zoom sotto
+const STEP = 8; // quote a passi di 1/8 di metro: più fini non servono e il file cresce
+const run = (queue) => Promise.all(
   Array.from({ length: WORKERS }, async () => {
     for (let t = queue.shift(); t; t = queue.shift()) {
       const buf = await fetchTile(t);
-      if (buf) data.set(zxyToTileId(t.z, t.x, t.y), buf);
-      if (++done % 200 === 0) console.log(`  ${done}/${tiles.length}`);
+      if (!buf) { missing.push(`${t.z}/${t.x}/${t.y}`); continue; }
+      const { data: px, info } = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+      if (info.width !== 512 || info.height !== 512 || info.channels !== 3) throw new Error(`${t.z}/${t.x}/${t.y}: ${info.width}x${info.height}`);
+      const ele = new Float64Array(256 * 256);
+      for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) {
+        const i = (y * 512 + x) * 3;
+        ele[(y >> 1) * 256 + (x >> 1)] += (px[i] * 256 + px[i + 1] + px[i + 2] / 256) / 4;
+      }
+      const fix = fixes.get(`${t.z}/${t.x}/${t.y}`);
+      if (fix) { for (const [i, v] of fix) ele[i] = v; kept.set(`${t.z}/${t.x}/${t.y}`, ele); }
+      const out = Buffer.alloc(256 * 256 * 3);
+      for (let i = 0; i < ele.length; i++) {
+        const v = Math.round(ele[i] * STEP) / STEP, m = Math.floor(v);
+        out[i * 3] = m >> 8; out[i * 3 + 1] = m & 255; out[i * 3 + 2] = (v - m) * 256;
+      }
+      const png = await sharp(out, { raw: { width: 256, height: 256, channels: 3 } }).png({ compressionLevel: 9, adaptiveFiltering: true, palette: false }).toBuffer();
+      data.set(zxyToTileId(t.z, t.x, t.y), png);
+      // Copia dello zoom massimo per build-trails, build-names e build-poi-data: stesse quote in tutta l'app
+      if (t.z === MAX_ZOOM) {
+        fs.mkdirSync(path.join(PNG_DIR, String(t.z), String(t.x)), { recursive: true });
+        fs.writeFileSync(path.join(PNG_DIR, String(t.z), String(t.x), `${t.y}.png`), png);
+      }
+      if (++done % 400 === 0) console.log(`  ${done}/${tiles.length}`);
     }
   }),
 );
+// Dallo zoom più alto in giù: le correzioni di uno zoom servono a quello sotto
+for (let z = MAX_ZOOM; z >= MIN_ZOOM; z--) {
+  await run(tiles.filter(t => t.z === z));
+  for (const [k, fix] of fixes) {
+    const [fz, fx, fy] = k.split('/').map(Number);
+    if (fz !== z || z === MIN_ZOOM) continue;
+    const ele = kept.get(k);
+    for (const i of fix.keys()) {
+      const x0 = (i & 255) & ~1, y0 = (i >> 8) & ~1;
+      const mean = (ele[y0 * 256 + x0] + ele[y0 * 256 + x0 + 1] + ele[(y0 + 1) * 256 + x0] + ele[(y0 + 1) * 256 + x0 + 1]) / 4;
+      setFix(z - 1, (fx * 256 + x0) >> 1, (fy * 256 + y0) >> 1, mean);
+    }
+  }
+}
+console.log(`Pixel corretti a zoom ${MAX_ZOOM}: ${fixPixels.length}`);
+if (missing.length) throw new Error(`Tessere mancanti alla fonte: ${missing.join(', ')}`);
 
 // --- Scrittura PMTiles v3 (directory radice unica, tessere non compresse: sono già PNG) ---
 const writeVarint = (arr, n) => {
@@ -106,7 +162,7 @@ const metadata = zlib.gzipSync(
       name: 'MountPro rilievo Nord-Est',
       format: 'png',
       encoding: 'terrarium',
-      attribution: 'Terrain Tiles: Mapzen / AWS Open Data (SRTM, EU-DEM, altri)',
+      attribution: 'Mapterhorn: Provincia di Trento (CC BY 2.5), Provincia di Bolzano (CC0), Regione Lombardia, TINITALY/INGV, BEV e Länder austriaci, ARSO (CC BY 4.0), Copernicus GLO-30',
       builtAt: new Date().toISOString(),
     }),
   ),

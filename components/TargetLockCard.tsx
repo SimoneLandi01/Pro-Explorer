@@ -1,5 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
+import { useEffect, useState } from 'react';
 import { Navigation } from 'lucide-react';
+import { fetchAltitudeForCoordinate } from '../services/osmService.ts';
 import { CloseButton } from './PanelUi.tsx';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import { computeCaiWalkingEstimate } from '../utils/geo.ts';
@@ -19,7 +21,18 @@ export interface TargetLockCardProps {
 }
 
 export default function TargetLockCard(props: TargetLockCardProps) {
-  const { currentStatsTrack, inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings } = props;
+  const { inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings } = props;
+  // Quota di partenza: dal rilievo nel punto vero (prima era l'inizio dell'ultima traccia, o 1200 m fissi)
+  const from = !targetLock ? null : targetLock.originLat !== undefined && targetLock.originLng !== undefined
+    ? { lat: targetLock.originLat, lng: targetLock.originLng } : userLocation || mapViewState.current.center;
+  const fromKey = from ? `${from.lat.toFixed(4)},${from.lng.toFixed(4)}` : '';
+  const [fromAlt, setFromAlt] = useState<{ key: string; alt: number | null } | null>(null);
+  useEffect(() => {
+    if (!from) return;
+    let live = true;
+    fetchAltitudeForCoordinate(from.lat, from.lng).then(alt => { if (live) setFromAlt({ key: fromKey, alt }); }).catch(() => {});
+    return () => { live = false; };
+  }, [fromKey]);
   return (
     <>
       {targetLock && (() => {
@@ -34,16 +47,18 @@ export default function TargetLockCard(props: TargetLockCardProps) {
               inspectedLocation.lng === targetLock.originLng
                 ? inspectedLocation.altitude
                 : null;
-            const originAlt = hasCustomOrigin
-              ? (targetLock.originAltitude ?? liveInspectedOriginAlt ?? (currentStatsTrack?.points?.[0]?.ele || 1200))
-              : (currentStatsTrack?.points?.[0]?.ele || 1200);
+            // Vicino alla quota precedente si tiene quella mentre arriva la nuova (camminando cambia ogni 10 m)
+            const knownOriginAlt: number | null = (hasCustomOrigin ? targetLock.originAltitude ?? liveInspectedOriginAlt : null) ?? fromAlt?.alt ?? null;
+            // Senza le due quote niente dislivello: il tempo vale solo per la distanza
+            const heights = knownOriginAlt !== null && !!targetLock.altitude;
+            const originAlt = heights ? knownOriginAlt! : 0;
             const cai = computeCaiWalkingEstimate(
               origin.lat,
               origin.lng,
               originAlt,
               targetLock.lat,
               targetLock.lng,
-              targetLock.altitude || originAlt,
+              heights ? targetLock.altitude : originAlt,
               userSettings
             );
             const relAngle = (cai.bearingDeg - userHeading + 360) % 360;
@@ -77,7 +92,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                       </span>
                       <span>•</span>
                       <span>{cai.bearingDeg}° {cai.bearingCardinal}</span>
-                      {targetLock.altitude ? (
+                      {heights ? (
                         <>
                           <span>•</span>
                           <span className={cai.deltaH >= 0 ? 'text-orange-400' : 'text-sky-400'}>

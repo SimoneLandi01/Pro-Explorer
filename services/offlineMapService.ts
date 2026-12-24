@@ -13,7 +13,7 @@ import {
 } from './osmService.ts';
 import { analyzeLocationPhysics } from './analysisService.ts';
 import { getLoadedBundlePois } from './poiBundle.ts';
-import { buildTerrariumUrl, TERRARIUM_HOST } from './contourLayer.ts';
+import { buildDemUrl, DEM_HOST } from './demOnline.ts';
 
 export const TILE_CACHE_NAME = 'mountpro-tiles-v1-offline';
 const OFFLINE_PACKAGES_DB_KEY = 'offline_map_packages_v1';
@@ -328,7 +328,7 @@ export const getTileUrlsForCoord = (z: number, x: number, y: number, style: Offl
     const urls = [`https://a.tile.openstreetmap.org/${z}/${x}/${y}.png`];
     // Tasselli DEM per le Curve di Livello offline (Z10–Z12: il layer isoipse li riusa con sovracampionamento ai zoom superiori)
     if (z >= 10 && z <= 12) {
-      urls.push(buildTerrariumUrl(z, x, y));
+      urls.push(buildDemUrl(z, x, y));
     }
     return urls;
   }
@@ -337,7 +337,7 @@ export const getTileUrlsForCoord = (z: number, x: number, y: number, style: Offl
       `https://a.tile.openstreetmap.org/${z}/${x}/${y}.png`,
     ];
     if (z >= 10 && z <= 12) {
-      urls.push(buildTerrariumUrl(z, x, y));
+      urls.push(buildDemUrl(z, x, y));
     }
     return urls;
   }
@@ -605,7 +605,7 @@ export const downloadCompleteOfflinePackage = async (params: {
         const alreadyCached = tileCache ? await tileCache.match(canonicalUrl) : null;
         if (!alreadyCached) {
           // I tasselli DEM delle curve di livello devono essere leggibili dal canvas: richiesta CORS (non opaca)
-          const isDemTile = canonicalUrl.includes(TERRARIUM_HOST);
+          const isDemTile = canonicalUrl.includes(DEM_HOST);
           const req = new Request(networkUrl, { mode: isDemTile ? 'cors' : 'no-cors' });
           const res = await fetch(req, { signal: tileAbort.signal });
           if (tileCache && res && (res.status === 200 || res.type === 'opaque')) {

@@ -1,9 +1,9 @@
 
 import { POI, Exposure, HourlyForecast } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
+import { fetchAltitudes } from './osmService.ts';
 
 // Config
-const ELEVATION_API = 'https://api.open-meteo.com/v1/elevation';
 const WEATHER_API = 'https://api.open-meteo.com/v1/forecast';
 const AIR_QUALITY_API = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 
@@ -209,14 +209,13 @@ const UNKNOWN_PHYSICS: Physics = {
 /** Meteo, qualità dell'aria e forma del terreno di un punto. Quello che non arriva dalla rete viene dai dati salvati. */
 export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<GeoAnalysis> => {
   const o = 0.001;
-  const lats = [lat, lat + o, lat - o, lat, lat].join(',');
-  const lngs = [lng, lng, lng, lng + o, lng - o].join(',');
+  const cross = [[0, 0], [o, 0], [-o, 0], [0, o], [0, -o]].map(([a, b]) => ({ lat: lat + a, lng: lng + b }));
   const online = typeof navigator === 'undefined' || navigator.onLine;
   const ask = (url: string): Promise<any> => (online ? getJson(url).catch(() => null) : Promise.resolve(null));
 
   // Ogni servizio per conto suo: se manca la qualità dell'aria, il meteo si vede lo stesso
   const [ele, forecast, air] = await Promise.all([
-    ask(`${ELEVATION_API}?latitude=${lats}&longitude=${lngs}`),
+    fetchAltitudes(cross),
     ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`),
     ask(`${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`),
   ]);
@@ -224,8 +223,8 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
   const now = new Date();
   const near = savedNear(lat, lng);
   const physics: Physics | null =
-    Array.isArray(ele?.elevation) && ele.elevation.length === 5
-      ? physicsFromElevations(ele.elevation)
+    ele.every(e => e !== null)
+      ? physicsFromElevations(ele as number[])
       : near.find(x => x.km <= SAME_PLACE_KM && x.point.physics)?.point.physics ?? null;
 
   const live = forecast?.hourly ? weatherFromForecast(forecast, now, lat, lng) : null;

@@ -12,7 +12,9 @@ import { fireplaceFromTags, yesNoTag } from '../utils/pointInfo.ts';
 const NOMINATIM_API_URL = 'https://nominatim.openstreetmap.org/search';
 
 const ELEVATION_API_URL = 'https://api.open-meteo.com/v1/elevation';
-const DEM_STORAGE_KEY = 'mountpro_dem_cache_v1';
+// v2: dal 24/12/2026 le quote vengono dal rilievo; quelle di prima (Open-Meteo, medie dei punti vicini) si buttano
+const DEM_STORAGE_KEY = 'mountpro_dem_cache_v2';
+try { if (typeof localStorage !== 'undefined') localStorage.removeItem('mountpro_dem_cache_v1'); } catch {}
 
 // Elevation Cache to prevent duplicate queries and optimize DEM resolution
 const elevationCache = new Map<string, number>();
@@ -59,49 +61,9 @@ export const seedElevationCacheFromPoints = (pts: { lat: number; lng: number; el
   }
 };
 
-// Stima altimetrica offline tramite interpolazione IDW (Inverse Distance Weighting) sui punti quotati noti entro ~3.5 km
-export const estimateOfflineAltitude = (lat: number, lng: number): number | null => {
-  const exactKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-  if (elevationCache.has(exactKey)) {
-    return elevationCache.get(exactKey)!;
-  }
+/** Quota già nota di questo punto preciso (circa 10 m), o null. Mai una media dei punti vicini: in montagna è inventata. */
+export const knownAltitude = (lat: number, lng: number): number | null => elevationCache.get(`${lat.toFixed(4)},${lng.toFixed(4)}`) ?? null;
 
-  const cosLat = Math.cos((lat * Math.PI) / 180);
-  let weightedSum = 0;
-  let weightTotal = 0;
-  let minDistKm = Infinity;
-  let closestEle: number | null = null;
-
-  for (const [key, ele] of elevationCache.entries()) {
-    const commaIdx = key.indexOf(',');
-    if (commaIdx === -1) continue;
-    const kLat = parseFloat(key.slice(0, commaIdx));
-    const kLng = parseFloat(key.slice(commaIdx + 1));
-    if (Math.abs(kLat - lat) > 0.032 || Math.abs(kLng - lng) > 0.045) continue;
-
-    const dLatKm = (kLat - lat) * 111.132;
-    const dLngKm = (kLng - lng) * 111.32 * cosLat;
-    const distKm = Math.sqrt(dLatKm * dLatKm + dLngKm * dLngKm);
-
-    if (distKm < 0.08) {
-      return ele;
-    }
-    if (distKm <= 3.5) {
-      const w = 1 / Math.pow(Math.max(0.05, distKm), 2);
-      weightedSum += ele * w;
-      weightTotal += w;
-      if (distKm < minDistKm) {
-        minDistKm = distKm;
-        closestEle = ele;
-      }
-    }
-  }
-
-  if (weightTotal > 0) {
-    return Math.round(weightedSum / weightTotal);
-  }
-  return closestEle;
-};
 // --- Overpass: un solo modo di chiamare i server (piano Overpass, punto 3, 21/12/2026) ---
 // I server pubblici sono spesso sovraccarichi (1 successo su 8 nelle prove). Regole:
 // - prima il server che ha risposto bene l'ultima volta (ricordato tra un'apertura e l'altra);
@@ -227,115 +189,44 @@ const buildWikipediaLink = (tags: any): string | undefined => {
     return undefined;
 };
 
-// --- HELPER: Fetch Altitude for Single Coordinate (con Fallback Altimetrico Offline IDW) ---
-export const fetchAltitudeForCoordinate = async (lat: number, lng: number): Promise<number | null> => {
-  const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
-  if (elevationCache.has(cacheKey)) {
-    return elevationCache.get(cacheKey)!;
-  }
-
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return estimateOfflineAltitude(lat, lng);
-  }
-
-  try {
-    const url = `${ELEVATION_API_URL}?latitude=${lat.toFixed(5)}&longitude=${lng.toFixed(5)}`;
-    const res = await fetch(url);
-    if (!res.ok) return estimateOfflineAltitude(lat, lng);
-    const data = await res.json();
-    if (data && data.elevation && Array.isArray(data.elevation) && data.elevation.length > 0) {
-      const ele = Math.round(data.elevation[0]);
-      if (!isNaN(ele) && ele > 0) {
-        elevationCache.set(cacheKey, ele);
-        persistDemCache();
-        return ele;
-      }
+/**
+ * Quote di più punti, null dove non si sanno. Una fonte sola per tutta l'app: il rilievo di isoipse, 3D e pendenze.
+ * Open-Meteo (quadretti di 90 m) solo dove il rilievo manca del tutto.
+ */
+export const fetchAltitudes = async (points: { lat: number; lng: number }[]): Promise<(number | null)[]> => {
+  const out = await elevationsFromDem(points).catch(() => points.map(() => null as number | null));
+  points.forEach((p, i) => { out[i] ??= knownAltitude(p.lat, p.lng); });
+  const missing = out.flatMap((e, i) => (e === null ? [i] : []));
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return out;
+  for (let k = 0; k < Math.min(missing.length, 160); k += 80) {
+    const part = missing.slice(k, k + 80);
+    try {
+      const res = await fetch(`${ELEVATION_API_URL}?latitude=${part.map(i => points[i].lat.toFixed(5)).join(',')}&longitude=${part.map(i => points[i].lng.toFixed(5)).join(',')}`);
+      const list = res.ok ? (await res.json())?.elevation : null;
+      if (!Array.isArray(list) || list.length !== part.length) continue;
+      list.forEach((e, j) => {
+        if (typeof e !== 'number' || Number.isNaN(e)) return;
+        const p = points[part[j]];
+        out[part[j]] = Math.round(e);
+        elevationCache.set(`${p.lat.toFixed(4)},${p.lng.toFixed(4)}`, Math.round(e));
+      });
+      persistDemCache();
+    } catch (err) {
+      console.warn('Quote dalla rete non lette:', err);
     }
-    return estimateOfflineAltitude(lat, lng);
-  } catch (err) {
-    console.warn("Single altitude lookup offline fallback:", err);
-    return estimateOfflineAltitude(lat, lng);
   }
+  return out;
 };
 
-// --- HELPER: Altitude Enrichment (Optimized Batching & Cache) ---
+export const fetchAltitudeForCoordinate = async (lat: number, lng: number): Promise<number | null> => (await fetchAltitudes([{ lat, lng }]))[0];
+
+/** Aggiunge la quota ai punti che non ce l'hanno. Dove non si sa resta com'era. */
 export const enrichPoisWithAltitude = async (pois: POI[]): Promise<POI[]> => {
-  const poisMissingAlt = pois.filter(p => !p.altitude || p.altitude === 0);
-  if (poisMissingAlt.length === 0) return pois;
-
-  // First apply cached values
-  const remaining: POI[] = [];
-  const updatedPois = pois.map(p => {
-    if (!p.altitude || p.altitude === 0) {
-      const cacheKey = `${p.coordinates.lat.toFixed(4)},${p.coordinates.lng.toFixed(4)}`;
-      if (elevationCache.has(cacheKey)) {
-        return { ...p, altitude: elevationCache.get(cacheKey)! };
-      }
-      remaining.push(p);
-    }
-    return p;
-  });
-
-  if (remaining.length === 0) return updatedPois;
-
-  // Se siamo offline, usa l'interpolazione IDW sui punti noti
-  if (typeof navigator !== 'undefined' && !navigator.onLine) {
-    return updatedPois.map(p => {
-      if (!p.altitude || p.altitude === 0) {
-        const est = estimateOfflineAltitude(p.coordinates.lat, p.coordinates.lng);
-        if (est && est > 0) return { ...p, altitude: est };
-      }
-      return p;
-    });
-  }
-
-  // Prioritize BIVOUAC and REFUGE first so mountain huts always get DEM altitude first
-  remaining.sort((a, b) => {
-    const aPri = a.type === POIType.BIVOUAC ? 2 : a.type === POIType.REFUGE ? 1 : 0;
-    const bPri = b.type === POIType.BIVOUAC ? 2 : b.type === POIType.REFUGE ? 1 : 0;
-    return bPri - aPri;
-  });
-
-  // Batch in chunks of 80 coordinates to avoid Open-Meteo URL overflow
-  const CHUNK_SIZE = 80;
-  const toProcess = remaining.slice(0, 160);
-  let demUpdated = false;
-
-  for (let i = 0; i < toProcess.length; i += CHUNK_SIZE) {
-    const chunk = toProcess.slice(i, i + CHUNK_SIZE);
-    const lats = chunk.map(p => p.coordinates.lat.toFixed(5)).join(',');
-    const lngs = chunk.map(p => p.coordinates.lng.toFixed(5)).join(',');
-
-    try {
-      const url = `${ELEVATION_API_URL}?latitude=${lats}&longitude=${lngs}`;
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      const data = await res.json();
-      
-      if (data && data.elevation && Array.isArray(data.elevation)) {
-        data.elevation.forEach((ele: number, index: number) => {
-          if (chunk[index] && typeof ele === 'number' && !isNaN(ele)) {
-            const rounded = Math.round(ele);
-            const cacheKey = `${chunk[index].coordinates.lat.toFixed(4)},${chunk[index].coordinates.lng.toFixed(4)}`;
-            elevationCache.set(cacheKey, rounded);
-            demUpdated = true;
-            const targetIdx = updatedPois.findIndex(p => p.id === chunk[index].id);
-            if (targetIdx !== -1) {
-              updatedPois[targetIdx] = { ...updatedPois[targetIdx], altitude: rounded };
-            }
-          }
-        });
-      }
-    } catch (e) {
-      console.warn("Altitude batch error:", e);
-    }
-  }
-
-  if (demUpdated) {
-    persistDemCache();
-  }
-
-  return updatedPois;
+  const missing = pois.filter(p => !p.altitude);
+  if (missing.length === 0) return pois;
+  const found = await fetchAltitudes(missing.map(p => p.coordinates));
+  const byId = new Map(missing.map((p, i) => [p.id, found[i]]));
+  return pois.map(p => (!p.altitude && byId.get(p.id) ? { ...p, altitude: byId.get(p.id)! } : p));
 };
 
 // --- HELPER: Process OSM Elements (Overpass) ---
@@ -934,7 +825,7 @@ export const searchOsmPoisByName = async (
     const lat = parseFloat(coordMatch[1]);
     const lng = parseFloat(coordMatch[2]);
     if (lat >= -90 && lat <= 90 && lng >= -180 && lng <= 180) {
-      const estEle = estimateOfflineAltitude(lat, lng) || 0;
+      const estEle = knownAltitude(lat, lng) || 0;
       const loc = resolvePoiLocality({}, {}, lat, lng);
       const coordPoi: POI = {
         id: `coord-${lat.toFixed(5)}-${lng.toFixed(5)}`,
@@ -1029,7 +920,7 @@ export const searchOsmPoisByName = async (
           );
 
           let altitude = 0;
-          const cachedEle = estimateOfflineAltitude(lat, lng);
+          const cachedEle = knownAltitude(lat, lng);
           if (cachedEle && cachedEle > 0) altitude = cachedEle;
 
           const cleanDesc = locality ? `${categoryLabel} • ${locality}` : categoryLabel;
@@ -1121,7 +1012,7 @@ export const searchOsmPoisByName = async (
 
           let altitude = parseOsmElevationTag(item.extratags?.ele) || 0;
           if (altitude === 0) {
-            const cachedEle = estimateOfflineAltitude(lat, lng);
+            const cachedEle = knownAltitude(lat, lng);
             if (cachedEle && cachedEle > 0) altitude = cachedEle;
           }
 
@@ -3125,12 +3016,9 @@ export const computeHikingTourRoute = async (
       const steps = Math.max(8, Math.min(40, Math.ceil(dKm * 12)));
       for (let s = 0; s < steps; s++) {
         const t = s / steps;
-        const eA = a.altitude ?? estimateOfflineAltitude(a.lat, a.lng) ?? 1400;
-        const eB = b.altitude ?? estimateOfflineAltitude(b.lat, b.lng) ?? eA;
         rawCoords3D.push({
           lat: a.lat + (b.lat - a.lat) * t,
-          lng: a.lng + (b.lng - a.lng) * t,
-          ele: Math.round(eA + (eB - eA) * t),
+          lng: a.lng + (b.lng - a.lng) * t, // la quota la dà il rilievo (passo 5): in linea retta tra due tappe sarebbe inventata
         });
       }
     }
@@ -3138,7 +3026,7 @@ export const computeHikingTourRoute = async (
     rawCoords3D.push({
       lat: lastW.lat,
       lng: lastW.lng,
-      ele: lastW.altitude ?? estimateOfflineAltitude(lastW.lat, lastW.lng) ?? 1400,
+      ele: lastW.altitude ?? undefined,
     });
   }
 
@@ -3149,81 +3037,9 @@ export const computeHikingTourRoute = async (
     (_, idx) => idx === 0 || idx === rawCoords3D.length - 1 || idx % step === 0
   );
 
-  // 5. Quote dal rilievo salvato nel telefono (o dalle sue tessere in rete): precise e senza chiamate
-  //    a servizi esterni. Riempie solo i punti senza quota (BRouter le dà già).
-  try {
-    const dem = await elevationsFromDem(sampledCoords);
-    dem.forEach((e, i) => {
-      if (e != null && sampledCoords[i].ele === undefined) sampledCoords[i].ele = e;
-    });
-  } catch (err) {
-    console.warn('Quote dal rilievo non lette:', err);
-  }
-  // 6. Risoluzione altimetrica DEM tramite Open-Meteo Elevation API (se online) o interpolazione DEM locale (se offline)
-  const missingEleCount = sampledCoords.filter(p => p.ele === undefined).length;
-  if (missingEleCount > sampledCoords.length * 0.2) {
-    let resolvedOnline = false;
-    if (!isOfflineNow) {
-      try {
-        // Campioniamo fino a 85 punti in un'unica chiamata Open-Meteo Elevation
-        const demStep = Math.max(1, Math.ceil(sampledCoords.length / 80));
-        const demIndices: number[] = [];
-        for (let i = 0; i < sampledCoords.length; i += demStep) {
-          demIndices.push(i);
-        }
-        if (demIndices[demIndices.length - 1] !== sampledCoords.length - 1) {
-          demIndices.push(sampledCoords.length - 1);
-        }
-
-        const lats = demIndices.map(idx => sampledCoords[idx].lat.toFixed(5)).join(',');
-        const lngs = demIndices.map(idx => sampledCoords[idx].lng.toFixed(5)).join(',');
-        const eleRes = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${lats}&longitude=${lngs}`);
-        if (eleRes.ok) {
-          const eleData = await eleRes.json();
-          const elevations: number[] = Array.isArray(eleData?.elevation) ? eleData.elevation : [];
-          if (elevations.length === demIndices.length) {
-            resolvedOnline = true;
-            demIndices.forEach((ptIdx, k) => {
-              if (typeof elevations[k] === 'number' && !Number.isNaN(elevations[k])) {
-                const rounded = Math.round(elevations[k]);
-                sampledCoords[ptIdx].ele = rounded;
-                elevationCache.set(
-                  `${sampledCoords[ptIdx].lat.toFixed(4)},${sampledCoords[ptIdx].lng.toFixed(4)}`,
-                  rounded
-                );
-              }
-            });
-            persistDemCache();
-            // Interpola linearmente i punti intermedi tra i campioni DEM
-            for (let k = 0; k < demIndices.length - 1; k++) {
-              const iStart = demIndices[k];
-              const iEnd = demIndices[k + 1];
-              const eStart = sampledCoords[iStart].ele ?? 1200;
-              const eEnd = sampledCoords[iEnd].ele ?? eStart;
-              for (let j = iStart + 1; j < iEnd; j++) {
-                const ratio = (j - iStart) / Math.max(1, iEnd - iStart);
-                sampledCoords[j].ele = Math.round(eStart + (eEnd - eStart) * ratio);
-              }
-            }
-          }
-        }
-      } catch {
-        // Fallback alle quote DEM locali e waypoint
-      }
-    }
-
-    if (!resolvedOnline) {
-      // Stima le quote mancanti tramite cache DEM locale IDW + interpolazione tra le tappe
-      for (let i = 0; i < sampledCoords.length; i++) {
-        if (sampledCoords[i].ele === undefined) {
-          const est = estimateOfflineAltitude(sampledCoords[i].lat, sampledCoords[i].lng);
-          if (est && est > 0) {
-            sampledCoords[i].ele = est;
-          }
-        }
-      }
-    }
-  }
+  // 5. Quote dal rilievo (telefono o rete), poi Open-Meteo dove manca. Riempie solo i punti senza quota (BRouter le dà già).
+  const noEle = sampledCoords.filter(p => p.ele === undefined);
+  (await fetchAltitudes(noEle)).forEach((e, i) => { if (e !== null) noEle[i].ele = e; });
 
   // Ancora le quote note delle tappe (es. Bivacco o Cima con quota nota) sul vertice più vicino
   const waypointVertexIndices: number[] = [];
@@ -3250,6 +3066,17 @@ export const computeHikingTourRoute = async (
     }
   }
 
+  // 6. Punti ancora senza quota: tra due quote note si va in linea retta, in testa e in coda vale la più vicina.
+  //    Se non se ne sa nessuna restano a zero: dislivello nullo, non una quota finta.
+  const known = sampledCoords.flatMap((p, i) => (p.ele === undefined ? [] : [i]));
+  for (let i = 0, k = 0; i < sampledCoords.length; i++) {
+    while (k < known.length && known[k] < i) k++;
+    if (sampledCoords[i].ele !== undefined) continue;
+    const b = known[k], a = known[k - 1];
+    const ea = a === undefined ? sampledCoords[b]?.ele : sampledCoords[a].ele, eb = b === undefined ? ea : sampledCoords[b].ele;
+    sampledCoords[i].ele = ea === undefined || eb === undefined ? 0 : Math.round(ea + (eb - ea) * (a === undefined || b === undefined ? 0 : (i - a) / (b - a)));
+  }
+
   // 7. Costruzione array TrackPoint, latlngs e calcolo statistiche complessive e per singola tratta
   const points: { lat: number; lng: number; ele: number; dist: number }[] = [];
   const latlngs: [number, number][] = [];
@@ -3264,7 +3091,7 @@ export const computeHikingTourRoute = async (
 
   for (let i = 0; i < sampledCoords.length; i++) {
     const c = sampledCoords[i];
-    const ele = Math.round(c.ele ?? 1200);
+    const ele = Math.round(c.ele ?? 0);
     latlngs.push([c.lat, c.lng]);
 
     if (i > 0) {
