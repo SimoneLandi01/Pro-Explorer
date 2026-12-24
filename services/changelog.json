@@ -1,4 +1,7 @@
 [
+  { "version": "1.7.1", "date": "2026-12-24", "changes": [
+    ["corretto", "La scheda di cime, passi e rifugi mostra una sola quota: quella scritta sulla mappa."]
+  ] },
   { "version": "1.7.0", "date": "2026-12-23", "changes": [
     ["nuovo", "Il radar va anche avanti: dopo «Adesso» vedi la pioggia e la neve previste nelle prossime ore, nel Nord-Est."],
     ["migliorato", "Nella barra del radar la parte grigia è misurata, quella arancione è una stima."],

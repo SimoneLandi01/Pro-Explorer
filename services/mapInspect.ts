@@ -35,6 +35,8 @@ export interface InspectItem {
   lat: number;
   lng: number;
   facts: InspectFact[];
+  /** Quota scritta nella mappa: la scheda mostra questa, non quella stimata dal rilievo */
+  ele?: number;
   /** Numero del punto nella mappa: serve a nasconderne l'icona sotto la goccia */
   mapId?: number;
   /** Solo per le linee: l'elemento da cui ricostruire il tratto */
@@ -93,11 +95,12 @@ export function italianHours(h: string) {
   return h.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mo|Tu|We|Th|Fr|Sa|Su|PH|off|closed)\b/g, w => words[w]).replace(/;\s*/g, ' · ').replace('24/7', 'sempre aperto');
 }
 
-/** Righe comuni dei punti: orari, telefono, sito, quota. */
+/** Quota in metri scritta nella mappa, se c'è. */
+const mapEle = (p: Record<string, unknown>) => (Number(p.ele) > 0 ? Math.round(Number(p.ele)) : undefined);
+
+/** Righe comuni dei punti: orari, telefono, sito. */
 function contactFacts(p: Record<string, unknown>): InspectFact[] {
   const out: InspectFact[] = [];
-  const ele = Number(p.ele);
-  if (ele > 0) out.push({ label: 'Quota', value: `${Math.round(ele)} m` });
   if (p.hours) out.push({ label: 'Orari', value: italianHours(str(p.hours)) });
   if (p.phone) out.push({ label: 'Telefono', value: str(p.phone), href: `tel:${str(p.phone).replace(/\s/g, '')}` });
   if (p.website) {
@@ -116,12 +119,10 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
     const [lng, lat] = f.geometry.coordinates as [number, number];
     if (layer === 'peaks') {
       const isSaddle = p.kind === 'saddle';
-      const facts: InspectFact[] = [];
-      if (Number(p.ele) > 0) facts.push({ label: 'Quota', value: `${Math.round(Number(p.ele))} m` });
       return {
         key: `peak-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind: isSaddle ? 'saddle' : 'peak',
         title: name || (isSaddle ? 'Passo' : 'Cima'), kindLabel: isSaddle ? 'Passo o forcella' : 'Cima',
-        lat, lng, facts, mapId: Number(f.id) || undefined,
+        lat, lng, facts: [], ele: mapEle(p), mapId: Number(f.id) || undefined,
       };
     }
     if (layer === 'pois') {
@@ -129,7 +130,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
       const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
       const facts = contactFacts(p);
       if (kind === 'lift' && p.lift) facts.unshift({ label: 'Impianto', value: LIFT_LABELS[str(p.lift)] || str(p.lift) });
-      return { key: `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind, title: name || kindLabel, kindLabel, lat, lng, facts, mapId: Number(f.id) || undefined };
+      return { key: `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind, title: name || kindLabel, kindLabel, lat, lng, facts, ele: mapEle(p), mapId: Number(f.id) || undefined };
     }
     return null;
   }

@@ -38,6 +38,8 @@ export interface MapPointInfo {
   title?: string;
   kindLabel?: string;
   facts?: InspectFact[];
+  /** Quota scritta nella mappa (cime, passi, rifugi...) */
+  ele?: number;
   /** Tipo del punto toccato (bench, water, peak...): sulla mappa diventa una goccia grande */
   pinKind?: string;
   mapId?: number;

@@ -79,6 +79,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 92 | Scheda del punto | Sfornioi di Mezzo mostrava «Cima · 2256 m» e sotto «Quota 2425 m»: la prima era una stima di Open-Meteo, la seconda la quota della mappa. Ora cime, passi, rifugi e altri punti con la quota nella mappa mostrano solo quella (1.7.1). Prova: `tests/quotaPunto.test.ts`, scenario `quota`. Le isoipse restano sbagliate: vedi `docs/rilievo-quote.md` | 2026-12-24 |
 | 91 | Punti sulla mappa | Con più filtri accesi i pallini dei gruppi erano tutti uguali: ora uno per tipo, nero col bordo del colore del tipo; da lontano i gruppi sono di meno, per non coprire la mappa. Prova: `tests/gruppi.test.ts`, scenario `gruppi` | 2026-12-23 |
 | 90 | Punti sulla mappa | Solo rifugi e bivacchi scelti diventavano una goccia grande: panchine, cartelli, bagni, parcheggi, fontane e cime avevano un cerchietto, i punti dei Filtri un tondo. Ora sono tutti una goccia col loro simbolo e l'icona piccola sotto sparisce (1.6.2). Prova: `tests/goccia.test.ts`, `tests/gruppi.test.ts`, scenario `goccia` | 2026-12-23 |
 | 89 | Punti sulla mappa | Un rifugio apriva un fumetto sopra la mappa, che copriva la zona, con pulsanti piccoli e diversi tra loro; una cima apriva una scheda in basso. Ora una sola scheda in basso per tutti i punti, quattro pulsanti uguali e il segnale della rete scelta nel profilo. Prova: scenario `scheda`, `tests/datiPunto.test.ts` | 2026-12-23 |

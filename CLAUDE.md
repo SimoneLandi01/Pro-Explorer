@@ -21,7 +21,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
   - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata`
   - Mappe e livelli: `invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
-  - Scheda di un punto, segnale: `scheda goccia gruppi segnale`; casa e distanza: `casa`
+  - Scheda di un punto, segnale: `scheda quota goccia gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto`
   - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`

@@ -2358,7 +2358,7 @@ ${wptsXml}
       const dedupe = item.line ? `${item.kind}|${item.title}|${item.facts.map(x => x.value).join('|')}` : item.key;
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
-      const sub = [item.kindLabel, ...item.facts.slice(0, 1).map(x => x.value)].filter(x => x && x !== item.title).join(' · ');
+      const sub = [item.kindLabel, item.ele ? `${item.ele} m` : item.facts[0]?.value].filter(x => x && x !== item.title).join(' · ');
       choices.push({ key: dedupe, kind: item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
     }
     if (choices.length === 0) return false;
@@ -2375,7 +2375,7 @@ ${wptsXml}
       // Punto scelto: diventa una goccia grande, come rifugi e bivacchi (effetto su inspectedLocation)
       if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
       handleSelectMapPointRef.current(item.lat, item.lng, {
-        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, highlighted: true, pinKind: item.kind, mapId: item.mapId,
+        title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, ele: item.ele, highlighted: true, pinKind: item.kind, mapId: item.mapId,
       });
       if (map && !drawingTourRef.current) ensureMarkerVisible({ coordinates: { lat: item.lat, lng: item.lng } }, map);
       return;
@@ -3229,8 +3229,8 @@ ${trkptsXml}
       facts: info?.facts,
       pinKind: info?.pinKind,
       mapId: info?.mapId,
-      altitude: null,
-      isLoadingAltitude: true,
+      altitude: info?.ele ?? null,
+      isLoadingAltitude: !info?.ele,
       weather: null,
       isLoadingWeather: true,
     });
@@ -3245,8 +3245,9 @@ ${trkptsXml}
       }
     }
 
-    // Risoluzione altimetrica DEM puntuale + sincronizzazione automatica con Punta / Target Lock
-    fetchAltitudeForCoordinate(lat, lng)
+    // Risoluzione altimetrica DEM puntuale + sincronizzazione automatica con Punta / Target Lock.
+    // Non serve se la mappa scrive già la quota: su torri e pareti il rilievo sbaglia anche di 300 m (difetto 92)
+    if (!info?.ele) fetchAltitudeForCoordinate(lat, lng)
       .then(alt => {
         setInspectedLocation(prev => {
           if (!prev || prev.lat !== lat || prev.lng !== lng) return prev;

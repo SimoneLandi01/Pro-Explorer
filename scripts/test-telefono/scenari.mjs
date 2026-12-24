@@ -274,6 +274,18 @@ const S = {
       return `4 pulsanti uguali (${acts.map(a => a.t).join(', ')}; ${acts[0].w}×${acts[0].h}), segnale Iliad, X e Indietro chiudono, nel disegno mette la tappa`;
     } finally { await clear(); await p.reload(); }
   },
+  /** Difetto 92: la scheda di una cima mostra solo la quota scritta nella mappa, non anche quella stimata dal rilievo */
+  async quota(p) {
+    const card = 'document.querySelector("[data-point-card]")', C = [12.26729, 46.34869]; // Sfornioi di Mezzo, 2425 m
+    await go(p, C, 15.5); await sleep(2500); p.errors.length = 0;
+    const at = await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project(${JSON.stringify(C)}); return [q.x+r.x,q.y+r.y]`);
+    await press(p, ...at); await p.until(`${card} && /Sfornioi/i.test(${card}.innerText)`, 5000, 'scheda della cima'); await sleep(4000);
+    const text = await p.js(`return ${card}.innerText`), found = text.match(/\d{3,4} m\b/g) || [];
+    await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`);
+    ok(found.length === 1 && found[0] === '2425 m', `quote nella scheda: ${found.join(', ') || 'nessuna'}`);
+    ok(!p.errors.length, p.errors[0]);
+    return 'Sfornioi di Mezzo: una sola quota, 2425 m';
+  },
   /** Difetto 90: panchine, cartelli, parcheggi, bagni... scelti sulla mappa diventano una goccia grande, tolta con la scheda */
   async goccia(p) {
     const card = 'document.querySelector("[data-point-card]")', done = [];
