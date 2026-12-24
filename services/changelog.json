@@ -1,4 +1,11 @@
 [
+  { "version": "1.8.0", "date": "2026-12-24", "changes": [
+    ["nuovo", "Rilievo rifatto: curve di livello, 3D e pendenze più precisi su cime e pareti. Scaricalo dal Centro Mappe, circa 164 MB, meglio in Wi-Fi."],
+    ["corretto", "Le pendenze sembravano più dolci del vero. Per vederle giuste serve il rilievo nuovo: finché non lo scarichi restano le vecchie."],
+    ["corretto", "Scheda, curve di livello e profili usano le stesse quote: punti vicini non hanno più altitudini in disaccordo."],
+    ["corretto", "Se una quota non si conosce, l'app non la inventa più: mostra un trattino."],
+    ["migliorato", "Con poca rete il meteo di un punto non resta più in attesa della quota."]
+  ] },
   { "version": "1.7.1", "date": "2026-12-24", "changes": [
     ["corretto", "La scheda di cime, passi e rifugi mostra una sola quota: quella scritta sulla mappa."]
   ] },

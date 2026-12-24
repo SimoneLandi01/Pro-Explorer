@@ -2,7 +2,7 @@
 
 Partenza: su Sfornioi di Mezzo (2425 m) la scheda diceva 2256 m e le isoipse circa 2100 m. Il proprietario ha poi visto cime fuori posto (Piz Pisciadù) e quote diverse tra punti vicini (rifugio Pisciadù). Richiesta: l'app deve essere affidabile, controllare tutto.
 
-**Stato:** rilievo e rete sentieri nuovi pronti e controllati, app adattata sul ramo `rilievo-nuovo`, in prova in «Pro Explorer Test». Non pubblicati: serve il sì del proprietario per la release `mappe-2026-12-24`.
+**Stato:** pubblicati il 24/12/2026 col sì del proprietario: release `mappe-2026-12-24` e app 1.8.0. Restano i punti di «Dopo la pubblicazione delle mappe».
 
 ## Cosa c'era di sbagliato
 
