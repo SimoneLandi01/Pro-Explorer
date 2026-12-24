@@ -710,9 +710,15 @@ const S = {
     await p.tap('[aria-label="Chiudi mappe"]'); await sleep(900);
     const cam = await p.js(`const r=__mlMap.getCanvas().getBoundingClientRect();return __mlMap.queryRenderedFeatures({layers:["ov-webcam-icone"]}).filter(f=>!f.properties.cluster&&!f.properties.point_count).map(f=>{const q=__mlMap.project(f.geometry.coordinates);return [q.x+r.x,q.y+r.y]}).find(([x,y])=>x>30&&x<innerWidth-90&&y>150&&y<innerHeight-150&&document.elementFromPoint(x,y)?.closest('.maplibregl-map'))`);
     ok(cam, 'nessuna webcam da toccare'); await p.tapXY(...cam); await p.until('document.querySelector("[data-webcam-card]")', 5000, 'scheda webcam'); await sleep(600);
-    const out = () => p.js(`const c=document.querySelector('[data-webcam-card]')?.getBoundingClientRect();return [document.querySelector('[data-map-side]'),document.querySelector('[data-map-left]')].filter(Boolean).flatMap(e=>[...e.querySelectorAll('button')].concat(e)).filter(e=>getComputedStyle(e).visibility!=='hidden').length`);
-    const n = await out(); ok(n === 0, `${n} pulsanti visibili dietro la scheda della webcam`);
-    await p.tap('[aria-label="Chiudi webcam"]'); await sleep(600); ok(await out() > 5, 'chiusa la webcam i pulsanti non tornano');
+    // I pulsanti restano (richiesta del proprietario): la scheda, un po' più larga, copre del tutto quelli dietro
+    const out = await p.js(`const c=document.querySelector('[data-webcam-card]').getBoundingClientRect();const all=[document.querySelector('[data-map-side]'),document.querySelector('[data-map-left]')].flatMap(e=>[...e.querySelectorAll('button,[data-tour],canvas,svg')]).filter(e=>getComputedStyle(e).visibility!=='hidden').map(e=>[e.getAttribute('aria-label')||e.title||e.tagName,e.getBoundingClientRect()]).filter(([,r])=>r.width>0);
+      return {n:all.length, fuori:all.filter(([,r])=>r.bottom>c.top+1&&(r.left<c.left||r.right>c.right||r.bottom>c.bottom)).map(([n])=>n)}`);
+    ok(out.n > 5, 'con la webcam aperta i pulsanti della mappa spariscono'); ok(!out.fuori.length, `spuntano dietro la scheda: ${out.fuori}`);
+    // Il menu Percorsi porta i pulsanti sopra: la scheda si chiude
+    await p.js(`document.querySelector('[data-tour="trails"]').click()`); await sleep(600);
+    const left = await p.js(`return !!document.querySelector('[data-webcam-card]')`);
+    await p.tap('[aria-label="Chiudi percorsi"]');
+    ok(!left, 'la scheda webcam resta aperta sotto il menu Percorsi');
     return 'nome Canazei visibile con le webcam su Montagna e Satellite; scheda senza pulsanti che spuntano';
   },
   /** Ultime 2 ore vere, poi le ore previste (file finto già in memoria: neve su Canazei), sempre ben distinte */

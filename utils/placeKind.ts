@@ -1,16 +1,16 @@
 // Che cos'è davvero un luogo trovato con la ricerca (difetto 112). POIType ha solo i cinque tipi dei Filtri: cime,
 // paesi, alberghi e tutto il resto erano salvati come «Punto Panoramico», quindi goccia viola con la bussola.
-import type { POI } from '../types.ts';
+import { POIType, type POI } from '../types.ts';
 
 /** Etichetta della ricerca → simbolo (services/mapImages.ts, poiGlyph) */
 const KIND_OF_LABEL: Record<string, string> = {
   'Picco montuoso': 'peak', 'Passo montano': 'saddle',
-  'Città': 'town', 'Paese': 'town', 'Comune': 'town', 'Quartiere': 'town', 'Frazione': 'town',
+  'Città': 'city', 'Paese': 'town', 'Comune': 'municipality', 'Quartiere': 'district', 'Frazione': 'hamlet',
   'Località': 'place', 'Località alpina': 'place', 'Luogo': 'place', 'Luogo alpino': 'place', // l'ultima era in uso fino alla 1.2.17
-  'Lago alpino': 'lake', 'Ruscello': 'stream', 'Cascata': 'stream',
-  'Valle': 'valley', 'Cresta montuosa': 'valley', 'Parete rocciosa': 'valley', 'Gola': 'valley',
-  'Stazione impianto': 'lift', 'Impianto di risalita': 'lift', 'Stazione': 'train', 'Fermata': 'bus',
-  'Via ferrata': 'climbing', 'Arrampicata': 'climbing', 'Sentiero': 'path', 'Strada': 'path',
+  'Lago alpino': 'lake', 'Ruscello': 'stream', 'Cascata': 'waterfall',
+  'Valle': 'valley', 'Cresta montuosa': 'ridge', 'Parete rocciosa': 'cliff', 'Gola': 'gorge',
+  'Stazione impianto': 'lift', 'Impianto di risalita': 'aerialway', 'Stazione': 'train', 'Fermata': 'bus',
+  'Via ferrata': 'ferrata', 'Arrampicata': 'climbing', 'Sentiero': 'path', 'Strada': 'road',
   'Grotta': 'cave', 'Campeggio': 'camp', 'Parcheggio': 'parking', 'Pensilina o ricovero': 'shelter',
   'Croce': 'cross', 'Chiesa': 'church', 'Albergo': 'hotel', 'Ristorante': 'restaurant', 'Caffè': 'cafe', 'Bar': 'bar',
   'Ufficio turistico': 'info', 'Decollo parapendio': 'takeoff', 'Riserva naturale': 'reserve',
@@ -23,5 +23,11 @@ export const FILTER_LABELS = ['Rifugio', 'Bivacco', 'Ricovero', 'Fontana / Sorge
 export const placeKind = (poi: Pick<POI, 'id' | 'categoryLabel'>): string | null => {
   const label = poi.categoryLabel;
   if (!label || !/^(nam|pho|nom|coord)-/.test(poi.id)) return null;
-  return KIND_OF_LABEL[label] ?? (label.startsWith('Coordinate GPS') ? 'place' : null);
+  return KIND_OF_LABEL[label] ?? (label.startsWith('Coordinate GPS') ? 'coords' : null);
 };
+
+const KIND_OF_TYPE: Partial<Record<POIType, string>> = {
+  [POIType.REFUGE]: 'rifugio', [POIType.BIVOUAC]: 'bivacco', [POIType.FOUNTAIN]: 'app-fountain', [POIType.PICNIC]: 'app-picnic', [POIType.VIEWPOINT]: 'app-viewpoint',
+};
+/** Simbolo nei risultati della ricerca: lo stesso che avrà il punto sulla mappa. */
+export const listKind = (poi: Pick<POI, 'id' | 'type' | 'categoryLabel'>): string => placeKind(poi) ?? KIND_OF_TYPE[poi.type] ?? 'place';

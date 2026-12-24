@@ -84,7 +84,8 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
       className="max-h-[45vh] w-full object-contain" />
   );
   return (
-    <div role="dialog" aria-label={`Webcam ${cam.nome}`} data-webcam-card className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-[4500] mx-auto max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
+    // Un po' più larga dei pulsanti della mappa (10 px dal bordo): li copre invece di lasciarli spuntare ai lati (25/12/2026)
+    <div role="dialog" aria-label={`Webcam ${cam.nome}`} data-webcam-card className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+8px)] z-[4500] mx-auto sm:max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <h3 className={`${PANEL_TITLE} min-w-0 leading-snug`}><span>{cam.nome}{cam.quota ? <span className="font-normal text-zinc-400"> · {cam.quota} m</span> : null}</span></h3>
         <CloseButton label="Chiudi webcam" onClick={onClose} className="-m-3" />

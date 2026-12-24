@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.4", "date": "2026-12-25", "changes": [
+    ["nuovo", "Ogni tipo di punto ha un'icona sua: passo, valle, cascata, campeggio, via ferrata, strada, paese e molti altri. Prima diversi tipi usavano la stessa."],
+    ["migliorato", "Nella ricerca e nella lista «Quale vuoi aprire?» vedi la stessa icona che il punto ha sulla mappa."],
+    ["corretto", "Alberghi, ristoranti, campeggi e chiese cercati con la rete hanno il loro nome di tipo e la loro icona, non più «Luogo»."],
+    ["corretto", "La finestra delle webcam è un po' più larga: i pulsanti della mappa restano al loro posto e non spuntano più ai lati."]
+  ] },
   { "version": "1.9.3", "date": "2026-12-25", "changes": [
     ["nuovo", "Radar: la pioggia prevista arriva fino a 27 ore. Le prime ore ogni 15 minuti, poi una immagine all'ora."],
     ["corretto", "Radar: la previsione non sparisce più quando l'aggiornamento arriva in ritardo."],

@@ -215,6 +215,7 @@ import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/PanelUi.tsx';
 import TrackEditBar from './components/TrackEditBar.tsx';
+import { KindIcon } from './components/KindIcon.tsx';
 import { trackToWaypoints } from './services/trackEdit.ts';
 import SideMenu from './components/SideMenu.tsx';
 import DrawRouteBar from './components/DrawRouteBar.tsx';
@@ -2364,7 +2365,7 @@ ${wptsXml}
       if (seen.has(dedupe)) continue;
       seen.add(dedupe);
       const sub = [item.kindLabel, item.ele ? `${item.ele} m` : item.facts[0]?.value].filter(x => x && x !== item.title).join(' · ');
-      choices.push({ key: dedupe, kind: item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
+      choices.push({ key: dedupe, kind: item.line && item.kind === 'lift' ? 'aerialway' : item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
     }
     if (choices.length === 0) return false;
     if (choices.length === 1) choices[0].pick();
@@ -4482,9 +4483,9 @@ ${trkptsXml}
   const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
   useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
-  // Le schede di webcam e scialpinismo sono larghe quanto lo schermo: i pulsanti dietro spunterebbero dai bordi
-  const wideCard = !!webcams || !!skiTour;
-  const hideSide = (!showSuggestions && trackEditActive) || profileTouching || wideCard;
+  // Anche i menu Percorsi e Livelli: portano la colonna dei pulsanti sopra la scheda
+  useEffect(() => { if (isTrailsMenuOpen || isLayersMenuOpen) { setSkiTour(null); setWebcams(null); } }, [isTrailsMenuOpen, isLayersMenuOpen]);
+  const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
@@ -4895,7 +4896,7 @@ ${trkptsXml}
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork || wideCard ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5159,11 +5160,6 @@ ${trkptsXml}
               <CloseButton label="Chiudi lista" onClick={() => setTapChoices(null)} />
             </div>
             {tapChoices.map(c => {
-              const Icon = c.kind === 'rifugio' || c.kind === 'food' || c.kind === 'restaurant' || c.kind === 'cafe' || c.kind === 'bar' || c.kind === 'hotel' ? Home : c.kind === 'bivacco' || c.kind === 'camp' || c.kind === 'shelter' ? Tent
-                : c.kind === 'water' || c.kind === 'spring' ? Droplets : c.kind === 'viewpoint' ? Eye
-                : c.kind === 'peak' || c.kind === 'saddle' || c.kind === 'climbing' ? Mountain
-                : c.kind === 'path' || c.kind === 'track' || c.kind === 'ferrata' ? Footprints
-                : c.kind === 'lift' || c.kind === 'piste' ? Activity : c.kind === 'guidepost' ? Flag : MapPin;
               const color = c.kind === 'rifugio' ? 'text-red-400' : c.kind === 'bivacco' ? 'text-orange-400'
                 : c.kind === 'water' || c.kind === 'spring' ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400'
                 : c.kind === 'path' || c.kind === 'ferrata' ? 'text-rose-400' : c.kind === 'peak' || c.kind === 'saddle' ? 'text-amber-500' : 'text-zinc-400';
@@ -5173,7 +5169,7 @@ ${trkptsXml}
                   className="flex w-full items-center gap-3 border-b border-zinc-800 px-4 py-3 text-left last:border-b-0 active:bg-zinc-800"
                   onClick={() => { setTapChoices(null); c.pick(); }}
                 >
-                  <Icon size={20} className={`shrink-0 ${color}`} />
+                  <KindIcon kind={c.kind} className={color} />
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-semibold text-zinc-100">{c.label}</span>
                     <span className="block truncate text-xs text-zinc-400">{c.sub}</span>

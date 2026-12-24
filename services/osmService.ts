@@ -402,6 +402,21 @@ export const classifyOsmSearchFeature = (
     };
   }
 
+  // 3b. Alberghi, ristoranti, parcheggi...: prima erano «Luogo» o decideva una parola del nome (difetto 118)
+  const precise =
+    ['hotel', 'guest_house', 'hostel', 'motel', 'apartment'].includes(tourism) ? 'Albergo'
+    : tourism === 'camp_site' || tourism === 'caravan_site' ? 'Campeggio'
+    : amenity === 'restaurant' || amenity === 'fast_food' ? 'Ristorante'
+    : amenity === 'cafe' ? 'Caffè'
+    : amenity === 'bar' || amenity === 'pub' || amenity === 'biergarten' ? 'Bar'
+    : amenity === 'place_of_worship' || building === 'church' || building === 'chapel' ? 'Chiesa'
+    : amenity === 'parking' ? 'Parcheggio'
+    : natural === 'cave_entrance' ? 'Grotta'
+    : tags.historic === 'wayside_cross' || tags.man_made === 'cross' ? 'Croce'
+    : tags.aerialway && !['station', 'pylon'].includes(tags.aerialway) ? 'Impianto di risalita'
+    : null;
+  if (precise) return { poiType: POIType.VIEWPOINT, categoryLabel: precise, osmSubkind: 'place' };
+
   // 4. Pensilina o ricovero / Malga / Casera / Baita (es. "Malga Tolvà" -> "Pensilina o ricovero")
   if (
     amenity === 'shelter' ||

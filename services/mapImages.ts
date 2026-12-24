@@ -3,15 +3,14 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building, Route, TrainFront, Leaf } from 'lucide-react';
+import { Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine, Leaf, Compass } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
 
 const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
-  'poi-water': { icon: Droplet, color: '#1e88e5' },
   'poi-spring': { icon: Droplets, color: '#0b7fa8' },
-  'poi-camp': { icon: Tent, color: '#2e7d32' },
+  'poi-camp': { icon: Caravan, color: '#2e7d32' }, // la tenda è del bivacco
   'poi-viewpoint': { icon: Binoculars, color: '#8e5b2b' },
   'poi-bus': { icon: Bus, color: '#2f5fb3' },
   'poi-lift': { icon: CableCar, color: '#333333' },
@@ -20,7 +19,7 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-climbing': { icon: Pickaxe, color: '#6d4c41' },
   'poi-takeoff': { icon: Wind, color: '#00897b' },
   'poi-parking': { icon: CircleParking, color: '#2f5fb3' },
-  'poi-food': { icon: UtensilsCrossed, color: '#c0392b' },
+  'poi-food': { icon: Soup, color: '#c0392b' },
   'poi-shelter': { icon: Umbrella, color: '#795548' },
   'poi-info': { icon: Info, color: '#2f5fb3' },
   // Come Mapy (21/12/2026): ristorante, caffè e bar distinti ('food' resta per le mappe vecchie)
@@ -36,8 +35,10 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
 
 // Simboli disegnati a mano (lucide non li ha): stile come Mapy
 const POI_GLYPHS: Record<string, { color: string; paths: string }> = {
+  // Acqua potabile: rubinetto (la goccia si confondeva con le gocce della sorgente)
+  'poi-water': { color: '#1e88e5', paths: '<path d="M2 8h11a5 5 0 0 1 5 5v2h-5v-1.5a.5.5 0 0 0-.5-.5H2Z"/><path d="M8 8V4"/><path d="M4.5 4h7"/><path d="M15.5 18.5V21"/>' },
   // Tavolo da picnic: piano, gambe a A, panca
-  'poi-picnic': { color: '#6d8b2f', paths: '<path d="M3 7h18"/><path d="M8 7 5 20"/><path d="M16 7l3 13"/><path d="M4 14h16"/>' },
+  'poi-picnic': { color: '#6d8b2f', paths: '<path d="M6 5h12"/><path d="M9.5 5 6 20"/><path d="m14.5 5 3.5 15"/><path d="M2 12.5h20"/>' },
   // Panchina: schienale, seduta, gambe
   'poi-bench': { color: '#6d8b2f', paths: '<path d="M5 6h14"/><path d="M5 6v6"/><path d="M19 6v6"/><path d="M3 12h18"/><path d="M6 12v7"/><path d="M18 12v7"/>' },
   // Grotta o pozzo: roccia con l'ingresso buio (con la montagna sembrava una cima)
@@ -74,26 +75,61 @@ const glyphIcon = (inner: string, color: string) =>
 const lucideInner = (icon: typeof Droplet) =>
   renderToStaticMarkup(createElement(icon, { size: 24 })).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
 
-/** Luoghi della ricerca che la mappa scrive solo come nome, senza icona */
-const PLACE_GLYPHS: Record<string, { icon: typeof Droplet; color: string }> = {
-  town: { icon: Building, color: '#455a64' },
+/** Tipi che la mappa scrive solo come nome o disegna come linea: il loro simbolo serve alla goccia e alle liste */
+const PLACE_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
+  peak: { icon: Mountain, color: '#8a4b1f' },
+  lake: { icon: Waves, color: '#1e88e5' },
+  city: { icon: Building2, color: '#455a64' },
+  municipality: { icon: Landmark, color: '#455a64' },
+  district: { icon: LayoutGrid, color: '#455a64' },
   place: { icon: MapPin, color: '#b45309' },
-  stream: { icon: Waves, color: '#0b7fa8' },
-  valley: { icon: Mountain, color: '#4e7d3a' },
-  path: { icon: Route, color: '#546e7a' },
+  coords: { icon: Crosshair, color: '#b45309' },
+  path: { icon: Footprints, color: '#546e7a' },
+  track: { icon: Route, color: '#546e7a' },
+  piste: { icon: Snowflake, color: '#1565c0' },
   train: { icon: TrainFront, color: '#2f5fb3' },
-  reserve: { icon: Leaf, color: '#2e7d32' },
+  reserve: { icon: TreePine, color: '#2e7d32' },
+  // Punti dell'app: come nei Filtri
+  'app-fountain': { icon: Droplets, color: '#0284c7' },
+  'app-picnic': { icon: Leaf, color: '#16a34a' },
+  'app-viewpoint': { icon: Compass, color: '#9333ea' },
 };
+/** Disegnati a mano nello stile delle altre: solo linee (scelte dal proprietario il 25/12/2026). Spunti da Temaki e Maki. */
+const PLACE_GLYPHS: Record<string, { color: string; paths: string }> = {
+  // La sella: due spalle e l'avvallamento in mezzo
+  saddle: { color: '#8a4b1f', paths: '<path d="M1.5 20 5 5c1.5 6 4 8.5 7 8.5S17.5 11 19 5l3.5 15Z"/>' },
+  // Due versanti e il fiume che scende
+  valley: { color: '#4e7d3a', paths: '<path d="M1.5 20 6.5 6l4 8"/><path d="M22.5 20 17.5 6l-4 8"/><path d="M12 14.5c-2 1.5 2 2.5 0 4-1 .8-1 1.7-1 2.5"/>' },
+  // Profilo seghettato sopra la base
+  ridge: { color: '#6b5b4b', paths: '<path d="m1.5 17 4-7 3 4 4.5-10 4 8 2-3 3.5 8"/><path d="M5 21h14"/>' },
+  // Altopiano, salto verticale, base
+  cliff: { color: '#6b5b4b', paths: '<path d="M2 4h10l-1.5 5 2 4-1.5 7h11"/><path d="M2 9h4"/><path d="M2 14.5h5"/>' },
+  // Due pareti strette con l'acqua sul fondo
+  gorge: { color: '#6b5b4b', paths: '<path d="M2 3h5.5L6 9l2.5 5L7 21H2"/><path d="M22 3h-5.5L18 9l-2.5 5 1.5 7h5"/><path d="M12 5v3"/><path d="M12 12v3"/><path d="M12 19v2"/>' },
+  stream: { color: '#0b7fa8', paths: '<path d="M8 2c-6 6 5 8 0 13-2 2-2.5 4-2 7"/><path d="M16 2c-6 6 5 8 0 13-2 2-2.5 4-2 7"/>' },
+  waterfall: { color: '#0b7fa8', paths: '<path d="M2 4h9a4 4 0 0 1 4 4v7"/><path d="M2 8.5h6a2.5 2.5 0 0 1 2.5 2.5v4"/><path d="M19.5 9v6"/><path d="M2 20c1.7-1.7 3.3-1.7 5 0s3.3 1.7 5 0 3.3-1.7 5 0 3.3 1.7 5 0"/>' },
+  // Paese: due case; frazione: una casa e un albero
+  town: { color: '#455a64', paths: '<path d="M2 21V10l5-5 5 5v11"/><path d="M12 14l4.5-4 5 4.5V21"/><path d="M1.5 21h21"/><path d="M7 21v-5"/>' },
+  hamlet: { color: '#455a64', paths: '<path d="M2 21v-8l5-5 5 5v8Z"/><circle cx="18" cy="10" r="4"/><path d="M18 14v7"/>' },
+  // Via ferrata: scala
+  ferrata: { color: '#b71c1c', paths: '<path d="M7 2v20"/><path d="M17 2v20"/><path d="M7 6h10"/><path d="M7 12h10"/><path d="M7 18h10"/>' },
+  road: { color: '#546e7a', paths: '<path d="M8 3 3 21"/><path d="m16 3 5 18"/><path d="M12 4v2.5"/><path d="M12 10.5v3"/><path d="M12 17.5v3"/>' },
+  // Impianto (la linea): seggiola appesa alla fune; la stazione ha la cabina
+  aerialway: { color: '#333333', paths: '<path d="M2 5 22 2"/><path d="M12 3.5V9"/><path d="M7 9h5"/><path d="M7 9v7h8"/><path d="M15 16v5"/>' },
+};
+const HUT_KINDS: Record<string, string> = { rifugio: 'poi-hut-rifugio', bivacco: 'poi-hut-bivacco' };
 
-/** Simbolo e colore di un punto della mappa (campo kind), per la goccia del punto scelto. */
+/** Simbolo e colore di ogni tipo di punto: goccia del punto scelto, lista «Quale vuoi aprire?», risultati della ricerca.
+ *  Un tipo, un simbolo: tests/icone.test.ts controlla che non ce ne siano due uguali. */
 export const poiGlyph = (kind: string): { color: string; paths: string } => {
-  if (kind === 'lake') return { color: '#1e88e5', paths: lucideInner(Waves) };
-  if (kind === 'peak' || kind === 'saddle') return { color: '#8a4b1f', paths: lucideInner(Mountain) };
-  const id = `poi-${kind}`;
-  if (POI_GLYPHS[id]) return POI_GLYPHS[id];
-  const lucide = POI_ICONS[id] ?? PLACE_GLYPHS[kind];
-  return lucide ? { color: lucide.color, paths: lucideInner(lucide.icon) } : { color: '#b45309', paths: lucideInner(MapPin) };
+  const id = HUT_KINDS[kind] ?? `poi-${kind}`;
+  const drawn = HUT_GLYPHS[id] ?? POI_GLYPHS[id] ?? PLACE_GLYPHS[kind];
+  if (drawn) return drawn;
+  const lucide = POI_ICONS[id] ?? PLACE_ICONS[kind] ?? PLACE_ICONS.place;
+  return { color: lucide.color, paths: lucideInner(lucide.icon) };
 };
+/** Tutti i tipi che hanno un simbolo proprio */
+export const GLYPH_KINDS = [...new Set([...Object.keys(HUT_KINDS), ...[...Object.keys(POI_ICONS), ...Object.keys(POI_GLYPHS)].map(k => k.slice(4)), ...Object.keys(PLACE_ICONS), ...Object.keys(PLACE_GLYPHS)])];
 
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 

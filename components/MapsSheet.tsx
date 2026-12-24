@@ -484,7 +484,7 @@ export default function MapsSheet(p: Props) {
   );
 
   const card = skiTour && !open && (
-    <div role="dialog" aria-label="Itinerario di scialpinismo" className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+12px)] z-[4500] mx-auto max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
+    <div role="dialog" aria-label="Itinerario di scialpinismo" className="fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+8px)] z-[4500] mx-auto sm:max-w-md rounded-2xl border border-zinc-700 bg-zinc-900 p-4 text-zinc-100 shadow-2xl">
       <div className="flex items-start justify-between gap-2">
         <h3 className={`${PANEL_TITLE} leading-snug`}>{skiTour.nome}</h3>
         <CloseButton label="Chiudi itinerario" onClick={() => setSkiTour(null)} className="-m-3" />

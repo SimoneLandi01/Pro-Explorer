@@ -26,7 +26,8 @@ export const createSelectedPin = (kind: string) => {
 
 export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean) => {
   const rawType = (poi.type || '').toString().toLowerCase();
-  const rawName = (poi.name || '').toString().toLowerCase();
+  // Il nome conta solo se il tipo non è uno dei nostri: «Fontana Santa» è un'area picnic (difetto 118)
+  const rawName = Object.values(POIType).includes(poi.type) ? '' : (poi.name || '').toString().toLowerCase();
   const isBivouac = poi.type === POIType.BIVOUAC || rawType.includes('bivacco') || rawName.includes('bivacco');
   const isRefuge = poi.type === POIType.REFUGE || rawType.includes('rifugio') || rawType.includes('alpine_hut') || rawType.includes('refuge') || rawName.includes('rifugio');
   const isFountain = poi.type === POIType.FOUNTAIN || rawType.includes('fontan') || rawType.includes('sorgente') || rawType.includes('drinking_water') || rawName.includes('fontana') || rawName.includes('sorgente');

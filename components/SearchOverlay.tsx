@@ -1,6 +1,8 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import React from 'react';
-import { Map as MapIcon, Mountain, Droplets, Home, ChevronLeft, Loader2, Compass, Plus, X, Tent, Heart, Building, ChevronDown, Waves, MapPin, Leaf, Check } from 'lucide-react';
+import { Map as MapIcon, ChevronLeft, Loader2, Plus, X, Heart, ChevronDown, Check } from 'lucide-react';
+import { KindIcon } from './KindIcon.tsx';
+import { listKind } from '../utils/placeKind.ts';
 import * as maplibregl from 'maplibre-gl';
 import { ICON_BUTTON } from './PanelUi.tsx';
 import StayWhileKeyboardCloses from './StayWhileKeyboardCloses.tsx';
@@ -118,55 +120,6 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                      })
                    : filteredByChip;
 
-               // Icona specifica stile OsmAnd nel box scuro a destra
-               const renderOsmAndRightIcon = (poi: POI) => {
-                 const sk = poi.osmSubkind;
-                 if (sk === 'peak' || poi.categoryLabel === 'Picco montuoso') {
-                   return (
-                     <svg width="18" height="18" viewBox="0 0 24 24" className="text-orange-500 fill-current">
-                       <polygon points="12 4 21 20 3 20" />
-                     </svg>
-                   );
-                 }
-                 if (sk === 'stream' || poi.categoryLabel === 'Ruscello') {
-                   return <Waves size={19} className="text-orange-500" />;
-                 }
-                 if (sk === 'reserve' || poi.categoryLabel === 'Riserva naturale') {
-                   return (
-                     <div className="w-6 h-6 rounded-full border-2 border-orange-500 flex items-center justify-center text-orange-500">
-                       <Leaf size={12} className="fill-current" />
-                     </div>
-                   );
-                 }
-                 if (sk === 'valley' || poi.categoryLabel === 'Valle') {
-                   return <Mountain size={19} className="text-orange-500" />;
-                 }
-                 if (sk === 'shelter' || poi.categoryLabel === 'Pensilina o ricovero') {
-                   return (
-                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-500">
-                       <path d="M3 12l9-5 9 5" />
-                       <path d="M6 12v7M18 12v7" />
-                       <path d="M8 4l-1 2M12 3l-1 2M16 4l-1 2" strokeWidth="1.6" />
-                     </svg>
-                   );
-                 }
-                 if (sk === 'bivouac' || poi.type === POIType.BIVOUAC) {
-                   return <Tent size={19} className="text-orange-500" />;
-                 }
-                 if (sk === 'refuge' || poi.type === POIType.REFUGE) {
-                   return <Home size={19} className="text-orange-500" />;
-                 }
-                 if (sk === 'road' || poi.categoryLabel === 'Strada' || poi.categoryLabel === 'Sentiero') {
-                   return <Building size={18} className="text-zinc-400" />;
-                 }
-                 if (sk === 'fountain' || poi.type === POIType.FOUNTAIN) {
-                   return <Droplets size={18} className="text-orange-500" />;
-                 }
-                 if (sk === 'saddle' || poi.categoryLabel === 'Passo montano') {
-                   return <Compass size={18} className="text-orange-500" />;
-                 }
-                 return <MapPin size={18} className="text-orange-500" />;
-               };
 
                return (
                  <div data-search-screen className="fixed inset-0 z-[7000] bg-[#141517] text-zinc-100 flex flex-col pointer-events-auto animate-in fade-in duration-150">
@@ -352,7 +305,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                              {/* Sinistra: icona della categoria e distanza con freccia */}
                              <div className="w-12 shrink-0 flex flex-col items-center justify-center">
                                <div className="h-6 flex items-center justify-center">
-                                 {renderOsmAndRightIcon(suggestion)}
+                                 <KindIcon kind={listKind(suggestion)} size={19} className="text-orange-500" />
                                </div>
                                <div className="flex items-center gap-0.5 text-[10.5px] leading-none text-orange-500 font-medium mt-0.5 whitespace-nowrap">
                                  <svg

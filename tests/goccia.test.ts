@@ -60,7 +60,7 @@ describe('punto scelto dalla ricerca', () => {
     }
   });
   it('conta il tipo, non una parola nel nome', () => {
-    expect(createCustomIcon(found('Frazione', 'Fontanazzo'), true, false).html).toContain('data-kind="town"');
+    expect(createCustomIcon(found('Frazione', 'Fontanazzo'), true, false).html).toContain('data-kind="hamlet"');
     expect(createCustomIcon(found('Albergo', 'Rifugio Prova'), true, false).html).toContain('data-kind="hotel"');
   });
   it('un punto dell\'app tiene il suo tipo anche se il nome ne ricorda un altro o l\'etichetta salvata è vecchia', () => {
