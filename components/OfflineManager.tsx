@@ -3,7 +3,7 @@ import { formatDataDate } from '../services/poiBundle.ts';
 import { getOfflineMapStyleMeta } from '../services/offlineMapService.ts';
 import { Map as MapIcon, Mountain, Navigation, ChevronLeft, Loader2, Download, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
 import { formatBytes, isOpfsSupported } from '../services/offlineVectorStore.ts';
-import { OUTDOOR_KIND_LABELS, OUTDOOR_LATEST_SIZES, outdoorStale } from '../services/appShared.ts';
+import { OUTDOOR_KIND_LABELS, OUTDOOR_LATEST_SIZES, outdoorDownloadBytes, outdoorFreeSpaceGB, outdoorStale, outdoorToDownload } from '../services/appShared.ts';
 import { POI } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
 
@@ -51,6 +51,7 @@ export interface OfflineManagerProps {
 
 export default function OfflineManager(props: OfflineManagerProps) {
   const { activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
+  const toDownload = outdoorToDownload(outdoorInfo);
   // Problema 25: i contatori devono contare anche la mappa OSM Montagna (file .pmtiles), non solo i vecchi pacchetti a tessere
   const outdoorBytes = (outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0);
   const outdoorCount = outdoorInfo.vector ? 1 : 0;
@@ -283,9 +284,8 @@ export default function OfflineManager(props: OfflineManagerProps) {
                         className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
                       >
                         <Download size={14} />
-                        {outdoorStaleKinds.length > 0
-                          ? `Aggiorna (${formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi)`
-                          : outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails ? 'Tutto scaricato' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica (~580 MB, meglio in Wi-Fi)'}
+                        {toDownload.length === 0 ? 'Tutto scaricato'
+                          : `${outdoorStaleKinds.length > 0 ? 'Aggiorna' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica'} (${formatBytes(outdoorDownloadBytes(toDownload))}, meglio in Wi-Fi)`}
                       </button>
                       <button
                         type="button"
@@ -320,6 +320,11 @@ export default function OfflineManager(props: OfflineManagerProps) {
                           <Trash2 size={14} />
                           Elimina
                         </button>
+                      )}
+                      {toDownload.length > 0 && (
+                        <p data-spazio-mappe className="basis-full text-[11.5px] leading-snug text-zinc-400">
+                          Prima di scaricare tieni liberi almeno {String(outdoorFreeSpaceGB(toDownload)).replace('.', ',')} GB sul telefono: con meno spazio Android può cancellare le mappe salvate.
+                        </p>
                       )}
                     </>
                   )}

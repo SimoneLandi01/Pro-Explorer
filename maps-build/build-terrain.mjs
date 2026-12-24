@@ -5,7 +5,11 @@
 // Ogni tessera da 512 diventa una PNG da 256 dello stesso zoom (il formato che l'app legge), con la media di 4 punti:
 // Mapterhorn arrotonda le quote (al metro a zoom 11), la media dal dettaglio doppio le rende di nuovo lisce.
 //
-// Uso: node maps-build/build-terrain.mjs [zoomMax]   (default 12)
+// Zoom 13 (13 m) e 14 (6,6 m): gli stessi dati senza media, dalle tessere da 512 degli zoom 12 e 13 (scarica-fine.mjs 13).
+// Zoom 14 (6,6 m) ovunque la fonte ce l'ha, pianura compresa (decisione del 24/12/2026: conta la precisione, non il peso). Dove la
+// fonte non arriva l'app ricava la tessera da quella sopra (services/demUpscale.ts). FINE_LIMIT sopra 0 scarta le tessere che
+// cambiano meno di quei metri.
+// Uso: node maps-build/build-terrain.mjs [zoomMax]   (default 12, più 13 e 14; con --solo-12 il file di prima)
 // Le tessere scaricate restano in maps-build/data/mapterhorn/ e non vengono riscaricate.
 // Le vecchie di AWS in data/terrarium/ servono solo al confronto (controlla-rilievo.py) e alle prove della neve.
 
@@ -15,6 +19,7 @@ import zlib from 'node:zlib';
 import { fileURLToPath } from 'node:url';
 import { zxyToTileId } from 'pmtiles';
 import sharp from 'sharp';
+import { upscaleQuarter } from '../services/demUpscale.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const CACHE_DIR = path.join(HERE, 'data', 'mapterhorn');
@@ -24,7 +29,10 @@ const OUT = path.join(HERE, 'out', 'rilievo', 'rilievo-nordest.pmtiles');
 // Stesso riquadro della mappa e dei dati POI: ovest, sud, est, nord
 const BBOX = [10.25, 44.75, 13.25, 47.25];
 const MIN_ZOOM = 8;
-const MAX_ZOOM = Number(process.argv[2] || 12);
+const MAX_ZOOM = Number(process.argv[2]) || 12;
+const FINE = MAX_ZOOM === 12 && !process.argv.includes('--solo-12');
+const TOP_ZOOM = FINE ? 14 : MAX_ZOOM;
+const FINE_LIMIT = 0; // metri
 const WORKERS = 8;
 const URL = (z, x, y) => `https://tiles.mapterhorn.com/${z}/${x}/${y}.webp`;
 
@@ -125,7 +133,86 @@ for (let z = MAX_ZOOM; z >= MIN_ZOOM; z--) {
 console.log(`Pixel corretti a zoom ${MAX_ZOOM}: ${fixPixels.length}`);
 if (missing.length) throw new Error(`Tessere mancanti alla fonte: ${missing.join(', ')}`);
 
-// --- Scrittura PMTiles v3 (directory radice unica, tessere non compresse: sono già PNG) ---
+// --- Zoom 13 e 14 ---
+if (FINE) {
+  const S = 512;
+  const ele512 = async t => {
+    const buf = await fetchTile(t);
+    if (!buf) return null;
+    const { data: px, info } = await sharp(buf).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    if (info.width !== S || info.height !== S || info.channels !== 3) throw new Error(`${t.z}/${t.x}/${t.y}: ${info.width}x${info.height}`);
+    const e = new Float32Array(S * S);
+    for (let i = 0; i < e.length; i++) e[i] = px[i * 3] * 256 + px[i * 3 + 1] + px[i * 3 + 2] / 256 - 32768;
+    return e;
+  };
+  /** I buchi della fonte ci sono a ogni zoom: dentro i pixel corretti di zoom 12 si usa la quota corretta, interpolata */
+  const good = new Map(fixPixels.map(([X, Y, v]) => [X * 2 ** 21 + Y, v]));
+  // Orli dei buchi, visibili solo a 13 e 6,6 m (ripara-fine.py): quota pixel per pixel, tessera per tessera
+  const rimFile = path.join(path.dirname(fileURLToPath(import.meta.url)), 'rilievo-correzioni-fini.json');
+  const rims = new Map();
+  if (fs.existsSync(rimFile)) {
+    const all = JSON.parse(fs.readFileSync(rimFile, 'utf8'));
+    for (const z of [13, 14]) for (const [X, Y, v] of all[z]) {
+      const key = `${z - 1}/${X >> 9}/${Y >> 9}`; // la tessera da 512 dello zoom sotto copre gli stessi pixel
+      if (!rims.has(key)) rims.set(key, []);
+      rims.get(key).push([(Y & 511) * S + (X & 511), v]);
+    }
+  }
+  const patch = (e, t) => {
+    if (!good.size) return 0;
+    const k = 2 ** (t.z - 11); // pixel da 512 per pixel di zoom 12: 2 a zoom 12, 4 a zoom 13
+    let n = 0;
+    for (const [X, Y] of fixPixels) {
+      const x0 = X * k - t.x * S, y0 = Y * k - t.y * S;
+      if (x0 < 0 || y0 < 0 || x0 >= S || y0 >= S) continue;
+      for (let j = 0; j < k; j++) for (let i = 0; i < k; i++) {
+        const u = (i + 0.5) / k - 0.5, w = (j + 0.5) / k - 0.5, du = u < 0 ? -1 : 1, dw = w < 0 ? -1 : 1;
+        const v00 = good.get(X * 2 ** 21 + Y), v10 = good.get((X + du) * 2 ** 21 + Y) ?? v00, v01 = good.get(X * 2 ** 21 + Y + dw) ?? v00, v11 = good.get((X + du) * 2 ** 21 + Y + dw) ?? v00;
+        const a = Math.abs(u), b = Math.abs(w);
+        e[(y0 + j) * S + x0 + i] = (v00 * (1 - a) + v10 * a) * (1 - b) + (v01 * (1 - a) + v11 * a) * b; n++;
+      }
+    }
+    for (const [i, v] of rims.get(`${t.z}/${t.x}/${t.y}`) ?? []) { e[i] = v; n++; }
+    return n;
+  };
+  const webp = async (e, step) => {
+    const out = Buffer.alloc(256 * 256 * 3), q = new Float32Array(256 * 256);
+    for (let i = 0; i < q.length; i++) {
+      const v = Math.round((e[i] + 32768) * step) / step, m = Math.floor(v);
+      out[i * 3] = m >> 8; out[i * 3 + 1] = m & 255; out[i * 3 + 2] = (v - m) * 256; q[i] = v - 32768;
+    }
+    return { q, buf: await sharp(out, { raw: { width: 256, height: 256, channels: 3 } }).webp({ lossless: true, quality: 80, effort: 5 }).toBuffer() };
+  };
+  const quarter = (e, qx, qy) => { const o = new Float32Array(256 * 256); for (let y = 0; y < 256; y++) o.set(e.subarray((qy * 256 + y) * S + qx * 256, (qy * 256 + y) * S + qx * 256 + 256), y * 256); return o; };
+  const queue = tiles.filter(t => t.z === 12), size = { 13: 0, 14: 0 }, count = { 13: 0, 14: 0 };
+  let skipped = 0, fixed = 0, n = 0;
+  await Promise.all(Array.from({ length: 12 }, async () => {
+    for (let t = queue.shift(); t; t = queue.shift()) {
+      const e12 = await ele512(t);
+      if (!e12) throw new Error(`manca 12/${t.x}/${t.y}`);
+      fixed += patch(e12, t);
+      for (let qy = 0; qy < 2; qy++) for (let qx = 0; qx < 2; qx++) {
+        const p = { z: 13, x: t.x * 2 + qx, y: t.y * 2 + qy }, a = await webp(quarter(e12, qx, qy), 8);
+        data.set(zxyToTileId(p.z, p.x, p.y), a.buf); size[13] += a.buf.length; count[13]++;
+        const e13 = await ele512(p);
+        if (!e13) continue; // fuori dalla fonte a questo dettaglio: basta lo zoom 13
+        fixed += patch(e13, p);
+        for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+          const fine = quarter(e13, sx, sy), up = upscaleQuarter(a.q, sx, sy);
+          let worst = 0;
+          for (let i = 0; i < fine.length; i++) { const d = Math.abs(fine[i] - up[i]); if (d > worst) worst = d; }
+          if (worst < FINE_LIMIT) { skipped++; continue; }
+          const b = await webp(fine, 4);
+          data.set(zxyToTileId(14, p.x * 2 + sx, p.y * 2 + sy), b.buf); size[14] += b.buf.length; count[14]++;
+        }
+      }
+      if (++n % 200 === 0) console.log(`  fine ${n}`);
+    }
+  }));
+  console.log(`Zoom 13: ${count[13]} tessere, ${(size[13] / 1e6).toFixed(0)} MB. Zoom 14: ${count[14]}, ${(size[14] / 1e6).toFixed(0)} MB; ricavate dallo zoom 13: ${skipped}. Pixel corretti: ${fixed}`);
+}
+
+// --- Scrittura PMTiles v3 (tessere non compresse: sono già PNG o WebP; directory in foglie, la radice deve stare nei primi 16 KB) ---
 const writeVarint = (arr, n) => {
   while (n >= 0x80) {
     arr.push((n % 0x80) | 0x80);
@@ -144,17 +231,25 @@ for (const id of ids) {
 }
 const tileDataLength = offset;
 
-const dirBytes = [];
-writeVarint(dirBytes, entries.length);
-let last = 0;
-for (const e of entries) { writeVarint(dirBytes, e.id - last); last = e.id; }
-for (const _ of entries) writeVarint(dirBytes, 1); // run length
-for (const e of entries) writeVarint(dirBytes, e.length);
-entries.forEach((e, i) => {
-  const prev = entries[i - 1];
-  writeVarint(dirBytes, i > 0 && e.offset === prev.offset + prev.length ? 0 : e.offset + 1);
-});
-const rootDir = zlib.gzipSync(Buffer.from(dirBytes));
+/** Una directory: voci {id, offset, length, run}; run 0 = rimanda a una foglia */
+const directory = list => {
+  const b = [];
+  let last = 0;
+  writeVarint(b, list.length);
+  for (const e of list) { writeVarint(b, e.id - last); last = e.id; }
+  for (const e of list) writeVarint(b, e.run);
+  for (const e of list) writeVarint(b, e.length);
+  list.forEach((e, i) => { const p = list[i - 1]; writeVarint(b, i > 0 && e.offset === p.offset + p.length ? 0 : e.offset + 1); });
+  return zlib.gzipSync(Buffer.from(b));
+};
+const LEAF = 2048, leaves = [], rootList = [];
+let leafLength = 0;
+for (let i = 0; i < entries.length; i += LEAF) {
+  const leaf = directory(entries.slice(i, i + LEAF).map(e => ({ ...e, run: 1 })));
+  rootList.push({ id: entries[i].id, offset: leafLength, length: leaf.length, run: 0 });
+  leaves.push(leaf); leafLength += leaf.length;
+}
+const rootDir = directory(rootList);
 
 const metadata = zlib.gzipSync(
   Buffer.from(
@@ -172,7 +267,8 @@ const HEADER = 127;
 if (HEADER + rootDir.length > 16384) throw new Error('Directory troppo grande per la radice unica');
 const rootOff = HEADER;
 const metaOff = rootOff + rootDir.length;
-const dataOff = metaOff + metadata.length;
+const leafOff = metaOff + metadata.length;
+const dataOff = leafOff + leafLength;
 
 const h = Buffer.alloc(HEADER);
 h.write('PMTiles', 0, 'latin1');
@@ -180,7 +276,7 @@ h.writeUInt8(3, 7);
 const u64 = (pos, v) => h.writeBigUInt64LE(BigInt(v), pos);
 u64(8, rootOff); u64(16, rootDir.length);
 u64(24, metaOff); u64(32, metadata.length);
-u64(40, 0); u64(48, 0); // nessuna directory foglia
+u64(40, leafOff); u64(48, leafLength);
 u64(56, dataOff); u64(64, tileDataLength);
 u64(72, entries.length); u64(80, entries.length); u64(88, entries.length);
 h.writeUInt8(1, 96); // clustered
@@ -188,7 +284,7 @@ h.writeUInt8(2, 97); // compressione interna: gzip
 h.writeUInt8(1, 98); // compressione tessere: nessuna
 h.writeUInt8(2, 99); // tipo: png
 h.writeUInt8(MIN_ZOOM, 100);
-h.writeUInt8(MAX_ZOOM, 101);
+h.writeUInt8(TOP_ZOOM, 101);
 h.writeInt32LE(Math.round(BBOX[0] * 1e7), 102);
 h.writeInt32LE(Math.round(BBOX[1] * 1e7), 106);
 h.writeInt32LE(Math.round(BBOX[2] * 1e7), 110);
@@ -202,6 +298,7 @@ const fd = fs.openSync(OUT, 'w');
 fs.writeSync(fd, h);
 fs.writeSync(fd, rootDir);
 fs.writeSync(fd, metadata);
+for (const l of leaves) fs.writeSync(fd, l);
 for (const id of ids) fs.writeSync(fd, data.get(id));
 fs.closeSync(fd);
 console.log(`Scritto ${OUT}: ${entries.length} tessere, ${(fs.statSync(OUT).size / 1048576).toFixed(1)} MB`);

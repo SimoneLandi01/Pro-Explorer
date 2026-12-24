@@ -22,7 +22,7 @@ e note restano.
 
 1. Consenti l'accesso alla **posizione** quando viene chiesto: serve per il GPS e per l'SOS.
 2. **Scarica la mappa offline:** tocca il pulsante download in alto (freccia verso il basso),
-   poi nella scheda "Mappa OSM Montagna" tocca **Scarica**. Sono circa 580 MB: fallo con il
+   poi nella scheda "Mappa OSM Montagna" tocca **Scarica**. Sono circa 1,1 GB (tieni liberi almeno 3,5 GB): fallo con il
    **Wi-Fi**. Ci vogliono pochi minuti e la mappa resta nel telefono.
 3. Tocca **Usa questa mappa**. Da quel momento sentieri, curve di livello e rilievo si vedono
    anche senza campo.

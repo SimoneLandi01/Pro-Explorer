@@ -50,10 +50,10 @@ describe('copertura del telefono sulla mappa', () => {
   // Difetto 100: dopo il rilievo nuovo, neve e copertura restavano calcolate su quello vecchio
   it('neve e copertura usano lo stesso rilievo che scarica l\'app', () => {
     const app = readFileSync('services/appShared.ts', 'utf8');
-    const release = app.match(/OUTDOOR_RELEASE = '[^']*\/(mappe-[^']+)'/)![1], bytes = Number(app.match(/terrain: (\d+),/)![1]);
+    const [, release, bytes] = app.match(/TERRAIN_BASE = \{ release: '([^']+)', bytes: (\d+) \}/)!;
     expect(readFileSync('scripts/neve/comune.py', 'utf8')).toContain(`/${release}/rilievo-nordest.pmtiles`);
     const made = JSON.parse(readFileSync('scripts/antenne/copertura-fatta.json', 'utf8'));
-    expect(made.rilievoByte).toBe(bytes);
+    expect(made.rilievoByte).toBe(Number(bytes));
     expect(made.copertura).toBe(createHash('sha256').update(readFileSync('public/data/copertura.dat')).digest('hex'));
   });
 });

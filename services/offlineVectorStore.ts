@@ -98,6 +98,22 @@ export const getOfflineArchiveInfo = async (kind: OfflineArchiveKind): Promise<O
   return info;
 };
 
+/** Quanti salvataggi sono in corso: i loro file .part non si toccano */
+let saving = 0;
+
+/**
+ * Resti di scaricamenti interrotti (app chiusa a metà): il file .part e le copie .crswap che il sistema crea accanto, una per
+ * tentativo. Con il rilievo fine ognuna può valere 794 MB (difetto 105).
+ */
+export const cleanPartialArchives = async (): Promise<void> => {
+  if (!isOpfsSupported() || saving > 0) return;
+  try {
+    const dir = await getDir(), names: string[] = [];
+    for await (const name of (dir as any).keys()) if (name.includes('.part')) names.push(name);
+    for (const name of names) await dir.removeEntry(name).catch(() => {});
+  } catch {}
+};
+
 const requestPersistence = async () => {
   try {
     if (navigator.storage?.persist) await navigator.storage.persist();
@@ -134,8 +150,14 @@ export const untilAborted = <T>(task: Promise<T>, signal?: AbortSignal): Promise
 export const downloadRanges = (total: number, chunk: number): [number, number][] =>
   Array.from({ length: Math.ceil(total / chunk) }, (_, i) => [i * chunk, Math.min(total, (i + 1) * chunk) - 1]);
 
+const saveStream = async (...args: Parameters<typeof writeStream>): Promise<OfflineArchiveInfo> => {
+  await cleanPartialArchives();
+  saving++;
+  try { return await writeStream(...args); } finally { saving--; }
+};
+
 /** Scrive uno stream in un file temporaneo e, se è valido, lo sostituisce a quello attuale. */
-const saveStream = async (
+const writeStream = async (
   kind: OfflineArchiveKind,
   stream: ReadableStream<Uint8Array>,
   total: number | null,
@@ -280,8 +302,8 @@ export const deleteOfflineArchive = async (kind: OfflineArchiveKind): Promise<vo
   const dir = await getDir();
   const name = ARCHIVE_FILE_NAMES[kind];
   await dir.removeEntry(name).catch(() => {});
-  await dir.removeEntry(name + '.part').catch(() => {});
   delete cached[kind];
+  await cleanPartialArchives();
 };
 
 export const formatBytes = (n: number): string => {

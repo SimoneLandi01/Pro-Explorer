@@ -53,3 +53,6 @@ scripts/neve/__pycache__/
 # Elenco delle webcam, rifatto ogni notte su GitHub
 scripts/webcam/uscita/
 scripts/webcam/__pycache__/
+
+# Python
+maps-build/__pycache__/

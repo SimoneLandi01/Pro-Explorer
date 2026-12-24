@@ -9,6 +9,7 @@
 
 import { writeFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { PNG } from 'pngjs';
+import { fineElevation } from './rilievo-fine.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -114,8 +115,15 @@ export const parseEle = (raw) => {
   return Number.isFinite(n) && n > -500 && n < 9000 ? Math.round(n) : null;
 };
 
-// Quota dal rilievo per i punti senza tag "ele": media dei 4 pixel attorno, come fa l'app (services/demSample.ts)
+// Quota dal rilievo per i punti senza tag "ele": al dettaglio delle isolinee, come fa l'app (rilievo-fine.mjs)
 async function addDemElevation(elements) {
+  // Le cime corrette nella mappa (maps-build/cime.py) stanno nello stesso punto anche qui: alcune sono anche panorami
+  const fixes = new Map(JSON.parse(await readFile('maps-build/cime-correzioni.json', 'utf8')).map((p) => [p.id, p]));
+  for (const e of elements) {
+    const p = e.type === 'node' ? fixes.get(e.id) : null;
+    if (p?.a && p.metri >= 3) [e.lat, e.lon] = p.a.map((v) => Math.round(v * 1e6) / 1e6);
+    if (p?.sbagliata) delete e.tags.ele;
+  }
   const n = 2 ** TERRAIN_ZOOM, tiles = new Map();
   let count = 0, without = 0;
   for (const e of elements) {
@@ -140,16 +148,15 @@ async function addDemElevation(elements) {
       console.log(`  quota OSM scartata: ${e.type}/${e.id} ${e.tags.name ?? ''} ${e.tags.ele} (terreno ${Math.round(lo)}-${Math.round(hi)} m)`);
       delete e.tags.ele;
     }
-    const px = Math.min(254.999, Math.max(0, (fx % 1) * 256 - 0.5)), py = Math.min(254.999, Math.max(0, (fy % 1) * 256 - 0.5));
-    const x0 = Math.floor(px), y0 = Math.floor(py), ax = px - x0, ay = py - y0;
-    const at = (x, y) => { const i = (y * 256 + x) * 4; return d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768; };
-    e.demEle = Math.round((at(x0, y0) * (1 - ax) + at(x0 + 1, y0) * ax) * (1 - ay) + (at(x0, y0 + 1) * (1 - ax) + at(x0 + 1, y0 + 1) * ax) * ay);
+    const fine = await fineElevation(e.lat, e.lon);
+    if (fine === null) { without++; continue; }
+    e.demEle = Math.round(fine);
     count++;
   }
   console.log(`Quota dal rilievo per ${count} punti senza "ele", ${without} fuori dal rilievo`);
 }
 
-const DEM_SOURCE = 'tag OSM "ele"; altrimenti rilievo dell\'app (Mapterhorn, zoom 12)';
+const DEM_SOURCE = 'tag OSM "ele"; altrimenti rilievo dell\'app (Mapterhorn, zoom 14)';
 
 /** --quote: rifà solo le quote stimate, senza riscaricare i punti da OpenStreetMap */
 async function onlyElevation() {

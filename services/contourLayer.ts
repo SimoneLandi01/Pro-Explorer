@@ -7,6 +7,9 @@ import { fetchOnlineDem, ONLINE_DEM_MAX_ZOOM } from './demOnline';
 
 const TILE = 256;
 const MAX_SOURCE_ZOOM = ONLINE_DEM_MAX_ZOOM;
+// Pendenze: al massimo il rilievo a 13 m (zoom 13), vicino ai 10 m delle carte valanghe svizzere. Quello a 6,6 m
+// colorerebbe ogni gradino di roccia
+const MAX_LOCAL_ZOOM = 13;
 const MIN_SOURCE_ZOOM = 9;
 
 // Cache in memoria (LRU semplice) dei tasselli DEM decodificati in metri
@@ -47,7 +50,7 @@ export const setLocalDemSource = (src: LocalDemSource | null) => {
 // Con il rilievo salvato si usa sempre quello: tutte le tessere hanno la stessa risoluzione
 // (niente cuciture tra tessere locali e di rete) e non serve la rete. Lo zoom 12 corrisponde
 // già alla risoluzione dei dati d'origine (~30 m); oltre si interpola.
-const maxSourceZoom = (): number => (localDem ? Math.min(MAX_SOURCE_ZOOM, localDem.maxZoom) : MAX_SOURCE_ZOOM);
+const maxSourceZoom = (): number => (localDem ? Math.min(MAX_LOCAL_ZOOM, localDem.maxZoom) : MAX_SOURCE_ZOOM);
 
 const loadDemTile = (z: number, x: number, y: number): Promise<Float32Array | null> => {
   const key = `${z}/${x}/${y}`;

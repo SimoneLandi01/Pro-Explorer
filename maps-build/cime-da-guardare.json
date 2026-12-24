@@ -1,0 +1,4055 @@
+[
+{
+"nome": "Torre Trieste",
+"lat": 46.35775,
+"lon": 12.04574,
+"quota": 2458,
+"linea": 2037.1
+},
+{
+"nome": "Torre Pradidali",
+"lat": 46.24753,
+"lon": 11.85322,
+"quota": 2774,
+"linea": 2474.7
+},
+{
+"nome": "Bec del Gufo",
+"lat": 46.32736,
+"lon": 12.06445,
+"quota": 2350,
+"linea": 2140.2
+},
+{
+"nome": "Dente del Rifugio",
+"lat": 46.23702,
+"lon": 11.90594,
+"quota": 2050,
+"linea": 1840.5
+},
+{
+"nome": "Formenton",
+"lat": 46.4094,
+"lon": 11.84948,
+"quota": 2937,
+"linea": 2745.9
+},
+{
+"nome": "Ago Inglese",
+"lat": 46.4882,
+"lon": 12.10183,
+"quota": 2320,
+"linea": 2137.9
+},
+{
+"nome": "Monte Valandro",
+"lat": 46.07436,
+"lon": 10.87113,
+"quota": 1676,
+"linea": 1851.4
+},
+{
+"nome": "Torre dei Muss",
+"lat": 46.36079,
+"lon": 11.5831,
+"quota": 2492,
+"linea": 2318.6
+},
+{
+"nome": "La Becca",
+"lat": 45.96412,
+"lon": 11.01442,
+"quota": 1737,
+"linea": 1567.3
+},
+{
+"nome": "M. Siroccolo",
+"lat": 45.87924,
+"lon": 11.34354,
+"quota": 1184,
+"linea": 1015.1
+},
+{
+"nome": "Torrione Mauro Conigni",
+"lat": 46.37522,
+"lon": 12.55104,
+"quota": 2150,
+"linea": 2318.8
+},
+{
+"nome": "Castelletto Basso di Mezzo",
+"lat": 46.19272,
+"lon": 10.88917,
+"quota": 2393,
+"linea": 2560.3
+},
+{
+"nome": "L'Androna",
+"lat": 46.1388,
+"lon": 10.83302,
+"quota": 2611,
+"linea": 2445.5
+},
+{
+"nome": "Torre Roma",
+"lat": 46.4991,
+"lon": 11.82026,
+"quota": 2887,
+"linea": 2722.8
+},
+{
+"nome": "Cima Sparaveri",
+"lat": 46.14477,
+"lon": 10.92222,
+"quota": 2163,
+"linea": 2320.8
+},
+{
+"nome": "Torre Lidia",
+"lat": 46.19325,
+"lon": 10.88691,
+"quota": 2381,
+"linea": 2536.9
+},
+{
+"nome": "Dente di Satanasso",
+"lat": 46.28179,
+"lon": 11.97721,
+"quota": 2040,
+"linea": 1886.6
+},
+{
+"nome": "Campanile dei Lastei alto",
+"lat": 46.31279,
+"lon": 11.85521,
+"quota": 2830,
+"linea": 2678.5
+},
+{
+"nome": "Torre Sant'Anna",
+"lat": 46.2373,
+"lon": 11.92201,
+"quota": 2122,
+"linea": 2270.7
+},
+{
+"nome": "Torre di Lagunàz",
+"lat": 46.30908,
+"lon": 11.95688,
+"quota": 2296,
+"linea": 2154.9
+},
+{
+"nome": "Cima Zopel",
+"lat": 46.31069,
+"lon": 11.8536,
+"quota": 2813,
+"linea": 2674.6
+},
+{
+"nome": "Pilastro D'Autunno",
+"lat": 45.84907,
+"lon": 11.31116,
+"quota": 1282,
+"linea": 1145.8
+},
+{
+"nome": "Campanile Vicenza",
+"lat": 45.73823,
+"lon": 11.11181,
+"quota": 1650,
+"linea": 1514.7
+},
+{
+"nome": "Dentone",
+"lat": 45.74654,
+"lon": 11.17954,
+"quota": 1768,
+"linea": 1633.0
+},
+{
+"nome": "Bocca di Valle",
+"lat": 45.79406,
+"lon": 10.58212,
+"quota": 1392,
+"linea": 1523.7
+},
+{
+"nome": "Pala della Gigia",
+"lat": 46.33052,
+"lon": 12.08184,
+"quota": 2350,
+"linea": 2218.9
+},
+{
+"nome": "Innere Grüne Platte - Monte Corno di dentro",
+"lat": 46.98982,
+"lon": 11.84147,
+"quota": 2589,
+"linea": 2718.2
+},
+{
+"nome": "Cima del Checco",
+"lat": 46.33583,
+"lon": 12.4306,
+"quota": 2512,
+"linea": 2382.8
+},
+{
+"nome": "Torrione Alvise",
+"lat": 46.58363,
+"lon": 12.28575,
+"quota": 2580,
+"linea": 2452.1
+},
+{
+"nome": "Spallone del Bancón",
+"lat": 46.36224,
+"lon": 12.02886,
+"quota": 2275,
+"linea": 2152.6
+},
+{
+"nome": "Torre Mosca",
+"lat": 45.72414,
+"lon": 11.14146,
+"quota": 2142,
+"linea": 2020.4
+},
+{
+"nome": "Bergmannturm - Torre Bergmann",
+"lat": 46.68087,
+"lon": 12.28331,
+"quota": 2612,
+"linea": 2491.2
+},
+{
+"nome": "Torre Jolanda",
+"lat": 46.33054,
+"lon": 12.08239,
+"quota": 2350,
+"linea": 2229.3
+},
+{
+"nome": "Soglio Rosso",
+"lat": 45.77476,
+"lon": 11.19415,
+"quota": 1650,
+"linea": 1766.6
+},
+{
+"nome": "Denti del Cogolo",
+"lat": 45.78747,
+"lon": 11.17797,
+"quota": 2199,
+"linea": 2082.8
+},
+{
+"nome": "Stoamandl",
+"lat": 46.67531,
+"lon": 10.46719,
+"quota": 2324,
+"linea": 2439.2
+},
+{
+"nome": "Monte Gloso",
+"lat": 45.76744,
+"lon": 11.67766,
+"quota": 298,
+"linea": 183.7
+},
+{
+"nome": "Pilastro Ciupascondare",
+"lat": 45.8123,
+"lon": 11.23712,
+"quota": 1445,
+"linea": 1331.0
+},
+{
+"nome": "Punta della Lucche",
+"lat": 45.80081,
+"lon": 11.20781,
+"quota": 1789,
+"linea": 1678.3
+},
+{
+"nome": "Col Mezzorigo",
+"lat": 45.86955,
+"lon": 11.66188,
+"quota": 506,
+"linea": 396.0
+},
+{
+"nome": "Rio",
+"lat": 45.72696,
+"lon": 11.14165,
+"quota": 1680,
+"linea": 1789.3
+},
+{
+"nome": "Torre de Donato",
+"lat": 46.58429,
+"lon": 12.29116,
+"quota": 2520,
+"linea": 2413.0
+},
+{
+"nome": "I° Torre dell'Emmele Basso",
+"lat": 45.74936,
+"lon": 11.18271,
+"quota": 1440,
+"linea": 1545.8
+},
+{
+"nome": "Torri Gabele",
+"lat": 45.67594,
+"lon": 11.18263,
+"quota": 1664,
+"linea": 1558.4
+},
+{
+"nome": "Croda d'Antruiles",
+"lat": 46.61314,
+"lon": 12.06481,
+"quota": 2405,
+"linea": 2300.0
+},
+{
+"nome": "Torre Val Scura",
+"lat": 45.83431,
+"lon": 11.35759,
+"quota": 1084,
+"linea": 979.2
+},
+{
+"nome": "Cima dei Balconi",
+"lat": 46.28592,
+"lon": 11.89758,
+"quota": 2393,
+"linea": 2496.4
+},
+{
+"nome": "Il Castelletto",
+"lat": 46.53566,
+"lon": 12.04059,
+"quota": 2656,
+"linea": 2552.7
+},
+{
+"nome": "Ago Casara",
+"lat": 45.72211,
+"lon": 11.14628,
+"quota": 1850,
+"linea": 1747.4
+},
+{
+"nome": "Spiz a Fagòt",
+"lat": 46.11675,
+"lon": 11.80326,
+"quota": 1558,
+"linea": 1455.5
+},
+{
+"nome": "Sas De I Gài",
+"lat": 46.24911,
+"lon": 12.12799,
+"quota": 1651,
+"linea": 1549.8
+},
+{
+"nome": "Torre Forata",
+"lat": 45.77611,
+"lon": 11.21005,
+"quota": 1685,
+"linea": 1583.9
+},
+{
+"nome": "Guglia Bacio",
+"lat": 45.77826,
+"lon": 11.19652,
+"quota": 1750,
+"linea": 1649.4
+},
+{
+"nome": "Pic dal Dindi",
+"lat": 46.3994,
+"lon": 13.07259,
+"quota": 1418,
+"linea": 1518.5
+},
+{
+"nome": "Cima de la Beta",
+"lat": 46.25831,
+"lon": 11.93732,
+"quota": 2723,
+"linea": 2625.4
+},
+{
+"nome": "Kasernock",
+"lat": 46.46259,
+"lon": 11.45012,
+"quota": 1223,
+"linea": 1319.9
+},
+{
+"nome": "Cima di Camp",
+"lat": 46.24594,
+"lon": 12.38341,
+"quota": 1558,
+"linea": 1652.6
+},
+{
+"nome": "Sasso dei Contrabbandieri",
+"lat": 45.77966,
+"lon": 11.20988,
+"quota": 1750,
+"linea": 1843.9
+},
+{
+"nome": "Dentino",
+"lat": 45.74741,
+"lon": 11.17889,
+"quota": 1795,
+"linea": 1701.4
+},
+{
+"nome": "Campo Fiorito",
+"lat": 45.97428,
+"lon": 11.02307,
+"quota": 1878,
+"linea": 1786.7
+},
+{
+"nome": "Guglia delle Saette",
+"lat": 45.77579,
+"lon": 11.21117,
+"quota": 1660,
+"linea": 1570.8
+},
+{
+"nome": "Punta dei Ross",
+"lat": 46.49001,
+"lon": 12.21966,
+"quota": 2460,
+"linea": 2372.7
+},
+{
+"nome": "Campanile del Cherle",
+"lat": 45.73837,
+"lon": 11.12146,
+"quota": 1750,
+"linea": 1663.9
+},
+{
+"nome": "Colle Tavaons",
+"lat": 46.3071,
+"lon": 13.0838,
+"quota": 891,
+"linea": 804.9
+},
+{
+"nome": "Pizzo Le Crene",
+"lat": 46.40536,
+"lon": 11.85808,
+"quota": 2760,
+"linea": 2674.0
+},
+{
+"nome": "Sòmmele Basso",
+"lat": 45.78858,
+"lon": 11.12718,
+"quota": 1069,
+"linea": 1153.1
+},
+{
+"nome": "Torre Occidentale delle Meisules dala Biesces",
+"lat": 46.53612,
+"lon": 11.79166,
+"quota": 2336,
+"linea": 2251.9
+},
+{
+"nome": "Punta di Socorda",
+"lat": 46.44957,
+"lon": 11.65148,
+"quota": 2505,
+"linea": 2421.0
+},
+{
+"nome": "Guglia del Rifugio",
+"lat": 45.69449,
+"lon": 11.14289,
+"quota": 1823,
+"linea": 1739.6
+},
+{
+"nome": "Corno del Framónt",
+"lat": 46.31612,
+"lon": 12.045,
+"quota": 2186,
+"linea": 2104.2
+},
+{
+"nome": "Monte Bastia",
+"lat": 45.80853,
+"lon": 11.72283,
+"quota": 436,
+"linea": 354.4
+},
+{
+"nome": "Piz dles Cunturines",
+"lat": 46.5757,
+"lon": 11.97777,
+"quota": 3064,
+"linea": 2982.8
+},
+{
+"nome": "Guglia del Rifugio",
+"lat": 46.45001,
+"lon": 11.64491,
+"quota": 2290,
+"linea": 2209.2
+},
+{
+"nome": "Bairnock - Punta del Dosso",
+"lat": 46.93357,
+"lon": 11.50137,
+"quota": 2505,
+"linea": 2585.5
+},
+{
+"nome": "Dito di Dio",
+"lat": 45.71946,
+"lon": 11.15392,
+"quota": 1830,
+"linea": 1749.6
+},
+{
+"nome": "Soglio d'Uderle",
+"lat": 45.77194,
+"lon": 11.19299,
+"quota": 1600,
+"linea": 1519.8
+},
+{
+"nome": "Corno Spezzato",
+"lat": 45.85106,
+"lon": 10.6896,
+"quota": 1759,
+"linea": 1839.1
+},
+{
+"nome": "Gamsspitz",
+"lat": 47.06874,
+"lon": 12.09935,
+"quota": 2682,
+"linea": 2603.2
+},
+{
+"nome": "Campanile a Due Punte",
+"lat": 45.77405,
+"lon": 11.18961,
+"quota": 1580,
+"linea": 1501.6
+},
+{
+"nome": "Sas da les Undesc",
+"lat": 46.44502,
+"lon": 11.8738,
+"quota": 2820,
+"linea": 2742.9
+},
+{
+"nome": "Monte Sengele",
+"lat": 45.83911,
+"lon": 11.29915,
+"quota": 1162,
+"linea": 1085.6
+},
+{
+"nome": "Barbagin",
+"lat": 46.40024,
+"lon": 11.87514,
+"quota": 2524,
+"linea": 2448.6
+},
+{
+"nome": "Schwarzer Kopf - Testa Nera",
+"lat": 46.35025,
+"lon": 11.20204,
+"quota": 2031,
+"linea": 1955.7
+},
+{
+"nome": "Ciastiel dal Sion",
+"lat": 46.37044,
+"lon": 12.55484,
+"quota": 2359,
+"linea": 2283.9
+},
+{
+"nome": "Naso dei Massodi",
+"lat": 46.17003,
+"lon": 10.91278,
+"quota": 2528,
+"linea": 2454.4
+},
+{
+"nome": "12er Nock",
+"lat": 46.93388,
+"lon": 12.06591,
+"quota": 2516,
+"linea": 2442.7
+},
+{
+"nome": "Punta Mara",
+"lat": 46.20043,
+"lon": 10.72272,
+"quota": 2402,
+"linea": 2329.5
+},
+{
+"nome": "Pala Patech",
+"lat": 46.45006,
+"lon": 11.64579,
+"quota": 2290,
+"linea": 2217.9
+},
+{
+"nome": "Piz dal Sciarpel",
+"lat": 46.45945,
+"lon": 11.66522,
+"quota": 2719,
+"linea": 2647.5
+},
+{
+"nome": "Sasssolungo di Campetto",
+"lat": 45.67412,
+"lon": 11.20113,
+"quota": 1526,
+"linea": 1454.5
+},
+{
+"nome": "Punta Teresa",
+"lat": 46.19999,
+"lon": 10.72192,
+"quota": 2455,
+"linea": 2383.7
+},
+{
+"nome": "Cima del lago",
+"lat": 46.55687,
+"lon": 12.00379,
+"quota": 2654,
+"linea": 2583.7
+},
+{
+"nome": "Gusella dei Toni",
+"lat": 45.77644,
+"lon": 11.21262,
+"quota": 1660,
+"linea": 1590.1
+},
+{
+"nome": "Torre Giordani",
+"lat": 45.72164,
+"lon": 11.14454,
+"quota": 1950,
+"linea": 1880.3
+},
+{
+"nome": "Torrion",
+"lat": 45.94257,
+"lon": 11.14837,
+"quota": 1241,
+"linea": 1310.5
+},
+{
+"nome": "Cimon dei Zoldani",
+"lat": 46.33488,
+"lon": 12.0496,
+"quota": 2494,
+"linea": 2424.8
+},
+{
+"nome": "Doss d'Arnal",
+"lat": 46.11656,
+"lon": 10.90615,
+"quota": 2340,
+"linea": 2408.1
+},
+{
+"nome": "Sass della Bara",
+"lat": 46.22916,
+"lon": 11.5567,
+"quota": 2460,
+"linea": 2392.0
+},
+{
+"nome": "Cima di Nali",
+"lat": 46.34858,
+"lon": 12.06204,
+"quota": 2776,
+"linea": 2708.2
+},
+{
+"nome": "Colle del Cavallo",
+"lat": 46.0121,
+"lon": 11.67906,
+"quota": 1428,
+"linea": 1360.8
+},
+{
+"nome": "Cresta dei Tofi",
+"lat": 46.54495,
+"lon": 12.51888,
+"quota": 1437,
+"linea": 1371.1
+},
+{
+"nome": "III° Torre de Tricorno",
+"lat": 45.74952,
+"lon": 11.18368,
+"quota": 1440,
+"linea": 1505.2
+},
+{
+"nome": "Cresta Strenta",
+"lat": 46.5129,
+"lon": 11.8293,
+"quota": 3125,
+"linea": 3059.8
+},
+{
+"nome": "Sasso Largo",
+"lat": 46.17403,
+"lon": 11.93909,
+"quota": 2300,
+"linea": 2234.9
+},
+{
+"nome": "Cima Margherita",
+"lat": 46.15854,
+"lon": 10.88375,
+"quota": 2845,
+"linea": 2780.2
+},
+{
+"nome": "Guglia Gei",
+"lat": 45.7207,
+"lon": 11.15372,
+"quota": 1765,
+"linea": 1700.6
+},
+{
+"nome": "Col de la Fut",
+"lat": 46.03257,
+"lon": 11.7075,
+"quota": 1036,
+"linea": 972.1
+},
+{
+"nome": "Spiz di Lagunàz",
+"lat": 46.30798,
+"lon": 11.95675,
+"quota": 2331,
+"linea": 2267.9
+},
+{
+"nome": "Monte Tamer",
+"lat": 46.33604,
+"lon": 11.87531,
+"quota": 2264,
+"linea": 2201.4
+},
+{
+"nome": "Punta del Nevaio",
+"lat": 46.27439,
+"lon": 11.96033,
+"quota": 2442,
+"linea": 2379.5
+},
+{
+"nome": "Sass de l'Aghinél",
+"lat": 46.44929,
+"lon": 11.97607,
+"quota": 1610,
+"linea": 1548.8
+},
+{
+"nome": "Campanile San Marco",
+"lat": 46.26431,
+"lon": 11.94802,
+"quota": 2403,
+"linea": 2342.3
+},
+{
+"nome": "Platten Böden - Col di Laste",
+"lat": 46.42439,
+"lon": 11.46913,
+"quota": 1374,
+"linea": 1313.3
+},
+{
+"nome": "Monte Pighèra",
+"lat": 46.32987,
+"lon": 12.00843,
+"quota": 1898,
+"linea": 1838.8
+},
+{
+"nome": "Cima delle Comelle",
+"lat": 46.28971,
+"lon": 11.84412,
+"quota": 2951,
+"linea": 2891.9
+},
+{
+"nome": "Vorderer Schmied",
+"lat": 46.8343,
+"lon": 10.70557,
+"quota": 3170,
+"linea": 3111.0
+},
+{
+"nome": "Pala delle Masenade",
+"lat": 46.32793,
+"lon": 12.06675,
+"quota": 2413,
+"linea": 2355.9
+},
+{
+"nome": "Monte Castelletto",
+"lat": 46.11116,
+"lon": 11.56891,
+"quota": 2387,
+"linea": 2330.3
+},
+{
+"nome": "Dos de Portole",
+"lat": 45.88118,
+"lon": 10.50222,
+"quota": 2118,
+"linea": 2062.3
+},
+{
+"nome": "Masores de Murfreid",
+"lat": 46.53428,
+"lon": 11.79999,
+"quota": 2700,
+"linea": 2644.4
+},
+{
+"nome": "Coston di Sant Angelo",
+"lat": 46.57931,
+"lon": 12.27277,
+"quota": 2430,
+"linea": 2374.7
+},
+{
+"nome": "Cima Raffi",
+"lat": 45.77445,
+"lon": 11.19055,
+"quota": 1595,
+"linea": 1539.9
+},
+{
+"nome": "Punta Agordo",
+"lat": 46.36198,
+"lon": 12.02299,
+"quota": 2337,
+"linea": 2282.4
+},
+{
+"nome": "Hühnerspiel",
+"lat": 46.79721,
+"lon": 12.16769,
+"quota": 2348,
+"linea": 2294.5
+},
+{
+"nome": "Sass d'Ortiga",
+"lat": 46.23733,
+"lon": 11.91607,
+"quota": 2649,
+"linea": 2595.5
+},
+{
+"nome": "Gran Diedro",
+"lat": 46.48052,
+"lon": 12.08003,
+"quota": 2498,
+"linea": 2444.5
+},
+{
+"nome": "Orenknott",
+"lat": 46.68199,
+"lon": 11.02421,
+"quota": 2258,
+"linea": 2205.1
+},
+{
+"nome": "Vorderes Schöneck - Dossobello di Fuori",
+"lat": 46.54261,
+"lon": 10.59915,
+"quota": 2908,
+"linea": 2855.2
+},
+{
+"nome": "Torrione Recoaro",
+"lat": 45.71632,
+"lon": 11.15321,
+"quota": 1910,
+"linea": 1857.5
+},
+{
+"nome": "Spitzkinkele",
+"lat": 46.7833,
+"lon": 12.29007,
+"quota": 2507,
+"linea": 2559.5
+},
+{
+"nome": "Colle Toront",
+"lat": 45.93971,
+"lon": 12.01383,
+"quota": 1433,
+"linea": 1380.6
+},
+{
+"nome": "Östlicher Innerfeldturm - Torri Campo di Dentro Cima Est",
+"lat": 46.68071,
+"lon": 12.28044,
+"quota": 2742,
+"linea": 2689.9
+},
+{
+"nome": "Gamper Schartl",
+"lat": 46.76019,
+"lon": 10.80351,
+"quota": 2818,
+"linea": 2870.1
+},
+{
+"nome": "Mondifrà Basso",
+"lat": 46.25491,
+"lon": 10.8757,
+"quota": 2294,
+"linea": 2242.0
+},
+{
+"nome": "Punta Veleno",
+"lat": 45.69465,
+"lon": 10.7927,
+"quota": 1192,
+"linea": 1140.0
+},
+{
+"nome": "Sengio del'Avvocato",
+"lat": 45.76515,
+"lon": 11.18056,
+"quota": 1731,
+"linea": 1679.1
+},
+{
+"nome": "Fineilberg - Monte Finale",
+"lat": 46.74818,
+"lon": 10.80798,
+"quota": 2715,
+"linea": 2766.6
+},
+{
+"nome": "Crodon Di Giaf",
+"lat": 46.41735,
+"lon": 12.49549,
+"quota": 2523,
+"linea": 2471.8
+},
+{
+"nome": "Westlicher Rautkofel - Monte Rudo Ovest",
+"lat": 46.64622,
+"lon": 12.26079,
+"quota": 2779,
+"linea": 2727.8
+},
+{
+"nome": "Santner - Punta di Santner",
+"lat": 46.52496,
+"lon": 11.57166,
+"quota": 2414,
+"linea": 2363.7
+},
+{
+"nome": "Sponton de Brusà",
+"lat": 45.8516,
+"lon": 11.24627,
+"quota": 1420,
+"linea": 1370.8
+},
+{
+"nome": "Guglia Negrin",
+"lat": 45.72021,
+"lon": 11.1537,
+"quota": 1782,
+"linea": 1733.0
+},
+{
+"nome": "Pala da Campo",
+"lat": 46.59391,
+"lon": 12.43765,
+"quota": 2430,
+"linea": 2381.6
+},
+{
+"nome": "Crepa de Socorda",
+"lat": 46.44857,
+"lon": 11.65123,
+"quota": 2446,
+"linea": 2397.6
+},
+{
+"nome": "Col dei Omeneti",
+"lat": 46.08955,
+"lon": 11.37502,
+"quota": 2165,
+"linea": 2213.2
+},
+{
+"nome": "Torre Rizzi",
+"lat": 46.4565,
+"lon": 11.67085,
+"quota": 2485,
+"linea": 2437.1
+},
+{
+"nome": "Oscivart",
+"lat": 46.07777,
+"lon": 11.34705,
+"quota": 2234,
+"linea": 2281.9
+},
+{
+"nome": "Delagoturm - Torre Delago",
+"lat": 46.46103,
+"lon": 11.62473,
+"quota": 2790,
+"linea": 2742.6
+},
+{
+"nome": "Cima Fracinglo",
+"lat": 46.17079,
+"lon": 10.85159,
+"quota": 2673,
+"linea": 2625.6
+},
+{
+"nome": "Col Cavalier",
+"lat": 45.96991,
+"lon": 12.26302,
+"quota": 380,
+"linea": 426.7
+},
+{
+"nome": "Sattelnock - Cima di Sella",
+"lat": 46.97989,
+"lon": 11.8142,
+"quota": 3084,
+"linea": 3037.3
+},
+{
+"nome": "Pilastro Nino",
+"lat": 46.43432,
+"lon": 11.85282,
+"quota": 3240,
+"linea": 3286.5
+},
+{
+"nome": "Sasso delle Poe",
+"lat": 45.78126,
+"lon": 11.21135,
+"quota": 1750,
+"linea": 1703.9
+},
+{
+"nome": "Torrione delle Nevere",
+"lat": 46.34291,
+"lon": 12.0603,
+"quota": 2878,
+"linea": 2832.2
+},
+{
+"nome": "Col Negro",
+"lat": 46.28555,
+"lon": 11.93827,
+"quota": 1724,
+"linea": 1678.6
+},
+{
+"nome": "Torre Pellegrini",
+"lat": 46.64276,
+"lon": 12.3871,
+"quota": 2797,
+"linea": 2751.9
+},
+{
+"nome": "Doss del Clef",
+"lat": 45.95295,
+"lon": 10.88899,
+"quota": 769,
+"linea": 724.0
+},
+{
+"nome": "Croz delle Ore",
+"lat": 46.01756,
+"lon": 11.18065,
+"quota": 1375,
+"linea": 1330.2
+},
+{
+"nome": "Crot",
+"lat": 46.23562,
+"lon": 12.06092,
+"quota": 1533,
+"linea": 1488.2
+},
+{
+"nome": "Monte Mondeval",
+"lat": 46.45966,
+"lon": 12.08215,
+"quota": 2455,
+"linea": 2410.4
+},
+{
+"nome": "Cima Paolina",
+"lat": 46.37021,
+"lon": 12.04634,
+"quota": 3023,
+"linea": 2978.6
+},
+{
+"nome": "Cima d'Oltro",
+"lat": 46.22076,
+"lon": 11.90685,
+"quota": 2396,
+"linea": 2351.7
+},
+{
+"nome": "Sass de Forcia Orientale",
+"lat": 46.50145,
+"lon": 11.82172,
+"quota": 2880,
+"linea": 2924.3
+},
+{
+"nome": "Piramide",
+"lat": 46.64301,
+"lon": 12.38147,
+"quota": 2880,
+"linea": 2924.3
+},
+{
+"nome": "Cima Borcola",
+"lat": 46.22502,
+"lon": 10.97779,
+"quota": 2392,
+"linea": 2348.3
+},
+{
+"nome": "Weiße Geiß - Punta di Caprabianca",
+"lat": 46.8836,
+"lon": 11.55735,
+"quota": 2390,
+"linea": 2433.7
+},
+{
+"nome": "Torre Edoarda",
+"lat": 46.42364,
+"lon": 11.62312,
+"quota": 2640,
+"linea": 2596.4
+},
+{
+"nome": "Piz Sella",
+"lat": 46.53217,
+"lon": 11.7504,
+"quota": 2284,
+"linea": 2240.5
+},
+{
+"nome": "Croda Lussato",
+"lat": 46.22654,
+"lon": 12.19687,
+"quota": 2265,
+"linea": 2221.6
+},
+{
+"nome": "El Col",
+"lat": 46.37157,
+"lon": 11.60861,
+"quota": 2022,
+"linea": 2065.2
+},
+{
+"nome": "Punta Rolle",
+"lat": 46.29408,
+"lon": 11.80205,
+"quota": 2221,
+"linea": 2264.1
+},
+{
+"nome": "Crode dei Piani",
+"lat": 46.62962,
+"lon": 12.329,
+"quota": 2668,
+"linea": 2625.1
+},
+{
+"nome": "Panadakopf - Punta della Forcola",
+"lat": 46.5672,
+"lon": 10.49039,
+"quota": 2515,
+"linea": 2472.4
+},
+{
+"nome": "Campanili di Popera",
+"lat": 46.62089,
+"lon": 12.40178,
+"quota": 2657,
+"linea": 2699.5
+},
+{
+"nome": "Guglia Schio",
+"lat": 45.71951,
+"lon": 11.15349,
+"quota": 1830,
+"linea": 1787.6
+},
+{
+"nome": "Guglia Piccola",
+"lat": 45.71994,
+"lon": 11.15372,
+"quota": 1775,
+"linea": 1733.1
+},
+{
+"nome": "Cima de le Forzelete",
+"lat": 46.3073,
+"lon": 12.12851,
+"quota": 2448,
+"linea": 2406.3
+},
+{
+"nome": "Antecima Pala Alta",
+"lat": 46.19566,
+"lon": 12.14881,
+"quota": 1880,
+"linea": 1921.6
+},
+{
+"nome": "Dos da le Laste",
+"lat": 46.2279,
+"lon": 11.38463,
+"quota": 1775,
+"linea": 1816.5
+},
+{
+"nome": "Sass de la Gusela",
+"lat": 46.45009,
+"lon": 11.97296,
+"quota": 1634,
+"linea": 1592.9
+},
+{
+"nome": "Cima Piccola - Kleine Zinne",
+"lat": 46.61939,
+"lon": 12.30639,
+"quota": 2857,
+"linea": 2816.0
+},
+{
+"nome": "Corna Rossa",
+"lat": 46.21201,
+"lon": 10.88796,
+"quota": 2350,
+"linea": 2309.0
+},
+{
+"nome": "Torre di Forcella della Grande",
+"lat": 46.61775,
+"lon": 12.30006,
+"quota": 2673,
+"linea": 2632.1
+},
+{
+"nome": "Altensteinplatte - Lastron di Sassovecchio",
+"lat": 46.65461,
+"lon": 12.32862,
+"quota": 2749,
+"linea": 2789.8
+},
+{
+"nome": "La Tesa",
+"lat": 46.18924,
+"lon": 12.15827,
+"quota": 1506,
+"linea": 1546.8
+},
+{
+"nome": "Monte Pizie",
+"lat": 46.37747,
+"lon": 12.39513,
+"quota": 1884,
+"linea": 1843.7
+},
+{
+"nome": "Monte Corno",
+"lat": 46.22454,
+"lon": 11.06238,
+"quota": 988,
+"linea": 947.9
+},
+{
+"nome": "Col Mazzuc",
+"lat": 46.08972,
+"lon": 12.38384,
+"quota": 1375,
+"linea": 1335.3
+},
+{
+"nome": "Punta delle Losche",
+"lat": 45.7168,
+"lon": 11.15475,
+"quota": 1860,
+"linea": 1820.4
+},
+{
+"nome": "Cavallone di Germano",
+"lat": 45.74005,
+"lon": 11.12389,
+"quota": 1565,
+"linea": 1604.4
+},
+{
+"nome": "Dos La Canal",
+"lat": 45.86677,
+"lon": 10.53257,
+"quota": 1806,
+"linea": 1766.8
+},
+{
+"nome": "Doss dei Furli",
+"lat": 46.147,
+"lon": 11.11321,
+"quota": 377,
+"linea": 337.9
+},
+{
+"nome": "Wurmkopf",
+"lat": 46.986,
+"lon": 11.4715,
+"quota": 2157,
+"linea": 2118.0
+},
+{
+"nome": "Monte Potteghe",
+"lat": 45.66198,
+"lon": 11.10313,
+"quota": 1479,
+"linea": 1518.0
+},
+{
+"nome": "Cime Bosc Pietà",
+"lat": 46.21251,
+"lon": 12.35191,
+"quota": 1398,
+"linea": 1359.1
+},
+{
+"nome": "Doss de la Lovera",
+"lat": 45.90421,
+"lon": 11.07656,
+"quota": 666,
+"linea": 627.4
+},
+{
+"nome": "Torrione Gera",
+"lat": 46.62608,
+"lon": 12.39682,
+"quota": 2684,
+"linea": 2645.5
+},
+{
+"nome": "Cresta della Croce, l'Osservatorio",
+"lat": 46.16244,
+"lon": 10.56053,
+"quota": 3285,
+"linea": 3246.5
+},
+{
+"nome": "Costone Cornon",
+"lat": 46.52996,
+"lon": 12.59098,
+"quota": 2006,
+"linea": 2044.4
+},
+{
+"nome": "Grabensprungspitz - Cima Fosso Alto",
+"lat": 46.54902,
+"lon": 10.83508,
+"quota": 3037,
+"linea": 2998.7
+},
+{
+"nome": "Chegul",
+"lat": 46.05015,
+"lon": 11.1861,
+"quota": 1362,
+"linea": 1323.8
+},
+{
+"nome": "Cima Centrale",
+"lat": 45.71795,
+"lon": 11.15163,
+"quota": 1983,
+"linea": 1945.0
+},
+{
+"nome": "Punta Gian",
+"lat": 46.19606,
+"lon": 10.64909,
+"quota": 2824,
+"linea": 2786.1
+},
+{
+"nome": "Punte Tre Sorelle",
+"lat": 46.50825,
+"lon": 12.23352,
+"quota": 3005,
+"linea": 2967.1
+},
+{
+"nome": "Punta Adi",
+"lat": 46.48134,
+"lon": 12.09821,
+"quota": 2597,
+"linea": 2634.9
+},
+{
+"nome": "III Torrione",
+"lat": 46.21208,
+"lon": 10.88872,
+"quota": 2343,
+"linea": 2305.3
+},
+{
+"nome": "Col Cesar",
+"lat": 46.21908,
+"lon": 12.91011,
+"quota": 418,
+"linea": 455.7
+},
+{
+"nome": "Sasso di Gane",
+"lat": 45.73614,
+"lon": 11.17787,
+"quota": 1753,
+"linea": 1715.5
+},
+{
+"nome": "Col Dei Fus",
+"lat": 46.23847,
+"lon": 12.24811,
+"quota": 1119,
+"linea": 1156.5
+},
+{
+"nome": "Vajoletnadel - Torre Estrema",
+"lat": 46.46304,
+"lon": 11.62833,
+"quota": 2721,
+"linea": 2683.6
+},
+{
+"nome": "Cresta Pisage, Nord",
+"lat": 46.12795,
+"lon": 10.55006,
+"quota": 2916,
+"linea": 2878.8
+},
+{
+"nome": "Punta Giovannina",
+"lat": 46.5467,
+"lon": 12.0617,
+"quota": 2936,
+"linea": 2899.1
+},
+{
+"nome": "Il Calau",
+"lat": 45.83789,
+"lon": 11.25383,
+"quota": 884,
+"linea": 847.2
+},
+{
+"nome": "Haunold Ostgipfel - Rocca dei Baranci Cima Est",
+"lat": 46.68979,
+"lon": 12.2816,
+"quota": 2907,
+"linea": 2870.5
+},
+{
+"nome": "Col Forcella",
+"lat": 45.83038,
+"lon": 11.68083,
+"quota": 788,
+"linea": 751.7
+},
+{
+"nome": "Colle Guizze",
+"lat": 46.05028,
+"lon": 11.93831,
+"quota": 470,
+"linea": 433.7
+},
+{
+"nome": "Haunold - Rocca dei Baranci",
+"lat": 46.68875,
+"lon": 12.27781,
+"quota": 2966,
+"linea": 2929.8
+},
+{
+"nome": "Torre Franceschini",
+"lat": 45.74682,
+"lon": 11.17277,
+"quota": 1715,
+"linea": 1678.8
+},
+{
+"nome": "Cima Dernal",
+"lat": 46.0215,
+"lon": 10.47228,
+"quota": 2826,
+"linea": 2790.1
+},
+{
+"nome": "Col de Perpetue",
+"lat": 45.87823,
+"lon": 10.50804,
+"quota": 2008,
+"linea": 1972.2
+},
+{
+"nome": "Winklerturm - Torre Winkler",
+"lat": 46.46089,
+"lon": 11.62591,
+"quota": 2800,
+"linea": 2764.2
+},
+{
+"nome": "Soglio dell'incudine",
+"lat": 45.78502,
+"lon": 11.17427,
+"quota": 2123,
+"linea": 2087.3
+},
+{
+"nome": "Monte Calzolagne",
+"lat": 45.61563,
+"lon": 10.71147,
+"quota": 408,
+"linea": 372.5
+},
+{
+"nome": "Punta Clark",
+"lat": 46.55858,
+"lon": 11.80792,
+"quota": 2537,
+"linea": 2501.5
+},
+{
+"nome": "Vorderer Langspitz",
+"lat": 46.95994,
+"lon": 11.63642,
+"quota": 2562,
+"linea": 2526.7
+},
+{
+"nome": "Campanile Fradusta",
+"lat": 46.24927,
+"lon": 11.88465,
+"quota": 2779,
+"linea": 2743.7
+},
+{
+"nome": "Torre Leo",
+"lat": 46.58007,
+"lon": 12.28105,
+"quota": 2560,
+"linea": 2524.8
+},
+{
+"nome": "Pala Alta",
+"lat": 46.19563,
+"lon": 12.14959,
+"quota": 1933,
+"linea": 1897.9
+},
+{
+"nome": "Monte Buint",
+"lat": 46.31551,
+"lon": 13.07483,
+"quota": 668,
+"linea": 633.0
+},
+{
+"nome": "Monte San Bernardo",
+"lat": 45.87272,
+"lon": 10.96784,
+"quota": 1226,
+"linea": 1191.0
+},
+{
+"nome": "Torre Bleier",
+"lat": 46.42923,
+"lon": 12.45863,
+"quota": 2273,
+"linea": 2238.1
+},
+{
+"nome": "Cima Bassa da Lago",
+"lat": 46.48824,
+"lon": 12.09699,
+"quota": 2538,
+"linea": 2503.2
+},
+{
+"nome": "Dito di Dio",
+"lat": 46.51498,
+"lon": 11.73693,
+"quota": 2825,
+"linea": 2790.2
+},
+{
+"nome": "Guglia Nardi",
+"lat": 45.72309,
+"lon": 11.14325,
+"quota": 1860,
+"linea": 1894.8
+},
+{
+"nome": "Monte Ongarine",
+"lat": 45.47588,
+"lon": 10.98292,
+"quota": 311,
+"linea": 276.2
+},
+{
+"nome": "Punta Favella",
+"lat": 45.76999,
+"lon": 11.1793,
+"quota": 1834,
+"linea": 1799.5
+},
+{
+"nome": "Punta Saline",
+"lat": 46.39344,
+"lon": 10.61822,
+"quota": 3528,
+"linea": 3493.5
+},
+{
+"nome": "Rungguneck - Col Menestra",
+"lat": 46.47244,
+"lon": 11.58216,
+"quota": 1565,
+"linea": 1530.6
+},
+{
+"nome": "Cima d'Auta Orientale",
+"lat": 46.40026,
+"lon": 11.88595,
+"quota": 2645,
+"linea": 2610.8
+},
+{
+"nome": "Fulmini di Popera",
+"lat": 46.62695,
+"lon": 12.39604,
+"quota": 2698,
+"linea": 2664.1
+},
+{
+"nome": "Stabelerturm - Torre Stabeler",
+"lat": 46.46096,
+"lon": 11.62522,
+"quota": 2805,
+"linea": 2771.3
+},
+{
+"nome": "Monte Calvarina",
+"lat": 45.50919,
+"lon": 11.28048,
+"quota": 682,
+"linea": 648.6
+},
+{
+"nome": "Croz del Re",
+"lat": 46.20825,
+"lon": 10.96995,
+"quota": 2505,
+"linea": 2471.6
+},
+{
+"nome": "Punta Fiume",
+"lat": 46.1943,
+"lon": 10.6454,
+"quota": 2659,
+"linea": 2625.7
+},
+{
+"nome": "Dos Corno",
+"lat": 46.12705,
+"lon": 10.95472,
+"quota": 889,
+"linea": 922.2
+},
+{
+"nome": "Cresta Alta",
+"lat": 45.71849,
+"lon": 11.15361,
+"quota": 1930,
+"linea": 1896.8
+},
+{
+"nome": "Monte Baffelan",
+"lat": 45.73726,
+"lon": 11.17895,
+"quota": 1793,
+"linea": 1759.9
+},
+{
+"nome": "Sass de le Caure",
+"lat": 46.26703,
+"lon": 11.9452,
+"quota": 2762,
+"linea": 2728.9
+},
+{
+"nome": "Säbener Berg - Monte Sabiona",
+"lat": 46.64433,
+"lon": 11.56729,
+"quota": 673,
+"linea": 706.1
+},
+{
+"nome": "Monte Gamborello",
+"lat": 45.39588,
+"lon": 11.49192,
+"quota": 262,
+"linea": 228.9
+},
+{
+"nome": "Schmugglerkopf",
+"lat": 46.86743,
+"lon": 10.68821,
+"quota": 3012,
+"linea": 3045.0
+},
+{
+"nome": "Monte di Santa Giustina",
+"lat": 45.81392,
+"lon": 11.92259,
+"quota": 249,
+"linea": 216.2
+},
+{
+"nome": "Cimon del Latemar - Diamantiditurm",
+"lat": 46.38073,
+"lon": 11.57516,
+"quota": 2842,
+"linea": 2809.3
+},
+{
+"nome": "Gusèla del Vescovà",
+"lat": 46.22789,
+"lon": 12.17921,
+"quota": 2365,
+"linea": 2332.3
+},
+{
+"nome": "Tamburlon",
+"lat": 46.4461,
+"lon": 12.29569,
+"quota": 2211,
+"linea": 2178.5
+},
+{
+"nome": "Mont Ciastel - Monte Castello",
+"lat": 46.56748,
+"lon": 12.0285,
+"quota": 2817,
+"linea": 2784.6
+},
+{
+"nome": "Schulter / Creta di Lanza",
+"lat": 46.59003,
+"lon": 13.16916,
+"quota": 2057,
+"linea": 2089.0
+},
+{
+"nome": "Tromba del Miel",
+"lat": 46.2768,
+"lon": 11.89267,
+"quota": 2467,
+"linea": 2435.1
+},
+{
+"nome": "Campanile Antonio Giovanni",
+"lat": 46.57439,
+"lon": 12.28036,
+"quota": 2697,
+"linea": 2665.1
+},
+{
+"nome": "Piazturm - Torre Piaz",
+"lat": 46.4602,
+"lon": 11.6232,
+"quota": 2670,
+"linea": 2638.1
+},
+{
+"nome": "Campanile Toro",
+"lat": 46.39134,
+"lon": 12.46971,
+"quota": 2347,
+"linea": 2315.8
+},
+{
+"nome": "Cima Tre Cannoni",
+"lat": 46.46424,
+"lon": 10.6171,
+"quota": 3275,
+"linea": 3306.0
+},
+{
+"nome": "Cima Spellanzon",
+"lat": 46.34587,
+"lon": 12.42085,
+"quota": 2605,
+"linea": 2574.1
+},
+{
+"nome": "Col de Michiel",
+"lat": 46.32339,
+"lon": 12.15709,
+"quota": 1519,
+"linea": 1488.4
+},
+{
+"nome": "Torre Firenze",
+"lat": 46.57782,
+"lon": 11.76169,
+"quota": 2493,
+"linea": 2462.4
+},
+{
+"nome": "Herrsteinturm - Torre del Sasso del Signore",
+"lat": 46.6981,
+"lon": 12.10467,
+"quota": 2395,
+"linea": 2364.5
+},
+{
+"nome": "Il Torrione",
+"lat": 46.41667,
+"lon": 12.50475,
+"quota": 2355,
+"linea": 2324.7
+},
+{
+"nome": "Campanile Trier",
+"lat": 46.4284,
+"lon": 12.45826,
+"quota": 2233,
+"linea": 2202.7
+},
+{
+"nome": "Torre Collini",
+"lat": 46.14227,
+"lon": 10.86091,
+"quota": 2830,
+"linea": 2860.3
+},
+{
+"nome": "Cima Trento",
+"lat": 46.12965,
+"lon": 11.5699,
+"quota": 2496,
+"linea": 2526.3
+},
+{
+"nome": "Pralongiá",
+"lat": 46.53306,
+"lon": 11.91569,
+"quota": 2109,
+"linea": 2138.9
+},
+{
+"nome": "Pale Rabbiose",
+"lat": 46.43201,
+"lon": 11.64095,
+"quota": 2423,
+"linea": 2452.8
+},
+{
+"nome": "Monte Ricco",
+"lat": 45.85026,
+"lon": 11.65428,
+"quota": 698,
+"linea": 668.3
+},
+{
+"nome": "Il Gobbo",
+"lat": 46.58067,
+"lon": 12.28094,
+"quota": 2580,
+"linea": 2550.3
+},
+{
+"nome": "Colle Coltialt",
+"lat": 46.03005,
+"lon": 11.77384,
+"quota": 707,
+"linea": 736.6
+},
+{
+"nome": "Belvedere",
+"lat": 46.24793,
+"lon": 12.26669,
+"quota": 1616,
+"linea": 1586.6
+},
+{
+"nome": "Cime del Ciadin",
+"lat": 46.50821,
+"lon": 12.52599,
+"quota": 2287,
+"linea": 2316.3
+},
+{
+"nome": "Schlern - Sciliar",
+"lat": 46.51084,
+"lon": 11.56075,
+"quota": 2448,
+"linea": 2418.7
+},
+{
+"nome": "Punta Braies Vecchia",
+"lat": 46.67174,
+"lon": 12.17906,
+"quota": 2560,
+"linea": 2530.7
+},
+{
+"nome": "Ròssola di Predona",
+"lat": 45.99471,
+"lon": 10.45703,
+"quota": 2627,
+"linea": 2597.8
+},
+{
+"nome": "I Tre Apostoli III",
+"lat": 45.74104,
+"lon": 11.17749,
+"quota": 1745,
+"linea": 1715.8
+},
+{
+"nome": "Col Spuntic",
+"lat": 46.18529,
+"lon": 12.33133,
+"quota": 1162,
+"linea": 1132.8
+},
+{
+"nome": "Cengeline",
+"lat": 46.10878,
+"lon": 10.8422,
+"quota": 2422,
+"linea": 2451.2
+},
+{
+"nome": "Monte Gaggion",
+"lat": 45.7831,
+"lon": 11.67452,
+"quota": 510,
+"linea": 480.8
+},
+{
+"nome": "Picco di Roda",
+"lat": 46.39218,
+"lon": 12.40096,
+"quota": 2229,
+"linea": 2200.0
+},
+{
+"nome": "Col de Solaris",
+"lat": 46.14171,
+"lon": 12.60026,
+"quota": 961,
+"linea": 990.0
+},
+{
+"nome": "Torrione Holzer",
+"lat": 46.53823,
+"lon": 11.8082,
+"quota": 2650,
+"linea": 2621.2
+},
+{
+"nome": "Guglia degli Operai",
+"lat": 45.77715,
+"lon": 11.20706,
+"quota": 1700,
+"linea": 1671.4
+},
+{
+"nome": "Tre Punte di Prealta",
+"lat": 45.51509,
+"lon": 11.21169,
+"quota": 684,
+"linea": 655.5
+},
+{
+"nome": "Sera Spinal",
+"lat": 46.41291,
+"lon": 10.89883,
+"quota": 2243,
+"linea": 2271.5
+},
+{
+"nome": "Le Coronele - Tschagerspitz",
+"lat": 46.43726,
+"lon": 11.61728,
+"quota": 2720,
+"linea": 2748.5
+},
+{
+"nome": "Sass de la Murada",
+"lat": 46.4483,
+"lon": 11.97333,
+"quota": 1609,
+"linea": 1637.2
+},
+{
+"nome": "Campanile Cantoni",
+"lat": 46.46256,
+"lon": 13.16818,
+"quota": 1625,
+"linea": 1596.9
+},
+{
+"nome": "Cima di Padola",
+"lat": 46.60349,
+"lon": 12.43326,
+"quota": 2623,
+"linea": 2595.0
+},
+{
+"nome": "Ostturm - Torre Est",
+"lat": 46.46149,
+"lon": 11.62777,
+"quota": 2813,
+"linea": 2785.4
+},
+{
+"nome": "Torre Latina",
+"lat": 46.50989,
+"lon": 12.05082,
+"quota": 2300,
+"linea": 2272.4
+},
+{
+"nome": "Am Horn",
+"lat": 47.01968,
+"lon": 11.82851,
+"quota": 2647,
+"linea": 2619.8
+},
+{
+"nome": "Dente Rotto",
+"lat": 45.7479,
+"lon": 11.17822,
+"quota": 1835,
+"linea": 1807.9
+},
+{
+"nome": "Corno di Bedole",
+"lat": 46.19268,
+"lon": 10.54342,
+"quota": 3238,
+"linea": 3211.0
+},
+{
+"nome": "Punta SW",
+"lat": 46.2148,
+"lon": 10.64382,
+"quota": 3284,
+"linea": 3257.1
+},
+{
+"nome": "Piccolo Dente",
+"lat": 46.31154,
+"lon": 12.18385,
+"quota": 2160,
+"linea": 2186.9
+},
+{
+"nome": "Punta Michele",
+"lat": 46.58206,
+"lon": 12.21415,
+"quota": 2890,
+"linea": 2863.1
+},
+{
+"nome": "Torre est della Tacca",
+"lat": 46.42504,
+"lon": 12.49125,
+"quota": 2366,
+"linea": 2392.9
+},
+{
+"nome": "III Torrione dei Longerin",
+"lat": 46.62889,
+"lon": 12.56966,
+"quota": 2319,
+"linea": 2292.3
+},
+{
+"nome": "Sass de Rocia",
+"lat": 46.44974,
+"lon": 11.97369,
+"quota": 1638,
+"linea": 1611.4
+},
+{
+"nome": "Campanile Federa",
+"lat": 46.48264,
+"lon": 12.09798,
+"quota": 2706,
+"linea": 2679.4
+},
+{
+"nome": "Punta Calderol",
+"lat": 46.0265,
+"lon": 12.18946,
+"quota": 1083,
+"linea": 1056.5
+},
+{
+"nome": "Piza dl Lech",
+"lat": 46.55738,
+"lon": 12.00292,
+"quota": 2654,
+"linea": 2627.7
+},
+{
+"nome": "Speiker - Cima di Croda Rossa",
+"lat": 47.04158,
+"lon": 11.98515,
+"quota": 3062,
+"linea": 3036.0
+},
+{
+"nome": "Hauptturm - Torre Principale",
+"lat": 46.46168,
+"lon": 11.62709,
+"quota": 2821,
+"linea": 2795.0
+},
+{
+"nome": "Erste Kohlalpenspitze - Prima Cima Pra Brusa",
+"lat": 46.67947,
+"lon": 12.27942,
+"quota": 2724,
+"linea": 2698.1
+},
+{
+"nome": "Mittlere Schwenzerspitze",
+"lat": 46.86968,
+"lon": 11.08302,
+"quota": 2889,
+"linea": 2863.3
+},
+{
+"nome": "Col Martel",
+"lat": 46.02162,
+"lon": 11.72627,
+"quota": 955,
+"linea": 929.3
+},
+{
+"nome": "Monte Scaiaro",
+"lat": 45.30111,
+"lon": 11.75726,
+"quota": 41,
+"linea": 15.3
+},
+{
+"nome": "Schwalbenkofel Nordgipfel - Croda dei Rondoi Cima Nord",
+"lat": 46.65492,
+"lon": 12.26862,
+"quota": 2769,
+"linea": 2794.6
+},
+{
+"nome": "Gruberspitze",
+"lat": 46.65926,
+"lon": 10.8678,
+"quota": 2954,
+"linea": 2928.4
+},
+{
+"nome": "Ochsenalmspitz",
+"lat": 46.90917,
+"lon": 11.57879,
+"quota": 2867,
+"linea": 2892.5
+},
+{
+"nome": "Torre Quarta Alta",
+"lat": 46.51024,
+"lon": 12.05124,
+"quota": 2240,
+"linea": 2265.4
+},
+{
+"nome": "Col Fuste",
+"lat": 45.87328,
+"lon": 11.59914,
+"quota": 1266,
+"linea": 1240.7
+},
+{
+"nome": "Cima delle Levade",
+"lat": 46.13685,
+"lon": 10.55014,
+"quota": 3243,
+"linea": 3217.7
+},
+{
+"nome": "Scialam",
+"lat": 46.52666,
+"lon": 11.72863,
+"quota": 2836,
+"linea": 2810.8
+},
+{
+"nome": "Cimon Di Busa Della Neve",
+"lat": 46.20349,
+"lon": 11.52156,
+"quota": 2535,
+"linea": 2560.2
+},
+{
+"nome": "Sengio dei Slavassi",
+"lat": 45.72492,
+"lon": 11.16702,
+"quota": 1583,
+"linea": 1557.8
+},
+{
+"nome": "Piz dles Döes Forceles",
+"lat": 46.57812,
+"lon": 11.9732,
+"quota": 2929,
+"linea": 2954.2
+},
+{
+"nome": "Cros de Susin",
+"lat": 46.14632,
+"lon": 12.04759,
+"quota": 1482,
+"linea": 1456.9
+},
+{
+"nome": "Cappuccio di Pulcinella",
+"lat": 45.80931,
+"lon": 11.12158,
+"quota": 1520,
+"linea": 1545.0
+},
+{
+"nome": "Rocca Santa Caterina",
+"lat": 46.3824,
+"lon": 10.60905,
+"quota": 3528,
+"linea": 3503.1
+},
+{
+"nome": "Monte Monoccola",
+"lat": 45.99092,
+"lon": 10.45338,
+"quota": 2684,
+"linea": 2659.2
+},
+{
+"nome": "Cima Lastè",
+"lat": 46.13325,
+"lon": 12.49673,
+"quota": 2247,
+"linea": 2222.2
+},
+{
+"nome": "Col del Cior (Col Tonder)",
+"lat": 45.91484,
+"lon": 11.69586,
+"quota": 1129,
+"linea": 1104.3
+},
+{
+"nome": "Campanile di Val Montanaia",
+"lat": 46.39521,
+"lon": 12.48116,
+"quota": 2174,
+"linea": 2149.4
+},
+{
+"nome": "Il Frate",
+"lat": 45.77326,
+"lon": 11.19264,
+"quota": 1635,
+"linea": 1610.4
+},
+{
+"nome": "Torre Winkel / Winkelturm",
+"lat": 46.55601,
+"lon": 13.24474,
+"quota": 2041,
+"linea": 2016.4
+},
+{
+"nome": "Hoadrichsberg - Monte di Greveccio",
+"lat": 46.64731,
+"lon": 11.51664,
+"quota": 1723,
+"linea": 1747.5
+},
+{
+"nome": "Haunold Südgipfel - Rocca dei Baranci Cima Sud",
+"lat": 46.68475,
+"lon": 12.27386,
+"quota": 2860,
+"linea": 2835.6
+},
+{
+"nome": "Col Dolomieu",
+"lat": 46.19484,
+"lon": 12.35034,
+"quota": 1801,
+"linea": 1776.6
+},
+{
+"nome": "Cima Nord Cresta dei Camini",
+"lat": 46.29148,
+"lon": 12.13385,
+"quota": 2315,
+"linea": 2290.7
+},
+{
+"nome": "Campanile Ciastelin",
+"lat": 46.51078,
+"lon": 12.37697,
+"quota": 2602,
+"linea": 2577.7
+},
+{
+"nome": "Col Visentin",
+"lat": 46.05617,
+"lon": 12.28224,
+"quota": 1776,
+"linea": 1751.7
+},
+{
+"nome": "Cima di Pezza Ovest",
+"lat": 46.39963,
+"lon": 11.9261,
+"quota": 2386,
+"linea": 2361.8
+},
+{
+"nome": "Le Tose",
+"lat": 46.13655,
+"lon": 10.8624,
+"quota": 2863,
+"linea": 2838.8
+},
+{
+"nome": "Weißlahnspitz - Cima Lavina Bianca",
+"lat": 46.65254,
+"lon": 11.76077,
+"quota": 2494,
+"linea": 2469.8
+},
+{
+"nome": "Cima dell'Osservatorio",
+"lat": 45.78212,
+"lon": 11.18947,
+"quota": 2027,
+"linea": 2002.9
+},
+{
+"nome": "Kohlalplkofel - Monte Pra Brusà",
+"lat": 46.6768,
+"lon": 12.28082,
+"quota": 2543,
+"linea": 2519.1
+},
+{
+"nome": "Monte di Dentro",
+"lat": 46.61564,
+"lon": 12.28006,
+"quota": 2250,
+"linea": 2273.9
+},
+{
+"nome": "Cima Longino",
+"lat": 45.73543,
+"lon": 10.84972,
+"quota": 2179,
+"linea": 2155.2
+},
+{
+"nome": "Guséla di Cismon",
+"lat": 45.91893,
+"lon": 11.7363,
+"quota": 490,
+"linea": 466.3
+},
+{
+"nome": "Möltner Joch - Monte (Giogo) di Meltina",
+"lat": 46.60535,
+"lon": 11.28552,
+"quota": 1733,
+"linea": 1709.3
+},
+{
+"nome": "Cima delle Levade Nord",
+"lat": 46.13793,
+"lon": 10.55046,
+"quota": 3229,
+"linea": 3205.3
+},
+{
+"nome": "Col Castei",
+"lat": 46.17823,
+"lon": 12.1878,
+"quota": 657,
+"linea": 680.7
+},
+{
+"nome": "Punta Fiames",
+"lat": 46.57599,
+"lon": 12.12995,
+"quota": 2240,
+"linea": 2263.6
+},
+{
+"nome": "Col dei Tocci",
+"lat": 46.59167,
+"lon": 12.27539,
+"quota": 2090,
+"linea": 2113.6
+},
+{
+"nome": "Glurnser Köpfl - Monte di Glorenza",
+"lat": 46.64567,
+"lon": 10.51806,
+"quota": 2373,
+"linea": 2396.6
+},
+{
+"nome": "Zime De I Scalet",
+"lat": 46.19907,
+"lon": 12.25219,
+"quota": 1543,
+"linea": 1519.4
+},
+{
+"nome": "Campanile Innerkofler",
+"lat": 46.4829,
+"lon": 12.098,
+"quota": 2701,
+"linea": 2677.5
+},
+{
+"nome": "Monte Zovet",
+"lat": 46.38723,
+"lon": 13.17325,
+"quota": 801,
+"linea": 824.5
+},
+{
+"nome": "Cima dell'Artigliere Sud",
+"lat": 46.11738,
+"lon": 10.54986,
+"quota": 2903,
+"linea": 2879.5
+},
+{
+"nome": "Campanile di Val Fontana d'Oro",
+"lat": 45.77373,
+"lon": 11.19857,
+"quota": 1545,
+"linea": 1521.5
+},
+{
+"nome": "Punta Rivetti",
+"lat": 46.63708,
+"lon": 12.38544,
+"quota": 2709,
+"linea": 2685.5
+},
+{
+"nome": "I Tre Apostoli I",
+"lat": 45.7393,
+"lon": 11.17732,
+"quota": 1738,
+"linea": 1714.6
+},
+{
+"nome": "Torrione Prun",
+"lat": 46.59311,
+"lon": 12.68136,
+"quota": 2430,
+"linea": 2406.7
+},
+{
+"nome": "Doss della Barchessa",
+"lat": 45.86176,
+"lon": 10.91249,
+"quota": 554,
+"linea": 530.8
+},
+{
+"nome": "Seconda Torre del Camp",
+"lat": 46.32973,
+"lon": 12.04894,
+"quota": 2304,
+"linea": 2280.8
+},
+{
+"nome": "I Tre Apostoli II",
+"lat": 45.74017,
+"lon": 11.17711,
+"quota": 1743,
+"linea": 1719.8
+},
+{
+"nome": "Cavaion",
+"lat": 46.41851,
+"lon": 10.72222,
+"quota": 3140,
+"linea": 3117.2
+},
+{
+"nome": "Grasleitenturm - Torre del Principe",
+"lat": 46.48745,
+"lon": 11.62723,
+"quota": 2568,
+"linea": 2545.2
+},
+{
+"nome": "Sass Fòra",
+"lat": 46.43741,
+"lon": 10.8033,
+"quota": 2828,
+"linea": 2805.2
+},
+{
+"nome": "Zwölfernock - Dosso delle Dodici",
+"lat": 46.89206,
+"lon": 11.46857,
+"quota": 1522,
+"linea": 1499.3
+},
+{
+"nome": "Bockegg",
+"lat": 47.07911,
+"lon": 12.20569,
+"quota": 2441,
+"linea": 2418.3
+},
+{
+"nome": "Birkenschartlkopf - Seconda Torre dei Baranci",
+"lat": 46.68173,
+"lon": 12.26824,
+"quota": 2661,
+"linea": 2638.4
+},
+{
+"nome": "Sfornioi Di Mezzo",
+"lat": 46.34861,
+"lon": 12.2674,
+"quota": 2425,
+"linea": 2402.5
+},
+{
+"nome": "Croda Bassa da Campo",
+"lat": 46.59499,
+"lon": 12.43651,
+"quota": 2400,
+"linea": 2377.5
+},
+{
+"nome": "Cuel di Giai",
+"lat": 46.42529,
+"lon": 13.07163,
+"quota": 1234,
+"linea": 1211.7
+},
+{
+"nome": "Torre Piccola",
+"lat": 46.62813,
+"lon": 12.56979,
+"quota": 2296,
+"linea": 2273.7
+},
+{
+"nome": "Schluderzahn - Dente di Sluder",
+"lat": 46.54492,
+"lon": 10.69273,
+"quota": 3258,
+"linea": 3235.9
+},
+{
+"nome": "Panettone",
+"lat": 45.86171,
+"lon": 11.80403,
+"quota": 1556,
+"linea": 1578.1
+},
+{
+"nome": "Torre Caldart",
+"lat": 46.57573,
+"lon": 12.29245,
+"quota": 2452,
+"linea": 2429.9
+},
+{
+"nome": "Spiz Tiziana",
+"lat": 46.3229,
+"lon": 12.18153,
+"quota": 2088,
+"linea": 2065.9
+},
+{
+"nome": "Drei Könige",
+"lat": 47.08243,
+"lon": 11.87247,
+"quota": 2620,
+"linea": 2642.0
+},
+{
+"nome": "Nordturm - Torre Nord",
+"lat": 46.46236,
+"lon": 11.62689,
+"quota": 2810,
+"linea": 2788.0
+},
+{
+"nome": "Pala della Ghiaccia",
+"lat": 46.45448,
+"lon": 11.66161,
+"quota": 2428,
+"linea": 2406.1
+},
+{
+"nome": "Col della Boia",
+"lat": 46.12529,
+"lon": 11.66523,
+"quota": 2086,
+"linea": 2064.1
+},
+{
+"nome": "Campanile Colesei",
+"lat": 46.64192,
+"lon": 12.40952,
+"quota": 2321,
+"linea": 2299.1
+},
+{
+"nome": "Gantkofel Südostgipfel - Cima Ganda Sud-Est",
+"lat": 46.69232,
+"lon": 12.26668,
+"quota": 2697,
+"linea": 2675.1
+},
+{
+"nome": "Col Nudo",
+"lat": 46.22735,
+"lon": 12.40364,
+"quota": 2471,
+"linea": 2449.2
+},
+{
+"nome": "Torre di Forni",
+"lat": 46.41874,
+"lon": 12.51001,
+"quota": 2030,
+"linea": 2008.2
+},
+{
+"nome": "Torre Valentino",
+"lat": 46.42105,
+"lon": 12.494,
+"quota": 2305,
+"linea": 2283.2
+},
+{
+"nome": "Punta di Frida",
+"lat": 46.62026,
+"lon": 12.30772,
+"quota": 2789,
+"linea": 2767.3
+},
+{
+"nome": "Kesselspitz - Cresta del Catino",
+"lat": 46.47949,
+"lon": 11.57516,
+"quota": 1670,
+"linea": 1691.6
+},
+{
+"nome": "Cima di Val de l'Albero",
+"lat": 46.33006,
+"lon": 12.27964,
+"quota": 2014,
+"linea": 1992.4
+},
+{
+"nome": "Col di Piero",
+"lat": 46.21949,
+"lon": 12.39579,
+"quota": 1997,
+"linea": 1975.4
+},
+{
+"nome": "Cima Gellino",
+"lat": 46.01704,
+"lon": 10.46472,
+"quota": 2772,
+"linea": 2750.5
+},
+{
+"nome": "Monte Granza",
+"lat": 45.38386,
+"lon": 11.44309,
+"quota": 206,
+"linea": 184.8
+},
+{
+"nome": "Spia dei Camosci",
+"lat": 46.31719,
+"lon": 12.4934,
+"quota": 2089,
+"linea": 2067.9
+},
+{
+"nome": "Cime Passaporto - Passportenkofel",
+"lat": 46.62418,
+"lon": 12.3168,
+"quota": 2697,
+"linea": 2675.9
+},
+{
+"nome": "Anticima Sud",
+"lat": 46.61893,
+"lon": 12.30681,
+"quota": 2819,
+"linea": 2797.9
+},
+{
+"nome": "Cima dei Compari",
+"lat": 45.97065,
+"lon": 11.53435,
+"quota": 1694,
+"linea": 1673.0
+},
+{
+"nome": "Torre Alfonso",
+"lat": 46.4167,
+"lon": 12.49694,
+"quota": 2426,
+"linea": 2405.2
+},
+{
+"nome": "Stuhl",
+"lat": 46.38933,
+"lon": 11.56169,
+"quota": 2408,
+"linea": 2387.2
+},
+{
+"nome": "Torre Vaccaresse",
+"lat": 45.78188,
+"lon": 11.30577,
+"quota": 1458,
+"linea": 1437.4
+},
+{
+"nome": "Ra Pegna",
+"lat": 46.53639,
+"lon": 12.08145,
+"quota": 2258,
+"linea": 2237.4
+},
+{
+"nome": "Monte Cornetto",
+"lat": 45.74679,
+"lon": 11.17595,
+"quota": 1899,
+"linea": 1878.5
+},
+{
+"nome": "La Spada",
+"lat": 46.62876,
+"lon": 12.37263,
+"quota": 2526,
+"linea": 2505.6
+},
+{
+"nome": "Col di Sola",
+"lat": 46.47656,
+"lon": 12.5793,
+"quota": 2120,
+"linea": 2140.4
+},
+{
+"nome": "Glanvellturm - Punta Glanvell",
+"lat": 46.67325,
+"lon": 12.18133,
+"quota": 2737,
+"linea": 2716.6
+},
+{
+"nome": "Cima della Gaiarda",
+"lat": 46.18909,
+"lon": 10.93073,
+"quota": 2640,
+"linea": 2619.8
+},
+{
+"nome": "Pala de Ra Pezories",
+"lat": 46.58424,
+"lon": 12.12922,
+"quota": 2310,
+"linea": 2330.1
+},
+{
+"nome": "Cima Buciaga Nord",
+"lat": 46.10304,
+"lon": 10.54157,
+"quota": 3012,
+"linea": 2992.0
+},
+{
+"nome": "IV Campanile delle Genziane",
+"lat": 46.62265,
+"lon": 12.73965,
+"quota": 2246,
+"linea": 2226.1
+},
+{
+"nome": "Köpfl",
+"lat": 46.81518,
+"lon": 10.62244,
+"quota": 2620,
+"linea": 2639.8
+},
+{
+"nome": "Monte Cimone",
+"lat": 45.82604,
+"lon": 11.53932,
+"quota": 1383,
+"linea": 1363.3
+},
+{
+"nome": "Becco d'Aial",
+"lat": 46.50624,
+"lon": 12.10812,
+"quota": 1845,
+"linea": 1825.3
+},
+{
+"nome": "Monte Badenecche (Zomo)",
+"lat": 45.91524,
+"lon": 11.64145,
+"quota": 1444,
+"linea": 1463.7
+},
+{
+"nome": "Monte Croseraz",
+"lat": 46.10047,
+"lon": 12.47493,
+"quota": 1694,
+"linea": 1674.5
+},
+{
+"nome": "Col della Croce",
+"lat": 46.1651,
+"lon": 11.63819,
+"quota": 2423,
+"linea": 2442.5
+},
+{
+"nome": "Monte Agnello - Cimòn de Tresca",
+"lat": 46.32662,
+"lon": 11.55915,
+"quota": 2361,
+"linea": 2341.5
+},
+{
+"nome": "Torre del Diavolo",
+"lat": 46.58041,
+"lon": 12.28113,
+"quota": 2596,
+"linea": 2576.7
+},
+{
+"nome": "Neunerkofel - Cima Nove",
+"lat": 46.6998,
+"lon": 12.25573,
+"quota": 2581,
+"linea": 2561.7
+},
+{
+"nome": "Spiz Nord Ovest",
+"lat": 46.32328,
+"lon": 12.18053,
+"quota": 2040,
+"linea": 2059.3
+},
+{
+"nome": "Monte Loffa",
+"lat": 45.63827,
+"lon": 10.92916,
+"quota": 1055,
+"linea": 1035.8
+},
+{
+"nome": "Monte Pallone",
+"lat": 46.17918,
+"lon": 11.97964,
+"quota": 2069,
+"linea": 2088.2
+},
+{
+"nome": "Punta Iginio Coradazzi",
+"lat": 46.43054,
+"lon": 12.50237,
+"quota": 2240,
+"linea": 2220.8
+},
+{
+"nome": "Karspitz - Punta Corno",
+"lat": 46.88594,
+"lon": 11.66324,
+"quota": 2620,
+"linea": 2600.9
+},
+{
+"nome": "Pupo di San Lorenzo",
+"lat": 46.51274,
+"lon": 12.3836,
+"quota": 2377,
+"linea": 2357.9
+},
+{
+"nome": "Torre Avoltri",
+"lat": 46.62925,
+"lon": 12.76318,
+"quota": 2270,
+"linea": 2251.0
+},
+{
+"nome": "Croda della Cuna (Punta Nord)",
+"lat": 46.42895,
+"lon": 12.49941,
+"quota": 2353,
+"linea": 2372.0
+},
+{
+"nome": "Cima Cuaro",
+"lat": 45.78343,
+"lon": 11.21153,
+"quota": 1939,
+"linea": 1920.1
+},
+{
+"nome": "Cadin dei Tocci Nord Ovest",
+"lat": 46.59144,
+"lon": 12.2832,
+"quota": 2487,
+"linea": 2468.1
+},
+{
+"nome": "Stübele - Cima Stubele",
+"lat": 46.4669,
+"lon": 10.93795,
+"quota": 2650,
+"linea": 2668.8
+},
+{
+"nome": "Monte Nos",
+"lat": 45.92381,
+"lon": 11.53728,
+"quota": 1631,
+"linea": 1612.2
+},
+{
+"nome": "Cima Piccolissima - Preußturm",
+"lat": 46.62079,
+"lon": 12.30856,
+"quota": 2699,
+"linea": 2680.4
+},
+{
+"nome": "Cima Paradiso",
+"lat": 46.25651,
+"lon": 10.89517,
+"quota": 2815,
+"linea": 2833.6
+},
+{
+"nome": "Croda di Mezzo",
+"lat": 46.61713,
+"lon": 12.29463,
+"quota": 2732,
+"linea": 2713.4
+},
+{
+"nome": "Monte di Cristo",
+"lat": 45.73049,
+"lon": 11.33911,
+"quota": 405,
+"linea": 423.6
+},
+{
+"nome": "Ciampantl de Sassplat - Plattkofeltürme - Torri del Sassopiatto",
+"lat": 46.51825,
+"lon": 11.71853,
+"quota": 2688,
+"linea": 2669.5
+},
+{
+"nome": "Piz Forcia Rossa I",
+"lat": 46.58392,
+"lon": 12.04651,
+"quota": 2644,
+"linea": 2662.5
+},
+{
+"nome": "Cima Antonio Giovanni",
+"lat": 46.57365,
+"lon": 12.2803,
+"quota": 2714,
+"linea": 2695.5
+},
+{
+"nome": "Monte Schiaffet",
+"lat": 45.99521,
+"lon": 12.13811,
+"quota": 1055,
+"linea": 1036.6
+},
+{
+"nome": "Col Plö Alt",
+"lat": 46.60527,
+"lon": 11.86731,
+"quota": 2315,
+"linea": 2333.4
+},
+{
+"nome": "Rotenstein - Sasso Rosso",
+"lat": 46.45046,
+"lon": 11.3747,
+"quota": 1506,
+"linea": 1487.6
+},
+{
+"nome": "Croda Longeres",
+"lat": 46.61778,
+"lon": 12.29547,
+"quota": 2827,
+"linea": 2808.6
+},
+{
+"nome": "Cima Pontevecchio",
+"lat": 46.42543,
+"lon": 10.72674,
+"quota": 3179,
+"linea": 3160.6
+},
+{
+"nome": "Croda Bianca",
+"lat": 46.23617,
+"lon": 12.35315,
+"quota": 1751,
+"linea": 1732.7
+},
+{
+"nome": "Ubersail - Cima del Cavo",
+"lat": 46.91651,
+"lon": 11.54638,
+"quota": 2435,
+"linea": 2453.3
+},
+{
+"nome": "Torre Gilberti",
+"lat": 46.41729,
+"lon": 12.50679,
+"quota": 2227,
+"linea": 2208.8
+},
+{
+"nome": "Cima Croda da Lago",
+"lat": 46.48327,
+"lon": 12.09761,
+"quota": 2701,
+"linea": 2682.8
+},
+{
+"nome": "Prà d'Ort",
+"lat": 45.86481,
+"lon": 11.82363,
+"quota": 1070,
+"linea": 1088.2
+},
+{
+"nome": "Dosso Santa Margherita",
+"lat": 46.23943,
+"lon": 11.06093,
+"quota": 291,
+"linea": 309.1
+},
+{
+"nome": "Col Menadar",
+"lat": 46.30679,
+"lon": 12.08993,
+"quota": 1751,
+"linea": 1732.9
+},
+{
+"nome": "Col d'Ancona",
+"lat": 46.69805,
+"lon": 11.9117,
+"quota": 1600,
+"linea": 1618.1
+},
+{
+"nome": "Cima di Pezza Est",
+"lat": 46.40003,
+"lon": 11.93103,
+"quota": 2396,
+"linea": 2377.9
+},
+{
+"nome": "Pìcol Vernel",
+"lat": 46.4396,
+"lon": 11.83413,
+"quota": 3098,
+"linea": 3079.9
+},
+{
+"nome": "Grotta Rossa",
+"lat": 45.90385,
+"lon": 10.52535,
+"quota": 2192,
+"linea": 2173.9
+},
+{
+"nome": "Schönkarlespitze",
+"lat": 46.88,
+"lon": 10.61691,
+"quota": 2928,
+"linea": 2909.9
+},
+{
+"nome": "Terza Torre del Camp",
+"lat": 46.33102,
+"lon": 12.04892,
+"quota": 2310,
+"linea": 2291.9
+},
+{
+"nome": "Westlicher Rautkopf - Teston Ovest di Monte Rudo",
+"lat": 46.64549,
+"lon": 12.25608,
+"quota": 2607,
+"linea": 2589.0
+},
+{
+"nome": "Piz Armentarola",
+"lat": 46.56688,
+"lon": 11.9751,
+"quota": 2595,
+"linea": 2577.0
+},
+{
+"nome": "Mittlerer Gantkofel - Cima Ganda di Mezzo",
+"lat": 46.69547,
+"lon": 12.26397,
+"quota": 2692,
+"linea": 2674.1
+},
+{
+"nome": "Hennesiglspitz - Punta della Gallina",
+"lat": 46.8755,
+"lon": 10.66739,
+"quota": 3144,
+"linea": 3126.2
+},
+{
+"nome": "Ra Seleta",
+"lat": 46.52219,
+"lon": 12.19591,
+"quota": 2633,
+"linea": 2650.7
+},
+{
+"nome": "Monte Toc",
+"lat": 46.23843,
+"lon": 12.33796,
+"quota": 1921,
+"linea": 1903.3
+},
+{
+"nome": "Cima Lagorai",
+"lat": 46.20204,
+"lon": 11.52437,
+"quota": 2585,
+"linea": 2567.3
+},
+{
+"nome": "Kampl",
+"lat": 46.9476,
+"lon": 11.29888,
+"quota": 2472,
+"linea": 2454.4
+},
+{
+"nome": "Monte Linta",
+"lat": 45.79653,
+"lon": 11.58221,
+"quota": 815,
+"linea": 797.4
+},
+{
+"nome": "Cima San Leonardo",
+"lat": 46.60907,
+"lon": 12.42984,
+"quota": 2468,
+"linea": 2450.5
+},
+{
+"nome": "Cima Ovest - Westliche Zinne",
+"lat": 46.61906,
+"lon": 12.29727,
+"quota": 2973,
+"linea": 2955.5
+},
+{
+"nome": "Cima Valdritta (Monte Baldo)",
+"lat": 45.72636,
+"lon": 10.84387,
+"quota": 2218,
+"linea": 2200.6
+},
+{
+"nome": "Col Vidà",
+"lat": 46.41827,
+"lon": 12.29154,
+"quota": 1459,
+"linea": 1476.4
+},
+{
+"nome": "Hochnall",
+"lat": 46.82116,
+"lon": 12.04635,
+"quota": 2337,
+"linea": 2319.7
+},
+{
+"nome": "Parolet",
+"lat": 46.02377,
+"lon": 11.076,
+"quota": 1577,
+"linea": 1594.2
+},
+{
+"nome": "Cima Eva",
+"lat": 46.40321,
+"lon": 12.48938,
+"quota": 2331,
+"linea": 2313.8
+},
+{
+"nome": "Corno di Valgelada",
+"lat": 46.09081,
+"lon": 10.83782,
+"quota": 2234,
+"linea": 2251.2
+},
+{
+"nome": "Monte Re di Castello",
+"lat": 46.02154,
+"lon": 10.48368,
+"quota": 2889,
+"linea": 2871.9
+},
+{
+"nome": "Torre Compton",
+"lat": 46.22178,
+"lon": 10.603,
+"quota": 3144,
+"linea": 3126.9
+},
+{
+"nome": "Cima Val di Puartis / Puartis",
+"lat": 46.59243,
+"lon": 13.11163,
+"quota": 1914,
+"linea": 1931.1
+},
+{
+"nome": "Dos de Gàrdole",
+"lat": 45.91054,
+"lon": 11.05308,
+"quota": 380,
+"linea": 397.1
+},
+{
+"nome": "Col dei Malandrini",
+"lat": 46.04466,
+"lon": 11.57099,
+"quota": 820,
+"linea": 837.1
+},
+{
+"nome": "Dos dei Redi",
+"lat": 46.15689,
+"lon": 11.30209,
+"quota": 1195,
+"linea": 1177.9
+},
+{
+"nome": "Cima dei TRE",
+"lat": 46.33951,
+"lon": 12.04637,
+"quota": 2132,
+"linea": 2115.0
+},
+{
+"nome": "Col Toront",
+"lat": 46.07112,
+"lon": 12.29795,
+"quota": 1655,
+"linea": 1672.0
+},
+{
+"nome": "Colle Cenguei",
+"lat": 46.17862,
+"lon": 11.86198,
+"quota": 1327,
+"linea": 1343.9
+},
+{
+"nome": "Croda della Pala",
+"lat": 46.27942,
+"lon": 11.83066,
+"quota": 2960,
+"linea": 2943.1
+},
+{
+"nome": "Hochkopf",
+"lat": 47.01886,
+"lon": 11.97912,
+"quota": 2239,
+"linea": 2255.9
+},
+{
+"nome": "Monte Mulaz",
+"lat": 46.31557,
+"lon": 11.83304,
+"quota": 2906,
+"linea": 2889.1
+},
+{
+"nome": "Stege Ötschen",
+"lat": 47.02146,
+"lon": 12.12071,
+"quota": 2598,
+"linea": 2581.1
+},
+{
+"nome": "Cresta Pisage centrale",
+"lat": 46.12482,
+"lon": 10.55132,
+"quota": 2910,
+"linea": 2893.1
+},
+{
+"nome": "Jagerspitzl - Cima dei Cacciatori",
+"lat": 46.87834,
+"lon": 11.52447,
+"quota": 2035,
+"linea": 2018.2
+},
+{
+"nome": "III Campanile delle Genziane",
+"lat": 46.62295,
+"lon": 12.74082,
+"quota": 2272,
+"linea": 2255.2
+},
+{
+"nome": "Monte Zevola",
+"lat": 45.68743,
+"lon": 11.14406,
+"quota": 1976,
+"linea": 1959.2
+},
+{
+"nome": "Gusela del Rifugio",
+"lat": 46.51414,
+"lon": 12.2194,
+"quota": 2547,
+"linea": 2530.3
+},
+{
+"nome": "Col de Chi de Os",
+"lat": 46.47625,
+"lon": 12.22801,
+"quota": 1823,
+"linea": 1806.4
+},
+{
+"nome": "Gendarme del Dente",
+"lat": 46.23702,
+"lon": 11.90681,
+"quota": 2025,
+"linea": 2008.4
+},
+{
+"nome": "Costabella",
+"lat": 46.59546,
+"lon": 12.19179,
+"quota": 2724,
+"linea": 2707.4
+},
+{
+"nome": "Torre del Cridola",
+"lat": 46.42676,
+"lon": 12.49447,
+"quota": 2456,
+"linea": 2439.5
+},
+{
+"nome": "Dos del Chero",
+"lat": 45.86436,
+"lon": 11.19715,
+"quota": 1172,
+"linea": 1155.6
+},
+{
+"nome": "Col Caponere",
+"lat": 46.0934,
+"lon": 11.47297,
+"quota": 1563,
+"linea": 1579.4
+},
+{
+"nome": "Cima Payer",
+"lat": 46.21566,
+"lon": 10.56259,
+"quota": 3054,
+"linea": 3037.6
+},
+{
+"nome": "Cima d'Agù",
+"lat": 45.75047,
+"lon": 11.63283,
+"quota": 353,
+"linea": 369.4
+},
+{
+"nome": "Il Gendarme",
+"lat": 46.22859,
+"lon": 10.56894,
+"quota": 3044,
+"linea": 3027.6
+},
+{
+"nome": "Mesola",
+"lat": 46.4726,
+"lon": 11.87552,
+"quota": 2727,
+"linea": 2710.6
+},
+{
+"nome": "Alarmstange - Alla Stanga",
+"lat": 46.70111,
+"lon": 12.26518,
+"quota": 2304,
+"linea": 2287.7
+},
+{
+"nome": "Marchplatte",
+"lat": 46.65696,
+"lon": 10.63229,
+"quota": 2320,
+"linea": 2336.3
+},
+{
+"nome": "Corno Battisti",
+"lat": 45.81172,
+"lon": 11.12336,
+"quota": 1778,
+"linea": 1761.7
+},
+{
+"nome": "Hinterer Falgginkopf",
+"lat": 46.84042,
+"lon": 10.70831,
+"quota": 3261,
+"linea": 3244.8
+},
+{
+"nome": "Niederer Weißzint - Punta Bianca Bassa",
+"lat": 46.958,
+"lon": 11.73652,
+"quota": 3263,
+"linea": 3246.8
+},
+{
+"nome": "Köllkuppe - Cima Marmotta",
+"lat": 46.44965,
+"lon": 10.68286,
+"quota": 3346,
+"linea": 3329.8
+},
+{
+"nome": "Corno di Lago Scuro",
+"lat": 46.2231,
+"lon": 10.57038,
+"quota": 3164,
+"linea": 3147.8
+},
+{
+"nome": "IV Torrione dei Longerin",
+"lat": 46.62894,
+"lon": 12.56803,
+"quota": 2386,
+"linea": 2369.8
+},
+{
+"nome": "Colle San Paolo",
+"lat": 45.97951,
+"lon": 12.28777,
+"quota": 329,
+"linea": 312.8
+},
+{
+"nome": "Punta del Buco",
+"lat": 46.59459,
+"lon": 12.409,
+"quota": 2535,
+"linea": 2551.1
+},
+{
+"nome": "Cima Cadin di Toro",
+"lat": 46.39092,
+"lon": 12.45728,
+"quota": 2388,
+"linea": 2371.9
+},
+{
+"nome": "Cima Soggiali",
+"lat": 45.83043,
+"lon": 11.2471,
+"quota": 1023,
+"linea": 1006.9
+},
+{
+"nome": "Cove",
+"lat": 45.71535,
+"lon": 11.20207,
+"quota": 825,
+"linea": 841.1
+},
+{
+"nome": "Guglia Cesareo",
+"lat": 45.71898,
+"lon": 11.15217,
+"quota": 1910,
+"linea": 1893.9
+},
+{
+"nome": "Torretta",
+"lat": 46.5129,
+"lon": 12.57172,
+"quota": 2355,
+"linea": 2338.9
+},
+{
+"nome": "Croda di Tacco",
+"lat": 46.59917,
+"lon": 12.4318,
+"quota": 2612,
+"linea": 2595.9
+},
+{
+"nome": "Il Tamer di Ladice",
+"lat": 46.32758,
+"lon": 12.67166,
+"quota": 1288,
+"linea": 1271.9
+},
+{
+"nome": "Cima d'Alberghetto",
+"lat": 46.25277,
+"lon": 11.91288,
+"quota": 2578,
+"linea": 2561.9
+},
+{
+"nome": "Medace",
+"lat": 46.46852,
+"lon": 13.17131,
+"quota": 1586,
+"linea": 1570.0
+},
+{
+"nome": "Cima di Val di Roda",
+"lat": 46.24619,
+"lon": 11.84104,
+"quota": 2791,
+"linea": 2775.0
+},
+{
+"nome": "Col de Costabela",
+"lat": 46.40386,
+"lon": 11.77917,
+"quota": 2762,
+"linea": 2746.0
+},
+{
+"nome": "Piz Rims",
+"lat": 46.73335,
+"lon": 10.39913,
+"quota": 3050,
+"linea": 3066.0
+},
+{
+"nome": "Tèrmen",
+"lat": 46.14016,
+"lon": 11.33136,
+"quota": 1855,
+"linea": 1839.0
+},
+{
+"nome": "Cima di Molinazzo",
+"lat": 46.07991,
+"lon": 10.51716,
+"quota": 2859,
+"linea": 2843.0
+},
+{
+"nome": "Geislerspitze - Gran Odla - Grande Odla",
+"lat": 46.60375,
+"lon": 11.75573,
+"quota": 2832,
+"linea": 2816.0
+},
+{
+"nome": "Zingiolàde",
+"lat": 46.19509,
+"lon": 12.14224,
+"quota": 1766,
+"linea": 1750.0
+},
+{
+"nome": "Höllenkragen - Giogo di Trens",
+"lat": 46.88697,
+"lon": 11.5222,
+"quota": 2387,
+"linea": 2371.1
+},
+{
+"nome": "Campanile dei Zoldani",
+"lat": 46.33335,
+"lon": 12.04826,
+"quota": 2398,
+"linea": 2382.1
+},
+{
+"nome": "Torre dela Pala",
+"lat": 46.23699,
+"lon": 11.90818,
+"quota": 2088,
+"linea": 2103.9
+},
+{
+"nome": "Crozzon del Diavolo",
+"lat": 46.15051,
+"lon": 10.61015,
+"quota": 3018,
+"linea": 3002.1
+},
+{
+"nome": "Piz Forcia Rossa IV",
+"lat": 46.57549,
+"lon": 12.03352,
+"quota": 2806,
+"linea": 2790.1
+},
+{
+"nome": "Tamer Piccolo",
+"lat": 46.31051,
+"lon": 12.12188,
+"quota": 2550,
+"linea": 2534.2
+},
+{
+"nome": "Cima Undici - Elferkofel",
+"lat": 46.63604,
+"lon": 12.37878,
+"quota": 3090,
+"linea": 3074.3
+},
+{
+"nome": "Sasso Delle Undici",
+"lat": 46.17257,
+"lon": 11.9441,
+"quota": 2310,
+"linea": 2294.3
+},
+{
+"nome": "Südlicher Möselenock",
+"lat": 46.9808,
+"lon": 11.78463,
+"quota": 3066,
+"linea": 3050.3
+},
+{
+"nome": "Corno di Grevo",
+"lat": 46.07801,
+"lon": 10.51261,
+"quota": 2868,
+"linea": 2852.3
+},
+{
+"nome": "Cima Prà della Baziva",
+"lat": 45.72001,
+"lon": 10.84228,
+"quota": 2207,
+"linea": 2191.4
+},
+{
+"nome": "Torre di Caleda",
+"lat": 46.31521,
+"lon": 12.10667,
+"quota": 2125,
+"linea": 2109.4
+},
+{
+"nome": "Steinstreichen",
+"lat": 46.99008,
+"lon": 11.88587,
+"quota": 2602,
+"linea": 2586.4
+},
+{
+"nome": "Sasso delle Tosaore",
+"lat": 45.77302,
+"lon": 11.21299,
+"quota": 1428,
+"linea": 1412.4
+},
+{
+"nome": "Sass di Mura",
+"lat": 46.16352,
+"lon": 11.92539,
+"quota": 2547,
+"linea": 2531.4
+},
+{
+"nome": "Trafoier Eiswand - Cima di Trafoi",
+"lat": 46.49579,
+"lon": 10.51475,
+"quota": 3565,
+"linea": 3549.4
+},
+{
+"nome": "Campanile Gambet",
+"lat": 46.39035,
+"lon": 12.52179,
+"quota": 2024,
+"linea": 2008.4
+},
+{
+"nome": "Monte Aralta",
+"lat": 45.80785,
+"lon": 11.30966,
+"quota": 797,
+"linea": 781.4
+},
+{
+"nome": "Cëndles",
+"lat": 46.63063,
+"lon": 11.87142,
+"quota": 1963,
+"linea": 1947.5
+},
+{
+"nome": "Cima Chiesa",
+"lat": 46.42054,
+"lon": 12.49534,
+"quota": 2266,
+"linea": 2250.5
+},
+{
+"nome": "Pilastro",
+"lat": 46.10786,
+"lon": 10.54222,
+"quota": 2879,
+"linea": 2863.5
+},
+{
+"nome": "Madonna de la Nisia",
+"lat": 46.31581,
+"lon": 12.26219,
+"quota": 2043,
+"linea": 2027.5
+},
+{
+"nome": "Cima di Tuena",
+"lat": 46.2647,
+"lon": 10.90746,
+"quota": 2679,
+"linea": 2663.5
+},
+{
+"nome": "Cima del Coster",
+"lat": 46.11411,
+"lon": 10.54651,
+"quota": 2937,
+"linea": 2921.5
+},
+{
+"nome": "Campanile Emma",
+"lat": 46.24556,
+"lon": 11.88932,
+"quota": 2594,
+"linea": 2578.6
+},
+{
+"nome": "Guglia Jacek",
+"lat": 46.39442,
+"lon": 12.47336,
+"quota": 2335,
+"linea": 2319.6
+},
+{
+"nome": "Van da Bisces - II° Pilastro",
+"lat": 46.5665,
+"lon": 11.985,
+"quota": 2460,
+"linea": 2444.6
+},
+{
+"nome": "Grinolspitze - La Testa del Lago",
+"lat": 46.84786,
+"lon": 11.11294,
+"quota": 2763,
+"linea": 2747.6
+},
+{
+"nome": "Punta Pisgana",
+"lat": 46.20675,
+"lon": 10.55077,
+"quota": 3107,
+"linea": 3091.6
+},
+{
+"nome": "Mittagsspitz - Sas de Mesdi",
+"lat": 46.60313,
+"lon": 11.7587,
+"quota": 2762,
+"linea": 2746.7
+},
+{
+"nome": "Lastia di Gardes",
+"lat": 46.30582,
+"lon": 11.93743,
+"quota": 2097,
+"linea": 2081.7
+},
+{
+"nome": "Monte Oten",
+"lat": 46.49233,
+"lon": 12.30296,
+"quota": 2244,
+"linea": 2228.7
+},
+{
+"nome": "Cima Nardis",
+"lat": 46.15925,
+"lon": 10.8458,
+"quota": 2614,
+"linea": 2598.7
+},
+{
+"nome": "Cima Grama",
+"lat": 45.82484,
+"lon": 11.22389,
+"quota": 1632,
+"linea": 1616.7
+},
+{
+"nome": "Colle Costion",
+"lat": 46.05136,
+"lon": 11.71634,
+"quota": 1087,
+"linea": 1071.7
+},
+{
+"nome": "I Torrione dei Longerin",
+"lat": 46.62783,
+"lon": 12.57283,
+"quota": 2252,
+"linea": 2236.7
+},
+{
+"nome": "Rocchetta Bassa",
+"lat": 46.33258,
+"lon": 12.25344,
+"quota": 2042,
+"linea": 2026.7
+},
+{
+"nome": "Tridente",
+"lat": 46.60231,
+"lon": 12.65398,
+"quota": 2279,
+"linea": 2263.7
+},
+{
+"nome": "Litznerkopf",
+"lat": 46.6832,
+"lon": 10.68284,
+"quota": 3134,
+"linea": 3118.8
+},
+{
+"nome": "Cima Maddalena",
+"lat": 46.41945,
+"lon": 12.49235,
+"quota": 2422,
+"linea": 2406.8
+},
+{
+"nome": "Spiz Ros",
+"lat": 46.27756,
+"lon": 12.28289,
+"quota": 1347,
+"linea": 1331.8
+},
+{
+"nome": "Terza Pala del Balcón",
+"lat": 46.22328,
+"lon": 12.1737,
+"quota": 2331,
+"linea": 2315.8
+},
+{
+"nome": "Monte Caldaro - Kalterer Berg",
+"lat": 46.40513,
+"lon": 11.21503,
+"quota": 1486,
+"linea": 1470.8
+},
+{
+"nome": "Monte Cengìo",
+"lat": 45.70814,
+"lon": 11.29182,
+"quota": 840,
+"linea": 824.9
+},
+{
+"nome": "Castelletto dei Tocci",
+"lat": 46.58995,
+"lon": 12.2856,
+"quota": 2456,
+"linea": 2440.9
+},
+{
+"nome": "Punta Marietta",
+"lat": 46.53967,
+"lon": 12.05645,
+"quota": 2973,
+"linea": 2957.9
+},
+{
+"nome": "Punta Anna",
+"lat": 46.58012,
+"lon": 12.28386,
+"quota": 2711,
+"linea": 2695.9
+},
+{
+"nome": "Cima di Saleri",
+"lat": 46.12457,
+"lon": 11.41043,
+"quota": 2193,
+"linea": 2177.9
+},
+{
+"nome": "Il Tridente",
+"lat": 46.35197,
+"lon": 12.41921,
+"quota": 2413,
+"linea": 2397.9
+},
+{
+"nome": "Cima Del Coro",
+"lat": 46.30361,
+"lon": 12.17971,
+"quota": 2324,
+"linea": 2309.0
+},
+{
+"nome": "Spiz Piccol",
+"lat": 46.28276,
+"lon": 11.95844,
+"quota": 2139,
+"linea": 2124.0
+},
+{
+"nome": "Castello delle Nevère",
+"lat": 46.34062,
+"lon": 12.05098,
+"quota": 2599,
+"linea": 2584.0
+},
+{
+"nome": "Dito di Popena",
+"lat": 46.57868,
+"lon": 12.2111,
+"quota": 2934,
+"linea": 2919.0
+}
+]

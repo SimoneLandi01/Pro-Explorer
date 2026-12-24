@@ -7,7 +7,7 @@ import type { ExpressionSpecification, LayerSpecification, SourceSpecification, 
 import mlcontour from 'maplibre-contour';
 import { buildOutdoorStyle } from './maplibreStyle';
 import { applyMapTheme, MapTheme } from './mapThemes';
-import { getDemTile } from './maplibreProtocols';
+import { getDemTile, terrainVersion } from './maplibreProtocols';
 import { CONTENT_LAYERS, MapContent, WINTER_LAYERS, WinterContent } from './mapContent';
 import { WINTER_LABELS, WINTER_LINES, WINTER_PAINT } from './winterStyle';
 
@@ -368,10 +368,12 @@ export function clearRadar(map: maplibregl.Map) {
 }
 
 // --- Curve di livello calcolate dal rilievo (file salvato o rete) ---
-let contourUrl: string | null = null;
+// Un indirizzo per file del rilievo: appena ne arriva uno nuovo le linee cambiano senza riavviare (difetto 102)
+const contourUrls = new Map<string, string>();
 export function setupContours(demMaxZoom: number): string {
-  if (contourUrl) return contourUrl;
-  const dem = new mlcontour.DemSource({ url: 'dem-local://terrain/{z}/{x}/{y}', encoding: 'terrarium', maxzoom: demMaxZoom, worker: false });
+  const key = `dem${demMaxZoom}v${terrainVersion()}`, known = contourUrls.get(key);
+  if (known) return known;
+  const dem = new mlcontour.DemSource({ id: key, url: 'dem-local://terrain/{z}/{x}/{y}', encoding: 'terrarium', maxzoom: demMaxZoom, worker: false });
   (dem as any).manager.getTile = async (url: string, ac: AbortController) => {
     const m = url.match(/(\d+)\/(\d+)\/(\d+)$/)!;
     const data = await getDemTile(+m[1], +m[2], +m[3], ac.signal);
@@ -379,12 +381,13 @@ export function setupContours(demMaxZoom: number): string {
     return { data: new Blob([data], { type: 'image/png' }) };
   };
   dem.setupMaplibre(maplibregl as any);
-  contourUrl = dem.contourProtocolUrl({
+  const url = dem.contourProtocolUrl({
     multiplier: 1,
     thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [10, 50], 15: [10, 50] },
     elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
   });
-  return contourUrl;
+  contourUrls.set(key, url);
+  return url;
 }
 
 // --- Stile di base ---

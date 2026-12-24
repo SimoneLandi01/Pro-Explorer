@@ -4,7 +4,7 @@ import { buildDemUrl, fetchOnlineDem, halveTerrarium } from '../services/demOnli
 
 // Difetto 93: scheda, isoipse e profili usavano fonti diverse, e senza rete la quota era la media dei punti vicini
 const elevationsFromDem = vi.fn();
-vi.mock('../services/demSample', () => ({ elevationsFromDem }));
+vi.mock('../services/demSample', () => ({ profileDemZoom: () => 12, elevationsFromDem }));
 const load = () => import('../services/osmService');
 const net = vi.fn();
 beforeEach(() => {

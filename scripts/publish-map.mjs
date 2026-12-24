@@ -21,6 +21,12 @@ for (const f of files.filter(f => path.basename(f).startsWith('rilievo-'))) {
   const r = fs.existsSync(report) ? JSON.parse(fs.readFileSync(report, 'utf8')) : null;
   const sha = crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
   if (!r?.buono || r.sha256 !== sha) fail(`${f} non ha superato il controllo: python maps-build/controlla-rilievo.py`);
+  // Rilievo fine (zoom oltre 12): serve anche il controllo severo su tutte le cime, il primo da solo era troppo largo
+  const head = Buffer.alloc(127), fd = fs.openSync(f, 'r');
+  fs.readSync(fd, head, 0, 127, 0); fs.closeSync(fd);
+  const fine = path.join(path.dirname(f), 'controllo-fine.json');
+  const r2 = fs.existsSync(fine) ? JSON.parse(fs.readFileSync(fine, 'utf8')) : null;
+  if (head[101] > 12 && (!r2?.buono || r2.sha256 !== sha)) fail(`${f} non ha superato il controllo severo: python maps-build/controlla-fine.py`);
 }
 
 const cred = execFileSync('git', ['credential', 'fill'], { input: 'protocol=https\nhost=github.com\n\n', encoding: 'utf8' });

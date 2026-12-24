@@ -1,7 +1,7 @@
 
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
 import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
-import { elevationsFromDem } from './demSample';
+import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached } from './summitCalibration';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
@@ -193,8 +193,8 @@ const buildWikipediaLink = (tags: any): string | undefined => {
  * Quote di più punti, null dove non si sanno. Una fonte sola per tutta l'app: il rilievo di isoipse, 3D e pendenze.
  * Open-Meteo (quadretti di 90 m) solo dove il rilievo manca del tutto.
  */
-export const fetchAltitudes = async (points: { lat: number; lng: number }[]): Promise<(number | null)[]> => {
-  const out = await elevationsFromDem(points).catch(() => points.map(() => null as number | null));
+export const fetchAltitudes = async (points: { lat: number; lng: number }[], demZoom?: number): Promise<(number | null)[]> => {
+  const out = await elevationsFromDem(points, demZoom).catch(() => points.map(() => null as number | null));
   points.forEach((p, i) => { out[i] ??= knownAltitude(p.lat, p.lng); });
   const missing = out.flatMap((e, i) => (e === null ? [i] : []));
   if (typeof navigator !== 'undefined' && !navigator.onLine) return out;
@@ -3048,7 +3048,7 @@ export const computeHikingTourRoute = async (
 
   // 5. Quote dal rilievo (telefono o rete), poi Open-Meteo dove manca. Riempie solo i punti senza quota (BRouter le dà già).
   const noEle = sampledCoords.filter(p => p.ele === undefined);
-  (await fetchAltitudes(noEle)).forEach((e, i) => { if (e !== null) noEle[i].ele = e; });
+  (await fetchAltitudes(noEle, profileDemZoom())).forEach((e, i) => { if (e !== null) noEle[i].ele = e; });
 
   // Ancora le quote note delle tappe (es. Bivacco o Cima con quota nota) sul vertice più vicino
   const waypointVertexIndices: number[] = [];

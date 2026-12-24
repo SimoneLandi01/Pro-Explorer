@@ -661,7 +661,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         return;
                       }
                       setConfirmClearDb(false);
-                      await dbService.clearAll();
+                      try { await dbService.clearAll(); } catch (e) { console.warn('Database non svuotato:', e); showToast('Non tutto è stato cancellato: riprova'); return; }
                       overpassCellCacheRef.current = {};
                       persistOverpassCellCache({});
                       setAllPois([...getLoadedBundlePois()]);

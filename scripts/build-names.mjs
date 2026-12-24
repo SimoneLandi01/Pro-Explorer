@@ -6,11 +6,12 @@ import { open, stat, writeFile } from 'node:fs/promises';
 import { existsSync, readFileSync } from 'node:fs';
 import { PMTiles } from 'pmtiles';
 import { PNG } from 'pngjs';
+import { fineElevation } from './rilievo-fine.mjs';
 import { VectorTile } from '@mapbox/vector-tile';
 import * as PbfModule from 'pbf';
 
 const Pbf = PbfModule.default ?? PbfModule.PbfReader ?? PbfModule.Pbf;
-const MAP = process.argv[2] || 'maps-build/out/itinerari/montagna-nordest.pmtiles';
+const MAP = process.argv[2] || 'maps-build/out/cime/montagna-nordest.pmtiles';
 const OUT = 'public/data/nomi-nordest.json';
 const DEM_DIR = 'maps-build/data/rilievo/12';   // rilievo già scaricato (vedi maps-build/build-terrain.mjs)
 const Z = 14;
@@ -179,12 +180,7 @@ for (const [k, items] of byDemTile) {
       console.log(`quota OSM scartata: ${KINDS[row[1]]} ${row[0]} ${row[4]} (terreno ${Math.round(lo)}-${Math.round(hi)} m)`);
       row.length = 4; wrongEle++;
     }
-    const x = Math.max(0, u - 0.5), y = Math.max(0, v - 0.5);
-    const x0 = Math.floor(x), y0 = Math.floor(y), fx = x - x0, fy = y - y0;
-    const ele = Math.round(
-      (demPixel(px, x0, y0) * (1 - fx) + demPixel(px, x0 + 1, y0) * fx) * (1 - fy) +
-      (demPixel(px, x0, y0 + 1) * (1 - fx) + demPixel(px, x0 + 1, y0 + 1) * fx) * fy
-    );
+    const ele = Math.round(await fineElevation(row[2] / 1e5, row[3] / 1e5) ?? 0);
     if (ele > 0 && ele < 4900) row.push(ele, 1); else withoutEle++; // 1 = quota stimata dal rilievo, non scritta in OSM (la salta controlla-rilievo.py)
   }
 }

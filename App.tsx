@@ -193,6 +193,7 @@ import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts'
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk } from './services/appUpdater.ts';
 import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
+  cleanPartialArchives,
   openOfflineArchive,
   getOfflineArchiveInfo,
   downloadOfflineArchive,
@@ -224,7 +225,7 @@ import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
-import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
+import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorDownloadBytes, outdoorFreeSpaceGB, outdoorStale, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
@@ -640,23 +641,21 @@ export default function App() {
 
   const saveToDb = async (pois: POI[]) => {
      if (pois.length > 0) {
-        await dbService.savePois(pois);
+        await dbService.savePois(pois).catch(err => console.warn('Salvataggio POI fallito:', err));
      }
   };
 
   const toggleFavorite = async (e: React.MouseEvent, poi: POI) => {
      e.stopPropagation();
      const newFavs = new Set(favorites);
-     if (newFavs.has(poi.id)) {
-        newFavs.delete(poi.id);
-     } else {
-        newFavs.add(poi.id);
-        await dbService.savePois([poi]);
-     }
+     const added = !newFavs.has(poi.id);
+     if (added) newFavs.add(poi.id); else newFavs.delete(poi.id);
      setFavorites(newFavs);
+     // Prima l'elenco, poi il punto: dbService copia al sicuro solo i punti che risultano preferiti
      try {
        localStorage.setItem('mountpro_favorites', JSON.stringify([...newFavs]));
      } catch (e) { }
+     if (added) await dbService.savePois([poi]).catch(err => console.warn('Preferito non salvato in archivio:', err));
   };
 
   const saveUserNote = async () => {
@@ -664,7 +663,7 @@ export default function App() {
     const updatedPoi = { ...selectedPoi, userNote: userNoteDraft };
     setAllPois(prev => prev.map(p => p.id === updatedPoi.id ? updatedPoi : p));
     setSelectedPoi(updatedPoi);
-    await dbService.savePois([updatedPoi]);
+    // Prima le note in localStorage, poi l'archivio: a telefono pieno la nota resta comunque
     try {
       const notesBackupRaw = localStorage.getItem('mountpro_notes_backup');
       const notesMap: Record<string, string> = notesBackupRaw ? JSON.parse(notesBackupRaw) : {};
@@ -675,6 +674,7 @@ export default function App() {
       }
       localStorage.setItem('mountpro_notes_backup', JSON.stringify(notesMap));
     } catch (e) {}
+    await dbService.savePois([updatedPoi]).catch(err => console.warn('Nota non salvata in archivio:', err));
     showToast("Nota personale salvata e sincronizzata!");
   };
 
@@ -1415,6 +1415,7 @@ ${wptsXml}
   }, []);
 
   useEffect(() => {
+    cleanPartialArchives(); // resti di scaricamenti interrotti
     refreshOutdoorArchives().catch(() => {}).finally(() => setOutdoorChecked(true));
   }, [refreshOutdoorArchives]);
 
@@ -1723,7 +1724,7 @@ ${wptsXml}
                 });
               }
               const merged = Array.from(map.values());
-              dbService.savePois(merged);
+              dbService.savePois(merged).catch(err => console.warn('Salvataggio POI fallito:', err));
               return merged;
             });
           }
@@ -1939,7 +1940,7 @@ ${wptsXml}
               const updated = { ...selectedPoi, altitude: ele };
               setSelectedPoi(prev => prev?.id === updated.id ? updated : prev);
               setAllPois(prev => prev.map(p => p.id === updated.id ? updated : p));
-              dbService.savePois([updated]);
+              dbService.savePois([updated]).catch(err => console.warn('Salvataggio POI fallito:', err));
             }
           })
           .catch(err => console.warn("Altitude auto-resolve error:", err));
@@ -2227,7 +2228,7 @@ ${wptsXml}
                  setAllPois(prev => prev.map(p => p.id === fullPoi.id ? fullPoi : p));
                  setSelectedPoi(prev => prev && prev.id === fullPoi.id ? fullPoi : prev);
                  savePoiToRecentSearches(fullPoi);
-                 dbService.savePois([fullPoi]);
+                 dbService.savePois([fullPoi]).catch(err => console.warn('Salvataggio POI fallito:', err));
              }
           } catch(e) { console.error("Enrichment failed", e); }
       }
@@ -3314,9 +3315,9 @@ ${trkptsXml}
       description: `Punto selezionato su mappa (${inspectedLocation.lat.toFixed(5)}, ${inspectedLocation.lng.toFixed(5)}).`,
       imageUrl: '',
     };
+    const stored = await dbService.savePois([newWaypoint]).then(() => true, () => false);
     setAllPois(prev => [newWaypoint, ...prev]);
-    await dbService.savePois([newWaypoint]);
-    showToast('Punto salvato');
+    showToast(stored ? 'Punto salvato' : 'Memoria del telefono piena: il punto resta solo fino alla chiusura dell\'app');
     setSelectedPoi(newWaypoint);
     clearInspectedLocation();
   };
@@ -3673,20 +3674,25 @@ ${trkptsXml}
   // tenendo tracce, percorsi e radar
   const [styleEpoch, setStyleEpoch] = useState(0);
   const loadedArchiveRef = useRef<PMTiles | null | undefined>(undefined);
+  // Anche il solo rilievo: isolinee, ombre e pendenze passano subito al dettaglio nuovo (difetto 102)
+  const terrainKey = outdoorInfo.terrain && !outdoorInfo.terrain.damaged ? `${outdoorInfo.terrain.sizeBytes}-${outdoorInfo.terrain.savedAt}` : '';
+  const loadedTerrainRef = useRef('');
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady) return;
     if (loadedArchiveRef.current === undefined) {
       loadedArchiveRef.current = outdoorArchive;
+      loadedTerrainRef.current = terrainKey;
       return;
     }
-    if (loadedArchiveRef.current === outdoorArchive) return;
+    if (loadedArchiveRef.current === outdoorArchive && loadedTerrainRef.current === terrainKey) return;
     loadedArchiveRef.current = outdoorArchive;
+    loadedTerrainRef.current = terrainKey;
     replaceBaseStyle(map, buildMainStyle({ demMaxZoom: demMaxZoomRef.current, theme: mapThemeRef.current }), () => {
       ensureOverlayLayers(map);
       setStyleEpoch(e => e + 1);
     });
-  }, [outdoorArchive, isMapReady]);
+  }, [outdoorArchive, terrainKey, isMapReady]);
 
   // Mappa di base e livelli invernali: sono tutti nello stile, qui si sceglie cosa mostrare
   useEffect(() => {
@@ -5083,7 +5089,7 @@ ${trkptsXml}
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-bold text-zinc-100">{outdoorDamaged ? 'Mappa danneggiata sul telefono' : 'Mappa aggiornata disponibile'}</div>
               <div className="text-[11.5px] text-zinc-400">
-                {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorStaleKinds.reduce((n, k) => n + OUTDOOR_LATEST_SIZES[k], 0))}, meglio in Wi-Fi.
+                {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorDownloadBytes([...outdoorStaleKinds]))}, meglio in Wi-Fi e con almeno {String(outdoorFreeSpaceGB([...outdoorStaleKinds])).replace('.', ',')} GB liberi.
               </div>
               <div className="mt-2 flex gap-2">
                 <button

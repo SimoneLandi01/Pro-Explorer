@@ -97,7 +97,11 @@ self.addEventListener('activate', (event) => {
           }
         })
       )
-    )
+    ).then(async () => {
+      // Copie rimaste dalle versioni prima della 1.9.0
+      const cache = await caches.open(APP_CACHE_NAME);
+      for (const req of await cache.keys()) if (new URL(req.url).pathname.startsWith('/_capacitor_file_/')) await cache.delete(req);
+    })
   );
   self.clients.claim();
 });
@@ -105,6 +109,8 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  // File del telefono (pezzi delle mappe appena scaricate): mai in memoria, sarebbero copie che non si cancellano più (difetto 101)
+  if (url.pathname.startsWith('/_capacitor_file_/')) return;
 
   // Strategy 1: Map Tiles (OpenStreetMap, OpenTopoMap Curve di Livello, Esri Satellite/Hybrid, Waymarked Trails, RainViewer)
   // Cache-First con normalizzazione sottodominio OSM/OpenTopoMap (a/b/c -> a) e fallback SVG sicuro se offline

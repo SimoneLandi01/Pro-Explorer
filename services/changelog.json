@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.0", "date": "2026-12-24", "changes": [
+    ["nuovo", "Curve di livello quattro volte più fini: torri, creste e forcelle hanno una forma molto più vicina al vero."],
+    ["corretto", "Quasi 6000 cime rimesse al loro posto: quasi tutte stanno ora sulla vetta disegnata. Per alcune centinaia la quota scritta può ancora non tornare."],
+    ["corretto", "Le mappe scaricate lasciavano copie nascoste sul telefono, anche oltre 1 GB: ora si cancellano da sole."],
+    ["migliorato", "Riscarica le mappe dal Centro Mappe: circa 1,1 GB, meglio in Wi-Fi e con almeno 3,5 GB liberi sul telefono."],
+    ["nuovo", "Tracce, tappe, preferiti e punti salvati hanno una copia di sicurezza: tornano se Android cancella i dati a telefono pieno."]
+  ] },
   { "version": "1.8.2", "date": "2026-12-24", "changes": [
     ["migliorato", "Copertura del telefono ricalcolata sul rilievo nuovo: tiene conto di creste e pareti più precise, come la scheda di un punto."]
   ] },

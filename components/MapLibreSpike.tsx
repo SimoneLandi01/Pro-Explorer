@@ -7,7 +7,7 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { getOfflineArchiveInfo, openOfflineArchive } from '../services/offlineVectorStore';
 import { registerLocalProtocols } from '../services/maplibreProtocols';
 import { buildOutdoorStyle, SATELLITE_LAYER, VECTOR_FILL_LAYERS } from '../services/maplibreStyle';
-import mlcontour from 'maplibre-contour';
+import { setupContours } from '../services/mainMap';
 import { loadSavedMapStartupState } from '../services/settingsService';
 import PlannerSpike from './PlannerSpike';
 import { attachMapImages, prepareMapImages } from '../services/mapImages';
@@ -47,24 +47,7 @@ export default function MapLibreSpike() {
       if (!outdoor) { setStatus('Manca la mappa OSM Montagna: scaricala dal Centro Mappe Offline.'); return; }
       registerLocalProtocols(outdoor, terrain);
       const demMaxZoom = terrainInfo?.maxZoom ?? 12;
-      // Curve di livello calcolate dal rilievo nel telefono: maplibre-contour chiede le tessere
-      // con getTile, che qui legge l'archivio PMTiles invece di scaricarle.
-      let contourUrl: string | undefined;
-      if (terrain) {
-        const dem = new mlcontour.DemSource({ url: 'dem-local://terrain/{z}/{x}/{y}', encoding: 'terrarium', maxzoom: demMaxZoom, worker: false });
-        (dem as any).manager.getTile = async (url: string, ac: AbortController) => {
-          const m = url.match(/(\d+)\/(\d+)\/(\d+)$/)!;
-          const tile = await terrain.getZxy(+m[1], +m[2], +m[3], ac.signal);
-          if (!tile?.data) throw Object.assign(new Error('nessuna tessera'), { status: 404 });
-          return { data: new Blob([tile.data], { type: 'image/png' }) };
-        };
-        dem.setupMaplibre(maplibregl as any);
-        contourUrl = dem.contourProtocolUrl({
-          multiplier: 1,
-          thresholds: { 11: [100, 500], 12: [50, 250], 13: [20, 100], 14: [10, 50], 15: [10, 50] },
-          elevationKey: 'ele', levelKey: 'level', contourLayer: 'contours',
-        });
-      }
+      const contourUrl = terrain ? setupContours(demMaxZoom) : undefined;
       await prepareMapImages();
       const saved = loadSavedMapStartupState();
       map = new maplibregl.Map({

@@ -82,6 +82,17 @@ const S = {
     await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
   },
+  /** Difetto 104: col telefono pieno la WebView cancella l'archivio; tracce, tappe e punti salvati tornano dalla copia */
+  async 'copia-personale'(p) {
+    await p.js(setTracks([])); await p.reload();
+    await load(p, 'copia.gpx', gpx(3000)); await p.until('/copia/i.test(document.body.innerText)', 8000, 'traccia in elenco'); await sleep(1500);
+    const wipe = stores => p.js(`return await new Promise((si,no)=>{const r=indexedDB.open('MountProDB');r.onsuccess=()=>{const d=r.result,t=d.transaction(${JSON.stringify(stores)},'readwrite');${JSON.stringify(stores)}.forEach(n=>t.objectStore(n).clear());t.oncomplete=()=>{d.close();si(true)};t.onerror=()=>no(t.error)};r.onerror=()=>no(r.error)})`);
+    await wipe(['pois', 'offline_state']); ok(!(await p.js(getTracks))?.length, 'archivio non cancellato: la prova non vale');
+    await p.reload(); await p.until('/copia/i.test(document.body.innerText)||true', 3000, ''); await sleep(1500);
+    const back = (await p.js(getTracks)) || []; ok(back.some(t => t.name === 'copia' && t.n === 3000), 'traccia non tornata dopo la cancellazione dell\'archivio');
+    await p.js(setTracks([])); await p.reload(); await sleep(800); ok(!((await p.js(getTracks)) || []).length, 'una traccia tolta apposta è tornata');
+    return 'archivio cancellato: traccia di 3000 punti tornata intera; tolta apposta non torna';
+  },
   async 'gpx-rotto'(p) {
     const cases = {
       vuoto: `()=>''`, 'non xml': `()=>'\\x00\\x01ciao'`, 'html': `()=>'<html><body>404</body></html>'`,
@@ -277,7 +288,7 @@ const S = {
   },
   /** Difetto 92: la scheda di una cima mostra solo la quota scritta nella mappa, non anche quella stimata dal rilievo */
   async quota(p) {
-    const card = 'document.querySelector("[data-point-card]")', C = [12.26729, 46.34869]; // Sfornioi di Mezzo, 2425 m
+    const card = 'document.querySelector("[data-point-card]")', C = [12.2674, 46.34861]; // Sfornioi di Mezzo, 2425 m
     await go(p, C, 15.5); await sleep(2500); p.errors.length = 0;
     const at = await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project(${JSON.stringify(C)}); return [q.x+r.x,q.y+r.y]`);
     await press(p, ...at); await p.until(`${card} && /Sfornioi/i.test(${card}.innerText)`, 5000, 'scheda della cima'); await sleep(4000);
@@ -291,10 +302,13 @@ const S = {
   async rilievo(p) {
     const card = 'document.querySelector("[data-point-card]")', out = [];
     // Punto del rilievo sotto la cima: col rilievo vecchio Sfornioi di Mezzo stava a 2102 m e Piz Pisciadù a 2888
-    for (const [nome, c, quota] of [['Sfornioi di Mezzo', [12.26729, 46.34869], 2425], ['Piz Pisciadù', [11.82482, 46.53149], 2985], ['Sfornioi Nord', [12.26555, 46.35088], 2410]]) {
+    // Difetto 103: nome e linee nello stesso punto. Ultimo numero: metri mancanti ammessi (il laser stesso spiana Sfornioi di Mezzo a 2403)
+    for (const [nome, c, quota, sotto] of [['Sfornioi Di Mezzo', [12.2674, 46.34861], 2425, 36], ['Torre Pisciadù', [11.82748, 46.53136], 2882, 16], ['Piz Pisciadù', [11.82521, 46.53142], 2985, 16], ['Sfornioi Nord', [12.26552, 46.35082], 2410, 16]]) {
       await go(p, c, 15); await sleep(3500);
-      const top = await p.js(`const f=__mlMap.querySourceFeatures('contours',{sourceLayer:'contours'}); const d=(a)=>Math.hypot((a[0]-(${c[0]}))*76500,(a[1]-${c[1]})*111200); let m=0; for(const x of f){const L=x.geometry.type==='LineString'?[x.geometry.coordinates]:x.geometry.coordinates; if(L.some(l=>l.some(q=>d(q)<120))) m=Math.max(m,x.properties.ele)} return m`);
-      ok(top > quota - 60 && top <= quota + 20, `${nome} ${quota} m: l'isoipsa più alta è ${top}`); out.push(`${nome} ${top}/${quota}`);
+      const top = await p.js(`const f=__mlMap.querySourceFeatures('contours',{sourceLayer:'contours'}); const d=(a)=>Math.hypot((a[0]-(${c[0]}))*76500,(a[1]-${c[1]})*111200); let m=0; for(const x of f){const L=x.geometry.type==='LineString'?[x.geometry.coordinates]:x.geometry.coordinates; if(L.some(l=>l.some(q=>d(q)<40))) m=Math.max(m,x.properties.ele)} return m`);
+      ok(top >= quota - sotto && top <= quota + 5, `${nome} ${quota} m: l'isoipsa più alta entro 40 m è ${top}`);
+      const off = await p.js(`const f=__mlMap.querySourceFeatures('outdoor',{sourceLayer:'peaks'}).filter(f=>f.properties.name&&f.properties.name.startsWith(${JSON.stringify(nome)})); return Math.round(Math.min(...f.map(({geometry:{coordinates:a}})=>Math.hypot((a[0]-(${c[0]}))*76500,(a[1]-${c[1]})*111200))))`);
+      ok(off <= 5, `${nome}: il punto è a ${off} m dalla cima vera`); out.push(`${nome} ${top}/${quota}`);
     }
     // Quattro punti vicini al rifugio Pisciadù: prima 2598 e 2587 a 20 m di distanza (quadretti di Open-Meteo)
     const read = async c => {
@@ -304,7 +318,7 @@ const S = {
       const v = await p.js(`return +${card}.innerText.match(/(\\d{3,4}) m\\b/)[1]`); await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await sleep(400); return v;
     };
     const w = await read([11.82153, 46.53635]), s = await read([11.8219, 46.53627]);
-    ok(Math.abs(w - 2590) <= 3 && Math.abs(s - 2585) <= 3, `cartelli al Pisciadù: ${w} e ${s} m, il rilievo dice 2590 e 2585`);
+    ok(Math.abs(w - 2590) <= 2 && Math.abs(s - 2587) <= 2, `cartelli al Pisciadù: ${w} e ${s} m, il rilievo dice 2590 e 2587`);
     ok(!p.errors.length, p.errors[0]);
     return `isoipsa più alta/quota: ${out.join(', ')}; cartelli al Pisciadù ${w} e ${s} m`;
   },

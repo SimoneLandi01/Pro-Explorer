@@ -38,15 +38,21 @@ const tile = (z: number, x: number, y: number) => {
 
 const terrarium = (d: Uint8ClampedArray, i: number) => d[i] * 256 + d[i + 1] + d[i + 2] / 256 - 32768;
 
-let demZoom = 12;
+let demZoom = 12, fineZoom = 12;
 /** Zoom massimo del rilievo salvato (dal Centro Mappe): oltre non ci sono tessere. */
 export function setDemSampleZoom(z: number) {
   cache.clear(); // il file può essere cambiato: via le tessere di quello di prima
   demZoom = Math.max(8, Math.min(12, Math.round(z)));
+  fineZoom = Math.max(demZoom, Math.min(14, Math.round(z)));
 }
 
+// Punti singoli (scheda, pendenza, punti senza quota): il rilievo più fine, lo stesso delle curve di livello.
+// Profili dei percorsi: a 26 m, perché un sentiero disegnato pochi metri di lato aggiungerebbe salite che non esistono.
+// Sceglie chi chiama, non il numero di punti: lo stesso tratto darebbe salite diverse.
+export const profileDemZoom = () => demZoom;
+
 /** Quota (m) di ogni punto, o null dove il rilievo non c'è. z = zoom delle tessere del rilievo. */
-export async function elevationsFromDem(points: { lat: number; lng: number }[], z = demZoom): Promise<(number | null)[]> {
+export async function elevationsFromDem(points: { lat: number; lng: number }[], z = fineZoom): Promise<(number | null)[]> {
   const n = 2 ** z;
   return Promise.all(points.map(async ({ lat, lng }) => {
     const fx = ((lng + 180) / 360) * n;

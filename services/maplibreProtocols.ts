@@ -7,7 +7,8 @@ import * as maplibregl from 'maplibre-gl';
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import type { PMTiles } from 'pmtiles';
 import { renderAspectTile, renderSlopeTile } from './contourLayer';
-import { fetchOnlineDem } from './demOnline';
+import { fetchOnlineDem, ONLINE_DEM_MAX_ZOOM } from './demOnline';
+import { terrariumPixels, upscaleQuarter } from './demUpscale';
 import { encodePng } from './png';
 
 maplibregl.setWorkerUrl(workerUrl);
@@ -22,6 +23,34 @@ const parse = (url: string) => {
   return { name: m[1] ?? '', z: Number(m[2]), x: Number(m[3]), y: Number(m[4]) };
 };
 
+/** Quote in metri di una tessera Terrarium (PNG o WebP) da 256 */
+const decodeDem = async (buf: ArrayBuffer): Promise<Float32Array> => {
+  const bmp = await createImageBitmap(new Blob([buf]), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
+  const ctx = new OffscreenCanvas(256, 256).getContext('2d', { willReadFrequently: true })!;
+  ctx.drawImage(bmp, 0, 0);
+  bmp.close();
+  const px = ctx.getImageData(0, 0, 256, 256).data, out = new Float32Array(256 * 256);
+  for (let i = 0, j = 0; i < out.length; i++, j += 4) out[i] = px[j] * 256 + px[j + 1] + px[j + 2] / 256 - 32768;
+  return out;
+};
+
+// Tessere fini ricavate da quella sopra (demUpscale.ts): mappa e curve di livello chiedono le stesse
+const derived = new Map<string, Promise<ArrayBuffer | null>>();
+const deriveDemTile = (z: number, x: number, y: number): Promise<ArrayBuffer | null> => {
+  const key = `${z}/${x}/${y}`;
+  let p = derived.get(key);
+  if (!p) {
+    // Senza signal: la stessa tessera può servire anche a chi non ha annullato
+    p = getDemTile(z - 1, x >> 1, y >> 1).then(async parent =>
+      parent && (await encodePng(terrariumPixels(upscaleQuarter(await decodeDem(parent), x & 1, y & 1)), 256, 256)).arrayBuffer());
+    if (derived.size >= 48) derived.delete(derived.keys().next().value as string);
+    derived.set(key, p);
+    const forget = () => { if (derived.get(key) === p) derived.delete(key); };
+    p.then(v => { if (!v) forget(); }, forget);
+  }
+  return p;
+};
+
 /**
  * Tessera del rilievo: dal file salvato se c'è, altrimenti dalla rete (se disponibile).
  * null se non c'è in nessuno dei due.
@@ -32,6 +61,8 @@ export async function getDemTile(z: number, x: number, y: number, signal?: Abort
     const tile = await terrain.getZxy(z, x, y, signal).catch(() => null);
     if (tile?.data && tile.data.byteLength > 0) return tile.data;
   }
+  // Oltre lo zoom della rete: pianura (il file si ferma prima) o fuori dal file
+  if (z > ONLINE_DEM_MAX_ZOOM) return signal?.aborted ? null : deriveDemTile(z, x, y);
   return fetchOnlineDem(z, x, y, signal);
 }
 
@@ -65,8 +96,13 @@ const terrainLoader = (render: typeof renderSlopeTile) => async (params: { url: 
   return { data: await canvasToPng(canvas) };
 };
 
+let version = 0;
+/** Cambia quando cambia il file del rilievo: chi tiene tessere in memoria deve ripartire */
+export const terrainVersion = () => version;
+
 export function registerLocalProtocols(outdoor: PMTiles | null, terrain: PMTiles | null) {
   archives.outdoor = outdoor;
+  if (archives.terrain !== terrain) { version++; derived.clear(); }
   archives.terrain = terrain;
   if (registered) return;
   maplibregl.addProtocol('pmtiles-local', vectorLoader);

@@ -19,7 +19,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Provare sul telefono **senza pubblicare**: `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) accanto all'app vera. Si pubblica solo a lavoro finito e provato lì.
 - APK nuovo (solo se cambia `android/`): `bash scripts/apk.sh --prova` per gli scenari, `bash scripts/apk.sh` per `release/ProExplorer.apk`.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
-  - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata`
+  - GPX e tracce: `gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale`
   - Mappe e livelli: `rilievo invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
   - Scheda di un punto, segnale: `scheda quota goccia gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca rete-assente`
@@ -29,6 +29,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
+- Peso: l'app deve essere affidabile e fluida, non leggera (proprietario, 24/12/2026). Tra due dati scegliere il più preciso; contano solo la fluidità misurata e lo spazio libero sul telefono.
 - Quote: una sola fonte, il rilievo (`fetchAltitudes`); mai valori inventati. Rilievo nuovo solo se `maps-build/controlla-rilievo.py` lo promuove (`docs/rilievo-quote.md`).
 - Ogni difetto corretto riceve subito una prova automatica (test in `tests/` o scenario in `scenari.mjs`) che fallisce con il difetto e passa con la correzione, e una riga in `docs/problemi-minori.md` con il nome della prova (richiesta del proprietario, 22/12/2026).
 - Mai PIN, password, chiavi di firma, token. Mai luoghi o coordinate del proprietario (Canazei e Pordoi sì, per le prove).

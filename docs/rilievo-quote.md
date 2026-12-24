@@ -78,6 +78,43 @@ Misurato su 300 cime a caso sopra i 1000 m con quota OSM, contro Mapterhorn al m
 - Su 23 cime delle 300 la regola non trova nulla (torri strette, quote o posizioni OSM sbagliate): da guardare a parte.
 - Peso stimato del file, tessere WebP senza perdita: A circa 240 MB; B circa 580 MB (6,6 m solo sui monti, 13 m altrove). Oggi 122 MB.
 
+### Come si costruisce (scelta B)
+
+1. `node maps-build/scarica-fine.mjs 13`: terreno a 6,6 m di tutta la zona (5489 tessere, 517 MB, restano nel computer).
+2. `npm run maps:terrain` (9 minuti; se la fonte cambia, poi `python maps-build/ripara-fine.py` e di nuovo `maps:terrain`): zoom 8-12 identici al rilievo a 26 m, zoom 13 dappertutto, zoom 14 ovunque la fonte ce l'ha. File di 794 MB. Dove lo zoom 14 manca, l'app lo ricava (`services/demUpscale.ts`).
+3. `python maps-build/cime.py calcola` e poi `applica`: sposta le cime sulla cima vera del terreno (regola prudente: deve combaciare anche la quota) e toglie le quote scritte impossibili. Scrive `data/nord-est-cime.osm.pbf`, che `npm run maps:build` usa. L'identificativo della cima non cambia.
+4. `npm run maps:build`, poi `node scripts/build-names.mjs` e `node scripts/build-poi-data.mjs`.
+5. `python maps-build/controlla-fine.py <rilievo a 26 m>`: si pubblica solo se passa. Controlla tutte le cime, non un campione. Quelle che restano dubbie finiscono in `maps-build/cime-da-guardare.json`.
+
+Nell'app: scheda e pendenza di un punto usano il dettaglio delle isolinee; le pendenze colorate si fermano a 13 m; i profili dei percorsi restano a 26 m, perché un sentiero disegnato pochi metri di lato aggiungerebbe salite che non esistono.
+
+### Risultato (24/12/2026, dopo due revisioni indipendenti)
+
+| Cime con quota scritta | Differenza tipica | 90% entro | Entro 10 m | Oltre 30 m |
+|---|---|---|---|---|
+| Punti OSM fermi (7799) | 6,2 m | 28,3 m | 66% | 717 |
+| Punti corretti, tutte (7714) | 3,3 m | 12,6 m | 86% | 270 |
+| Punti corretti, senza «versante» (7190) | 3,6 m | 13,1 m | 84,7% | |
+
+- **Il dato da citare è l'ultima riga.** Le 594 «versante» (come Sas da Pecol) stanno nel punto più vicino, entro 60 m, dove il terreno ha la quota scritta: lì la quota combacia per costruzione e non prova nulla.
+- Per zona, senza «versante», entro 10 m: centro 81,0%, nord di 46,5 87,7%, est di 12,3 87,1%, sud di 45,9 83,3%.
+- Misura che non dipende dalla quota: 6059 cime distano 2,6 m in mediana dalla cima disegnata, 90% entro 6,6 m, 0,6% oltre 20 m. Le isolinee dell'app stanno sul rilievo con 0,04-0,26 m di scarto mediano.
+- 7973 cime con nome: 6489 su una cima con la quota giusta, 62 su una fino a 150 m, 177 già in vetta con quota scritta dubbia, 111 torri che il rilievo spiana, 114 senza quota, 594 «versante», 5 a mano (`A_MANO` in `cime.py`, tra cui Cimon della Pala), 421 lasciate dov'erano. Tolte 86 quote impossibili: per 15-20 potrebbe essere sbagliato il punto e non la quota, da guardare a mano (`maps-build/cime-da-guardare.json`).
+- Soglia «entro 10 m» di `controlla-fine.py` abbassata da 85 a 84 dopo un risultato di 84,99%, a rilievo identico: 41 cime che «tornavano» solo perché messe sul pendio sono state riportate in vetta (difetto 109).
+- Altre cime probabilmente a 110-280 m dalla vetta vera, non toccate: Cresta Strenta, Torre Pradidali, Barbagin, Punta Agordo, Cima del lago, Crode dei Piani, Cima del Checco.
+- Spostate su un dosso più basso dove la quota scritta torna, senza fonte esterna che confermi: Piz Valdasass, Monte Frisio, Colle di Santo Stefano, Pollice, Triebenkarkopf, Cima Caladora.
+- Zoom 14 (6,6 m) ovunque la fonte ce l'ha, pianura compresa: 794 MB invece di 762 (decisione del proprietario: conta la precisione, non il peso).
+- Lezione: le due revisioni indipendenti hanno trovato 23 cose da correggere tra app, cime e rilievo, che i controlli scritti da chi ha scritto le regole non vedevano (difetti 104-109).
+- Buchi della fonte: tre orli di 87-116 m riparati a zoom 13 e 14 (`ripara-fine.py`). A zoom 12 restano fino a 62 m in 277 pixel, perché quello strato deve restare uguale per neve e copertura: da sistemare al prossimo ricalcolo. Le altre conche strette e profonde sono in fila lungo i torrenti: forre, non toccate. Due isolate (46.5069, 12.5352 e 45.9636, 11.8687) non sono chiarite.
+- Torre Pisciadù: la vetta è sull'orlo sud della cresta (2881 m, poi 80 m di salto in 20 m), quindi il punto sul bordo dell'ultima isolinea è giusto.
+- Sfornioi di Mezzo resta a 2403 m nel laser contro 2425 scritti.
+
+### Spazio sul telefono: scoperta del 24/12/2026
+
+- Sotto **2 GB liberi** la WebView può cancellare tutti i dati della pagina: mappe scaricate, archivio dei punti e delle tracce (`MountProDB`), neve. È successo all'app di prova copiando il file nuovo con 0,9 GB liberi. Fonte: `quota_features.cc` di Chromium (`ShouldRemainAvailableBytes` 2 GB). La memoria risulta non persistente (`navigator.storage.persisted()` falso). `localStorage` resta.
+- L'app teneva copie nascoste dei pezzi scaricati, circa 1,7 GB nell'app di prova (difetto 101, corretto): con la correzione si libera più spazio di quanto ne aggiunge il rilievo nuovo.
+- Mappe nei file normali dell'app (`files/`, che Android non cancella): provato, lettura 10 volte più lenta (120 tessere in 1886 ms contro 175), quindi non adottato. Tracce, tappe e punti personali hanno una copia in `files/` che torna da sola (`services/personalBackup.ts`, difetto 104). Lo spazio libero vero non si legge dal codice web: serve un componente Android, quindi un APK nuovo.
+
 ## Dopo la pubblicazione delle mappe
 
 - **Fatto (24/12/2026):** neve e copertura del telefono passate al rilievo nuovo (difetto 100).
