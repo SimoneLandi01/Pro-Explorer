@@ -473,6 +473,9 @@ const S = {
     return 'chiude un pannello alla volta, poi chiede prima di uscire';
   },
   async 'tocchi-veloci'(p) {
+    // I tocchi a caso spengono anche «Nomi» o «Punti»: alla fine si rimettono le scelte, se no «webcam» fallisce per colpa di questa prova
+    const scelte = await p.js("return localStorage.getItem('mountpro_prova_mappe_v2')");
+    const rimetti = `if(!sessionStorage.__scelte){sessionStorage.__scelte=1;${scelte === null ? "localStorage.removeItem('mountpro_prova_mappe_v2')" : `localStorage.setItem('mountpro_prova_mappe_v2',${JSON.stringify(scelte)})`}}`;
     const at = await p.js("return ['layers','trails','filters','list','layers'].map(k=>{const r=document.querySelector('[data-tour=\"'+k+'\"]').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]})");
     // I tocchi alla cieca possono finire su «Scarica Waypoint .GPX»: la finestra di Android che si apre è giusta, ma sembrerebbe un'uscita
     await p.js("document.addEventListener('click',e=>{if(/gpx/i.test(e.target.closest('button')?.innerText||'')){e.stopImmediatePropagation();e.preventDefault()}},true)");
@@ -480,7 +483,8 @@ const S = {
     for (let i = 0; i < 80; i++) { await p.tapXY(...at[i % at.length]); if (i % 7 === 0) await p.tapXY(180, 400); await sleep(25); }
     await sleep(1500); ok(!p.errors.length, p.errors[0]); ok(inFront(), 'app uscita');
     const t0 = Date.now(); await p.js('await new Promise(r=>requestAnimationFrame(r))'); const lag = Date.now() - t0;
-    ok(lag < 500, `risponde in ${lag} ms`); await p.reload();
+    ok(lag < 500, `risponde in ${lag} ms`); await p.js('sessionStorage.removeItem("__scelte")'); await p.reload(rimetti);
+    ok(await p.js("return localStorage.getItem('mountpro_prova_mappe_v2')") === scelte, 'scelte del menu Mappe non rimesse');
     return `90 tocchi in pochi secondi, nessun errore, risposta in ${lag} ms`;
   },
   async 'annulla-download'(p) {
