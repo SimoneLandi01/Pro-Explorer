@@ -60,6 +60,24 @@ Difetti trovati in Mapterhorn e riparati: buchi profondi 200-750 m (il più gran
 
 Provata la risposta, non la correttezza di meteo, radar e bollettini.
 
+## Il rilievo a 26 m non basta (24/12/2026, segnalato dal proprietario)
+
+Le vette sono ancora spostate rispetto alle isolinee e le quote non combaciano. Il controllo di prima era troppo largo: accettava una differenza tipica di 12 m.
+Misurato su 300 cime a caso sopra i 1000 m con quota OSM, contro Mapterhorn al massimo dettaglio (da 1,6 a 6,6 m):
+
+| Caso | Differenza tipica tra isolinea sotto il punto e quota scritta | 90% entro | Cime entro 10 m |
+|---|---|---|---|
+| Oggi: 26 m | 14 m | 39 m | 33% |
+| 13 m, punti fermi | 9 m | 34 m | 54% |
+| A: 13 m, punti corretti | 6 m | 16 m | 75% |
+| 6,6 m, punti fermi | 7 m | 33 m | 63% |
+| B: 6,6 m, punti corretti | 4 m | 13 m | 86% |
+
+- Due cause insieme: rilievo grossolano (spiana e sposta le cime di circa 11 m) e punti OSM imprecisi (uno su tre oltre 20 m dalla cima vera, uno su dieci oltre 50 m). Nessuno spostamento uguale per tutte.
+- Regola provata per i punti: cima vera entro 100 m con quota entro 15 m; se no il terreno con quella quota entro 60 m; se no resta. Mai la cima più vicina e basta: accanto a Sas da Pecol (2412) ce n'è un'altra di 2510 m.
+- Su 23 cime delle 300 la regola non trova nulla (torri strette, quote o posizioni OSM sbagliate): da guardare a parte.
+- Peso stimato del file, tessere WebP senza perdita: A circa 240 MB; B circa 580 MB (6,6 m solo sui monti, 13 m altrove). Oggi 122 MB.
+
 ## Dopo la pubblicazione delle mappe
 
 - **Fatto (24/12/2026):** neve e copertura del telefono passate al rilievo nuovo (difetto 100).
