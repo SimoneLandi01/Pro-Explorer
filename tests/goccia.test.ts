@@ -12,6 +12,11 @@ import { FILTER_LABELS, placeKind } from '../utils/placeKind';
 const DROP = 'M12 2C7.58 2 4 5.58 4 10C4 15.2';
 
 describe('punto scelto', () => {
+  it('grotte e pozzi hanno il loro simbolo, non quello della cima', () => {
+    expect(placeKind({ id: 'nam-1', categoryLabel: 'Grotta' })).toBe('cave');
+    const cave = poiGlyph('cave').paths;
+    for (const other of ['peak', 'saddle', 'valley', 'mai-visto']) expect(cave, other).not.toBe(poiGlyph(other).paths);
+  });
   it('ogni punto della mappa diventa una goccia grande col suo simbolo', () => {
     const unknown = poiGlyph('mai-visto').paths;
     for (const kind of [...Object.keys(MAP_POI_LABELS), 'peak', 'saddle']) {

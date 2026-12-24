@@ -18,13 +18,20 @@ export interface WeatherMapStripProps {
 }
 
 const hhmm = (t: number) => new Date(t * 1000).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' });
+/** Giorno di un istante, vuoto se è oggi: le ore previste arrivano a domani. */
+export const dayName = (t: number, now = Date.now() / 1000): string => {
+  const day = (s: number) => { const d = new Date(s * 1000); return Math.round(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400_000); };
+  const gap = day(t) - day(now);
+  return gap === 0 ? '' : gap === 1 ? 'domani' : gap === -1 ? 'ieri' : new Date(t * 1000).toLocaleDateString('it-IT', { weekday: 'long' });
+};
+const dayTime = (t: number) => `${dayName(t)} ${hhmm(t)}`.trim();
 const LEGEND = [['Debole', '#36bae5'], ['Moderata', '#0070a3'], ['Forte', '#ffaa00'], ['Molto forte', '#ff4400'], ['Neve', 'linear-gradient(90deg,#bfffff,#3f7fff)']];
 
 /** Testo di un istante: misurato o previsto, e quanto dista dall'ora vera. */
 export const frameLabel = (f: RadarFrame, isNow: boolean, now = Date.now() / 1000) => {
   const min = Math.round((f.time - now) / 60);
   return f.isForecast
-    ? { title: 'Previsto', note: min > 0 ? `tra ${fmtDuration(min)}` : min >= -5 ? 'adesso' : `${fmtDuration(-min)} fa`, late: min < -5 }
+    ? { title: 'Previsto', note: min > 0 ? `${dayName(f.time, now) && `${dayName(f.time, now)}, `}tra ${fmtDuration(min)}` : min >= -5 ? 'adesso' : `${fmtDuration(-min)} fa`, late: min < -5 }
     : { title: isNow ? 'Adesso' : 'Misurato', note: `${isNow ? 'misurato ' : ''}${fmtDuration(Math.max(0, -min))} fa`, late: isNow && -min > 25 };
 };
 
@@ -53,7 +60,7 @@ export default function WeatherMapStrip({ visible, frames, index, nowIndex, setI
               {playing ? <Pause size={18} className="fill-white" /> : <Play size={18} className="ml-0.5 fill-white" />}
             </button>
             <div className="min-w-0 flex-1" data-radar-label={label.title}>
-              <p className={`text-sm font-bold leading-tight ${frame.isForecast ? 'text-amber-400' : 'text-white'}`}>{label.title} <span className="tabular-nums">{hhmm(frame.time)}</span></p>
+              <p className={`text-sm font-bold leading-tight ${frame.isForecast ? 'text-amber-400' : 'text-white'}`}>{label.title} <span className="whitespace-nowrap tabular-nums">{hhmm(frame.time)}</span></p>
               <p className={`text-xs ${label.late ? 'font-bold text-amber-400' : 'text-zinc-400'}`}>{label.note}</p>
             </div>
             <button type="button" onClick={() => go(nowIndex)} className="min-h-11 shrink-0 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-100 active:bg-zinc-700">Adesso</button>
@@ -64,11 +71,11 @@ export default function WeatherMapStrip({ visible, frames, index, nowIndex, setI
               <div className="absolute inset-y-0 right-0" style={{ left: at, background: 'repeating-linear-gradient(135deg,#f59e0b 0 5px,#78350f 5px 9px)' }} />
             </div>
             <div aria-hidden="true" className="absolute top-1/2 h-6 w-1 -translate-x-1/2 -translate-y-1/2 rounded bg-white" style={{ left: at }} />
-            <input type="range" min={0} max={frames.length - 1} step={1} value={index} onChange={e => go(Number(e.target.value))} aria-label="Ora del radar" aria-valuetext={`${label.title} ${hhmm(frame.time)}`} className="radar-slider relative block h-11 w-full" />
+            <input type="range" min={0} max={frames.length - 1} step={1} value={index} onChange={e => go(Number(e.target.value))} aria-label="Ora del radar" aria-valuetext={`${label.title} ${dayTime(frame.time)}`} className="radar-slider relative block h-11 w-full" />
           </div>
           <div className="flex items-center justify-between text-[11px] tabular-nums text-zinc-400">
             <span>{hhmm(frames[0].time)} misurato</span>
-            <span className={hasForecast ? 'text-amber-400' : ''}>{hasForecast ? `previsto ${hhmm(frames[frames.length - 1].time)}` : forecastRun === undefined ? 'Carico la previsione…' : 'Previsione non disponibile'}</span>
+            <span className={hasForecast ? 'text-amber-400' : ''}>{hasForecast ? `previsto ${dayTime(frames[frames.length - 1].time)}` : forecastRun === undefined ? 'Carico la previsione…' : 'Previsione non disponibile'}</span>
           </div>
           <div className="mt-1.5 flex items-center justify-between gap-1 overflow-hidden whitespace-nowrap text-[11px] text-zinc-300">
             {LEGEND.map(([name, color]) => (
@@ -76,7 +83,7 @@ export default function WeatherMapStrip({ visible, frames, index, nowIndex, setI
             ))}
           </div>
           {/* Sempre una riga: la barra non cambia altezza e i pulsanti della mappa, spostati sopra (App.tsx), restano liberi */}
-          <p className="mt-1 truncate text-[11px] leading-snug text-zinc-400">{frame.isForecast && forecastRun ? `Stima delle ${hhmm(forecastRun)}, solo Nord-Est · Météo-France, Open-Meteo` : 'Pioggia misurata dai radar · RainViewer'}</p>
+          <p className="mt-1 truncate text-[11px] leading-snug text-zinc-400">{frame.isForecast && frame.model ? `Stima ${dayName(frame.model.run) ? `di ${dayTime(frame.model.run)}` : `delle ${hhmm(frame.model.run)}`}, ${frame.model.hourly ? 'media dell’ora' : 'solo Nord-Est'} · ${frame.model.source}, Open-Meteo` : 'Pioggia misurata dai radar · RainViewer'}</p>
         </>
       )}
     </div>

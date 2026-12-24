@@ -2295,7 +2295,7 @@ ${wptsXml}
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
     draw: isDrawingTour,
-    track: isTrackPanelOpen && tracks.length > 0,
+    track: isTrackPanelOpen && isTrackPanelExpanded && tracks.length > 0, // i suoi passi spiegano i pulsanti di modifica
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
@@ -4482,7 +4482,9 @@ ${trkptsXml}
   const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
   useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
-  const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
+  // Le schede di webcam e scialpinismo sono larghe quanto lo schermo: i pulsanti dietro spunterebbero dai bordi
+  const wideCard = !!webcams || !!skiTour;
+  const hideSide = (!showSuggestions && trackEditActive) || profileTouching || wideCard;
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
@@ -4893,7 +4895,7 @@ ${trkptsXml}
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork || wideCard ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5260,7 +5262,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel {...{ setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

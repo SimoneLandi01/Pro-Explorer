@@ -1,9 +1,10 @@
-import { gzipSync } from 'node:zlib';
+import { readFileSync } from 'node:fs';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { frameLabel } from '../components/WeatherMapStrip';
+import { dayName, frameLabel } from '../components/WeatherMapStrip';
 import { dropExpired, keepIndex, lastMeasuredIndex } from '../hooks/useRadar';
 import { EDGES, GRID, h as rows, w as cols, x0, y0 } from '../scripts/pioggia/griglia.mjs';
-import { fetchRain, isRainFile, mercatorRows, rainColor, rainFrameTimes, unpackRain, type RainFile } from '../services/rainForecast';
+import { fetchRain, isRainFile, meanCode, mercatorRows, rainColor, rainFrameTimes, rainSteps, unpackRain, type RainFile } from '../services/rainForecast';
 
 const cells = new Uint8Array(2 * 3 * 4).map((_, i) => i);
 const file: RainFile = { v: 1, run: '2026-12-23T12:00:00.000Z', first: '2026-12-23T12:15:00.000Z', stepMin: 15, frames: 4, w: 3, h: 2, north: 47.2, south: 44.7, west: 10, east: 14, data: gzipSync(cells).toString('base64') };
@@ -76,10 +77,54 @@ describe('ore previste nel radar', () => {
     vi.stubGlobal('fetch', async () => ({ status: 200, json: async () => ({ ...file, run: '2026-12-23T13:00:00.000Z' }) }));
     expect((await fetchRain())?.run).toBe('2026-12-23T13:00:00.000Z');
   });
+  // Modello tedesco dopo quello francese (25/12/2026): il giro su GitHub parte anche ogni 8 ore e le prime 6 ore finivano
+  const long = (over: Partial<RainFile> = {}): RainFile => ({ ...file, frames: 24, later: { ...file, frames: 108, data: '', ...over } });
+  it('dopo il primo modello continua quello lungo: ogni 15 minuti fino a 6 ore, poi una volta all\'ora', () => {
+    const s = rainSteps(long(), min(30), min(35)), t = s.map(x => (x.time - T) / 60);
+    expect(s.filter(x => x.part.frames === 24).map(x => x.at[0])).toEqual(Array.from({ length: 22 }, (_, i) => i + 2)); // 45 min … 6 h
+    expect(t.slice(21)).toEqual([360, ...Array.from({ length: 21 }, (_, i) => 420 + i * 60)]); // 6 h, 7 h … 27 h
+    expect(s.at(-1)!.at).toEqual([104, 105, 106, 107]);
+    expect(new Set(t).size).toBe(t.length);
+  });
+  it('primo modello scaduto: nessun buco, restano 6 ore fitte e poi quelle fino alla fine', () => {
+    const t = rainSteps(long(), min(8 * 60), min(8 * 60 + 5)).map(x => (x.time - T) / 60);
+    expect(t[0]).toBe(8 * 60 + 15); expect(t[23]).toBe(14 * 60); expect(t.slice(24)).toEqual(Array.from({ length: 13 }, (_, i) => (15 + i) * 60));
+    expect(rainSteps({ ...file, frames: 24 }, min(8 * 60), min(8 * 60 + 5))).toEqual([]); // senza il modello lungo: il difetto
+    expect(rainSteps(long(), min(28 * 60), min(28 * 60 + 5))).toEqual([]); // tutto scaduto: non si mostra
+  });
+  it('una parte lunga rovinata o con un\'altra cornice non toglie la prima', () => {
+    for (const bad of [long({ w: 0 }), long({ north: 48 }), { ...long(), later: 'x' as any }]) expect(rainSteps(bad, min(30), min(35))).toHaveLength(22);
+  });
+  it('media di un\'ora: pioggia, neve, dato mancante', () => {
+    expect(meanCode([133])).toBe(133);
+    expect(meanCode([4, 8, 0, 0])).toBe(3);
+    expect(meanCode([0, 1, 0, 0])).toBe(0); expect(meanCode([0, 0, 0, 0])).toBe(0);
+    expect(meanCode([128 + 8, 128 + 8, 4, 0])).toBe(128 + 5);
+    expect(meanCode([4, 255, 4, 4])).toBe(255);
+  });
+  it('l\'ora di domani dice «domani»', () => {
+    const at = (d: number, h: number) => new Date(2026, 11, d, h).getTime() / 1000;
+    expect(dayName(at(25, 22), at(25, 20))).toBe('');
+    expect(dayName(at(25, 23), at(26, 1))).toBe('ieri');
+    expect(dayName(at(27, 1), at(25, 23))).toBe('domenica');
+    const f = { time: at(26, 5), path: '', isForecast: true };
+    expect(frameLabel(f, false, at(25, 20)).note).toBe('domani, tra 9 h');
+    expect(frameLabel(f, false, at(26, 1)).note).toBe('tra 4 h');
+  });
+  it('una copia vecchia arrivata dalla rete non sostituisce quella nuova', async () => {
+    vi.stubGlobal('localStorage', { getItem: () => JSON.stringify({ at: Date.now() - 30 * 60_000, file: { ...file, run: '2026-12-23T13:00:00.000Z' } }), setItem: () => {} });
+    vi.stubGlobal('fetch', async () => ({ status: 200, json: async () => file }));
+    expect((await fetchRain())?.run).toBe('2026-12-23T13:00:00.000Z');
+  });
   it('ogni cella ha al centro il punto della fonte', () => {
     for (const [i, j] of [[0, 0], [177, 177], [rows - 1, cols - 1]]) {
       expect(EDGES.south + ((i + 0.5) * (EDGES.north - EDGES.south)) / rows).toBeCloseTo(GRID.lat0 + (y0 + i) * GRID.step, 6);
       expect(EDGES.west + ((j + 0.5) * (EDGES.east - EDGES.west)) / cols).toBeCloseTo(GRID.lon0 + (x0 + j) * GRID.step, 6);
     }
+  });
+  it('griglia tedesca: ogni cella ha un triangolo valido', () => {
+    const g = JSON.parse(readFileSync('scripts/pioggia/griglia-tedesca.json', 'utf8')), b = gunzipSync(Buffer.from(g.cells, 'base64'));
+    const ids = new Uint32Array(new Uint8Array(b).buffer);
+    expect(ids).toHaveLength(g.w * g.h); expect(Math.max(...ids)).toBeLessThan(g.points); expect(new Set(ids).size).toBeGreaterThan(15000);
   });
 });

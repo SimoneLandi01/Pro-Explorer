@@ -22,7 +22,7 @@ Richiesta del proprietario, 23/12/2026: il radar si fermava ad «Adesso», deve 
 | Rainbow.ai, Tomorrow.io | servono account e chiave |
 | API di Open-Meteo dal telefono | un punto = una richiesta: griglia troppo larga per i limiti gratuiti |
 
-Riserva: ICON-D2-RUC del servizio tedesco (2 km, +27 ore).
+Dopo AROME: ICON-D2-RUC del servizio tedesco (2 km, +27 ore), dalla 1.9.3. Vedi «Modello tedesco».
 
 ## Come funziona
 
@@ -54,3 +54,16 @@ Visti sul telefono: The Weather Channel (linea con «Now», +6 ore), Meteoblue (
 - **Scartata:** un avvio che dorme ore. Funziona senza impostazioni, ma occupa un computer di GitHub giorno e notte: rischia di violare le regole d'uso (lettura nostra, non una risposta di GitHub).
 - **Rete di sicurezza possibile:** il modello tedesco ICON-D2-RUC (`dwd_icon_d2_ruc_native_15min` nello stesso archivio) arriva a +27 ore ogni 15 minuti, circa 2 km. Va in un file a parte, perché le versioni installate mostrerebbero tutte le ore in più. Da solo nasconde i buchi, non li chiude.
 - **Difetti dell'app visti leggendo il codice, da riprodurre:** la barra non dice quanto è vecchia la previsione né che è scaduta; se RainViewer non risponde sparisce anche la previsione; una copia più vecchia può sostituire quella salvata.
+
+## Modello tedesco, dalla 1.9.3 (25/12/2026)
+
+Scelta del proprietario: niente impostazioni nuove su GitHub, si coprono i buchi con una previsione più lunga. La catena con attesa resta possibile, non fatta.
+
+- **Fonte:** `dwd_icon_d2_ruc_native_15min` nello stesso archivio di Open-Meteo. Una corsa ogni ora, 108 istanti da 15 minuti. Esce circa 70 minuti dopo l'ora della corsa. Dati del Deutscher Wetterdienst (DWD), da citare.
+- **Dove sta:** nello stesso `pioggia.json`, campo `later`. Le versioni fino alla 1.9.2 lo ignorano. Il flusso `pioggia.yml` non cambia. File di circa 470 KB, 35-45 secondi per prepararlo.
+- **Griglia a triangoli:** il file non contiene le posizioni. `scripts/pioggia/griglia-tedesca.json` dice quale triangolo copre ogni cella da 0,02°; lo crea `griglia-tedesca.mjs` dai file ufficiali CLAT e CLON. Se il DWD cambia griglia, `prepara.mjs` scrive «griglia cambiata» e tiene la parte vecchia.
+- **Controlli fatti:** rilievo tedesco e francese combaciano (somiglianza 0,98, massima senza spostamento oltre mezza cella); quattro quarti d'ora fanno un'ora (91.113 contro 98.703 di ICON-D2).
+- **Nell'app:** prima AROME finché ha istanti, poi il tedesco: ogni 15 minuti fino a 6 ore da adesso, poi una media all'ora. La barra dice modello e ora del calcolo.
+- **Se una fonte non risponde** si ripubblica la sua parte precedente.
+- **Limite:** con gli avvii saltati la previsione c'è, ma può essere calcolata anche 8 ore prima, quindi meno precisa.
+- **Misurato sul telefono:** pronta in 2,5 secondi, 56 istanti, 60 immagini al secondo.

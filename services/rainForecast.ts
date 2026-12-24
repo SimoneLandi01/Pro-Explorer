@@ -1,5 +1,6 @@
 // Pioggia e neve previste per le prossime ore, dopo il radar misurato (docs/radar-previsione.md).
-// Le prepara ogni ora scripts/pioggia (GitHub Actions) dal modello AROME France HD di Météo-France, via Open-Meteo.
+// Le prepara scripts/pioggia (GitHub Actions), via Open-Meteo: prima AROME France HD di Météo-France (1 km, 6 ore), poi
+// ICON-D2-RUC del servizio tedesco DWD (2 km, 27 ore), che copre anche i buchi quando il giro su GitHub parte tardi.
 import { Capacitor, CapacitorHttp } from '@capacitor/core';
 import type { RadarFrame } from './trackTypes';
 
@@ -12,6 +13,8 @@ export interface RainFile {
   north: number; south: number; west: number; east: number;
   /** gzip in base64: un byte per cella, da nord-ovest, un istante dopo l'altro (codici in scripts/pioggia/prepara.mjs) */
   data: string;
+  /** Il modello tedesco, più lungo e meno fitto: vale dopo la fine del primo. Manca nei file fino al 24/12/2026. */
+  later?: RainFile;
 }
 export type RainArea = Pick<RainFile, 'north' | 'south' | 'west' | 'east'>;
 
@@ -24,6 +27,32 @@ export const isRainFile = (m: any): m is RainFile =>
 export const rainFrameTimes = (f: RainFile, lastMeasured: number, now = Date.now() / 1000): { time: number; at: number }[] =>
   Array.from({ length: f.frames }, (_, at) => ({ at, time: Date.parse(f.first) / 1000 + at * f.stepMin * 60 }))
     .filter(t => t.time > Math.max(lastMeasured, now - 5 * 60));
+
+const FINE_S = 6 * 3600; // oltre, un'immagine all'ora: ogni 15 minuti sarebbero più di 100
+export interface RainStep { time: number; part: RainFile; /** istanti del file: uno, o i quattro di un'ora */ at: number[] }
+
+/** Tutti gli istanti da mostrare: il modello più fitto finché ne ha, poi quello lungo. */
+export const rainSteps = (f: RainFile, lastMeasured: number, now = Date.now() / 1000): RainStep[] => {
+  const steps: RainStep[] = rainFrameTimes(f, lastMeasured, now).map(t => ({ time: t.time, part: f, at: [t.at] }));
+  const long = f.later, same = (['north', 'south', 'west', 'east'] as const).every(k => long?.[k] === f[k]); // una sola cornice sulla mappa
+  if (!isRainFile(long) || !same || long.stepMin !== 15) return steps;
+  const from = steps.at(-1)?.time ?? -Infinity, fine = Math.floor((now + FINE_S) / 3600) * 3600;
+  for (const t of rainFrameTimes(long, lastMeasured, now)) {
+    if (t.time <= from) continue;
+    if (t.time <= fine) steps.push({ time: t.time, part: long, at: [t.at] });
+    else if (t.time % 3600 === 0 && t.at >= 3) steps.push({ time: t.time, part: long, at: [t.at - 3, t.at - 2, t.at - 1, t.at] });
+  }
+  return steps;
+};
+
+/** Media di più istanti con gli stessi codici del file: neve se è neve almeno metà; un dato mancante resta mancante. */
+export const meanCode = (codes: number[]): number => {
+  if (codes.length === 1) return codes[0];
+  if (codes.includes(255)) return 255;
+  const all = codes.reduce((t, v) => t + (v & 127), 0), snow = codes.reduce((t, v) => t + (v > 128 ? v & 127 : 0), 0);
+  const mean = Math.round(all / codes.length);
+  return mean && snow >= all / 2 ? 128 + mean : mean;
+};
 
 // Colori «Universal Blue» di RainViewer da 16 a 51 dBZ, gli stessi delle immagini misurate
 const RAIN = '6cd1eb 51c5e8 36bae5 1baee2 00a3e0 009ad5 0091ca 0088bf 007fb4 0077aa 0070a3 00699c 006295 005b8e 005588 005180 004e78 004a70 004768 ffee00 ffe000 ffd200 ffc500 ffb700 ffaa00 ff9f00 ff9500 ff8b00 ff8100 ff4400 f23600 e62800 d91b00 cd0d00 c10000 a80000'.split(' ');
@@ -55,19 +84,21 @@ export async function unpackRain(f: RainFile): Promise<Uint8Array> {
   return cells;
 }
 
-const drawFrame = (f: RainFile, cells: Uint8Array, at: number, rows: number[]): string => {
+const drawFrame = (f: RainFile, cells: Uint8Array, at: number[], rows: number[]): string => {
   const canvas = document.createElement('canvas');
   canvas.width = f.w; canvas.height = rows.length;
   const ctx = canvas.getContext('2d')!, img = ctx.createImageData(f.w, rows.length);
   rows.forEach((row, y) => {
     for (let x = 0; x < f.w; x++) {
-      const c = rainColor(cells[(at * f.h + row) * f.w + x]);
+      const c = rainColor(meanCode(at.map(k => cells[(k * f.h + row) * f.w + x])));
       if (c) img.data.set(c, (y * f.w + x) * 4);
     }
   });
   ctx.putImageData(img, 0, 0);
   return canvas.toDataURL('image/png');
 };
+
+const newestRun = (f: RainFile) => Math.max(Date.parse(f.run), Date.parse(f.later?.run ?? '') || 0);
 
 /** File più recente; se la rete manca resta buona l'ultima copia (gli istanti passati li toglie rainFrameTimes). */
 export async function fetchRain(): Promise<RainFile | null> {
@@ -87,6 +118,7 @@ export async function fetchRain(): Promise<RainFile | null> {
     file = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
   } catch { return saved; }
   if (!isRainFile(file)) return saved;
+  if (saved && newestRun(saved) > newestRun(file)) return saved; // arrivata una copia vecchia: resta quella nuova
   try { localStorage.setItem(KEY, JSON.stringify({ at: Date.now(), file })); } catch { /* memoria piena: si riscaricherà */ }
   return file;
 }
@@ -96,13 +128,18 @@ export interface RainForecast { frames: RadarFrame[]; images: string[]; area: Ra
 /** Immagini della pioggia prevista dopo l'ultima misura, o null se non ce n'è di utilizzabile. */
 export async function loadRainForecast(lastMeasured: number): Promise<RainForecast | null> {
   const file = await fetchRain();
-  const times = file ? rainFrameTimes(file, lastMeasured) : [];
-  if (!file || !times.length) return null;
-  const cells = await unpackRain(file), rows = mercatorRows(file, file.h, Math.round(file.h * 1.45));
-  const images: string[] = [];
-  for (const t of times) {
-    images.push(drawFrame(file, cells, t.at, rows));
+  const steps = file ? rainSteps(file, lastMeasured) : [];
+  if (!file || !steps.length) return null;
+  const images: string[] = [], parts = new Map<RainFile, { cells: Uint8Array; rows: number[] }>();
+  for (const s of steps) {
+    let p = parts.get(s.part);
+    if (!p) parts.set(s.part, p = { cells: await unpackRain(s.part), rows: mercatorRows(s.part, s.part.h, Math.round(s.part.h * 1.45)) });
+    images.push(drawFrame(s.part, p.cells, s.at, p.rows));
     await new Promise(r => setTimeout(r)); // non blocca la mappa
   }
-  return { frames: times.map(t => ({ time: t.time, path: '', isForecast: true })), images, area: file, run: Date.parse(file.run) / 1000 };
+  const frames = steps.map(s => ({
+    time: s.time, path: '', isForecast: true,
+    model: { run: Date.parse(s.part.run) / 1000, source: s.part === file ? 'Météo-France' : 'DWD', hourly: s.at.length > 1 },
+  }));
+  return { frames, images, area: file, run: frames[0].model.run };
 }

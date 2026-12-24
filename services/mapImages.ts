@@ -15,7 +15,6 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-viewpoint': { icon: Binoculars, color: '#8e5b2b' },
   'poi-bus': { icon: Bus, color: '#2f5fb3' },
   'poi-lift': { icon: CableCar, color: '#333333' },
-  'poi-cave': { icon: Mountain, color: '#5d4037' },
   // Come Mapy: cartelli, falesie, decolli parapendio, parcheggi, ristori, ripari, uffici turistici
   'poi-guidepost': { icon: Signpost, color: '#b45309' },
   'poi-climbing': { icon: Pickaxe, color: '#6d4c41' },
@@ -41,6 +40,8 @@ const POI_GLYPHS: Record<string, { color: string; paths: string }> = {
   'poi-picnic': { color: '#6d8b2f', paths: '<path d="M3 7h18"/><path d="M8 7 5 20"/><path d="M16 7l3 13"/><path d="M4 14h16"/>' },
   // Panchina: schienale, seduta, gambe
   'poi-bench': { color: '#6d8b2f', paths: '<path d="M5 6h14"/><path d="M5 6v6"/><path d="M19 6v6"/><path d="M3 12h18"/><path d="M6 12v7"/><path d="M18 12v7"/>' },
+  // Grotta o pozzo: roccia con l'ingresso buio (con la montagna sembrava una cima)
+  'poi-cave': { color: '#5d4037', paths: '<path d="M2 20.5 4 12l3-5 4-3 5 1 4 5 2 10.5Z"/><path d="M8.5 20.5V16a3.5 3.5 0 0 1 7 0v4.5Z"/><path d="M12 14v6"/><path d="M10.3 15v5.5"/><path d="M13.7 15v5.5"/>' },
   // Croce o capitello
   'poi-cross': { color: '#5d4037', paths: '<path d="M12 3v18"/><path d="M7 8h10"/>' },
   // Bacheca o cartina dei sentieri

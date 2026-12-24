@@ -25,6 +25,7 @@ export interface TrackPanelProps {
   isLoadingTrailAnalysis: any;
   isOffline: any;
   isTrackPanelExpanded: any;
+  trackEditActive: boolean;
   isTrackPanelOpen: any;
   mapRef: any;
   runGpxTrailAnalysis: any;
@@ -44,7 +45,7 @@ export interface TrackPanelProps {
 }
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { setProfileTouching, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
   return (
     <>
       <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
@@ -178,8 +179,9 @@ export default function TrackPanel(props: TrackPanelProps) {
                      </div>
                  )}
                  
-                 {/* Modifica della traccia (inverti, taglia, unisci, punti) */}
-                 {trackEditBar}
+                 {/* Modifica della traccia (inverti, taglia, unisci, punti): solo a scheda aperta del tutto (richiesta del 25/12/2026),
+                     o finché si sta tagliando o unendo */}
+                 {(isTrackPanelExpanded || trackEditActive) && trackEditBar}
 
                  {/* INTERACTIVE CHART (KOMOOT SLOPE-COLORED OR CLASSIC) */}
                  <div className="space-y-2 mt-2">

@@ -90,6 +90,13 @@ const S = {
     await load(p, 'valida.gpx', gpx(3000)); await p.until('/valida/i.test(document.body.innerText)', 8000, 'traccia in elenco'); await sleep(600);
     const [t] = (await p.js(getTracks)).filter(t => t.name === 'valida');
     ok(t?.n === 3000 && Object.values(t.stats).every(v => typeof v !== 'number' || Number.isFinite(v)), JSON.stringify(t));
+    // Scheda a metà: solo dati e profilo; i pulsanti di modifica arrivano a scheda aperta del tutto (25/12/2026)
+    const edit = () => p.js(`return [...document.querySelectorAll('[data-tour="track-edit"] button')].map(b=>b.innerText.trim())`);
+    const toggle = async () => { await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600); };
+    await p.until(`document.querySelector('[aria-label="Chiudi traccia"]')?.getBoundingClientRect().top<innerHeight`, 5000, 'scheda della traccia');
+    let b = await edit(); ok(!b.length, `scheda a metà con i pulsanti ${b}`);
+    await toggle(); b = await edit(); ok(b.includes('Inverti') && b.includes('Taglia') && b.length === 5, `scheda intera senza pulsanti: ${b}`);
+    await toggle(); b = await edit(); ok(!b.length, 'richiusa a metà restano i pulsanti');
     await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
   },
@@ -699,7 +706,14 @@ const S = {
       ok(await p.js('return __mlMap.queryRenderedFeatures({layers:["label-village","label-town"]}).some(f=>/Canazei/.test(f.properties.name))'), `${m}: con le webcam accese manca il nome Canazei`);
       await menu();
     }
-    return 'nome Canazei visibile con le webcam su Montagna e Satellite';
+    // Scheda aperta: niente pulsanti della mappa che spuntano dai bordi (25/12/2026)
+    await p.tap('[aria-label="Chiudi mappe"]'); await sleep(900);
+    const cam = await p.js(`const r=__mlMap.getCanvas().getBoundingClientRect();return __mlMap.queryRenderedFeatures({layers:["ov-webcam-icone"]}).filter(f=>!f.properties.cluster&&!f.properties.point_count).map(f=>{const q=__mlMap.project(f.geometry.coordinates);return [q.x+r.x,q.y+r.y]}).find(([x,y])=>x>30&&x<innerWidth-90&&y>150&&y<innerHeight-150&&document.elementFromPoint(x,y)?.closest('.maplibregl-map'))`);
+    ok(cam, 'nessuna webcam da toccare'); await p.tapXY(...cam); await p.until('document.querySelector("[data-webcam-card]")', 5000, 'scheda webcam'); await sleep(600);
+    const out = () => p.js(`const c=document.querySelector('[data-webcam-card]')?.getBoundingClientRect();return [document.querySelector('[data-map-side]'),document.querySelector('[data-map-left]')].filter(Boolean).flatMap(e=>[...e.querySelectorAll('button')].concat(e)).filter(e=>getComputedStyle(e).visibility!=='hidden').length`);
+    const n = await out(); ok(n === 0, `${n} pulsanti visibili dietro la scheda della webcam`);
+    await p.tap('[aria-label="Chiudi webcam"]'); await sleep(600); ok(await out() > 5, 'chiusa la webcam i pulsanti non tornano');
+    return 'nome Canazei visibile con le webcam su Montagna e Satellite; scheda senza pulsanti che spuntano';
   },
   /** Ultime 2 ore vere, poi le ore previste (file finto già in memoria: neve su Canazei), sempre ben distinte */
   async radar(p) {
@@ -707,6 +721,9 @@ const S = {
     const w = 400, h = 250, n = 24, start = Math.floor(Date.now() / 900_000) * 900_000, cells = Buffer.alloc(w * h * n);
     for (let k = 0; k < n; k++) for (let y = 65; y < 80; y++) for (let x = 170; x < 185; x++) cells[(k * h + y) * w + x] = 128 + 20;
     const file = { v: 1, run: new Date(start - 3600_000).toISOString(), first: new Date(start).toISOString(), stepMin: 15, frames: n, w, h, north: 47.2, south: 44.7, west: 10, east: 14, data: gzipSync(cells).toString('base64') };
+    // Modello tedesco: 27 ore, celle da 2 km (25/12/2026)
+    const far = Buffer.alloc(200 * 125 * 108); for (let k = 0; k < 108; k++) for (let y = 32; y < 40; y++) for (let x = 85; x < 93; x++) far[(k * 125 + y) * 200 + x] = 20;
+    file.later = { ...file, frames: 108, w: 200, h: 125, data: gzipSync(far).toString('base64') };
     await p.js(`localStorage.setItem('proexplorer_rain_v1', JSON.stringify({ at: Date.now(), file: ${JSON.stringify(file)} }))`);
     await p.send('Network.enable'); const bad = [], old = p.ws.onmessage;
     p.ws.onmessage = ev => { const m = JSON.parse(ev.data); if (m.method === 'Network.responseReceived' && /rainviewer/.test(m.params.response.url) && m.params.response.status >= 400) bad.push(m.params.response.status); old(ev); };
@@ -716,26 +733,35 @@ const S = {
     const types = await p.js("return __mlMap.getStyle().layers.filter(l=>/^radar-\\d/.test(l.id)).map(l=>__mlMap.getStyle().sources[l.source].type)");
     const past = types.filter(x => x === 'raster').length, ahead = types.filter(x => x === 'image').length;
     await p.send('Network.disable'); ok(past === real, `${past} immagini misurate, RainViewer ne ha ${real}`); ok(!bad.length, `${bad.length} immagini in errore (${[...new Set(bad)]})`);
-    ok(ahead >= 22, `solo ${ahead} istanti previsti`);
+    ok(ahead >= 40 && ahead < 55, `${ahead} istanti previsti invece di circa 45`);
     await p.tap('Adesso'); await sleep(400);
     const at = i => p.js(`const e=${S}.querySelector('input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(e,${i}); e.dispatchEvent(new Event('input',{bubbles:true}))`);
     const see = () => p.js(`return {t:${S}.querySelector('[data-radar-label]').dataset.radarLabel, on:__mlMap.getStyle().layers.filter(l=>/^radar-\\d/.test(l.id)&&l.paint['raster-opacity']>0).map(l=>+l.id.slice(6)), fuori:__mlMap.getPaintProperty('radar-fuori','fill-opacity')}`);
     let s = await see(); ok(s.t === 'Adesso' && s.on.join() === `${past - 1}` && s.fuori === 0, `Adesso: ${JSON.stringify(s)}`);
     await at(0); await sleep(300); s = await see(); ok(s.t === 'Misurato' && s.on.join() === '0', `inizio: ${JSON.stringify(s)}`);
     await at(past + ahead - 1); await sleep(300); s = await see(); ok(s.t === 'Previsto' && s.on.join() === `${past + ahead - 1}` && s.fuori > 0, `fine: ${JSON.stringify(s)}`);
+    const far2 = await p.js(`return {testo:${S}.innerText, alto:${S}.querySelector('[data-radar-label] p').getBoundingClientRect().height}`);
+    ok(/domani, tra 2\d h/.test(far2.testo) && /previsto domani \d/.test(far2.testo) && /DWD/.test(far2.testo) && /media dell’ora/.test(far2.testo) && far2.alto < 24, `ultima ora: ${JSON.stringify(far2)}`);
     const small = await p.js(`return [...${S}.querySelectorAll('button,input')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(([,r])=>r.height<43||r.right>innerWidth).map(([n])=>n)`); ok(!small.length, `troppo piccoli o fuori: ${small}`);
     const hidden = await p.js('return [...document.querySelectorAll("[data-map-side] button")].filter(b=>{const r=b.getBoundingClientRect(); if(!r.width) return false; const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return !t||!b.contains(t)}).map(b=>b.getAttribute("aria-label")||b.title||b.innerText)'); ok(!hidden.length, `la barra copre: ${hidden}`);
     await p.tap('[aria-label="Chiudi radar"]'); await sleep(500); ok(!await p.js("return __mlMap.getStyle().layers.some(l=>l.id.startsWith('radar-'))"), 'chiuso il radar restano dei livelli');
+    const again = async f => {
+      await p.js(`localStorage.setItem('proexplorer_rain_v1', JSON.stringify({ at: Date.now(), file: ${JSON.stringify(f)} }))`);
+      await p.tap('[data-tour="layers"]'); await sleep(500); await p.js("document.querySelector('[role=switch][aria-label=\"Radar precipitazioni\"]').scrollIntoView({block:'center'})"); await sleep(400); await p.tap('Radar precipitazioni');
+    };
+    // Primo modello scaduto (il giro su GitHub salta anche 8 ore): le ore previste ci sono lo stesso
+    await again({ ...file, first: new Date(start - 86400_000).toISOString() });
+    await p.until(`${S}?.innerText.includes('previsto ')`, 15000, 'ore previste col primo modello scaduto'); await sleep(800);
+    await p.tap('[aria-label="Chiudi radar"]'); await sleep(500);
     // Senza previsione il radar misurato funziona lo stesso e lo dice
-    await p.js(`localStorage.setItem('proexplorer_rain_v1', JSON.stringify({ at: Date.now(), file: ${JSON.stringify({ ...file, first: new Date(start - 86400_000).toISOString() })} }))`);
-    await p.tap('[data-tour="layers"]'); await sleep(500); await p.js("document.querySelector('[role=switch][aria-label=\"Radar precipitazioni\"]').scrollIntoView({block:'center'})"); await sleep(400); await p.tap('Radar precipitazioni');
+    await again({ ...file, later: undefined, first: new Date(start - 86400_000).toISOString() });
     await p.until(`${S}?.innerText.includes('Previsione non disponibile')`, 15000, 'avviso senza previsione'); ok(!p.errors.length, p.errors[0]);
     return `${past} misurate e ${ahead} previste, distinte; fuori zona scura; senza previsione lo dice`;
   },
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { radar: 70, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

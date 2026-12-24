@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.3", "date": "2026-12-25", "changes": [
+    ["nuovo", "Radar: la pioggia prevista arriva fino a 27 ore. Le prime ore ogni 15 minuti, poi una immagine all'ora."],
+    ["corretto", "Radar: la previsione non sparisce più quando l'aggiornamento arriva in ritardo."],
+    ["corretto", "Grotte e pozzi hanno il loro simbolo, non più quello delle cime."],
+    ["migliorato", "Traccia GPX: Inverti, Taglia, Unisci e Punti appaiono solo tirando su la scheda."],
+    ["corretto", "Con una webcam aperta non spuntano più i pulsanti della mappa ai lati."]
+  ] },
   { "version": "1.9.2", "date": "2026-12-24", "changes": [
     ["corretto", "Il luogo scelto nella ricerca ha il suo simbolo: cima, passo, paese, lago, albergo. Prima erano quasi tutti viola come i punti panoramici."],
     ["corretto", "Cime, paesi e alberghi cercati non restano più tra i punti panoramici dei Filtri."],

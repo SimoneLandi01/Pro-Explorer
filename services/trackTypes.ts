@@ -35,6 +35,8 @@ export interface RadarFrame {
   isForecast: boolean;
   /** numero del livello sulla mappa, se diverso dalla posizione */
   layer?: number;
+  /** solo previsto: ora del calcolo, chi lo fa, e se l'immagine è la media di un'ora invece di 15 minuti */
+  model?: { run: number; source: string; hourly: boolean };
 }
 
 export interface LoadedTrack {
