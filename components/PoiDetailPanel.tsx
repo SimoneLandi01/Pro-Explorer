@@ -7,6 +7,7 @@ import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
 import { equipmentText } from '../utils/pointInfo.ts';
 import SignalBox from './SignalBox';
+import { placeKind } from '../utils/placeKind.ts';
 import type { NetworkId } from '../services/signalModel';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
@@ -96,7 +97,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             </div>
                         )}
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
-                            <span className={`font-bold px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
+                            <span className={`font-bold px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT && !placeKind(selectedPoi) ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
                             <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude} m s.l.m.` : 'Rilevamento altitudine...'}</span>
                             {selectedPoi.exposure && selectedPoi.exposure !== Exposure.VARIOUS && <span>Esposizione {selectedPoi.exposure}</span>}
                             {/* HEADER SNOW/ICE BADGE */}

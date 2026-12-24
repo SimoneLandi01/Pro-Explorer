@@ -232,6 +232,7 @@ import { loadHome, saveHome, withinHome, type HomePlace } from './services/homeP
 import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
+import { placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
@@ -2057,9 +2058,11 @@ ${wptsXml}
           }
           const isDuplicateOfLocal = mergedList.some(ex => {
             const sameKind = (ex.osmSubkind || 'place') === (p.osmSubkind || 'place');
+            const bothHuts = [ex, p].every(x => ['refuge', 'bivouac', 'shelter'].includes(x.osmSubkind || '')); // stesso ricovero, tipo diverso nelle due fonti
             const km = getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng);
             // stesso nome vicino, oppure stesso tipo a meno di 150 m (nome in un'altra lingua)
-            return sameKind && ((normalizeSearchText(ex.name) === normalizeSearchText(p.name) && km < 0.35) ||
+            const sameName = normalizeSearchText(ex.name) === normalizeSearchText(p.name) && km < 0.35;
+            return (sameName && (sameKind || bothHuts)) || (sameKind &&
               (km < 0.15 && ['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(p.osmSubkind || '')));
           });
           if (!isDuplicateOfLocal) {
@@ -3115,7 +3118,7 @@ ${trkptsXml}
       return matchesPoiFilter(p, {
         types: selectedTypes, minAltitude, maxAltitude, exposures: selectedExposures,
         water: filterWater, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
-      });
+      }, favorites.has(p.id));
     }); 
   }, [home, homeMaxKm, allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 
@@ -3752,6 +3755,14 @@ ${trkptsXml}
     setOverlayData(map, OVERLAY.avalanche, featureCollection(features));
   }, [isMapReady, showAvalancheLayer, microRegions, avalancheSet, avalancheClock, styleEpoch]);
   
+  // I ricoveri che l'app disegna come rifugio o bivacco non mostrano anche l'ombrello della mappa (difetto 113)
+  const hutMapIds = useMemo(() => allPois.filter(p => p.type === POIType.REFUGE || p.type === POIType.BIVOUAC).flatMap(p => mapIdsOf(p.id)).join(), [allPois]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !hutMapIds) return;
+    return hidePickedIcons(map, hutMapIds.split(',').map(Number), 'hut');
+  }, [isMapReady, hutMapIds, styleEpoch]);
+
   // Rifugi e bivacchi sempre visibili nella mappa. Quelli già mostrati come segnaposto (filtro attivo)
   // o il punto scelto non si ripetono.
   useEffect(() => {
@@ -3760,7 +3771,8 @@ ${trkptsXml}
     const shown = new Set(filteredPois.map(p => p.id));
     if (selectedPoi) shown.add(selectedPoi.id);
     const features = allPois
-      .filter(p => (p.type === POIType.REFUGE || p.type === POIType.BIVOUAC) && !shown.has(p.id))
+      .filter(p => (p.type === POIType.REFUGE || p.type === POIType.BIVOUAC) 
+        && !shown.has(p.id) && (!placeKind(p) || favorites.has(p.id) || !!p.userNote))
       .map(p => ({
         type: 'Feature' as const,
         geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
@@ -3772,7 +3784,7 @@ ${trkptsXml}
         },
       }));
     setOverlayData(map, OVERLAY.huts, featureCollection(features));
-  }, [isMapReady, allPois, filteredPois, selectedPoi?.id, styleEpoch]);
+  }, [isMapReady, allPois, filteredPois, favorites, selectedPoi?.id, styleEpoch]);
 
   const updateMapClusters = useCallback(() => {
     if (!mapRef.current || !isMapReady || viewMode !== 'map') return;
@@ -4846,7 +4858,7 @@ ${trkptsXml}
                       onClick={() => { setSelectedPoi(p); setIsDetailPanelOpen(true); }} 
                       className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
                     >
-                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-xs font-bold border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
+                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-xs font-bold border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT && !placeKind(p) ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
                       {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasFireplace === false ? 'Senza stufa' : 'Stufa n.d.'}</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Gestore n.d.</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasWater === false ? 'Senza acqua' : 'Acqua n.d.'}</span> </div> )} </div>)}
                       {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
                     </div>

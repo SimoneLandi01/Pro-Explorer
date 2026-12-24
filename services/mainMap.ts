@@ -302,14 +302,16 @@ export function featureAt(map: maplibregl.Map, point: maplibregl.Point, layers: 
 /** Punti della mappa Montagna che si possono toccare (acqua, sorgenti, campeggi, panorami, impianti...). */
 export const BASE_POI_LAYERS = ['poi-main', 'poi-minor', 'poi-detail', 'poi-lake'];
 
-/** Nasconde le icone piccole dei punti scelti (sopra c'è la goccia grande). Ritorna la funzione che le rimette. */
-export function hidePickedIcons(map: maplibregl.Map, ids: number[]): () => void {
+/** Nasconde le icone piccole dei punti scelti (sopra c'è la goccia grande). Ritorna la funzione che le rimette.
+ *  Con 'hut' nasconde quelle dei ricoveri che l'app disegna già come rifugio o bivacco: erano solo coperte, e chiudendo
+ *  la scheda l'ombrello si vedeva per un attimo (difetto 113). */
+export function hidePickedIcons(map: maplibregl.Map, ids: number[], why: 'picked' | 'hut' = 'picked'): () => void {
   const each = (run: (target: maplibregl.FeatureIdentifier) => void) => {
     if (!map.getSource('outdoor')) return; // mappa Montagna non scaricata
     for (const id of ids) for (const sourceLayer of ['pois', 'peaks']) run({ source: 'outdoor', sourceLayer, id });
   };
-  each(t => map.setFeatureState(t, { picked: true }));
-  return () => { if (map.style) each(t => map.removeFeatureState(t, 'picked')); };
+  each(t => map.setFeatureState(t, { [why]: true }));
+  return () => { if (map.style) each(t => map.removeFeatureState(t, why)); };
 }
 
 /** Tutti gli elementi sotto il dito tra i livelli indicati, dal più vicino al punto toccato. */

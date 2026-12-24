@@ -9,7 +9,7 @@ const ITA = ['Noto Sans Italic'];
 const SMALL_LIFTS = ['drag_lift', 't-bar', 'j-bar', 'platter', 'rope_tow', 'magic_carpet'];
 
 /** Il punto scelto diventa una goccia: la sua icona piccola sparisce (stato messo da hidePickedIcons in mainMap.ts); il nome resta. */
-const UNLESS_PICKED: ExpressionSpecification = ['case', ['boolean', ['feature-state', 'picked'], false], 0, 1];
+const UNLESS_PICKED: ExpressionSpecification = ['case', ['any', ['boolean', ['feature-state', 'picked'], false], ['boolean', ['feature-state', 'hut'], false]], 0, 1];
 
 const kind = (...kinds: string[]): ExpressionSpecification => ['in', ['get', 'kind'], ['literal', kinds]];
 // "T1".."T6" -> 1..6, assente -> 0

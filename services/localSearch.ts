@@ -2,7 +2,7 @@
 // veloce. Fino alla 1.2.41 il controllo dei doppioni confrontava ogni risultato con tutti i precedenti:
 // scrivendo «fo» (migliaia di fontane) la pagina restava ferma per oltre un minuto.
 import { POI, POIType } from '../types';
-import { classifyOsmSearchFeature, resolvePoiLocality } from './osmService';
+import { resolvePoiLocality } from './osmService';
 
 export type SearchCategory = 'all' | 'bivouac' | 'refuge' | 'water' | 'peaks' | 'nearby';
 export type SearchSortMode = 'relevance' | 'distance';
@@ -23,29 +23,26 @@ export const matchesSearchCategory = (poi: POI, cat: SearchCategory): boolean =>
   return true;
 };
 
+// L'etichetta viene dal tipo, che per i punti dell'app è certo. Prima la decideva il nome: ogni panorama era «Picco
+// montuoso» e l'area picnic «Val Bertone» una valle (difetto 112)
+const OWN_LABEL: Record<POIType, [string, NonNullable<POI['osmSubkind']>]> = {
+  [POIType.BIVOUAC]: ['Bivacco', 'bivouac'],
+  [POIType.REFUGE]: ['Rifugio', 'refuge'],
+  [POIType.FOUNTAIN]: ['Fontana / Sorgente', 'fountain'],
+  [POIType.PICNIC]: ['Area picnic', 'place'],
+  [POIType.VIEWPOINT]: ['Punto panoramico', 'peak'],
+};
+
 const enrich = (poi: POI): POI => {
   if (poi.categoryLabel && poi.osmSubkind && poi.locality) return poi;
-  const synthTags: Record<string, any> = {
-    name: poi.name,
-    tourism:
-      poi.type === POIType.BIVOUAC
-        ? 'wilderness_hut'
-        : poi.type === POIType.REFUGE
-        ? 'alpine_hut'
-        : poi.type === POIType.PICNIC
-        ? 'picnic_site'
-        : undefined,
-    amenity: poi.type === POIType.FOUNTAIN ? 'drinking_water' : undefined,
-    natural: poi.type === POIType.VIEWPOINT ? 'peak' : undefined,
-  };
-  const classified = classifyOsmSearchFeature(synthTags, undefined, undefined, poi.name);
+  const [categoryLabel, osmSubkind] = OWN_LABEL[poi.type] ?? OWN_LABEL[POIType.VIEWPOINT];
   const resolvedLoc =
     poi.locality ||
     resolvePoiLocality({}, {}, poi.coordinates.lat, poi.coordinates.lng);
   return {
     ...poi,
-    categoryLabel: poi.categoryLabel || classified.categoryLabel,
-    osmSubkind: poi.osmSubkind || classified.osmSubkind,
+    categoryLabel: poi.categoryLabel || categoryLabel,
+    osmSubkind: poi.osmSubkind || osmSubkind,
     locality: resolvedLoc || undefined,
   };
 };

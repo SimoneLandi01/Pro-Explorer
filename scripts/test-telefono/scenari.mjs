@@ -56,6 +56,8 @@ const S = {
     // Chiusa la scheda, il segnaposto del punto cercato deve sparire (restava e sembrava un filtro acceso)
     const pins = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>+getComputedStyle(e).zIndex>=100000).length';
     ok(await p.js(`return ${pins}`) === 1, 'segnaposto del punto cercato assente');
+    // Difetto 112: una cima cercata aveva la goccia viola dei punti panoramici
+    ok(await p.js(`return document.querySelector('[data-selected-poi]')?.dataset.kind`) === 'peak', 'la cima cercata non ha il simbolo della cima');
     const at = await p.js('const e=[...document.querySelectorAll(".maplibregl-marker")].find(e=>+getComputedStyle(e).zIndex>=100000).getBoundingClientRect(),q=__mlMap.unproject([e.x+e.width/2,e.y+e.height/2]);return [q.lng,q.lat]');
     back(); await sleep(1200);
     const left = await p.js(`const t=__mlMap.project(${JSON.stringify(at)});return [...document.querySelectorAll('.maplibregl-marker')].filter(e=>{const r=e.getBoundingClientRect();return Math.hypot(r.x+r.width/2-t.x,r.y+r.height/2-t.y)<12}).length`);
@@ -356,6 +358,33 @@ const S = {
     }
     ok(!p.errors.length, p.errors[0]);
     return `goccia col simbolo giusto per ${done.join(', ')}; la punta è sul posto, l'icona piccola sparisce e torna chiudendo la scheda`;
+  },
+  /** Difetto 113: chiudendo la scheda di un ricovero appariva per un attimo l'ombrello della mappa sotto l'icona dell'app */
+  async ricovero(p) {
+    const at = [11.888302, 46.46348], card = 'document.querySelector("[data-point-card]")'; // Bivacco Bontadini: ricovero anche nella mappa
+    await go(p, at, 15.6); await sleep(3000);
+    ok(await p.js(`return __mlMap.querySourceFeatures('outdoor',{sourceLayer:'pois'}).some(f=>f.properties.kind==='shelter'&&f.geometry.type==='Point'&&Math.hypot(f.geometry.coordinates[0]-${at[0]},f.geometry.coordinates[1]-${at[1]})<4e-4)`), 'nella mappa non c\'è il ricovero: prova non valida');
+    const id = await p.js(`return __mlMap.querySourceFeatures('outdoor',{sourceLayer:'pois'}).find(f=>f.properties.name==='Bivacco Bontadini').id`);
+    const spot = () => p.js(`const r=__mlMap.getContainer().getBoundingClientRect(), q=__mlMap.project(${JSON.stringify(at)}); return [q.x+r.x,q.y+r.y]`);
+    // Marrone dell'ombrello (#795548) nel solo riquadro dell'icona, a ogni disegno: più in basso c'è il nome, che sfumando è marrone anche lui
+    const closeAndCount = async () => {
+      await press(p, ...await spot()); await p.until(card, 5000, 'scheda del ricovero'); await sleep(1500);
+      await p.js(`window.__omb={max:0,n:0}; const m=__mlMap,gl=m.painter.context.gl,k=gl.drawingBufferWidth/m.getContainer().clientWidth,s=Math.round(22*k),b=new Uint8Array(s*s*4);
+        window.__ombF=()=>{const q=m.project(${JSON.stringify(at)});gl.readPixels(Math.round(q.x*k-s/2),Math.round(gl.drawingBufferHeight-q.y*k-s/2),s,s,gl.RGBA,gl.UNSIGNED_BYTE,b);let c=0;for(let i=0;i<b.length;i+=4)if(Math.abs(b[i]-121)<10&&Math.abs(b[i+1]-85)<10&&Math.abs(b[i+2]-72)<10)c++;__omb.n++;__omb.max=Math.max(__omb.max,c)};m.on('render',__ombF)`);
+      await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await sleep(1500);
+      return p.js(`__mlMap.off('render',__ombF); return __omb`);
+    };
+    const state = `{source:'outdoor',sourceLayer:'pois',id:${id}}`;
+    // Prima senza la correzione: la misura deve vedere l'ombrello, altrimenti non prova nulla
+    await p.js(`__mlMap.setFeatureState(${state},{hut:false})`); await sleep(400);
+    const without = await closeAndCount();
+    await p.js(`__mlMap.setFeatureState(${state},{hut:true})`); await sleep(400);
+    ok(without.max >= 60, `la misura non vede l'ombrello nemmeno senza correzione (${without.max} pixel)`);
+    await p.reload(); await go(p, at, 15.6); await sleep(3000); // stato messo dall'app, non dalla prova
+    const o = await closeAndCount();
+    ok(o.n > 0, 'la mappa non si è ridisegnata'); ok(o.max < 15, `chiusa la scheda appare l'ombrello (${o.max} pixel marroni)`);
+    ok(await p.js(`return __mlMap.queryRenderedFeatures({layers:['ov-huts']}).some(f=>/Bontadini/.test(f.properties.name))`), 'manca l\'icona del bivacco');
+    return `scheda chiusa senza lampo (${o.max} pixel dell'ombrello, senza correzione ${without.max}), icona del bivacco al suo posto`;
   },
   /** Difetto 91: con più filtri accesi ogni gruppo ha un pallino nero per tipo, col bordo del suo colore */
   async gruppi(p) {

@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.2", "date": "2026-12-24", "changes": [
+    ["corretto", "Il luogo scelto nella ricerca ha il suo simbolo: cima, passo, paese, lago, albergo. Prima erano quasi tutti viola come i punti panoramici."],
+    ["corretto", "Cime, paesi e alberghi cercati non restano più tra i punti panoramici dei Filtri."],
+    ["corretto", "Chiudendo la scheda di un bivacco non appare più per un attimo un ombrello."]
+  ] },
   { "version": "1.9.1", "date": "2026-12-24", "changes": [
     ["corretto", "Scegliendo un risultato della ricerca non appare più per un attimo mezzo schermo nero."]
   ] },

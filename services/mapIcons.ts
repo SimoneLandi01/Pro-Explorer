@@ -2,6 +2,7 @@
 import { divIcon } from './mainMap.ts';
 import { poiGlyph } from './mapImages.ts';
 import { POI, POIType } from '../types.ts';
+import { placeKind } from '../utils/placeKind.ts';
 
 const dropPath = (color: string) => `<path d="M12 2C7.58 2 4 5.58 4 10C4 15.2 12 22 12 22C12 22 20 15.2 20 10C20 5.58 16.42 2 12 2Z" fill="${color}" stroke="white" stroke-width="1.5"/>`;
 /** Punto scelto: goccia grande con alone arancione, uguale per tutti; i dati stanno nella scheda in basso */
@@ -38,7 +39,16 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   let isPin = isSelected; // il punto scelto è sempre una goccia
   const badge = (color: string) => isSelected ? dropPath(color) : `<circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2"/>`;
 
-  if (isBivouac) {
+  // Luogo della ricerca con un tipo suo (cima, paese, albergo...): il suo simbolo, non quello del filtro (difetto 112)
+  const kind = placeKind(poi);
+  if (kind) {
+    const { color, paths } = poiGlyph(kind);
+    baseColor = color;
+    innerSvg = `
+      ${badge(isFavorite ? '#ef4444' : color)}
+      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+    `;
+  } else if (isBivouac) {
     size = 35;
     baseColor = POI_COLORS[POIType.BIVOUAC]; // Arancio Bivacco CAI
     isPin = true;
@@ -110,7 +120,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   return divIcon({
     className: 'custom-poi-marker',
     html: `
-      <div ${isSelected ? SELECTED_ATTR : ''} class="w-full h-full ${isSelected ? '' : 'drop-shadow-lg'} transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
+      <div ${isSelected ? SELECTED_ATTR : ''} ${kind ? `data-kind="${kind}"` : ''} class="w-full h-full ${isSelected ? '' : 'drop-shadow-lg'} transition-all duration-300 ${isPin ? 'origin-bottom' : 'origin-center'} hover:scale-110 cursor-pointer">
         <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" class="w-full h-full">
           ${innerSvg}
           ${isFavorite ? `<circle cx="${isPin ? 18 : 19}" cy="${isPin ? 6 : 5}" r="3" fill="#ef4444" stroke="white" stroke-width="1"/>` : ''}

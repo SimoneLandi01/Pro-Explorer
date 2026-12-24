@@ -45,3 +45,12 @@ Visti sul telefono: The Weather Channel (linea con «Now», +6 ore), Meteoblue (
 
 - La bontà nelle ore successive in un giorno di pioggia vera: il 23/12/2026 era quasi asciutto. Confrontare con il radar misurato.
 - **Difetto aperto:** GitHub salta quasi tutti gli avvii automatici (uno solo in circa 10 ore il 23/12/2026), quindi le ore utili sono spesso meno di 5. Strade possibili in `docs/stato-lavori.md`, «Da qui si riparte».
+
+## Aggiornamento puntuale: misure e strade (24/12/2026)
+
+- **Avvii veri:** in 28 ore 4 avvii automatici su circa 56 previsti (19:43, 23:52, 03:56, 11:52 UTC), tutti riusciti, distanti da 4 a 8 ore. Alle 17:25 UTC il file pubblicato era scaduto da 25 minuti.
+- **La fonte è puntuale:** 161 corse su 161 in 7 giorni, complete tra il minuto 30 e il 49 (metà entro il 33). Il problema è solo l'avvio su GitHub, che dichiara di poter ritardare o saltare gli avvii a orario; aggiungere altri orari non aiuta.
+- **Strada consigliata: catena con attesa.** Ogni giro, finito il lavoro, avvia il successivo; l'attesa di circa 50 minuti la fa un «environment» di GitHub con il timer, senza tenere occupato un computer. Serve una nuova impostazione del repository (decisione del proprietario). L'orario attuale resta per far ripartire la catena se si rompe. Prima di fidarsi: provarla con un timer di 2-3 minuti, controllare che non nascano due catene, bloccare la ripartenza se il timer manca, poi osservarla 24 ore.
+- **Scartata:** un avvio che dorme ore. Funziona senza impostazioni, ma occupa un computer di GitHub giorno e notte: rischia di violare le regole d'uso (lettura nostra, non una risposta di GitHub).
+- **Rete di sicurezza possibile:** il modello tedesco ICON-D2-RUC (`dwd_icon_d2_ruc_native_15min` nello stesso archivio) arriva a +27 ore ogni 15 minuti, circa 2 km. Va in un file a parte, perché le versioni installate mostrerebbero tutte le ore in più. Da solo nasconde i buchi, non li chiude.
+- **Difetti dell'app visti leggendo il codice, da riprodurre:** la barra non dice quanto è vecchia la previsione né che è scaduta; se RainViewer non risponde sparisce anche la previsione; una copia più vecchia può sostituire quella salvata.

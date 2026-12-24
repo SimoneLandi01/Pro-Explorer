@@ -751,7 +751,7 @@ export const resolvePoiLocality = (
 };
 
 // Tipi dell'elenco dei nomi offline → categoria dell'app (stesse etichette della ricerca online)
-const NAME_KIND_INFO: Record<string, [POIType, string, NonNullable<POI['osmSubkind']>]> = {
+export const NAME_KIND_INFO: Record<string, [POIType, string, NonNullable<POI['osmSubkind']>]> = {
   peak: [POIType.VIEWPOINT, 'Picco montuoso', 'peak'],
   saddle: [POIType.VIEWPOINT, 'Passo montano', 'saddle'],
   city: [POIType.VIEWPOINT, 'Città', 'place'],

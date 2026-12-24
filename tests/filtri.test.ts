@@ -18,6 +18,13 @@ describe('filtri dei punti', () => {
     expect(ok({}, { types: [] })).toBe(false);
     expect(ok({}, { types: [POIType.REFUGE] })).toBe(false);
   });
+  it('un luogo cercato (cima, albergo) non è un punto panoramico; preferito o con una nota resta (difetto 112)', () => {
+    const f = { ...all, types: [POIType.VIEWPOINT] }, hotel = poi({ id: 'nam-hotel-1', type: POIType.VIEWPOINT, categoryLabel: 'Albergo' });
+    expect(matchesPoiFilter(hotel, f)).toBe(false);
+    expect(matchesPoiFilter(hotel, f, true)).toBe(true);
+    expect(matchesPoiFilter({ ...hotel, userNote: 'x' }, f)).toBe(true);
+    expect(matchesPoiFilter(poi({ type: POIType.VIEWPOINT }), f)).toBe(true);
+  });
   it('quota: estremi compresi', () => {
     expect(ok({ altitude: 2500 }, { minAltitude: 2500, maxAltitude: 2500 })).toBe(true);
     expect(ok({ altitude: 2499 }, { minAltitude: 2500 })).toBe(false);

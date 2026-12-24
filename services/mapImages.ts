@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin } from 'lucide-react';
+import { Droplet, Droplets, Tent, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building, Route, TrainFront, Leaf } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
@@ -73,13 +73,24 @@ const glyphIcon = (inner: string, color: string) =>
 const lucideInner = (icon: typeof Droplet) =>
   renderToStaticMarkup(createElement(icon, { size: 24 })).replace(/^<svg[^>]*>/, '').replace(/<\/svg>$/, '');
 
+/** Luoghi della ricerca che la mappa scrive solo come nome, senza icona */
+const PLACE_GLYPHS: Record<string, { icon: typeof Droplet; color: string }> = {
+  town: { icon: Building, color: '#455a64' },
+  place: { icon: MapPin, color: '#b45309' },
+  stream: { icon: Waves, color: '#0b7fa8' },
+  valley: { icon: Mountain, color: '#4e7d3a' },
+  path: { icon: Route, color: '#546e7a' },
+  train: { icon: TrainFront, color: '#2f5fb3' },
+  reserve: { icon: Leaf, color: '#2e7d32' },
+};
+
 /** Simbolo e colore di un punto della mappa (campo kind), per la goccia del punto scelto. */
 export const poiGlyph = (kind: string): { color: string; paths: string } => {
   if (kind === 'lake') return { color: '#1e88e5', paths: lucideInner(Waves) };
   if (kind === 'peak' || kind === 'saddle') return { color: '#8a4b1f', paths: lucideInner(Mountain) };
   const id = `poi-${kind}`;
   if (POI_GLYPHS[id]) return POI_GLYPHS[id];
-  const lucide = POI_ICONS[id];
+  const lucide = POI_ICONS[id] ?? PLACE_GLYPHS[kind];
   return lucide ? { color: lucide.color, paths: lucideInner(lucide.icon) } : { color: '#b45309', paths: lucideInner(MapPin) };
 };
 
