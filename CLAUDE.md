@@ -4,9 +4,19 @@ App Android privata (React 19, Vite, Capacitor, MapLibre) per montagna in Trenti
 Rispondere in italiano, semplice e breve. Commit in italiano.
 
 ## Prima di tutto
-- Leggere `docs/stato-lavori.md` (stato, regole, comandi del telefono). Piano generale: `docs/piano-fasi.md`.
+- Leggere `docs/stato-lavori.md` (piano, stato, regole, comandi del telefono), **tutto, in due parti**: `offset 1 limit 100`, poi `offset 101 limit 150`. Senza `offset` e `limit` un plugin blocca la lettura dei file grandi. Poi la scheda del prossimo lavoro indicata lì. Piano generale: `docs/piano-fasi.md`.
 - Salvare ogni scoperta o decisione nei file `docs/` subito, non a fine lavoro.
-- Una chat per compito: a fine compito aggiornare `docs/stato-lavori.md`.
+- Una chat per compito: a fine compito aggiornare `docs/stato-lavori.md` (tenerlo sotto i 30 KB: i lavori chiusi vanno in `docs/storia-lavori.md`).
+- **Prima di proporre una chat nuova** (richiesta del proprietario, 27/12/2026): documenti completi e riletti, scheda del prossimo lavoro pronta, tutto su GitHub, versione pubblicata uguale a quella provata. Altrimenti non proporla.
+
+## Lavorare come un professionista senior (richiesta del proprietario, 27/12/2026)
+- **Capire prima di toccare:** trovare la causa vera nel codice o con una misura, poi correggere quella, non il sintomo.
+- **Dire «fatto» solo se verificato.** Quello che non è provato o resta aperto si dice subito, senza che lo debba chiedere lui.
+- **Pensare alle conseguenze:** chi altro usa quel codice, dati già salvati, assenza di rete, file rovinati, versioni vecchie dell'app.
+- **Modifiche piccole e pulite:** niente codice doppio, niente aggiunte non richieste, nomi e commenti chiari.
+- **Avere un parere:** segnalare rischi, contraddizioni con decisioni passate e alternative migliori, anche se scomodo. Le decisioni importanti restano sue.
+- **Rileggere il proprio lavoro** prima di consegnarlo: codice, testi mostrati nell'app e documenti. Una nota superata va corretta quando la si trova.
+- **Chiudere il lavoro:** prove, pubblicazione, documenti, GitHub, telefono rimesso com'era.
 
 ## Risparmiare token
 - `App.tsx` è enorme: cercare con Grep e leggere solo intervalli (`offset`/`limit`), mai tutto.
