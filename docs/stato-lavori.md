@@ -4,7 +4,7 @@ Aggiornato: 27 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 
 ## Piano del 27/12/2026 (richieste del proprietario, da qui si riparte)
 
-32 richieste, approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
+Elenco completo, una riga per richiesta, con schermate descritte e controlli che aspettano il proprietario: `docs/richieste-27-12-2026.md` (da aggiornare a ogni richiesta fatta). Approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
 
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). **Prossimo: punto 2.** Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
 2. **Scheda GPX:** versione a 1/3 di schermo (nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo); doppio cursore con la differenza; punti principali sul profilo, attivabili.
@@ -63,7 +63,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
      - Poi, al primo giorno di pioggia, confrontare le ore previste col radar misurato (`docs/radar-previsione.md`, «Da verificare»).
   2. Grafica, punto 5 di `docs/analisi-grafica.md`: schermate deboli, una alla volta. Prima la scheda completa del punto (`components/PoiDetailPanel.tsx`), poi Meteo, Lista e Filtri. Insieme conviene alzare i testi ancora sotto i 12 punti.
   3. Icona dell'app: in corso in un'altra chat (sezione «Icona dell'app»).
-  4. Pianificatore: **rimandato dal proprietario** (23/12/2026), lavoro lungo e complesso. Non iniziarlo se non lo chiede lui.
+  4. Pianificatore: rimandato il 23/12/2026, **ora è il gruppo 6 del piano del 27/12/2026**.
   5. Controllo professionale di tutto il codice: per ultimo, ad app pronta.
   - Da provare dal proprietario all'aperto, con il sole: Impostazioni → Mappa → «Contrasto alto» (di partenza è spento; se lo preferisce, si può accendere per tutti).
   - Da provare dal proprietario: «Casa» col pulsante della posizione, mentre è a casa (con la 1.5.0, non provato nelle prove automatiche).
@@ -95,7 +95,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
   - Più avanti: armadio virtuale (richiesta del 23/12/2026): elenco della propria attrezzatura e una lista per ogni attività (per esempio escursione, bivacco, scialpinismo). Modello indicato dal proprietario: https://baseweight.live/, da analizzare prima di progettare (non ancora guardato).
   - A app pronta, come ultimo lavoro (richiesta del 23/12/2026): controllo professionale di tutto il codice. Comprende ricerca di errori e sicurezza, ottimizzazione (velocità, memoria: difetto 64), compattazione (codice doppio o non usato, `App.tsx` da dividere in parti), commenti chiari per trovare facilmente i difetti. Il comportamento dell'app non deve cambiare: tutte le prove prima e dopo, a piccoli passi.
   - Idea a lungo termine, solo nota (22/12/2026): un'app sola al posto di tutte, con modalità separate, anche per l'arrampicata. Non iniziarla senza una sua richiesta; vedi `docs/scheda-prodotto.md`.
-  - «Basta nuove funzioni»: chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
+  - «Basta nuove funzioni» (21/12/2026, **superata dal piano del 27/12/2026**): chiudere con correzioni e consolidamento, poi piano lungo di test (`docs/piano-qualita.md`).
 - **Distribuzione:** niente Play Store per ora (decisione del 21/12/2026, vedi «Decisioni prese»).
 
 ## L'app

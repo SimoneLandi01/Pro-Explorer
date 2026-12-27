@@ -1,0 +1,55 @@
+# Richieste del proprietario del 27/12/2026: elenco completo
+
+Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano del 27/12/2026»). Quando una è fatta, scrivere qui la versione.
+
+| N. | Richiesta | Gruppo | Stato |
+|---|---|---|---|
+| 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | da fare |
+| 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | da fare |
+| 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | da fare |
+| 4 | Gestione mappe offline con scelta del tipo di mappa da scaricare (per ora una sola zona) | 3 | da fare |
+| 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | da fare |
+| 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | da fare |
+| 7 | Profilo personale: aggiungere informazioni utili all'app; il peso non funzionava, tastiera solo numeri | 1 e 3 | peso fatto (1.9.6), altre informazioni da fare |
+| 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | da fare |
+| 9 | Scheda GPX ridotta, 1/3 di schermo: nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo | 2 | da fare |
+| 10 | Doppio cursore nel profilo, con la differenza tra i due | 2 | da fare |
+| 11 | Tastiera: togliere il nero che appare per un attimo | 1 | con la 1.9.5 va molto meglio (proprietario) |
+| 12 | Aggiornamenti non automatici: con la X un pallino in Impostazioni, mai da soli in montagna | 1 | fatto (1.9.6) |
+| 13 | Meteo con posizioni preferite | 3 | da fare |
+| 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | da fare |
+| 15 | «Cerca vicino al percorso» senza tendina | 1 | fatto (1.9.6) |
+| 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); confronto con il Garmin un altro giorno |
+| 17 | Navigazione dei GPX e registrazione dell'attività | 5 | da fare |
+| 18 | Avvisi meteo per la posizione attuale o per quelle salvate | 5 | da fare |
+| 19 | Collegamento a Garmin | 7 | da fare, accordo con Garmin da verificare |
+| 20 | Notifiche anche sugli orologi collegati | 5 | da provare: di solito ripetono quelle del telefono |
+| 21 | Aggiornamenti solo con il Wi-Fi | 5 | da fare |
+| 22 | Chat con gli amici per organizzare i giri | 7 | sconsigliata, proprietario d'accordo: condividere il giro |
+| 23 | Giro con amici: condividere la posizione e vederli sulla mappa | 7 | da fare, serve un server |
+| 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | da fare |
+| 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | da fare |
+| 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | da fare |
+| 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | da fare |
+| 28 | Notifica quando il telefono è online o offline (configurabile) | 5 | da fare |
+| 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
+| 30 | Widget dell'app | 5 | da fare |
+| 31 | Legenda delle icone della mappa | 3 | da fare |
+| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
+| 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | da fare (APK nuovo) |
+
+## Cosa mostravano le schermate (le immagini non sono salvate)
+
+- **Stesso GPX nelle due app:** la nostra (1.9.5) dava salita 1158 m, discesa 1215, tempo 3 h 30, quota massima 1468; PeakVisor 700 m, 739, 3 h 29, 1469, più quota minima e punti di interesse sul profilo.
+- **Sentiero toccato, nostra app:** titolo generico «Sentiero», T3, 560 m, evidenziato solo un pezzo e spezzato in due.
+- **Sentiero toccato, PeakVisor:** evidenziato tutto, segnavia e numero (T3, 512), profilo, 5,4 km, 3 h 12, salita 812 m, discesa 558 m.
+- **Scheda GPX aperta dalla pagina lista:** occupa quasi metà schermo; da qui la richiesta della versione ridotta. In «Quota max» l'etichetta «OSM» manda a capo il titolo.
+
+## Controlli che aspettano il proprietario
+
+- Riaprire il GPX della segnalazione con la 1.9.6 e dire quanta salita mostra ora.
+- Contrasto alto all'aperto, col sole.
+- «Casa» col pulsante della posizione, mentre è a casa.
+- Ricerca in modalità aereo vera.
+- Come trova cime e curve con le mappe nuove.
+- Scelta dell'icona dell'app.
