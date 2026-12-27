@@ -39,13 +39,23 @@ export function fullPoints(t: LoadedTrack): FullPoint[] {
   return out;
 }
 
+/** Vero se le quote dei punti non sono vere: file senza quote (tutte a 0) o percorso pianificato senza rilievo. */
+export const elesUnknown = (t: LoadedTrack): boolean =>
+  !!t.stats.elevationUnknown || !!t.stats.profileUnknown || t.points.every(p => !p.ele);
+
+/** Km dalla partenza di ogni punto. */
+export function distsOf(full: { lat: number; lng: number }[]): number[] {
+  const dists = full.length ? [0] : [];
+  for (let i = 1; i < full.length; i++) dists.push(dists[i - 1] + getDistance(full[i - 1].lat, full[i - 1].lng, full[i].lat, full[i].lng));
+  return dists;
+}
+
 /** Traccia salvata con una versione vecchia: salita, discesa, tempo stimato e VAM rifatti col calcolo di oggi
  *  (fino alla 1.9.5 si sommava anche il rumore delle quote). Se non cambia nulla torna la stessa traccia. */
 export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentMh: number }): LoadedTrack {
   if (!t.stats || t.stats.elevationUnknown || !t.latlngs?.length) return t;
   const full = fullPoints(t);
-  const dists = [0];
-  for (let i = 1; i < full.length; i++) dists.push(dists[i - 1] + getDistance(full[i - 1].lat, full[i - 1].lng, full[i].lat, full[i].lng));
+  const dists = distsOf(full);
   const eles = full.map(p => p.ele);
   const { up, down } = climbAlong(eles, dists);
   if (Math.abs(up - t.stats.elevationGain) < 0.5 && Math.abs(down - t.stats.elevationLoss) < 0.5) return t;

@@ -806,7 +806,7 @@ export const NAME_KIND_INFO: Record<string, [POIType, string, NonNullable<POI['o
   takeoff: [POIType.VIEWPOINT, 'Decollo parapendio', 'place'],
 };
 
-const nameHitToPoi = (hit: NameHit): POI => {
+export const nameHitToPoi = (hit: NameHit): POI => {
   const [type, categoryLabel, osmSubkind] = NAME_KIND_INFO[hit.kind] || [POIType.VIEWPOINT, 'Luogo', 'place'];
   return {
     id: `nam-${hit.kind}-${hit.lat.toFixed(4)}-${hit.lng.toFixed(4)}`,

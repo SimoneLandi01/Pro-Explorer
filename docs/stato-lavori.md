@@ -6,8 +6,9 @@ Aggiornato: 27 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 
 Elenco completo, una riga per richiesta, con schermate descritte e controlli che aspettano il proprietario: `docs/richieste-27-12-2026.md` (da aggiornare a ogni richiesta fatta). Approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
 
-1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). **Prossimo: punto 2, `docs/gruppo-2-scheda-gpx.md`.** Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
-2. **Scheda GPX:** versione a 1/3 di schermo (nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo); doppio cursore con la differenza; punti principali sul profilo, attivabili.
+1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
+2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. **Prossimo: punto 3, `docs/gruppo-3-menu-profilo.md`.**
+   - **2 bis, da confermare:** aggiungere punti al GPX, ricavare più dati dal file, riparare la traccia sui sentieri (`docs/gruppo-2bis-gpx-punti-e-dati.md`).
 3. **Menu e profilo:**
    - sulla mappa il pulsante profilo diventa la scelta dello sport (preset); Impostazioni va nella pagina lista, a sinistra dei filtri. Il pallino degli aggiornamenti va anche sul pulsante della lista, altrimenti dalla mappa non si vede;
    - sezioni di Impostazioni: profilo personale (con gli sport praticati: per ora trekking, sci e snowboard), I miei percorsi (anche dal menu percorsi), meteo, preset sport, notifiche, più quelle di oggi;
@@ -24,8 +25,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.6** (27/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.6.
-- **Prossimo lavoro: gruppo 2 del piano, scheda GPX.** Scheda pronta in `docs/gruppo-2-scheda-gpx.md`: partire da lì.
+- **Versione pubblicata: web 1.9.7** (27/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.7.
+- **Prossimo lavoro: gruppo 3 del piano, menu e profilo.** Scheda pronta in `docs/gruppo-3-menu-profilo.md`: partire da lì.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili) e rete dei sentieri: `mappe-2026-12-24`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -107,7 +108,8 @@ Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 - Per compilare, installare e avviare la build di prova c'è `bash scripts/test-telefono/prova.sh`. Non serve più uno script `deploy.sh` nella cartella temporanea.
 - Il filtro dei punti dell'app vera è del proprietario: non toccarlo e non rimettere valori vecchi. Le prove si fanno in «Pro Explorer Test», che ha un filtro suo: se una prova lo cambia, leggere prima il valore (`localStorage` `mountpro_startup_filters_v1`) e alla fine rimetterlo. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
 - **Indietro (21/12/2026):** in `index.tsx` c'era un secondo ascoltatore `backButton` che faceva `minimizeApp`: toglieva effetto a ogni gestione in `App.tsx`. Ora c'è un solo ascoltatore, in `App.tsx`. La posizione del telefono si può accendere senza chiedere quando serve a una prova (decisione del 24/12/2026), poi si rimette com'era: vedi `CLAUDE.md`.
-- Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026).
+- Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026, ripetuto il 27/12/2026: **usare tracce vere, non solo finte**). Mai scrivere nei documenti nomi, luoghi o coordinate di quelle tracce.
+- **Modalità aereo vera: si può accendere senza chiedere** quando serve a una prova (permesso del proprietario, 27/12/2026). Prima leggere `adb shell cmd connectivity airplane-mode`, poi `... enable`, e alla fine rimettere il valore letto. Il cavo e adb continuano a funzionare.
 - Prove con Android-MCP (21/12/2026): `Type` prova a installare una tastiera e fallisce, usare `adb shell input text`; `LongClick` non fa la pressione lunga nella mappa, usare `input swipe x y x y 900`. Scorrere le pagine partendo da un punto senza cursori (uno scorrimento sopra un cursore cambia il valore). Il tocco su «Aggiungi Traccia GPX» apre il selettore dei file del telefono: chiuderlo con Indietro senza scegliere.
 - Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
 
@@ -140,7 +142,8 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `docs/analisi-grafica.md` | Problemi di grafica e coerenza in ordine di importanza, con le proposte |
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
-| `docs/richieste-27-12-2026.md`, `docs/gruppo-2-scheda-gpx.md` | Richieste con lo stato; scheda del prossimo lavoro |
+| `docs/richieste-27-12-2026.md`, `docs/gruppo-3-menu-profilo.md` | Richieste con lo stato; scheda del prossimo lavoro |
+| `services/profilePlaces.ts`, `docs/gruppo-2-scheda-gpx.md` | Punti sul percorso; com'è fatta la scheda GPX |
 | `docs/offline-online.md` | Cosa funziona sempre offline e cosa solo online; piano della ricerca offline |
 | `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
 

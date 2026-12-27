@@ -79,6 +79,9 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 125 | Punti | Una cima o un passo messo tra i preferiti, o con una nota, senza averlo cercato mancava da elenco ed esportazione fino al riavvio. Prova: `tests/profiloTraccia.test.tsx` (nota ritrovata, preferito in elenco) | 2026-12-27 |
+| 126 | Punti | Con la scheda GPX aperta, ritoccare il punto già scelto non faceva niente: ora chiude la scheda GPX e apre la sua. Prova: scenario `scheda-traccia` | 2026-12-27 |
+| 124 | Tracce GPX | Tracce senza quote: la scheda diceva «+0 m» e «Quota max 0 m». Ora «–», anche nel confronto tra due punti. Prova: `tests/profiloTraccia.test.tsx` | 2026-12-27 |
 | 120 | Tracce GPX | Dislivello gonfiato (1158 m contro circa 700): si sommava ogni piccola salita, anche il rumore delle quote; sbagliati anche tempo stimato e VAM. Ora media su 100 m e soglia di 5 m, uguale per GPX, modifiche e pianificatore (`utils/climb.ts`, `docs/dislivello.md`); le tracce già salvate si correggono alla riapertura. Prova: `tests/dislivello.test.ts`, `tests/gpx.test.ts`, scenario `dislivello` | 2026-12-27 |
 | 121 | Impostazioni | Peso e zaino: il valore si correggeva a ogni cifra, scrivendo «7» diventava 35. Ora `components/NumberField.tsx`, con tastiera numerica. Prova: `tests/numeri.test.ts`, scenario `peso` | 2026-12-27 |
 | 122 | Aggiornamenti | Si attivavano appena l'app andava in background, anche col telefono in tasca, e la X non li fermava. Ora solo con «Riavvia ora»; con la X resta il pallino sul profilo. Prova: `tests/aggiornamenti.test.ts`, scenario `aggiornamento` | 2026-12-27 |

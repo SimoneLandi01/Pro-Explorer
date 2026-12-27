@@ -1,10 +1,12 @@
 // Profilo altimetrico colorato per pendenza, uguale in tutta l'app: visualizzatore GPX, disegno del percorso
 // e pianificatore (scelta del proprietario, 23/12/2026: aspetto del visualizzatore GPX). Tenendo il dito sopra
 // si leggono quota, km, pendenza, tempo dalla partenza e tipo di sentiero; il punto si vede anche sulla mappa.
-import { useId, useMemo, useState, type PointerEvent } from 'react';
+import { useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
 import { profileData, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
+import { thinPlaces, type ProfilePlace } from '../services/profilePlaces.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import { createCustomIcon } from '../services/mapIcons.ts';
 
 export type { ProfilePoint };
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -22,15 +24,40 @@ interface Props {
   onIndex?: (i: number | null) => void;
   /** Punto sotto il dito; null quando il dito si stacca. */
   onHover?: (p: ProfilePoint | null) => void;
+  /** Secondo punto del confronto: sotto il grafico si legge la differenza. */
+  pair?: number | null;
+  /** Se c'è, due dita sul profilo mettono i due punti; null: confronto finito. */
+  onPair?: (i: number | null) => void;
+  /** Salita e discesa tra due km (climbBetween); senza, al loro posto «–». */
+  climb?: (fromKm: number, toKm: number) => { up: number; down: number };
+  /** Cime, rifugi, acqua... da segnare sopra la linea. */
+  places?: ProfilePlace[];
+  favorites?: Set<string>;
+  /** Scheda ridotta: niente legenda; un dito da solo chiude il confronto invece di spostare il punto più vicino. */
+  compact?: boolean;
 }
 
 const W = 1000, H = 200;
 const PLAIN = '#ea580c';
+/** Larghezza di un simbolo rispetto al grafico: più vicini si coprirebbero. */
+const PLACE_GAP = 0.075;
+const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${fmtNum(km, 1)} km`);
+const signed = (n: number) => `${n > 0 ? '+' : ''}${n}`;
 
-export default function RouteProfile({ points, segments, totalSeconds, heightClass = 'h-20', colored = true, index, onIndex, onHover }: Props) {
+/** Quota della linea a un certo km. */
+const eleAt = (points: ProfilePoint[], km: number) => {
+  const j = points.findIndex(p => p.dist >= km);
+  if (j <= 0) return points[j < 0 ? points.length - 1 : 0].ele;
+  const a = points[j - 1], b = points[j], len = b.dist - a.dist;
+  return len > 0 ? a.ele + ((km - a.dist) / len) * (b.ele - a.ele) : b.ele;
+};
+
+export default function RouteProfile({ points, segments, totalSeconds, heightClass = 'h-20', colored = true, index, onIndex, onHover, pair, onPair, climb, places, favorites, compact = false }: Props) {
   const gradId = useId().replace(/\W/g, '');
   const [ownIdx, setOwnIdx] = useState<number | null>(null);
-  const [touching, setTouching] = useState(false);
+  const [touching, setTouching] = useState(0); // dita sul profilo
+  const fingers = useRef(new Map<number, 'index' | 'pair'>()); // quale punto sposta ogni dito
+  const moving = useRef<'index' | 'pair'>('index');
   const controlled = index !== undefined;
   const idx = controlled ? index : ownIdx;
 
@@ -47,24 +74,71 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
     });
   }, [data, points, colored]);
 
-  if (!data) return null;
+  const shown = useMemo(() => (data && places?.length ? thinPlaces(places, data.total * PLACE_GAP) : []), [data, places]);
 
-  const pick = (e: PointerEvent<HTMLDivElement>) => {
+  if (!data) return null;
+  const second = pair != null && idx != null && points[pair] && points[idx] ? points[pair] : null;
+
+  const indexAt = (e: PointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     const d = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * data.total;
     let best = 0;
     for (let i = 1; i < points.length; i++) if (Math.abs(points[i].dist - d) < Math.abs(points[best].dist - d)) best = i;
-    setOwnIdx(best);
-    onIndex?.(best);
-    onHover?.(points[best]);
+    return best;
   };
-  const release = () => { setTouching(false); setOwnIdx(null); onHover?.(null); };
+  const move = (role: 'index' | 'pair', i: number) => {
+    moving.current = role;
+    if (role === 'pair') onPair?.(i);
+    else { setOwnIdx(i); onIndex?.(i); }
+    onHover?.(points[i]);
+  };
+  const press = (e: PointerEvent<HTMLDivElement>) => {
+    const down = fingers.current;
+    if (e.isPrimary) down.clear(); // primo dito: niente resti di un tocco interrotto da Android
+    if (down.size >= (onPair ? 2 : 1)) return;
+    e.currentTarget.setPointerCapture?.(e.pointerId);
+    const i = indexAt(e);
+    let role: 'index' | 'pair' = 'index';
+    if (down.size) role = [...down.values()][0] === 'index' ? 'pair' : 'index';
+    else if (second && compact) onPair?.(null);
+    else if (second && Math.abs(second.dist - points[i].dist) < Math.abs(points[idx!].dist - points[i].dist)) role = 'pair';
+    down.set(e.pointerId, role);
+    setTouching(down.size);
+    move(role, i);
+  };
+  const drag = (e: PointerEvent<HTMLDivElement>) => {
+    const role = fingers.current.get(e.pointerId);
+    if (role) move(role, indexAt(e));
+  };
+  const release = (e: PointerEvent<HTMLDivElement>) => {
+    if (!fingers.current.delete(e.pointerId)) return;
+    setTouching(fingers.current.size);
+    if (!fingers.current.size) { setOwnIdx(null); onHover?.(null); }
+  };
 
-  const p = idx != null ? points[idx] : null;
-  const grade = p ? data.grades[idx!] : 0;
+  const xOf = (km: number) => Math.min(100, Math.max(0, (km / data.total) * 100));
+  const yOf = (ele: number) => (1 - (ele - data.lo) / (data.hi - data.lo)) * 100;
+  // Con due punti il riquadro dei dati si vede solo mentre un dito ne sposta uno
+  const at = second ? (touching === 1 ? (moving.current === 'pair' ? pair : idx) : null) : idx;
+  const p = at != null ? points[at] : null;
+  const grade = p ? data.grades[at!] : 0;
   const gradeColor = SLOPE_BANDS[slopeBand(grade)].color;
-  const left = p ? Math.min(100, Math.max(0, (p.dist / data.total) * 100)) : 0;
-  const top = p ? (1 - (p.ele - data.lo) / (data.hi - data.lo)) * 100 : 0;
+  const left = p ? xOf(p.dist) : 0;
+  const top = p ? yOf(p.ele) : 0;
+  const near = p && shown.reduce<ProfilePlace | null>((b, s) => (Math.abs(s.dist - p.dist) < Math.abs((b?.dist ?? Infinity) - p.dist) ? s : b), null);
+  const place = near && Math.abs(near.dist - p!.dist) <= (data.total * PLACE_GAP) / 2 ? near.name : '';
+
+  // Differenza tra i due punti, sempre nel senso di marcia
+  const span = second ? (() => {
+    const [a, b] = [idx!, pair!].sort((x, y) => points[x].dist - points[y].dist);
+    const km = points[b].dist - points[a].dist;
+    return {
+      a, b, km, secs: data.secs[b] - data.secs[a],
+      climb: climb?.(points[a].dist, points[b].dist),
+      // Senza quote vere niente pendenza: 0% sarebbe inventato
+      grade: climb && km > 0.01 ? Math.round((points[b].ele - points[a].ele) / (km * 10)) : null,
+    };
+  })() : null;
   const seg = p && segments?.find(s => p.dist >= s.fromKm && p.dist <= s.toKm);
   const segText = seg
     ? [
@@ -78,9 +152,9 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
   return (
     <div className="select-none" data-profile>
       <div
-        className={`relative w-full overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50 touch-pan-y ${heightClass}`}
-        onPointerDown={e => { e.currentTarget.setPointerCapture?.(e.pointerId); setTouching(true); pick(e); }}
-        onPointerMove={e => { if (touching) pick(e); }}
+        className={`relative w-full overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50 ${compact ? 'touch-none' : 'touch-pan-y'} ${heightClass}`}
+        onPointerDown={press}
+        onPointerMove={drag}
         onPointerUp={release}
         onPointerCancel={release}
       >
@@ -101,20 +175,39 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
           ))}
         </svg>
 
+        {span && (
+          <>
+            <div style={{ left: `${xOf(points[span.a].dist)}%`, right: `${100 - xOf(points[span.b].dist)}%` }} className="pointer-events-none absolute inset-y-0 border-x border-dashed border-white/85 bg-white/10" />
+            {/* Stessi colori dei due punti sulla mappa */}
+            {[[idx!, 'bg-blue-500 border-white'], [pair!, 'bg-white border-blue-500']].map(([i, cls]) => (
+              <div key={cls} data-profile-cursor style={{ left: `${xOf(points[i as number].dist)}%`, top: `${yOf(points[i as number].ele)}%` }}
+                className={`pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 shadow-lg ${cls}`} />
+            ))}
+          </>
+        )}
+        {shown.map(s => (
+          <div key={s.id} data-profile-place={s.kind} data-km={s.dist.toFixed(2)} role="img" aria-label={s.name}
+            style={{ left: `clamp(10px, ${xOf(s.dist)}%, calc(100% - 10px))`, top: `max(1px, calc(${yOf(eleAt(points, s.dist))}% - 26px))` }}
+            className="pointer-events-none absolute h-7 w-7 -translate-x-1/2" dangerouslySetInnerHTML={{ __html: createCustomIcon(s.poi, false, !!favorites?.has(s.poi.id), true).html }} />
+        ))}
+
         {p ? (
           <>
+            {!second && <>
             <div style={{ left: `${left}%` }} className="pointer-events-none absolute inset-y-0 w-px border-l border-dashed border-white/85" />
             <div
               style={{ left: `${left}%`, top: `${top}%`, backgroundColor: colored ? gradeColor : '#3b82f6' }}
               className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg"
             />
+            </>}
             {/* Dati nel lato libero del grafico, così il dito e il punto restano visibili */}
             <div className={`pointer-events-none absolute top-1.5 max-w-[62%] rounded-lg border border-zinc-700 bg-zinc-900/95 px-2 py-1 text-[11px] leading-snug text-zinc-300 shadow-xl ${left < 50 ? 'right-1.5' : 'left-1.5'}`}>
+              {place && <div className="truncate font-bold text-white">{place}</div>}
               <div>
-                <b className="text-white">{Math.round(p.ele)} m</b> · {p.dist < 1 ? `${Math.round(p.dist * 1000)} m` : `${fmtNum(p.dist, 1)} km`}
+                <b className="text-white">{Math.round(p.ele)} m</b> · {fmtKm(p.dist)}
               </div>
               <div>
-                <b style={{ color: gradeColor }}>{grade > 0 ? '+' : ''}{Math.round(grade)}%</b> · {fmtDuration(data.secs[idx!] / 60)}
+                <b style={{ color: gradeColor }}>{signed(Math.round(grade))}%</b> · {fmtDuration(data.secs[at!] / 60)}
               </div>
               {segText && <div className="truncate">{segText}</div>}
               {(p.hr || p.temp != null) && (
@@ -125,14 +218,28 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
               )}
             </div>
           </>
-        ) : (
+        ) : !second && !shown.length && !compact && (
           <div className="pointer-events-none absolute left-2 top-1 text-[11px] text-zinc-400">
             Quota {Math.round(data.min)}–{Math.round(data.max)} m · tieni premuto
           </div>
         )}
       </div>
 
-      {colored && (
+      {span && (
+        <div data-profile-span className="mt-1 flex h-5 items-center justify-between gap-2 whitespace-nowrap text-xs font-bold text-white">
+          <span>{fmtKm(span.km)}</span>
+          <span className="text-orange-400">{span.climb ? `+${Math.round(span.climb.up)} m` : '–'}</span>
+          <span className="text-sky-400">{span.climb ? `-${Math.round(span.climb.down)} m` : '–'}</span>
+          <span>{fmtDuration(span.secs / 60)}</span>
+          <span><span className="font-normal text-zinc-400">media </span>{span.grade == null ? '–' : `${signed(span.grade)}%`}</span>
+        </div>
+      )}
+
+      {compact && !span && (
+        <div className="mt-1 h-5 text-center text-xs text-zinc-400">Un dito: dati del punto{onPair ? ' · due dita: confronto' : ''}</div>
+      )}
+
+      {colored && !compact && (
         <div className="mt-1 grid grid-cols-4 gap-1 text-[11px] text-zinc-400">
           {SLOPE_BANDS.map((b, i) => (
             <div key={b.label} className="flex items-center gap-1 whitespace-nowrap">

@@ -1,6 +1,6 @@
 // Ricerca per nome senza rete: cime, passi, laghi, valli, paesi, torrenti, impianti, ferrate, locali...
 // Il file public/data/nomi-nordest.json è creato da scripts/build-names.mjs dalla mappa Montagna.
-// Si carica solo alla prima ricerca.
+// Si carica solo alla prima ricerca o per i punti sul percorso.
 
 export const NAMES_URL = '/data/nomi-nordest.json';
 
@@ -16,7 +16,7 @@ export interface NameHit {
 interface NameIndex {
   kinds: string[];
   rows: [string, number, number, number, number?][];
-  norm: string[];     // nomi già normalizzati, stesso ordine di rows
+  norm?: string[];    // nomi già normalizzati, stesso ordine di rows: servono solo alla ricerca, si calcolano lì
   settlements: { name: string; lat: number; lng: number }[];
 }
 
@@ -52,7 +52,7 @@ export const loadNameIndex = (): Promise<NameIndex | null> => {
         const settlements = rows
           .filter(r => ['city', 'town', 'village'].includes(kinds[r[1]]))
           .map(r => ({ name: r[0].split(/\s+[-/]\s+|\//)[0].trim(), lat: r[2] / 1e5, lng: r[3] / 1e5 }));
-        loaded = { kinds, rows, norm: rows.map(r => normalizeName(r[0])), settlements };
+        loaded = { kinds, rows, settlements };
         return loaded;
       })
       .catch(err => {
@@ -77,12 +77,15 @@ const KIND_WEIGHT: Record<string, number> = {
 };
 
 /** Cerca nell'elenco: tutte le parole devono comparire nel nome. I più pertinenti per primi. */
+const localityOf = (index: { settlements: { name: string; lat: number; lng: number }[] }, lat: number, lng: number): string => {
+  let name = '', best = 10;
+  for (const s of index.settlements) { const km = kmBetween(lat, lng, s.lat, s.lng); if (km < best) { best = km; name = s.name; } }
+  return name;
+};
 /** Paese più vicino (entro 10 km), dall'elenco dentro l'app. Vuoto se non c'è. */
 export const nearestSettlement = async (lat: number, lng: number): Promise<string> => {
   const index = await loadNameIndex();
-  let name = '', best = 10;
-  for (const s of index?.settlements ?? []) { const km = kmBetween(lat, lng, s.lat, s.lng); if (km < best) { best = km; name = s.name; } }
-  return name;
+  return index ? localityOf(index, lat, lng) : '';
 };
 
 export const searchNames = async (
@@ -94,14 +97,15 @@ export const searchNames = async (
   if (query.length < 2) return [];
   const index = await loadNameIndex();
   if (!index) return [];
+  const norms = (index.norm ??= index.rows.map(r => normalizeName(r[0])));
 
   const words = query.split(/\s+/);
   const useful = words.filter(w => !STOP_WORDS.has(w));
   const tokens = useful.length > 0 ? useful : words;
 
   const scored: { i: number; score: number }[] = [];
-  for (let i = 0; i < index.norm.length; i++) {
-    const norm = index.norm[i];
+  for (let i = 0; i < norms.length; i++) {
+    const norm = norms[i];
     if (!tokens.every(t => norm.includes(t))) continue;
     const parts = nameParts(norm);
     let score = 0;
@@ -120,15 +124,23 @@ export const searchNames = async (
     const [name, kindIdx, latE5, lngE5, ele] = index.rows[i];
     const lat = latE5 / 1e5;
     const lng = lngE5 / 1e5;
-    let locality = '';
-    let bestKm = 10;
-    for (const s of index.settlements) {
-      const km = kmBetween(lat, lng, s.lat, s.lng);
-      if (km < bestKm) {
-        bestKm = km;
-        locality = s.name;
-      }
-    }
-    return { name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality };
+    return { name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality: localityOf(index, lat, lng) };
   });
+};
+
+/** Luoghi di certi tipi dentro un riquadro (es. cime e passi attorno a una traccia). */
+export const namesInBox = async (
+  kinds: string[],
+  box: { south: number; north: number; west: number; east: number }
+): Promise<NameHit[]> => {
+  const index = await loadNameIndex();
+  if (!index) return [];
+  const wanted = new Set(kinds.map(k => index.kinds.indexOf(k)));
+  const out: NameHit[] = [];
+  for (const [name, kindIdx, latE5, lngE5, ele] of index.rows) {
+    if (!wanted.has(kindIdx)) continue;
+    const lat = latE5 / 1e5, lng = lngE5 / 1e5;
+    if (lat >= box.south && lat <= box.north && lng >= box.west && lng <= box.east) out.push({ name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality: localityOf(index, lat, lng) });
+  }
+  return out;
 };

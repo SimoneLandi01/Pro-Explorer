@@ -1,13 +1,28 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
-import React from 'react';
-import { Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
-import { CloseButton, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import { CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack } from '../services/trackTypes.ts';
+import { candidatesNear, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
+import { ProMarker } from '../services/mainMap.ts';
+import { createCustomIcon } from '../services/mapIcons.ts';
+import { distsOf, elesUnknown, fullPoints } from '../services/trackEdit.ts';
+import { climbBetween } from '../utils/climb.ts';
+import type { POI } from '../types.ts';
 
 export interface TrackPanelProps {
+  allPois: POI[];
+  endCompare: () => void;
+  isMapReady: boolean;
+  favorites: Set<string>;
+  selectedPoiId?: string;
+  setRoutePinIds: (update: (old: Set<string>) => Set<string>) => void;
+  openPoiCardRef: { current: (poi: POI, map: any) => void };
+  pairTrackIndex: number | null;
+  setPairTrackIndex: (i: number | null) => void;
   trackEditBar: any;
   centerOnTrack: (track: LoadedTrack, withOffset?: boolean) => void;
   colorChartBySlope: any;
@@ -44,11 +59,77 @@ export interface TrackPanelProps {
   tryParseIsoDate: (raw: string) => string | null;
 }
 
+const PLACES_KEY = 'proexplorer_profile_places_v1';
+const NO_PLACES: ProfilePlace[] = [];
+
 export default function TrackPanel(props: TrackPanelProps) {
-  const { setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
+  const track: LoadedTrack | null = currentStatsTrack;
+  const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
+  useEffect(() => { localStorage.setItem(PLACES_KEY, showPlaces ? '1' : '0'); }, [showPlaces]);
+
+  // Traccia intera, non i 400 punti del disegno: stessa salita della scheda e chilometro giusto per i punti
+  const pairing = pairTrackIndex != null;
+  // GPX senza quote (tutte a 0) o percorso senza rilievo: niente numeri inventati
+  const noEle = useMemo(() => !!track && elesUnknown(track), [track?.points, track?.stats]);
+  const needLine = !!track && (pairing || showPlaces);
+  const line = useMemo(() => {
+    if (!needLine || !track) return null;
+    const full = fullPoints(track), dists = distsOf(full);
+    // I percorsi in linea retta hanno i km allungati (stima delle curve): si usano quelli del profilo
+    const total = track.points[track.points.length - 1]?.dist ?? 0, k = dists.length && dists[dists.length - 1] > 0 ? total / dists[dists.length - 1] : 1;
+    const scale = Math.abs(k - 1) < 1e-6 ? 1 : k;
+    return full.map((p, i) => ({ lat: p.lat, lng: p.lng, ele: noEle ? NaN : p.ele, dist: dists[i] * scale }));
+  }, [needLine, noEle, track?.latlngs, track?.eles, track?.eles ? null : track?.points]);
+  const climb = useMemo(() => (pairing && line && !noEle ? climbBetween(line.map(p => p.ele), line.map(p => p.dist)) : undefined), [pairing, line, noEle]);
+
+  const [places, setPlaces] = useState(NO_PLACES);
+  useEffect(() => {
+    if (!showPlaces || !line) { setPlaces(NO_PLACES); return; }
+    let stale = false;
+    candidatesNear(line, allPois).then(c => { if (!stale) setPlaces(placesAlong(line, c)); });
+    return () => { stale = true; };
+  }, [showPlaces, line, allPois]);
+
+  // Gli stessi punti lungo la traccia sulla mappa, anche a scheda chiusa: gocce come col filtro acceso, il tocco apre la
+  // scheda. Non mentre si modifica la traccia: coprirebbero i punti da spostare
+  const pins = useMemo(() => (track?.hidden || trackEditActive ? NO_PLACES : places.filter((p, i) => places.findIndex(q => q.poi.id === p.poi.id) === i)), [places, track?.hidden, trackEditActive]);
+  // Da vuoto a vuoto niente: rifarebbe l'indice di tutti i punti a ogni avvio
+  useEffect(() => { setRoutePinIds(old => (!old.size && !pins.length ? old : new Set(pins.map(p => p.poi.id)))); }, [pins]);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !pins.length) return;
+    // Il punto scelto ha già la sua goccia grande, ma tiene il posto: altrimenti spunterebbe il vicino che copriva
+    const shown = pins.filter(p => p.poi.id !== selectedPoiId);
+    const markers = shown.map(p => {
+      const m = new ProMarker(map, [p.lat, p.lng], createCustomIcon(p.poi, false, favorites.has(p.poi.id), true), { zIndex: 450, onClick: () => openPoiCardRef.current(p.poi, map) });
+      m.getElement().dataset.mapPlace = p.kind;
+      return m;
+    });
+    // Rifugi e bivacchi sono già disegnati piccoli nella mappa: sotto la goccia non si ripetono
+    const hideSmall = (ids: string[]) => { if (map.getLayer('ov-huts')) map.setFilter('ov-huts', ids.length ? ['!', ['in', ['get', 'id'], ['literal', ids]]] : null); };
+    let before = '';
+    const thin = () => {
+      const keep = thinOnMap(pins, p => map.project([p.lng, p.lat]), 28), ids = keep.map(p => p.poi.id);
+      markers.forEach((m, i) => { m.getElement().style.display = keep.includes(shown[i]) ? '' : 'none'; });
+      if (ids.join() !== before) { before = ids.join(); hideSmall(ids); }
+    };
+    thin(); map.on('moveend', thin);
+    return () => { map.off('moveend', thin); markers.forEach(m => m.remove()); hideSmall([]); };
+  }, [pins, isMapReady, favorites, selectedPoiId]);
+
+  const togglePair = () => {
+    if (pairing || !track) { endCompare(); return; }
+    const pts = track.points, total = pts[pts.length - 1].dist;
+    const at = (km: number) => pts.reduce((b, p, i) => (Math.abs(p.dist - km) < Math.abs(pts[b].dist - km) ? i : b), 0);
+    // Il punto già scelto resta; l'altro parte dalla metà opposta del percorso
+    const first = hoveredTrackIndex != null && pts[hoveredTrackIndex] ? hoveredTrackIndex : at(total / 4);
+    setHoveredTrackIndex(first);
+    setPairTrackIndex(at(pts[first].dist < total / 2 ? total * 0.75 : total / 4));
+  };
   return (
     <>
-      <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[40dvh]') : 'h-0 translate-y-full'}`}>
+      <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[var(--scheda-traccia)]') : 'h-0 translate-y-full'}`}>
          
          {/* DRAG HANDLE & HEADER */}
          <div 
@@ -93,13 +174,13 @@ export default function TrackPanel(props: TrackPanelProps) {
                         </div>
                     ) : (
                          <div className="flex items-center gap-2">
-                             {currentStatsTrack && <h2 className={`${PANEL_TITLE} max-w-[210px] truncate`}>{currentStatsTrack.name}</h2>}
-                             <button onClick={(e) => {
+                             {currentStatsTrack && <h2 className={`${PANEL_TITLE} ${isTrackPanelExpanded ? 'max-w-[210px]' : 'max-w-[70vw]'} truncate`}>{currentStatsTrack.name}</h2>}
+                             {isTrackPanelExpanded && <button onClick={(e) => {
                                  e.stopPropagation();
                                  fileInputRef.current?.click();
                              }} className="p-1 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-400 hover:text-white transition-colors">
                                 <Plus size={14} />
-                             </button>
+                             </button>}
                          </div>
                     )}
                 </div>
@@ -114,40 +195,40 @@ export default function TrackPanel(props: TrackPanelProps) {
          </div>
 
          {/* CONTENT */}
-         <div className="flex-1 overflow-y-auto p-4 space-y-4">
+         <div className={`flex-1 overflow-y-auto ${isTrackPanelExpanded ? 'p-4 space-y-4' : 'px-3 pt-1.5 pb-1 space-y-1.5'}`}>
             {currentStatsTrack && (
                <>
                  {/* GRID STATS - Optimized for Expanded/Collapsed */}
-                 <div className={`grid grid-cols-4 ${isTrackPanelExpanded ? 'gap-2 mb-4' : 'gap-0 mb-1'} transition-all duration-300`}>
+                 <div data-track-stats className={`grid ${isTrackPanelExpanded ? 'grid-cols-4 gap-2 mb-4' : 'grid-cols-5 gap-0'} transition-all duration-300`}>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-xs'}`}>Distanza</span>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Distanza</span>
                         <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
                              {fmtNum(currentStatsTrack.stats.totalDistance)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">km</span>
                         </span>
                     </div>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-xs'}`}>Salita</span>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Salita</span>
                         <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
-                            {currentStatsTrack.stats.elevationUnknown ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                            {currentStatsTrack.stats.elevationUnknown || (noEle && !currentStatsTrack.stats.elevationGain) ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                     </div>
                     <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-xs'}`}>Tempo</span>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Tempo</span>
                         <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
                             {fmtDuration((currentStatsTrack.stats.totalTimeSeconds || 0) / 60)}
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-xs'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>
                           <span>Quota max</span>
-                          {gpxTrailAnalysis[currentStatsTrack.id]?.maxElevationSource === 'osm_peak' && (
+                          {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.maxElevationSource === 'osm_peak' && (
                             <span className="text-[8px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-400 border border-orange-500/40 font-mono" title={`Quota ufficiale Cima OSM: ${gpxTrailAnalysis[currentStatsTrack.id]?.summitName || 'Vetta'}`}>
                               ▲ OSM
                             </span>
                           )}
                         </span>
                         <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
-                             {Math.round(currentStatsTrack.stats.maxElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                             {noEle && !currentStatsTrack.stats.maxElevation ? '–' : Math.round(currentStatsTrack.stats.maxElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                         {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.summitName && (
                           <span className="text-[9px] text-orange-400 font-medium truncate max-w-[110px] mt-0.5" title={gpxTrailAnalysis[currentStatsTrack.id]?.summitName}>
@@ -155,6 +236,14 @@ export default function TrackPanel(props: TrackPanelProps) {
                           </span>
                         )}
                     </div>
+                    {!isTrackPanelExpanded && (
+                      <div className="flex flex-col items-center justify-center p-0.5">
+                        <span className="text-[11px] whitespace-nowrap font-bold text-zinc-500">Quota min</span>
+                        <span className="text-xs font-bold text-white">
+                          {noEle && !currentStatsTrack.stats.minElevation ? '–' : Math.round(currentStatsTrack.stats.minElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                        </span>
+                      </div>
+                    )}
                  </div>
 
                  {/* EXTRA STATS (If Expanded) */}
@@ -184,8 +273,8 @@ export default function TrackPanel(props: TrackPanelProps) {
                  {(isTrackPanelExpanded || trackEditActive) && trackEditBar}
 
                  {/* INTERACTIVE CHART (KOMOOT SLOPE-COLORED OR CLASSIC) */}
-                 <div className="space-y-2 mt-2">
-                   <div className="flex items-center justify-between px-0.5">
+                 <div className="space-y-2">
+                   {isTrackPanelExpanded && <div className="flex items-center justify-between px-0.5">
                      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                        <TrendingUp size={12} className="text-orange-500" /> Profilo altimetrico
                      </span>
@@ -201,21 +290,37 @@ export default function TrackPanel(props: TrackPanelProps) {
                      >
                        {colorChartBySlope ? 'Colori: sì' : 'Colori: no'}
                      </button>
-                   </div>
+                   </div>}
 
                    {/* Dito sul profilo: i pulsanti a destra spariscono e tornano quando si stacca (docs/regole-interazione.md).
                        Il punto resta scelto anche dopo: serve a «Taglia» */}
                    <RouteProfile
                      points={currentStatsTrack.points}
                      totalSeconds={currentStatsTrack.stats.totalTimeSeconds || 0}
-                     heightClass={isTrackPanelExpanded ? 'h-36' : 'h-20'}
+                     heightClass={isTrackPanelExpanded ? 'h-48' : 'h-[7.75rem]'}
+                     compact={!isTrackPanelExpanded}
                      colored={colorChartBySlope}
                      index={hoveredTrackIndex}
                      onIndex={setHoveredTrackIndex}
                      onHover={p => setProfileTouching(!!p)}
+                     pair={pairTrackIndex}
+                     onPair={trackEditActive ? undefined : setPairTrackIndex}
+                     climb={climb}
+                     places={places}
+                     favorites={favorites}
                    />
+                   {/* Pulsanti solo a scheda intera, sotto il profilo: nella ridotta bastano le dita (proprietario, 27/12/2026).
+                       Mentre si taglia conta un punto solo: niente confronto */}
+                   {isTrackPanelExpanded && (
+                     <div className={GRID}>
+                       {!trackEditActive && <div data-tour="track-compare" className="grid"><Tile label="Confronta due punti" icon={<MoveHorizontal size={18} className="shrink-0" />} on={pairing} onToggle={togglePair} /></div>}
+                       <div data-tour="track-places" className="grid"><Tile label="Punti sul percorso" icon={<Mountain size={18} className="shrink-0" />} on={showPlaces} onToggle={() => setShowPlaces(v => !v)} /></div>
+                     </div>
+                   )}
                  </div>
 
+                 {/* Il resto solo a scheda intera: ridotta mostra dati e profilo (richiesta del 27/12/2026) */}
+                 {isTrackPanelExpanded && <>
                  {/* --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI TIPOLOGIA PERCORSO, SUPERFICIE, DIFFICOLTÀ SAC & CIME OSM --- */}
                  <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">
                    <div className="flex items-center justify-between gap-2 flex-wrap">
@@ -616,6 +721,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                      ) : null}
                    </div>
                  )}
+                 </>}
                </>
             )}
          </div>

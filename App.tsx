@@ -231,6 +231,7 @@ import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
 import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
+import { withPoi } from './utils/poiList.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
 import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
@@ -328,6 +329,7 @@ export default function App() {
   const [tracks, setTracks] = useState<LoadedTrack[]>([]);
   const [focusedTrackId, setFocusedTrackId] = useState<string | null>(null);
   const [hoveredTrackIndex, setHoveredTrackIndex] = useState<number | null>(null);
+  const [pairTrackIndex, setPairTrackIndex] = useState<number | null>(null); // secondo punto del profilo («Confronta due punti»)
   const [isTrackPanelOpen, setIsTrackPanelOpen] = useState(false);
   const [isTrackPanelExpanded, setIsTrackPanelExpanded] = useState(false);
   const touchStartRef = useRef<number | null>(null);
@@ -342,6 +344,7 @@ export default function App() {
   const [trackBuffer, setTrackBuffer] = useState(2);
   
   // Favorites State
+  const [routePinIds, setRoutePinIds] = useState<Set<string>>(() => new Set()); // punti con la goccia lungo la traccia
   const [favorites, setFavorites] = useState<Set<string>>(() => {
      try {
        const saved = localStorage.getItem('mountpro_favorites');
@@ -668,13 +671,14 @@ export default function App() {
      try {
        localStorage.setItem('mountpro_favorites', JSON.stringify([...newFavs]));
      } catch (e) { }
+     if (added) setAllPois(prev => withPoi(prev, poi));
      if (added) await dbService.savePois([poi]).catch(err => console.warn('Preferito non salvato in archivio:', err));
   };
 
   const saveUserNote = async () => {
     if (!selectedPoi) return;
     const updatedPoi = { ...selectedPoi, userNote: userNoteDraft };
-    setAllPois(prev => prev.map(p => p.id === updatedPoi.id ? updatedPoi : p));
+    setAllPois(prev => withPoi(prev, updatedPoi, true));
     setSelectedPoi(updatedPoi);
     // Prima le note in localStorage, poi l'archivio: a telefono pieno la nota resta comunque
     try {
@@ -2275,6 +2279,7 @@ ${wptsXml}
     clearInspectedLocation();
     setSelectedPoi(poi);
     setIsDetailPanelOpen(false);
+    setIsTrackPanelOpen(false); // anche ritoccando il punto già scelto: con la scheda GPX aperta la sua non si vede
     ensureMarkerVisible(poi, map);
   };
   const openPoiCardRef = useRef(openPoiCard);
@@ -2726,7 +2731,7 @@ ${wptsXml}
       name: tourName,
       latlngs: computedTourRoute.latlngs,
       points: computedTourRoute.points,
-      stats: computedTourRoute.stats,
+      stats: { ...computedTourRoute.stats, profileUnknown: computedTourRoute.profileUnknown },
       color: TRACK_COLORS[tracks.length % TRACK_COLORS.length],
     };
 
@@ -3079,7 +3084,7 @@ ${trkptsXml}
     const vh = map.getContainer().clientHeight || window.innerHeight;
     map.fitBounds(
       [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
-      { padding: { top: 50, left: 50, right: 50, bottom: 50 + (withOffset ? Math.round(vh * 0.36) : 0) } }
+      { padding: { top: 50, left: 50, right: 50, bottom: 50 + (withOffset ? Math.round(Math.max(vh / 3, Math.min(264, vh * 0.4))) : 0) } }
     );
   };
   // Lista a blocchi: si disegnano 60 schede, le altre arrivano scorrendo (con migliaia di punti
@@ -3946,8 +3951,9 @@ ${trkptsXml}
   // con decine di migliaia di punti costa centinaia di millisecondi)
   useEffect(() => {
     // Se un POI è selezionato, lo escludiamo dall'indice così da mostrarlo singolarmente e aperto
-    const pointsToIndex = selectedPoi
-      ? filteredPois.filter(p => p.id !== selectedPoi.id)
+    // Quelli lungo la traccia hanno già la loro goccia (TrackPanel): con il filtro acceso sarebbero doppi
+    const pointsToIndex = selectedPoi || routePinIds.size
+      ? filteredPois.filter(p => p.id !== selectedPoi?.id && !routePinIds.has(p.id))
       : filteredPois;
 
     const features: PointFeature<{ poi: POI }>[] = pointsToIndex.map(poi => ({
@@ -3969,7 +3975,7 @@ ${trkptsXml}
     superclusterRef.current = sc;
 
     updateMapClustersRef.current();
-  }, [filteredPois, selectedPoi?.id]);
+  }, [filteredPois, selectedPoi?.id, routePinIds]);
 
   useEffect(() => {
     updateMapClusters();
@@ -4152,6 +4158,20 @@ ${trkptsXml}
       if (focusedTrackId) return tracks.find(t => t.id === focusedTrackId) || tracks[0];
       return tracks[0];
   }, [tracks, focusedTrackId]);
+
+  // Confronto tra due punti: vale per una traccia, a scheda aperta, e non mentre si taglia o unisce. Alla fine si toglie
+  // anche il primo punto: lo aveva messo il confronto, e «Taglia» lo prenderebbe per il punto scelto dall'utente
+  const endCompare = () => { if (pairTrackIndex != null) { setPairTrackIndex(null); setHoveredTrackIndex(null); } };
+  useEffect(endCompare, [currentStatsTrack?.id, currentStatsTrack?.latlngs, isTrackPanelOpen, trackEditActive]);
+  const pairMarkerRef = useRef<ProMarker | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    const pt = pairTrackIndex != null ? currentStatsTrack?.points[pairTrackIndex] : null;
+    if (map && isMapReady && pt) {
+      if (pairMarkerRef.current) pairMarkerRef.current.setLatLng([pt.lat, pt.lng]);
+      else pairMarkerRef.current = new ProMarker(map, [pt.lat, pt.lng], divIcon({ className: 'pair-marker', html: '<div class="w-4 h-4 bg-white border-2 border-blue-500 rounded-full shadow-lg"></div>', iconSize: [16, 16], iconAnchor: [8, 8] }), { zIndex: 2000, interactive: false });
+    } else { pairMarkerRef.current?.remove(); pairMarkerRef.current = null; }
+  }, [pairTrackIndex, currentStatsTrack, isMapReady]);
 
   // --- [MODULAR FEATURE 1] GPX WEATHER WATCH AUTOMATIC SAMPLING (CON DATA/ORA PARTENZA E CRONOPROGRAMMA PASSAGGIO) ---
   useEffect(() => {
@@ -4443,7 +4463,7 @@ ${trkptsXml}
     <TrackEditBar
       track={currentStatsTrack}
       tracks={tracks}
-      hoveredIndex={hoveredTrackIndex}
+      hoveredIndex={pairTrackIndex == null ? hoveredTrackIndex : null}
       speeds={{ horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 }}
       canUndo={!!trackUndoRef.current[currentStatsTrack.id]?.length}
       onReplace={replaceTrack}
@@ -4912,7 +4932,7 @@ ${trkptsXml}
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5003,7 +5023,7 @@ ${trkptsXml}
         <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(40dvh+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              <button
@@ -5274,7 +5294,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel {...{ setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel selectedPoiId={selectedPoi?.id} {...{ setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

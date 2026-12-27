@@ -23,6 +23,8 @@ export interface TrackStats {
   isEstimatedTime?: boolean;
   /** Salita e discesa non note: si mostra «–» */
   elevationUnknown?: boolean;
+  /** Percorso pianificato senza rilievo: salita totale nota dai sentieri, ma quote dei singoli punti no */
+  profileUnknown?: boolean;
   vam?: number;
   avgHr?: number;
   maxHr?: number;

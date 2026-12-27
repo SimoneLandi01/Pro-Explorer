@@ -1,35 +1,32 @@
-# Gruppo 2: scheda GPX (scheda di partenza)
+# Gruppo 2: scheda GPX (fatto con la 1.9.7, 27/12/2026)
 
-Richieste 3, 9 e 10 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026, **codice non ancora iniziato**. Leggere prima `docs/regole-interazione.md`.
+Richieste 3, 9 e 10 di `docs/richieste-27-12-2026.md`. Qui resta com'è fatta, per chi la tocca di nuovo.
 
-## Cosa vuole il proprietario
+## Scelte del proprietario
 
-1. **Scheda ridotta, circa 1/3 di schermo.** Solo: nome del GPX, distanza, salita, tempo, quota massima **e minima**, e il riquadro del profilo (niente titolo «Profilo altimetrico», legenda dei colori, analisi). Oggi a metà la scheda è più alta e mostra anche l'inizio dell'analisi del fondo.
-2. **Doppio cursore** nel profilo, con la differenza tra i due punti.
-3. **Punti di interesse principali sul profilo**, attivabili (come in PeakVisor: cime, rifugi, ristori con l'icona sopra la linea).
+- Scheda ridotta: solo nome, distanza, salita, tempo, quota massima e minima e il profilo, **ben visibile**: nessun pulsante accanto. Con più tracce caricate restano le etichette per scegliere quale.
+- Due punti a confronto: nella ridotta **due dita e basta**; a scheda intera un pulsante **sotto** il profilo.
+- Icone dei punti: **gocce come col filtro acceso**, sulla mappa e sul profilo, e il tocco sulla mappa apre la scheda del punto (27/12/2026; scartati il cerchio bianco e il simbolo senza goccia).
+- Punti principali: si accendono a scheda intera con «Punti sul percorso», la scelta è ricordata e vale anche per la ridotta. Da accesi si vedono **anche sulla mappa lungo la traccia**, pure a scheda chiusa (richiesta del 27/12/2026).
 
-## Dove si lavora
+## Com'è fatta
 
 | Parte | Dove |
 |---|---|
-| Scheda, stati ridotta/intera, gesti | `components/TrackPanel.tsx`: altezza alla riga 51, trascinamento dalla 54, dati dalla 121, profilo dalla 208. Stato `isTrackPanelExpanded` in `App.tsx` |
-| Profilo e cursore | `components/RouteProfile.tsx` (`pick`, `index`, `onIndex`, `onHover`). **Lo usano anche** `DrawRouteBar` e `TourPlannerPanel`: le novità vanno spente di partenza, per non cambiarli |
-| Calcoli del profilo | `services/elevationProfile.ts` (`profileData`: pendenze su 100 m, secondi dalla partenza) |
-| Salita tra due punti | `climbAlong` in `utils/climb.ts`: usare solo questa |
-| Punto scelto sulla mappa | `hoveredTrackIndex` in `App.tsx`; lo usa anche «Taglia», quindi il secondo cursore va in uno stato a parte |
-| Icone dei punti | `poiGlyph` in `services/mapImages.ts`, tipo da `utils/placeKind.ts`. Cime sul percorso: già trovate dall'analisi (`gpxTrailAnalysis`, `services/summitCalibration.ts`) |
+| Altezza della ridotta | `--scheda-traccia` in `index.css`: un terzo di schermo, 264 px almeno, mai oltre il 40% (in orizzontale SOS finiva fuori schermo). La usano anche i pulsanti della mappa; `centerOnTrack` in `App.tsx` ripete la stessa misura |
+| Dita sul profilo | `press`, `drag`, `release` in `components/RouteProfile.tsx`: ogni dito tiene il suo punto. `onPair` accende il confronto, `compact` è la ridotta. Disegno e pianificatore non li passano: restano com'erano |
+| Secondo punto | `pairTrackIndex` in `App.tsx`; `endCompare` toglie tutti e due i punti, altrimenti «Taglia» prenderebbe quello messo dal confronto |
+| Salita tra due punti | `climbBetween` in `utils/climb.ts`, sulla traccia intera: dall'inizio alla fine dà il valore della scheda |
+| Punti sul percorso | `services/profilePlaces.ts`: entro 100 m; cime e passi solo se entro 60 m di quota; all'andata e ritorno compaiono due volte; se si coprono resta il più importante (cima, passo, rifugio, bivacco, acqua) |
+| Punti sulla mappa | `createCustomIcon(poi, …, asDrop)`, disegnate in `TrackPanel.tsx`; nascoste mentre si modifica la traccia; `routePinIds` in `App.tsx` li toglie dai segnaposto del filtro (niente doppioni); `thinOnMap` toglie quelli che si coprono a ogni spostamento |
+| Dati dei punti | cime e passi da `public/data/nomi-nordest.json` (`namesInBox`), il resto dai punti dell'app: sempre senza rete. L'analisi del sentiero invece trova le cime quasi solo online |
+| Quote mancanti | `elesUnknown` in `services/trackEdit.ts`: «–», mai 0 |
 
-## Proposta (da confermare col proprietario solo dove è scritto «chiedere»)
+I percorsi in linea retta del pianificatore hanno i km allungati del 18% (stima delle curve): la traccia intera va riportata ai km del profilo, come fa `TrackPanel.tsx`.
 
-- Differenza tra i cursori: distanza, dislivello (salita e discesa), tempo, pendenza media.
-- Secondo cursore: un pulsante accanto al profilo lo accende; poi si trascina quello più vicino al dito. **Chiedere** se preferisce questo o due dita.
-- Punti principali: cime, passi, rifugi, bivacchi, acqua entro circa 100 m dalla traccia; se si sovrappongono resta il più importante. Solo dati già nell'app, così funziona senza rete. Pulsante per accenderli, scelta ricordata.
-- L'etichetta «OSM» accanto a «Quota max» manda a capo il titolo: toglierla dalla versione ridotta.
+## Prove
 
-## Regole e prove
-
-- Scheda a metà senza pulsanti di modifica (difetto 116): lo controlla lo scenario `gpx-valido`, non deve rompersi.
-- Col dito sul profilo i pulsanti a destra spariscono e tornano; il punto resta scelto per «Taglia».
-- Ogni funzione visibile nuova: passo nella guida (`components/AppTour.tsx`, sezione `card` o tracce, con `since` della versione) e voce nelle novità (frasi di 10-160 caratteri).
-- Prove nuove: altezza della scheda ridotta (circa 1/3 dello schermo), dati presenti, differenza dei due cursori su una traccia finta con valori noti, punti sul profilo al chilometro giusto, il tutto anche senza rete.
-- Scenari: `dislivello gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale disegno pulsanti guida novita avvio mappa-offline indietro`.
+- `tests/profiloTraccia.test.tsx`: calcoli e regole.
+- Scenario `scheda-traccia`: traccia di prova, rete bloccata dentro l'app, due dita mandate alla pagina.
+- `scripts/test-telefono/tracce-vere.mjs`: tracce vere di `Download/GPX`, modalità aereo vera, app riaperta senza rete, due dita che passano da Android (`uinput`; scrivere direttamente sul touchscreen è vietato). 27/12/2026: 21 tracce su 21, chilometri uguali al file, apertura più lenta 398 ms.
+- Non provato: orizzontale sul telefono, sole, guanti, camminata.

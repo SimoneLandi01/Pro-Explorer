@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.7", "date": "2026-12-27", "changes": [
+    ["nuovo", "Scheda della traccia GPX più bassa, un terzo di schermo: nome, distanza, salita, tempo, quota massima e minima e il profilo. Trascinala in su per tutto il resto."],
+    ["nuovo", "Confronta due punti del profilo: appoggia due dita e leggi distanza, salita, discesa, tempo e pendenza media tra loro."],
+    ["nuovo", "Punti sul percorso: cime, passi, rifugi, bivacchi e acqua sul profilo e sulla mappa, anche senza rete. Il pulsante è a scheda intera, sotto il profilo."]
+  ] },
   { "version": "1.9.6", "date": "2026-12-27", "changes": [
     ["corretto", "Il dislivello delle tracce GPX era troppo alto, spesso del 20-30%: ora le piccole imprecisioni delle quote non si sommano più."],
     ["corretto", "Anche le tracce che hai già caricato mostrano il dislivello giusto, con il tempo stimato rifatto."],

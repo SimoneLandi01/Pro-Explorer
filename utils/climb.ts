@@ -53,6 +53,18 @@ export function climbWithThreshold(eles: number[], threshold = 5): { up: number;
 /** Salita e discesa lungo un percorso (quote in m, distanze in km dalla partenza). */
 export const climbAlong = (eles: number[], dists: number[]) => climbWithThreshold(smoothAlong(eles, dists));
 
+/** Salita e discesa tra due punti dello stesso percorso (km dalla partenza). La media delle quote si fa una volta sola,
+ *  su tutto il percorso: così dall'inizio alla fine viene lo stesso valore di climbAlong. */
+export function climbBetween(eles: number[], dists: number[]): (fromKm: number, toKm: number) => { up: number; down: number } {
+  const smooth = smoothAlong(eles, dists), EPS = 1e-6; // un millimetro
+  return (fromKm, toKm) => {
+    const from = dists.findIndex(d => d >= fromKm - EPS);
+    let to = from;
+    while (to >= 0 && to < dists.length && dists[to] <= toKm + EPS) to++;
+    return climbWithThreshold(from < 0 ? [] : smooth.slice(from, to));
+  };
+}
+
 /** Secondi passati a salire (per la VAM), sulle quote mediate. Le soste oltre 2 minuti non contano. */
 export function ascentSeconds(eles: number[], dists: number[], times: (number | undefined)[]): number {
   const s = smoothAlong(eles, dists);

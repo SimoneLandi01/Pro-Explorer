@@ -249,6 +249,8 @@ input[type="range"].radar-slider::-moz-range-thumb {
    "contain: layout" rende #root il riferimento anche per i pannelli position:fixed. */
 :root {
   --safe-top: env(safe-area-inset-top, 0px);
+  /* Scheda GPX ridotta: un terzo dello schermo, ma mai così bassa da tagliare il profilo (stessa misura in centerOnTrack, App.tsx) */
+  --scheda-traccia: max(33.4dvh, min(264px, 40dvh));
   /* Contrasto: testo su zinc-800 e bianco sui pulsanti almeno 4,5 (tests/contrasto.test.ts) */
   --testo-400: 161 161 170;
   --testo-500: 145 145 155;

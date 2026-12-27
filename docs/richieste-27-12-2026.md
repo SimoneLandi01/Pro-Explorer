@@ -6,14 +6,14 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 |---|---|---|---|
 | 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | da fare |
 | 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | da fare |
-| 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | da fare |
+| 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | fatto (1.9.7) |
 | 4 | Gestione mappe offline con scelta del tipo di mappa da scaricare (per ora una sola zona) | 3 | da fare |
 | 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | da fare |
 | 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | da fare |
 | 7 | Profilo personale: aggiungere informazioni utili all'app; il peso non funzionava, tastiera solo numeri | 1 e 3 | peso fatto (1.9.6), altre informazioni da fare |
 | 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | da fare |
-| 9 | Scheda GPX ridotta, 1/3 di schermo: nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo | 2 | da fare |
-| 10 | Doppio cursore nel profilo, con la differenza tra i due | 2 | da fare |
+| 9 | Scheda GPX ridotta, 1/3 di schermo: nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo | 2 | fatto (1.9.7) |
+| 10 | Doppio cursore nel profilo, con la differenza tra i due | 2 | fatto (1.9.7) |
 | 11 | Tastiera: togliere il nero che appare per un attimo | 1 | con la 1.9.5 va molto meglio (proprietario) |
 | 12 | Aggiornamenti non automatici: con la X un pallino in Impostazioni, mai da soli in montagna | 1 | fatto (1.9.6) |
 | 13 | Meteo con posizioni preferite | 3 | da fare |
@@ -37,6 +37,10 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 31 | Legenda delle icone della mappa | 3 | da fare |
 | 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | da fare (APK nuovo) |
+| 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | da fare: `docs/gruppo-2bis-gpx-punti-e-dati.md` |
+| 35 | Ricavare più informazioni da un file GPX | 2 bis | da fare: stesso documento |
+| 37 | Riparare un GPX che non combacia coi sentieri, facendolo seguire i sentieri veri | 2 bis | da fare: stesso documento della 34 |
+| 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 

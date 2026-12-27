@@ -50,7 +50,8 @@ const S = {
     const nero = await p.js('return __nero');
     ok(await p.js('return innerHeight > screen.height * 0.75'), 'la tastiera non si è chiusa');
     ok(nero.scoperta === 0, 'la mappa si vede prima che la tastiera sia chiusa: sotto resta nero');
-    ok(nero.visti > 30 && nero.ms <= 40, `mappa più bassa dello schermo per ${nero.ms} ms dopo la scelta (mezzo schermo nero)`);
+    ok(nero.visti > 30, `solo ${nero.visti} fotogrammi disegnati dopo la scelta: telefono lento, misura non valida, ripetere`);
+    ok(nero.ms <= 40, `mappa più bassa dello schermo per ${nero.ms} ms dopo la scelta (mezzo schermo nero)`);
     const c = await p.js('const c=__mlMap.getCenter();return [c.lat,c.lng]');
     ok(Math.abs(c[0] - 46.434) < 0.03 && Math.abs(c[1] - 11.85) < 0.03, `mappa non portata sulla Marmolada (${c})`);
     // Chiusa la scheda, il segnaposto del punto cercato deve sparire (restava e sembrava un filtro acceso)
@@ -102,6 +103,71 @@ const S = {
     await toggle(); b = await edit(); ok(!b.length, 'richiusa a metà restano i pulsanti');
     await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
+  },
+  /** Richieste 3, 9 e 10 del 27/12/2026: scheda a un terzo di schermo, due punti a confronto, punti sul profilo; tutto senza rete */
+  async 'scheda-traccia'(p) {
+    await p.js(`localStorage.removeItem('proexplorer_profile_places_v1')`); await p.reload(SENZA_RETE);
+    // Verso nord sopra il Passo Pordoi, 6 km: su 300 m fino al km 3, poi giù 300
+    await load(p, 'scheda.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=600;i++)s+='<trkpt lat="'+(46.4875+(i-300)*0.0000899322).toFixed(7)+'" lon="11.8130"><ele>'+(2239-Math.abs(300-i))+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
+    const sheet = `document.querySelector('[aria-label="Chiudi traccia"]').closest('.fixed')`;
+    await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+    const s = await p.js(`const e=${sheet},r=e.getBoundingClientRect(),c=e.lastElementChild;return{parte:r.height/innerHeight,testo:e.innerText,taglio:c.scrollHeight-c.clientHeight,largo:c.scrollWidth-c.clientWidth}`);
+    ok(s.parte > 0.28 && s.parte < 0.36, `scheda alta ${Math.round(s.parte * 100)}% dello schermo`);
+    for (const t of ['scheda', 'Distanza', 'Salita', 'Tempo', 'Quota max', 'Quota min', '1939']) ok(s.testo.includes(t), `manca ${t}`);
+    ok(!/Profilo altimetrico|Analisi|OSM|<10%|Colori/.test(s.testo), `di troppo: ${s.testo.replace(/\s+/g, ' ')}`);
+    ok(s.taglio <= 0 && s.largo <= 0, `contenuto tagliato di ${s.taglio} px`);
+    ok(!await p.js(`return document.querySelector('[data-tour="track-compare"],[data-tour="track-places"]')`), 'pulsanti nella scheda ridotta');
+    const area = await p.js(`return document.querySelector('[data-profile] svg').getBoundingClientRect().width/innerWidth`); ok(area > 0.9, `profilo largo solo ${Math.round(area * 100)}%`);
+    const span = () => p.js(`return document.querySelector('[data-profile-span]')?.innerText.replace(/\\s+/g,' ')`);
+    const marks = () => p.js(`return document.querySelectorAll('.hover-marker,.pair-marker').length`);
+    /** Trascina una o due dita: coppie [da, a] in frazione della larghezza del profilo */
+    const drag = async (...f) => {
+      const box = await p.js(`const r=document.querySelector('[data-profile] svg').getBoundingClientRect();return{x:r.x,y:r.y+r.height/2,w:r.width}`);
+      const at = (n, k) => f.slice(0, n).map(([a, b], id) => ({ id, x: box.x + box.w * (a + (b - a) * k), y: box.y }));
+      const send = (type, touchPoints) => p.send('Input.dispatchTouchEvent', { type, touchPoints });
+      for (let n = 1; n <= f.length; n++) { await send('touchStart', at(n, 0)); await sleep(60); }
+      for (let i = 1; i <= 8; i++) { await send('touchMove', at(f.length, i / 8)); await sleep(30); }
+      await send('touchEnd', []); await sleep(300);
+    };
+    // Ridotta: due dita, e la differenza resta leggibile quando si alzano; un dito solo chiude il confronto
+    await drag([0.4, 0.25], [0.6, 0.75]); let t = await span();
+    ok(/^3,0 km \+1[45]\d m -1[45]\d m .*media 0%/.test(t), `due dita: ${t}`); ok(await marks() === 2, 'sulla mappa non ci sono due punti');
+    const fit = await p.js(`const c=${sheet}.lastElementChild;return c.scrollHeight-c.clientHeight`); ok(fit <= 0, `con la differenza la scheda è tagliata di ${fit} px`);
+    await drag([0.5, 0.5]); ok(!await span() && await marks() === 1, 'con un dito solo resta il confronto');
+    // Intera: pulsanti sotto il profilo, un dito sposta il punto più vicino
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700);
+    const under = await p.js(`const b=document.querySelector('[data-profile]').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-tour="track-compare"] button,[data-tour="track-places"] button')].map(e=>{const r=e.getBoundingClientRect();return r.top>=b&&r.height>=44})`);
+    ok(under.length === 2 && under.every(Boolean), 'pulsanti non sotto il profilo o troppo piccoli');
+    await p.tap('Confronta due punti'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
+    await drag([0.75, 0.999]); await drag([0.5, 0.001]); t = await span(); ok(/^6,0 km \+(29|30)\d m -(29|30)\d m .*media 0%/.test(t), `scheda intera: ${t}`);
+    const over = await p.js(`return [...document.querySelector('[data-profile] .grid').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
+    // «Taglia» non deve prendere un punto messo dal confronto
+    await p.tap('Taglia'); await sleep(500); ok(!await p.js(`return /Taglio a/.test(document.body.innerText)`) && !await span() && await marks() === 0, '«Taglia» usa il punto del confronto');
+    await p.tap('Taglia'); await sleep(300);
+    // Punti sul profilo: il passo sta al km 3, e restano nella scheda ridotta
+    await p.tap('Punti sul percorso'); await p.until(`document.querySelector('[data-profile-place="saddle"]')`, 15000, 'Passo Pordoi sul profilo');
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600);
+    const km = await p.js(`return [...document.querySelectorAll('[data-profile-place]')].map(e=>[e.dataset.profilePlace,+e.dataset.km])`);
+    ok(km.some(([k, d]) => k === 'saddle' && Math.abs(d - 3) < 0.15), `punti: ${JSON.stringify(km)}`);
+    // Gli stessi punti lungo la traccia sulla mappa: gocce come col filtro, anche a scheda chiusa, senza coprirsi; il tocco apre la scheda
+    const onMap = () => p.js(`return [...document.querySelectorAll('[data-map-place]')].map(e=>{const r=e.firstElementChild.getBoundingClientRect();return{k:e.dataset.mapPlace,x:r.x+r.width/2,y:r.y+r.height*0.4,w:r.width,goccia:e.innerHTML.includes('M12 2C7.58')}}).filter(m=>m.w)`);
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(1200); const m = await onMap(), pass = m.find(x => x.k === 'saddle');
+    ok(pass && m.every((a, i) => a.goccia && m.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 27)), `punti sulla mappa: ${JSON.stringify(m)}`);
+    // Col filtro acceso sullo stesso rifugio resta una goccia sola
+    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(300); await p.tap('Applica e mostra'); await sleep(1500);
+    const twin = await p.js(`const at=e=>{const r=e.getBoundingClientRect();return[r.x+r.width/2,r.bottom]},v=e=>e.getBoundingClientRect().width,mine=[...document.querySelectorAll('[data-map-place="rifugio"] > .custom-poi-marker')].filter(v),all=[...document.querySelectorAll('.custom-poi-marker')].filter(v);return{rifugi:mine.length,doppi:mine.map(m=>all.filter(e=>e!==m&&Math.hypot(at(e)[0]-at(m)[0],at(e)[1]-at(m)[1])<4).length).reduce((a,b)=>a+b,0)}`);
+    ok(twin.rifugi > 0 && !twin.doppi, `gocce doppie col filtro acceso: ${JSON.stringify(twin)}`);
+    await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pass.x, y: pass.y }] }); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await p.until(`document.querySelector('[data-selected-poi][data-kind="saddle"]')&&/Pordoi/.test(document.body.innerText)`, 5000, 'scheda del passo toccato'); await sleep(400);
+    ok(!(await onMap()).some(x => x.k === 'saddle' && Math.hypot(x.x - pass.x, x.y - pass.y) < 5), 'goccia doppia sul punto scelto');
+    // Difetto 126: riaperta la scheda GPX, il punto ancora scelto si riapre col tocco
+    await p.tap('[data-tour="trails"]'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await sleep(1200); await p.until('!__mlMap.isMoving()', 5000, 'mappa ferma');
+    const big = await p.js(`const r=document.querySelector('[data-selected-poi]').getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height*0.4,alta:document.querySelector('[data-track-stats]').getBoundingClientRect().top<innerHeight}`); ok(big.alta, 'scheda GPX non riaperta');
+    await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: big.x, y: big.y }] }); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await p.until(`document.querySelector('[data-track-stats]').getBoundingClientRect().top>=innerHeight&&/Preferito/.test(document.body.innerText)`, 5000, 'scheda del punto ritoccato');
+    await p.js(setTracks([])); await p.reload(); ok(!(await onMap()).length, 'tolta la traccia restano i punti sulla mappa');
+    ok(!p.errors.length, p.errors[0]);
+    return `scheda al ${Math.round(s.parte * 100)}%, confronto con due dita e coi pulsanti, ${km.length} punti sul profilo e ${m.length} sulla mappa senza rete`;
   },
   /** Difetti 120 e 123: quote con rumore di 2 m non gonfiano la salita, anche in una traccia già salvata; filtro senza tendina */
   async dislivello(p) {
@@ -814,7 +880,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { 'scheda-traccia': 60, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

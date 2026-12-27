@@ -24,7 +24,9 @@ export const createSelectedPin = (kind: string) => {
   });
 };
 
-export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean) => {
+/** asDrop: goccia anche per i tipi che il filtro disegna come tondo (acqua, cime), per i punti lungo una traccia */
+export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: boolean, asDrop = false) => {
+  const drop = isSelected || asDrop;
   const rawType = (poi.type || '').toString().toLowerCase();
   // Il nome conta solo se il tipo non è uno dei nostri: «Fontana Santa» è un'area picnic (difetto 118)
   const rawName = Object.values(POIType).includes(poi.type) ? '' : (poi.name || '').toString().toLowerCase();
@@ -34,11 +36,11 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   const isPicnic = poi.type === POIType.PICNIC || rawType.includes('picnic') || rawName.includes('picnic');
   const isViewpoint = poi.type === POIType.VIEWPOINT || rawType.includes('panoram') || rawType.includes('viewpoint') || rawType.includes('peak') || rawName.includes('cima');
 
-  let size = 30;
+  let size = 30; // tondo; le gocce sono 35
   let baseColor = '#0284c7';
   let innerSvg = '';
-  let isPin = isSelected; // il punto scelto è sempre una goccia
-  const badge = (color: string) => isSelected ? dropPath(color) : `<circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2"/>`;
+  let isPin = drop; // il punto scelto è sempre una goccia
+  const badge = (color: string) => drop ? dropPath(color) : `<circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2"/>`;
 
   // Luogo della ricerca con un tipo suo (cima, paese, albergo...): il suo simbolo, non quello del filtro (difetto 112)
   const kind = placeKind(poi);
@@ -47,7 +49,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     baseColor = color;
     innerSvg = `
       ${badge(isFavorite ? '#ef4444' : color)}
-      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
+      <g transform="${drop ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g>
     `;
   } else if (isBivouac) {
     size = 35;
@@ -84,7 +86,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     innerSvg = `
       <!-- Badge Fontana con icona Droplets Lucide (identica al filtro) -->
       ${badge(color)}
-      <g transform="${isSelected ? 'translate(6.24, 4.24) scale(0.48)' : 'translate(4.8, 4.8) scale(0.6)'}" fill="white" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
+      <g transform="${drop ? 'translate(6.24, 4.24) scale(0.48)' : 'translate(4.8, 4.8) scale(0.6)'}" fill="white" stroke="white" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M7 16.3c2.2 0 4-1.83 4-4.05 0-1.16-.57-2.26-1.71-3.19S7.29 6.75 7 5.3c-.29 1.45-1.14 2.84-2.29 3.76S3 11.1 3 12.25c0 2.22 1.8 4.05 4 4.05z"/>
         <path d="M12.56 6.6A10.97 10.97 0 0 0 14 3.02c.5 2.5 2 4.9 4 6.5s3 3.5 3 5.5a6.98 6.98 0 0 1-11.91 4.97"/>
       </g>
@@ -96,7 +98,7 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     innerSvg = `
       <!-- Badge Area Picnic: tavolo, come sulla mappa e nel filtro -->
       ${badge(color)}
-      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-picnic').paths}</g>
+      <g transform="${drop ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-picnic').paths}</g>
     `;
   } else {
     // VIEWPOINT
@@ -106,10 +108,11 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     innerSvg = `
       <!-- Badge Punto Panoramico: binocolo, come sulla mappa e nel filtro -->
       ${badge(color)}
-      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-viewpoint').paths}</g>
+      <g transform="${drop ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-viewpoint').paths}</g>
     `;
   }
 
+  if (asDrop) size = 35;
   if (isSelected) size = SELECTED_SIZE;
 
   return divIcon({

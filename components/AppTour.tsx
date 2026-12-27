@@ -150,6 +150,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Per un secondo parere apri il meteogramma Meteoblue della stessa area.' },
   ],
   track: [
+    { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',
+      text: 'Accende due punti sul profilo, da trascinare: sotto leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
+    { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
+      text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
     { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',
       text: 'Inverti cambia il senso. Taglia: tocca il profilo nel punto giusto e scegli se tenere l\'inizio o la fine. Unisci mette in coda un\'altra traccia caricata. Annulla torna indietro di una modifica.' },
     { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Modifica i punti',

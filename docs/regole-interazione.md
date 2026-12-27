@@ -30,6 +30,8 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 - **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta. I punti non accesi nei Filtri si aprono solo così, non col tocco singolo (confermato dal proprietario, 23/12/2026).
 - Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della casa (porta lì il mirino), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
 
+- **Profilo della traccia** (proprietario, 27/12/2026): un dito mostra i dati del punto, due dita confrontano due punti; il confronto resta leggibile quando si alzano. **Scheda ridotta:** nessun pulsante, profilo a tutta larghezza, un nuovo tocco con un dito chiude il confronto. **Scheda intera:** pulsanti «Confronta due punti» e «Punti sul percorso» sotto il profilo; da accesi i punti si vedono anche sulla mappa lungo la traccia, pure a scheda chiusa, come gocce uguali a quelle dei filtri: il tocco apre la scheda del punto; col confronto acceso un dito sposta il punto più vicino.
+
 ## Altri pulsanti con una scheda aperta
 
 - Aprire un menu (Livelli, Percorsi, Filtri): il menu si apre sopra, la scheda resta; chiuso il menu, la scheda è ancora lì.
