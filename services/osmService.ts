@@ -1,4 +1,5 @@
 
+import { climbAlong } from '../utils/climb.ts';
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
 import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
@@ -2089,23 +2090,6 @@ export interface TourWaypoint {
   via?: [number, number][];
 }
 
-/** Salita e discesa da una serie di quote con soglia di 5 m: un cambio conta solo quando supera la soglia.
- *  Senza soglia il rumore del rilievo si somma e lo stesso giro dava 1084 m in un verso e 955 m nell'altro. */
-export function climbWithThreshold(eles: number[], threshold = 5): { up: number; down: number } {
-  let up = 0, down = 0;
-  if (eles.length < 2) return { up, down };
-  let ref = eles[0];
-  for (let i = 1; i < eles.length; i++) {
-    const d = eles[i] - ref;
-    if (d >= threshold) { up += d; ref = eles[i]; }
-    else if (d <= -threshold) { down -= d; ref = eles[i]; }
-  }
-  // ultimo tratto sotto soglia: si conta, così salita - discesa = differenza tra arrivo e partenza
-  const last = eles[eles.length - 1] - ref;
-  if (last > 0) up += last; else down -= last;
-  return { up, down };
-}
-
 /** Ordine delle tappe invertito: tipo di tratto (`straight`) e punti intermedi (`via`) restano sul tratto giusto */
 export function reverseWaypointLegs<T extends TourWaypoint>(wps: T[]): T[] {
   const r = [...wps].reverse();
@@ -3150,14 +3134,15 @@ export const computeHikingTourRoute = async (
     });
   }
 
-  { const c = climbWithThreshold(points.map(p => p.ele)); gain = c.up; loss = c.down; }
+  { const c = climbAlong(points.map(p => p.ele), points.map(p => p.dist)); gain = c.up; loss = c.down; }
 
   // Calcolo statistiche per singola tappa (Leg)
   const legs: TourLegSummary[] = [];
   for (let w = 0; w < effectiveWaypoints.length - 1; w++) {
     const idxA = waypointVertexIndices[w] ?? 0;
     const idxB = waypointVertexIndices[w + 1] ?? points.length - 1;
-    const legClimb = climbWithThreshold(points.slice(idxA, idxB + 1).map(p => p.ele));
+    const legPts = points.slice(idxA, idxB + 1);
+    const legClimb = climbAlong(legPts.map(p => p.ele), legPts.map(p => p.dist));
     const legGain = legClimb.up;
     const legLoss = legClimb.down;
     const legDistKm = Math.max(0.05, (points[idxB]?.dist ?? 0) - (points[idxA]?.dist ?? 0));

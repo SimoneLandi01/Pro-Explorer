@@ -8,7 +8,8 @@ import SafeRange from './SafeRange.tsx';
 import HomePicker from './HomePicker.tsx';
 import type { HomePlace } from '../services/homePlace.ts';
 import { fmtMax, fmtNum } from '../utils/poiText.ts';
-import UpdateChecker from './UpdateChecker.tsx';
+import NumberField from './NumberField.tsx';
+import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
 import { VersionHistory } from './WhatsNew.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { dbService } from '../services/dbService.ts';
@@ -51,6 +52,8 @@ export interface SettingsPageProps {
   showToast: (msg: string) => void;
   sosResolvedAltitude: any;
   tracks: any;
+  /** Aggiornamento pronto ma rimandato con la X: pallino sulla voce Informazioni */
+  pendingUpdate: PendingUpdate | null;
   updateUserSettings: any;
   userLocation: any;
   userSettings: any;
@@ -65,7 +68,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo } = props;
+  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo } = props;
   return (
     <>
       {isSettingsOpen && (() => {
@@ -180,8 +183,11 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <sp.Icon size={20} className={`${sp.color} shrink-0`} />
                         <span className="min-w-0 flex-1">
                           <span className="block text-sm font-bold text-white">{sp.label}</span>
-                          <span className="block text-[11px] text-zinc-400 truncate">{sp.hint}</span>
+                          <span className={`block text-[11px] truncate ${sp.id === 'info' && pendingUpdate ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                            {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : sp.hint}
+                          </span>
                         </span>
+                        {sp.id === 'info' && pendingUpdate && <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />}
                         <ChevronRight size={18} className="text-zinc-500 shrink-0" />
                       </button>
                     ))}
@@ -499,16 +505,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <label className="block text-xs font-bold text-zinc-500 mb-1">
                         Peso Corporeo (kg)
                       </label>
-                      <input
-                        type="number"
+                      <NumberField
+                        label="Peso Corporeo (kg)"
                         min={35}
                         max={160}
                         value={userSettings.bodyWeightKg}
-                        onChange={e =>
-                          updateUserSettings({
-                            bodyWeightKg: Math.max(35, Math.min(160, Number(e.target.value) || 75)),
-                          })
-                        }
+                        onChange={v => updateUserSettings({ bodyWeightKg: v })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-white outline-none focus:border-orange-500"
                       />
                     </div>
@@ -517,16 +519,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <label className="block text-xs font-bold text-zinc-500 mb-1">
                         Peso Zaino (kg)
                       </label>
-                      <input
-                        type="number"
+                      <NumberField
+                        label="Peso Zaino (kg)"
                         min={0}
                         max={45}
                         value={userSettings.backpackWeightKg}
-                        onChange={e =>
-                          updateUserSettings({
-                            backpackWeightKg: Math.max(0, Math.min(45, Number(e.target.value) || 0)),
-                          })
-                        }
+                        onChange={v => updateUserSettings({ backpackWeightKg: v })}
                         className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-orange-400 outline-none focus:border-orange-500"
                       />
                     </div>
@@ -830,7 +828,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {/* Informazioni: versione (la prova della nuova mappa è stata tolta il 21/12/2026: il 3D ora è nella mappa principale) */}
                 {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
-                  <UpdateChecker />
+                  <UpdateChecker pending={pendingUpdate} />
                   <VersionHistory />
                 </section>)}
               </div>

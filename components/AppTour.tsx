@@ -104,7 +104,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   trails: [
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
       text: 'Apri un file GPX: vedi percorso, distanza, dislivello, tempo stimato e quota massima.' },
-    { id: 'trails.near', since: V, target: 'text:Cerca vicino', title: 'Punti lungo il percorso',
+    { id: 'trails.near', since: V, target: 'text:Filtra vicino', title: 'Punti lungo il percorso',
       text: 'Mostra solo rifugi, bivacchi e fontane entro il raggio che scegli dalla traccia.' },
   ],
   offline: [

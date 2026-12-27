@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { attrKind, attrSac, attrSurface, findRoute, parseTrailGraph, snapToTrail, walkSeconds } from '../services/trailGraph';
-import { climbWithThreshold, reverseWaypointLegs } from '../services/osmService';
+import { reverseWaypointLegs } from '../services/osmService';
+import { climbWithThreshold } from '../utils/climb';
 
 type Edge = { a: number; b: number; len: number; up: number; down: number; attr: number; ref: number };
 /** Scrive un file della rete come descritto in maps-build/build-trails.mjs (senza punti intermedi). */

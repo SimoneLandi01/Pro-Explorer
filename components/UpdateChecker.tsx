@@ -1,6 +1,6 @@
 // Pulsante «Cerca aggiornamenti» (richiesta del proprietario, 21/12/2026):
 // forza il controllo, scarica la parte web nuova e permette di attivarla subito.
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RefreshCw } from 'lucide-react';
 import { applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isTestApp } from '../services/appUpdater.ts';
@@ -12,8 +12,18 @@ type State =
   | { kind: 'web'; version: string; id: string }
   | { kind: 'apk'; versionName: string; url: string };
 
-export default function UpdateChecker() {
-  const [st, setSt] = useState<State>({ kind: 'idle' });
+/** Aggiornamento già trovato che l'utente ha rimandato con la X */
+export type PendingUpdate = { kind: 'web'; version: string; id: string } | { kind: 'apk'; version: string; url: string };
+
+const pendingState = (p: PendingUpdate | null): State =>
+  !p ? { kind: 'idle' } : p.kind === 'web' ? p : { kind: 'apk', versionName: p.version, url: p.url };
+
+export default function UpdateChecker({ pending }: { pending: PendingUpdate | null }) {
+  const [st, setSt] = useState<State>(() => pendingState(pending));
+  // Trovato mentre la pagina è già aperta: si mostra, senza coprire un controllo in corso
+  useEffect(() => {
+    if (pending) setSt(prev => (prev.kind === 'idle' ? pendingState(pending) : prev));
+  }, [pending?.kind, pending?.version]);
 
   const check = async () => {
     if (!Capacitor.isNativePlatform()) {
@@ -60,7 +70,7 @@ export default function UpdateChecker() {
           <button
             type="button"
             className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}
-            onClick={() => applyWebUpdateNow(st.id).catch(() => setSt({ kind: 'msg', text: 'Si attiverà alla prossima apertura dell\'app.' }))}
+            onClick={() => applyWebUpdateNow(st.id).catch(() => setSt({ kind: 'msg', text: 'Non riesco ad attivarlo ora: riprova tra poco.' }))}
           >
             Riavvia ora
           </button>

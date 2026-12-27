@@ -2,6 +2,7 @@
 // Ogni operazione restituisce una traccia nuova (la vecchia resta per «Annulla").
 import { LoadedTrack, TrackPoint } from './trackTypes.ts';
 import { getDistance } from '../utils/geo.ts';
+import { ascentSeconds, climbAlong } from '../utils/climb.ts';
 import type { TourWaypoint } from './osmService.ts';
 
 /** Punto a piena risoluzione: posizione dalla traccia, quota (e ora) ricavate dai punti del profilo. */
@@ -38,6 +39,29 @@ export function fullPoints(t: LoadedTrack): FullPoint[] {
   return out;
 }
 
+/** Traccia salvata con una versione vecchia: salita, discesa, tempo stimato e VAM rifatti col calcolo di oggi
+ *  (fino alla 1.9.5 si sommava anche il rumore delle quote). Se non cambia nulla torna la stessa traccia. */
+export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentMh: number }): LoadedTrack {
+  if (!t.stats || t.stats.elevationUnknown || !t.latlngs?.length) return t;
+  const full = fullPoints(t);
+  const dists = [0];
+  for (let i = 1; i < full.length; i++) dists.push(dists[i - 1] + getDistance(full[i - 1].lat, full[i - 1].lng, full[i].lat, full[i].lng));
+  const eles = full.map(p => p.ele);
+  const { up, down } = climbAlong(eles, dists);
+  if (Math.abs(up - t.stats.elevationGain) < 0.5 && Math.abs(down - t.stats.elevationLoss) < 0.5) return t;
+  const stats = { ...t.stats, elevationGain: up, elevationLoss: down };
+  if (stats.isEstimatedTime) {
+    const km = stats.totalDistance;
+    stats.totalTimeSeconds = (km / Math.max(1.5, speeds.horizKmh) + up / Math.max(150, speeds.ascentMh)) * 3600;
+    stats.avgSpeedKmh = stats.totalTimeSeconds > 0 ? km / (stats.totalTimeSeconds / 3600) : 0;
+    if (stats.vam) stats.vam = Math.round(Math.max(150, speeds.ascentMh));
+  } else if (stats.vam) {
+    const sec = ascentSeconds(eles, dists, full.map(p => p.time));
+    stats.vam = sec > 600 && up > 50 ? Math.round(up / (sec / 3600)) : undefined;
+  }
+  return { ...t, stats };
+}
+
 /** Traccia nuova dai punti, con statistiche ricalcolate. Senza ore valide il tempo è stimato (km/h e m/h). */
 export function buildTrack(
   base: LoadedTrack,
@@ -46,7 +70,7 @@ export function buildTrack(
   name?: string
 ): LoadedTrack {
   const points: TrackPoint[] = [];
-  let dist = 0, gain = 0, loss = 0, maxGrade = 0, gradeSum = 0;
+  let dist = 0, maxGrade = 0, gradeSum = 0;
   let minEle = Infinity, maxEle = -Infinity, minIdx = 0, maxIdx = 0;
   const hasTime = full.length > 1 && full.every((p, i) => p.time && (i === 0 || p.time >= (full[i - 1].time || 0)));
   full.forEach((p, i) => {
@@ -55,7 +79,6 @@ export function buildTrack(
       const step = getDistance(prev.lat, prev.lng, p.lat, p.lng);
       dist += step;
       const dEle = p.ele - prev.ele;
-      if (dEle > 0) gain += dEle; else loss -= dEle;
       if (step > 0.01) {
         const g = Math.abs((dEle / (step * 1000)) * 100);
         if (g < 100) { maxGrade = Math.max(maxGrade, g); gradeSum += g; }
@@ -65,6 +88,7 @@ export function buildTrack(
     if (p.ele > maxEle) { maxEle = p.ele; maxIdx = i; }
     points.push({ lat: p.lat, lng: p.lng, ele: p.ele, dist, time: hasTime ? p.time : undefined });
   });
+  const { up: gain, down: loss } = climbAlong(points.map(p => p.ele), points.map(p => p.dist));
   const step = Math.ceil(points.length / 400);
   const reduced = points.filter((_, i) => i === 0 || i === points.length - 1 || i === minIdx || i === maxIdx || i % step === 0);
   let totalTime: number;

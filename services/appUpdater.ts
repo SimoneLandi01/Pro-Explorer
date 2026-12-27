@@ -109,7 +109,11 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   if (!Capacitor.isNativePlatform() || !navigator.onLine) return none;
   const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0);
   if (!opts.force && Date.now() - last < MIN_CHECK_INTERVAL_MS) return none;
-  if (await isTestApp()) return none;
+  if (await isTestApp()) {
+    // Solo nell'app di prova: aggiornamento finto per lo scenario `aggiornamento`
+    const fake = localStorage.getItem('proexplorer_test_update');
+    return fake ? { ...none, webReady: fake, webBundleId: 'prova' } : none;
+  }
   const manifest = await fetchManifest();
   if (!manifest) return none;
   // Solo dopo una risposta valida: un controllo fallito (rete, release in caricamento) si ripete
@@ -137,8 +141,9 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
         sessionKey: manifest.sessionKey,
       });
     }
-    // Si attiva quando l'app va in background o alla prossima apertura, senza interrompere l'uso
-    await CapacitorUpdater.next({ id: bundle.id });
+    // Resta in attesa: lo attiva solo l'utente con «Riavvia ora» (27/12/2026). Prima si usava `next`, che lo attivava
+    // appena l'app andava in background: in montagna bastava mettere il telefono in tasca.
+    await removeSkippedBundles(bundles, manifest.version).catch(err => console.warn('Pacchetti vecchi:', err));
     webReady = manifest.version;
     webBundleId = bundle.id;
   } catch (err) {
@@ -146,6 +151,21 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   }
   return { apk, webReady, webBundleId, latest: manifest.version, checked: true };
 };
+
+/** Pacchetti scaricati e mai attivati, più vecchi di quello nuovo: occupano spazio e non servono più. */
+const removeSkippedBundles = async (bundles: { id: string; version: string }[], latest: string) => {
+  const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
+  const { bundle: current } = await CapacitorUpdater.current();
+  for (const b of bundles) {
+    if (b.id === current.id || b.id === 'builtin' || compareVersions(b.version, latest) >= 0) continue;
+    await CapacitorUpdater.delete({ id: b.id }).catch(err => console.warn('Pacchetto vecchio:', err));
+  }
+};
+
+const LATER_KEY = 'proexplorer_update_later_v1';
+/** Versione rimandata con la X: non si ripropone, resta il pallino. Una versione più nuova si propone di nuovo. */
+export const updateLater = (version: string) => localStorage.setItem(LATER_KEY, version);
+export const isUpdateLater = (version: string): boolean => localStorage.getItem(LATER_KEY) === version;
 
 /** Attiva subito il pacchetto web già scaricato: l'app si ricarica con la versione nuova. */
 export const applyWebUpdateNow = async (bundleId: string) => {

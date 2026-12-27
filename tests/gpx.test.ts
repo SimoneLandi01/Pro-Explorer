@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { DOMParser } from '@xmldom/xmldom';
 import { transformSync } from 'esbuild';
 import { describe, expect, it } from 'vitest';
+import { ascentSeconds, climbAlong } from '../utils/climb';
 import { getDistance } from '../utils/geo';
 import type { LoadedTrack } from '../services/trackTypes';
 import { KM_PER_DEG } from './helpers';
@@ -35,7 +36,7 @@ const read = (text: string, name = 'giro.gpx') => {
   const toasts: string[] = [];
   const nop = () => {};
   const env: Record<string, unknown> = {
-    DOMParser: Parser, getDistance, showToast: (m: string) => toasts.push(m), tracks: [], TRACK_COLORS: ['#f00'],
+    DOMParser: Parser, getDistance, climbAlong, ascentSeconds, showToast: (m: string) => toasts.push(m), tracks: [], TRACK_COLORS: ['#f00'],
     userSettingsRef: { current: { horizSpeedKmh: 4, ascentSpeedMh: 300 } },
     setTracks: (f: (p: LoadedTrack[]) => LoadedTrack[]) => { tracks = f(tracks); },
     FileReader: class { onload: any; readAsText(f: any) { this.onload({ target: { result: f.text } }); } },
@@ -79,6 +80,12 @@ describe('lettura GPX', () => {
     expect(t.latlngs.length).toBe(5000);
     expect(t.points.length).toBeLessThanOrEqual(404);
     expect(Math.max(...t.points.map(p => p.ele))).toBe(1900); // la cima non si perde nel profilo
+  });
+  it('quote rumorose: la salita non si gonfia (difetto 120)', () => {
+    // 600 punti ogni 10 m, 1000 → 1300 → 1000 m, con ±2 m alternati: salita vera 300, sommando ogni punto circa 900
+    const { track: t } = read(gpx(Array.from({ length: 601 }, (_, i) => pt(46 + i * 0.00009, 1300 - Math.abs(300 - i) + (i % 600 ? (i % 2 ? 2 : -2) : 0))).join('')));
+    expect(Math.abs(t.stats.elevationGain - 300)).toBeLessThan(10);
+    expect(t.stats.elevationGain).toBeCloseTo(t.stats.elevationLoss, 6);
   });
   it('file tagliato a metà: tiene i punti interi e avvisa', () => {
     // il taglio cade dentro l'ultima quota: «10» al posto di 1020

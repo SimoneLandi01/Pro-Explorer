@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.6", "date": "2026-12-27", "changes": [
+    ["corretto", "Il dislivello delle tracce GPX era troppo alto, spesso del 20-30%: ora le piccole imprecisioni delle quote non si sommano più."],
+    ["corretto", "Anche le tracce che hai già caricato mostrano il dislivello giusto, con il tempo stimato rifatto."],
+    ["migliorato", "Gli aggiornamenti si attivano solo quando vuoi tu. Con la X resta un pallino sul profilo: li ritrovi in Impostazioni, Informazioni."],
+    ["corretto", "Peso e zaino si scrivono normalmente, con la tastiera dei numeri."],
+    ["migliorato", "Nel menu Tracce GPX il filtro vicino al percorso è subito visibile, senza aprire una tendina."]
+  ] },
   { "version": "1.9.5", "date": "2026-12-27", "changes": [
     ["migliorato", "Aree picnic e punti panoramici hanno la stessa icona ovunque: il tavolo e il binocolo, anche nei Filtri e nella ricerca."]
   ] },

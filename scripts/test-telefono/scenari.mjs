@@ -103,6 +103,50 @@ const S = {
     await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
   },
+  /** Difetti 120 e 123: quote con rumore di 2 m non gonfiano la salita, anche in una traccia già salvata; filtro senza tendina */
+  async dislivello(p) {
+    // 6 km, 1000 → 1300 → 1000 m: salita vera 300
+    await load(p, 'salita.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=600;i++)s+='<trkpt lat="'+(46.45+i*0.00009).toFixed(6)+'" lon="11.77"><ele>'+(1300-Math.abs(300-i)+(i%600?(i%2?2:-2):0))+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
+    await p.until('/salita/i.test(document.body.innerText)', 8000, 'traccia in elenco'); await sleep(800);
+    const gain = async () => (await p.js(getTracks)).find(t => t.name === 'salita').stats.elevationGain;
+    const g = await gain(); ok(Math.abs(g - 300) < 10, `salita ${Math.round(g)} m invece di 300`);
+    // Salvata da una versione vecchia, col valore gonfiato: alla riapertura si corregge
+    const all = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
+    all.find(t => t.name === 'salita').stats.elevationGain = 900; await p.js(setTracks(all)); await p.reload(); await sleep(1500);
+    await p.tap('[data-tour="trails"]'); await sleep(500);
+    const near = await p.js(`const e=document.querySelector('[data-near-track]'); return e&&{t:e.innerText,h:e.getBoundingClientRect().height}`);
+    ok(near && /Filtra vicino al percorso/.test(near.t) && near.h > 30, 'filtro vicino al percorso non visibile subito');
+    // Si guarda lo schermo: nell'archivio il valore nuovo arriva solo alla prima modifica
+    await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await sleep(900);
+    const shown = Number((await p.text()).match(/Salita\s*\+(\d+)/)?.[1]); ok(Math.abs(shown - 300) < 10, `traccia già salvata: la scheda mostra ${shown} m`);
+    return `salita ${Math.round(g)} m su 300 veri, traccia vecchia corretta, filtro visibile`;
+  },
+  /** Difetto 121: scrivendo il peso ogni cifra veniva corretta */
+  async peso(p) {
+    const val = () => p.js(`return document.querySelector('[aria-label="Peso Corporeo (kg)"]').value`);
+    await p.tap('[data-tour="profile"]'); await sleep(500); await p.tap('Il mio profilo'); await sleep(500);
+    await p.js(`document.querySelector('[aria-label="Peso Corporeo (kg)"]').scrollIntoView({block:'center'})`); await sleep(400);
+    ok(await p.js(`return document.querySelector('[aria-label="Peso Corporeo (kg)"]').inputMode`) === 'decimal', 'tastiera non numerica');
+    await p.tap('[aria-label="Peso Corporeo (kg)"]'); await sleep(700);
+    const seen = []; for (const c of '68') { await p.send('Input.insertText', { text: c }); await sleep(150); seen.push(await val()); }
+    ok(seen.join() === '6,68', `si legge ${seen}`);
+    await p.js('document.activeElement.blur()'); await sleep(300); ok(await val() === '68', `uscendo diventa ${await val()}`);
+    await p.reload(); await p.tap('[data-tour="profile"]'); await sleep(500); await p.tap('Il mio profilo'); await sleep(500); ok(await val() === '68', 'peso perso dopo il riavvio');
+    return 'si scrive 6, 68 e resta 68 dopo il riavvio';
+  },
+  /** Difetto 122: con la X l'avviso sparisce, resta il pallino e l'aggiornamento si ritrova in Informazioni */
+  async aggiornamento(p) {
+    const banner = '/Aggiornamento 99\\.0\\.0 pronto/.test(document.body.innerText)', dot = `!!document.querySelector('[data-update-dot]')`;
+    await p.js(`localStorage.setItem('proexplorer_test_update','99.0.0');localStorage.removeItem('proexplorer_update_later_v1')`);
+    try {
+      await p.reload(); await p.until(banner, 9000, 'avviso di aggiornamento'); ok(!await p.js(`return ${dot}`), 'pallino prima della X');
+      await p.tap('[aria-label="Più tardi"]'); await sleep(400); ok(!await p.js(`return ${banner}`) && await p.js(`return ${dot}`), 'dopo la X: avviso ancora lì o niente pallino');
+      await p.reload(); await p.until(dot, 9000, 'pallino dopo la riapertura'); ok(!await p.js(`return ${banner}`), 'l\'avviso torna dopo la X');
+      await p.tap('[data-tour="profile"]'); await sleep(500); await p.tap('Informazioni'); await sleep(500);
+      ok(await p.js('return /Versione 99\\.0\\.0 scaricata/.test(document.body.innerText)'), 'in Informazioni manca');
+    } finally { await p.js(`localStorage.removeItem('proexplorer_test_update');localStorage.removeItem('proexplorer_update_later_v1')`); }
+    return 'X, pallino anche dopo la riapertura, aggiornamento in Informazioni';
+  },
   /** Difetto 104: col telefono pieno la WebView cancella l'archivio; tracce, tappe e punti salvati tornano dalla copia */
   async 'copia-personale'(p) {
     await p.js(setTracks([])); await p.reload();
