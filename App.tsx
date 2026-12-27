@@ -126,9 +126,7 @@ import {
   HeartPulse,
   ScanEye,
   Waves,
-  MapPin,
   BookOpen,
-  Leaf,
   CloudSun,
   Settings,
   ShieldAlert,
@@ -233,7 +231,7 @@ import { loadHome, saveHome, withinHome, type HomePlace } from './services/homeP
 import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
-import { placeKind } from './utils/placeKind.ts';
+import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
@@ -4801,7 +4799,7 @@ ${trkptsXml}
                     className="w-7 h-7 bg-orange-600/95 hover:bg-orange-500 shadow-md rounded-full text-white border border-orange-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95"
                     title={`${st} (tocca per rimuovere)`}
                   >
-                     {st === POIType.BIVOUAC ? <Tent size={13}/> : st === POIType.REFUGE ? <Home size={13}/> : st === POIType.FOUNTAIN ? <Droplets size={13}/> : st === POIType.PICNIC ? <Leaf size={13}/> : st === POIType.VIEWPOINT ? <Compass size={13}/> : <MapPin size={13}/>}
+                     <KindIcon kind={KIND_OF_TYPE[st]} size={13} />
                   </button>
                 ))
              )}

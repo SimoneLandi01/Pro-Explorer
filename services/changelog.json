@@ -1,4 +1,7 @@
 [
+  { "version": "1.9.5", "date": "2026-12-27", "changes": [
+    ["migliorato", "Aree picnic e punti panoramici hanno la stessa icona ovunque: il tavolo e il binocolo, anche nei Filtri e nella ricerca."]
+  ] },
   { "version": "1.9.4", "date": "2026-12-25", "changes": [
     ["nuovo", "Ogni tipo di punto ha un'icona sua: passo, valle, cascata, campeggio, via ferrata, strada, paese e molti altri. Prima diversi tipi usavano la stessa."],
     ["migliorato", "Nella ricerca e nella lista «Quale vuoi aprire?» vedi la stessa icona che il punto ha sulla mappa."],

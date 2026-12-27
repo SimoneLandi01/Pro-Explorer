@@ -7,8 +7,8 @@ import { createCustomIcon } from '../services/mapIcons';
 
 // Difetto 118: cima, passo, valle e cresta avevano la stessa montagna; bivacco e campeggio la stessa tenda...
 describe('un tipo, un simbolo', () => {
-  // Lo stesso disegno solo dove il tipo è lo stesso: la fontana dell'app è anche la sorgente della mappa
-  const SAME = [['spring', 'app-fountain']];
+  // Lo stesso disegno solo dove il tipo è lo stesso: i punti dell'app usano i disegni della mappa
+  const SAME = [['spring', 'app-fountain'], ['picnic', 'app-picnic'], ['viewpoint', 'app-viewpoint']];
   it('nessun tipo di punto usa il disegno di un altro', () => {
     const seen = new Map<string, string>(), twins: string[][] = [];
     for (const k of [...new Set([...GLYPH_KINDS, ...Object.keys(MAP_POI_LABELS)])]) {
@@ -41,6 +41,14 @@ describe('un tipo, un simbolo', () => {
     expect(label('aerialway', 'chair_lift', 'Seggiovia Prova')).toBe('Impianto di risalita');
     expect(label('aerialway', 'station', 'Funivia Prova')).toBe('Stazione impianto');
     expect(label('tourism', 'alpine_hut', 'Rifugio Prova')).toBe('Rifugio');
+  });
+  it('area picnic e punto panoramico: tavolo e binocolo ovunque (difetto 119)', () => {
+    for (const [type, kind] of [['Area Picnic', 'picnic'], ['Punto Panoramico', 'viewpoint']]) {
+      const paths = poiGlyph(kind).paths, poi = { id: 'osm-4', name: 'Prova', type, coordinates: { lat: 46.4, lng: 11.8 }, altitude: 0 } as any;
+      expect(poiGlyph(listKind(poi)).paths, 'ricerca').toBe(paths);
+      expect(createCustomIcon(poi, true, false).html, 'goccia').toContain(paths);
+      expect(createCustomIcon(poi, false, false).html, 'segnaposto').toContain(paths);
+    }
   });
   it('la goccia segue il tipo, non una parola del nome', () => {
     const pin = (type: string, name: string) => createCustomIcon({ id: 'osm-3', name, type, coordinates: { lat: 46.4, lng: 11.8 }, altitude: 0 } as any, true, false).html;

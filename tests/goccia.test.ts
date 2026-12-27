@@ -56,7 +56,7 @@ describe('punto scelto dalla ricerca', () => {
       const icon = createCustomIcon(found(label), true, false);
       expect(icon.html, label).toContain(`data-kind="${kind}"`);
       expect(icon.html, label).toContain(poiGlyph(kind!).color);
-      expect(icon.html, label).not.toContain('polygon points="16.24 7.76'); // la bussola viola
+      expect(icon.html, label).not.toContain(poiGlyph('viewpoint').paths); // il punto panoramico viola
     }
   });
   it('conta il tipo, non una parola nel nome', () => {
@@ -72,6 +72,6 @@ describe('punto scelto dalla ricerca', () => {
   it('un punto panoramico vero resta viola e la ricerca non lo chiama più «Picco montuoso»', () => {
     const p = enrichPoiWithOsmAndMeta({ ...found(undefined, 'Belvedere'), id: 'osm-2' });
     expect(p.categoryLabel).toBe('Punto panoramico');
-    expect(createCustomIcon(p, true, false).html).toContain('polygon points="16.24 7.76');
+    expect(createCustomIcon(p, true, false).html).toContain(poiGlyph('viewpoint').paths); // il binocolo, come sulla mappa
   });
 });

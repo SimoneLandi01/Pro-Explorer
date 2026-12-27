@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine, Leaf, Compass } from 'lucide-react';
+import { Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 
 type ImageSource = HTMLImageElement | ImageData;
@@ -89,10 +89,12 @@ const PLACE_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   piste: { icon: Snowflake, color: '#1565c0' },
   train: { icon: TrainFront, color: '#2f5fb3' },
   reserve: { icon: TreePine, color: '#2e7d32' },
-  // Punti dell'app: come nei Filtri
-  'app-fountain': { icon: Droplets, color: '#0284c7' },
-  'app-picnic': { icon: Leaf, color: '#16a34a' },
-  'app-viewpoint': { icon: Compass, color: '#9333ea' },
+};
+/** Punti dell'app e dei Filtri: lo stesso disegno della mappa, col colore del loro filtro (proprietario, 27/12/2026: tavolo e binocolo ovunque) */
+const APP_KINDS: Record<string, { like: string; color: string }> = {
+  'app-fountain': { like: 'spring', color: '#0284c7' },
+  'app-picnic': { like: 'picnic', color: '#16a34a' },
+  'app-viewpoint': { like: 'viewpoint', color: '#9333ea' },
 };
 /** Disegnati a mano nello stile delle altre: solo linee (scelte dal proprietario il 25/12/2026). Spunti da Temaki e Maki. */
 const PLACE_GLYPHS: Record<string, { color: string; paths: string }> = {
@@ -122,6 +124,8 @@ const HUT_KINDS: Record<string, string> = { rifugio: 'poi-hut-rifugio', bivacco:
 /** Simbolo e colore di ogni tipo di punto: goccia del punto scelto, lista «Quale vuoi aprire?», risultati della ricerca.
  *  Un tipo, un simbolo: tests/icone.test.ts controlla che non ce ne siano due uguali. */
 export const poiGlyph = (kind: string): { color: string; paths: string } => {
+  const app = APP_KINDS[kind];
+  if (app) return { color: app.color, paths: poiGlyph(app.like).paths };
   const id = HUT_KINDS[kind] ?? `poi-${kind}`;
   const drawn = HUT_GLYPHS[id] ?? POI_GLYPHS[id] ?? PLACE_GLYPHS[kind];
   if (drawn) return drawn;
@@ -129,7 +133,7 @@ export const poiGlyph = (kind: string): { color: string; paths: string } => {
   return { color: lucide.color, paths: lucideInner(lucide.icon) };
 };
 /** Tutti i tipi che hanno un simbolo proprio */
-export const GLYPH_KINDS = [...new Set([...Object.keys(HUT_KINDS), ...[...Object.keys(POI_ICONS), ...Object.keys(POI_GLYPHS)].map(k => k.slice(4)), ...Object.keys(PLACE_ICONS), ...Object.keys(PLACE_GLYPHS)])];
+export const GLYPH_KINDS = [...new Set([...Object.keys(HUT_KINDS), ...[...Object.keys(POI_ICONS), ...Object.keys(POI_GLYPHS)].map(k => k.slice(4)), ...Object.keys(PLACE_ICONS), ...Object.keys(PLACE_GLYPHS), ...Object.keys(APP_KINDS)])];
 
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 

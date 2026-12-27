@@ -94,12 +94,9 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     baseColor = POI_COLORS[POIType.PICNIC]; // Verde Bosco Area Picnic
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
-      <!-- Badge Area Picnic con icona Leaf Lucide (identica al filtro) -->
+      <!-- Badge Area Picnic: tavolo, come sulla mappa e nel filtro -->
       ${badge(color)}
-      <g transform="${isSelected ? 'translate(6.4, 4.4) scale(0.464)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" fill="white"/>
-        <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" stroke="${color}" stroke-width="2"/>
-      </g>
+      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-picnic').paths}</g>
     `;
   } else {
     // VIEWPOINT
@@ -107,12 +104,9 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
     baseColor = POI_COLORS[POIType.VIEWPOINT]; // Viola Punto Panoramico
     const color = isFavorite ? '#ef4444' : baseColor;
     innerSvg = `
-      <!-- Badge Punto Panoramico con icona Bussola Compass Lucide (identica al filtro) -->
+      <!-- Badge Punto Panoramico: binocolo, come sulla mappa e nel filtro -->
       ${badge(color)}
-      <g transform="${isSelected ? 'translate(6.4, 4.4) scale(0.464)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/>
-        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" fill="white"/>
-      </g>
+      <g transform="${isSelected ? 'translate(6.6, 4.6) scale(0.45)' : 'translate(5, 5) scale(0.58)'}" fill="none" stroke="white" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${poiGlyph('app-viewpoint').paths}</g>
     `;
   }
 

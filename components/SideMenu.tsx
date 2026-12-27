@@ -1,5 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { Droplets, Home, Compass, Flame, RefreshCw, Tent, Heart, Unlock, Coins, MapPin, Leaf } from 'lucide-react';
+import { Droplets, Home, Flame, RefreshCw, Heart, Unlock, Coins, MapPin } from 'lucide-react';
+import { KindIcon } from './KindIcon.tsx';
+import { KIND_OF_TYPE } from '../utils/placeKind.ts';
 import { Choice, CloseButton, GRID, PANEL_TITLE, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import { POI_COLORS_ON_DARK } from '../services/mapIcons.ts';
 import { POI, POIType, Exposure } from '../types.ts';
@@ -76,15 +78,9 @@ export default function SideMenu(props: SideMenuProps) {
                 </div>
               </div>
               <div className={GRID}>
-                {[
-                  { type: POIType.BIVOUAC, icon: Tent },
-                  { type: POIType.REFUGE, icon: Home },
-                  { type: POIType.FOUNTAIN, icon: Droplets },
-                  { type: POIType.PICNIC, icon: Leaf },
-                  { type: POIType.VIEWPOINT, icon: Compass }
-                ].map(({ type: t, icon: IconComponent }) => {
-                  return <Tile key={t} label={t} icon={<IconComponent size={16} className="shrink-0" color={POI_COLORS_ON_DARK[t]} />} on={selectedTypes.includes(t)} onToggle={() => toggleType(t)} />;
-                })}
+                {[POIType.BIVOUAC, POIType.REFUGE, POIType.FOUNTAIN, POIType.PICNIC, POIType.VIEWPOINT].map(t => (
+                  <Tile key={t} label={t} icon={<KindIcon kind={KIND_OF_TYPE[t]} size={16} color={POI_COLORS_ON_DARK[t]} />} on={selectedTypes.includes(t)} onToggle={() => toggleType(t)} />
+                ))}
               </div>
               {selectedTypes.length === 0 && (
                 <p className="text-[11px] text-zinc-500 mt-2 italic text-center">Seleziona una o più categorie per visualizzarle sulla mappa.</p>

@@ -66,6 +66,9 @@ const S = {
   },
   async filtri(p) {
     await p.tap('[data-tour="filters"]'); await sleep(400);
+    // Stesse icone della mappa: tavolo e binocolo, non foglia e bussola (difetto 119)
+    const kinds = await p.js(`return [...document.querySelectorAll('[data-kind-icon]')].map(e=>e.dataset.kindIcon)`);
+    ok(kinds.includes('app-picnic') && kinds.includes('app-viewpoint'), `icone dei Filtri: ${kinds}`);
     await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500);
     const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
     const n = await count(); ok(n > 100, `solo ${n} rifugi`);
