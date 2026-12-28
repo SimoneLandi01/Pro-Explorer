@@ -38,7 +38,7 @@ Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/
    fondo e numero del sentiero. Il formato è descritto in cima a `build-trails.mjs`.
 5. I file finiscono in `maps-build/out/`.
 
-Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I colori sono in `services/outdoorVectorLayer.ts`.
+Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I colori sono in `services/maplibreStyle.ts`.
 
 ## Mettere i file sul telefono
 

@@ -57,7 +57,7 @@ Obiettivo: app che non si rompe, non perde dati e non si blocca, misurata con nu
    - Misure fisse: tempo di avvio, memoria dopo 10 minuti d'uso, fluidità della mappa (frame persi), consumo con GPS.
    - Soglie scritte (es. memoria sotto 400 MB) e controllo a ogni versione.
 5. **Qualità dei dati.**
-   - Registro delle fonti (`docs/fonti-dati.md`): per ogni dato (sentieri, rifugi, fonti, rilievo, meteo, valanghe, tempi) fonte, licenza, data dell'ultimo aggiornamento e controllo fatto. Dove il dato è una stima, l'app lo deve dire.
+   - Registro delle fonti (documento da creare): per ogni dato (sentieri, rifugi, fonti, rilievo, meteo, valanghe, tempi) fonte, licenza, data dell'ultimo aggiornamento e controllo fatto. Dove il dato è una stima, l'app lo deve dire.
    - Sentieri: percorsi di prova con distanza e dislivello noti. Tempi contro cartelli. Quote contro punti noti.
    - Punti di interesse: controllo a campione di rifugi, bivacchi, fonti.
 6. **Dati dell'utente e aggiornamenti.**

@@ -17,7 +17,8 @@
     "maps:trails": "node --max-old-space-size=16000 maps-build/build-trails.mjs",
     "maps:serve": "node maps-build/serve.mjs 8090",
     "test": "vitest run",
-    "verifica": "node scripts/verifica.mjs"
+    "verifica": "node scripts/verifica.mjs",
+    "documenti": "node scripts/controlla-documenti.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",

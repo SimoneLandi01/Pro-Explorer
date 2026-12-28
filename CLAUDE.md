@@ -7,7 +7,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Leggere `docs/stato-lavori.md` (piano, stato, regole, comandi del telefono), **tutto, in due parti**: `offset 1 limit 100`, poi `offset 101 limit 150`. Senza `offset` e `limit` un plugin blocca la lettura dei file grandi. Poi la scheda del prossimo lavoro indicata lì. Piano generale: `docs/piano-fasi.md`.
 - Salvare ogni scoperta o decisione nei file `docs/` subito, non a fine lavoro.
 - Una chat per compito: a fine compito aggiornare `docs/stato-lavori.md` (tenerlo sotto i 30 KB: i lavori chiusi vanno in `docs/storia-lavori.md`).
-- **Prima di proporre una chat nuova** (richiesta del proprietario, 27/12/2026): documenti completi e riletti, scheda del prossimo lavoro pronta, tutto su GitHub, versione pubblicata uguale a quella provata. Altrimenti non proporla.
+- **Prima di proporre una chat nuova** (richiesta del proprietario, 27/12/2026): documenti completi e riletti, scheda del prossimo lavoro pronta, tutto su GitHub, versione pubblicata uguale a quella provata, `npm run documenti` senza errori. Altrimenti non proporla.
 
 ## Lavorare come un professionista senior (richiesta del proprietario, 27/12/2026)
 - **Capire prima di toccare:** trovare la causa vera nel codice o con una misura, poi correggere quella, non il sintomo.
@@ -38,7 +38,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Meteo: `radar meteo-scaduto`
   - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`
   - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
-- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
+- Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), documenti aggiornati e riletti (`npm run documenti`: se non tornano, la pubblicazione si ferma), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
 - Peso: l'app deve essere affidabile e fluida, non leggera (proprietario, 24/12/2026). Tra due dati scegliere il più preciso; contano solo la fluidità misurata e lo spazio libero sul telefono.

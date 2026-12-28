@@ -82,9 +82,10 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 ## Pubblicare un aggiornamento
 
 1. Aumentare `version` in `package.json` e scrivere la voce in cima a `services/changelog.json`: `nuovo`, `migliorato` o `corretto`, frasi semplici e senza parole tecniche. L'app la mostra dopo l'aggiornamento e in Informazioni; senza, test e pubblicazione si fermano.
-2. `npm run build`.
-3. `node scripts/publish-update.mjs` (la nota è la voce del registro).
-4. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
+2. Aggiornare i documenti **prima** di pubblicare, poi `npm run documenti`: controlla versione, date, file citati e prossimo lavoro. Se qualcosa non torna, la pubblicazione si ferma. Legge le righe «Aggiornato», «Versione pubblicata», «Prossimo lavoro» e «prossimo:» nel piano: cambiarne i valori, non la forma.
+3. `npm run build`.
+4. `node scripts/publish-update.mjs` (la nota è la voce del registro).
+5. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
 
 Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`: aumentare `versionCode` e `versionName` in `android/app/build.gradle`, poi `bash scripts/apk.sh` (crea `release/ProExplorer.apk` firmato). Con `--prova` installa lo stesso codice compresso al posto di «Pro Explorer Test», per fare gli scenari prima di pubblicare.
 Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.

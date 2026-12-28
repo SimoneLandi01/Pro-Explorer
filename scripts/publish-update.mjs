@@ -19,6 +19,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
+import { controllaProgetto } from './controlla-documenti.mjs';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1')), '..');
 const REPO = 'SimoneLandi01/Pro-Explorer';
@@ -35,6 +36,8 @@ const distDir = path.join(ROOT, 'dist');
 const changelogPath = path.join(ROOT, 'services/changelog.json');
 const [latest] = JSON.parse(fs.readFileSync(changelogPath, 'utf8'));
 if (latest.version !== version) fail(`services/changelog.json non ha in cima la versione ${version}: scrivi cosa cambia`);
+const docProblems = controllaProgetto(ROOT);
+if (docProblems.length) fail(`documenti da correggere prima di pubblicare:\n- ${docProblems.join('\n- ')}`);
 const notes = latest.changes.map(([, text]) => text).join(' ');
 const apkPath = path.join(ROOT, 'release/ProExplorer.apk');
 if (!fs.existsSync(path.join(distDir, 'index.html'))) fail('manca dist/index.html: esegui npm run build');
