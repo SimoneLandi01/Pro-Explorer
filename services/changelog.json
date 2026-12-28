@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.12", "date": "2026-12-28", "changes": [
+    ["nuovo", "Meteo sul percorso: la partenza si sceglie con calendario e orologio, fino a due settimane avanti."],
+    ["corretto", "Per una data oltre la previsione il meteo sul percorso mostrava quello di un altro giorno. Ora l'app dice che non c'è."],
+    ["corretto", "Gli orari di passaggio del meteo usano il tuo passo, non quello di chi ha registrato la traccia."]
+  ] },
   { "version": "1.9.11", "date": "2026-12-28", "changes": [
     ["nuovo", "«Aggiungi al GPX» nella scheda di un punto: con una traccia aperta il punto entra nel suo GPX e resta sulla mappa. La linea non cambia."],
     ["nuovo", "«Esporta GPX» nella scheda della traccia: una copia nuova con i punti aggiunti, il file di partenza non si tocca."],

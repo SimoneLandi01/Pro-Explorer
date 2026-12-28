@@ -87,6 +87,8 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 129 | GPX, percorsi | «Ripara» e i percorsi disegnati tagliavano le curve fino a 4 m: la rete dei sentieri era semplificata più della mappa. Prova: scenario `ripara` (verde entro 1,5 m dal sentiero disegnato) | 2026-12-28 |
 | 130 | GPX | In «Ripara», dove la traccia lascia il sentiero, il tratteggio saltava fino a 30 m di traccia originale. Prova: `tests/ripara.test.ts` | 2026-12-28 |
 | 131 | GPX, percorsi | I sentieri ad anello (4765 tratti, 628 km, comprese carrarecce e stradine) non avevano forma nella rete, e il calcolo non sceglieva il verso più corto. Prova: `tests/ripara.test.ts` (verso e forma) | 2026-12-28 |
+| 137 | Meteo sul percorso | Per una partenza fuori dai 7 giorni di previsione mostrava l'ora più vicina di un altro giorno, e con una risposta senza dati 10° inventati. Prova: `tests/partenza.test.tsx`, scenario `partenza` | 2026-12-28 |
+| 138 | Meteo sul percorso | Orari di passaggio calcolati col tempo di chi aveva registrato la traccia. Prova: `tests/partenza.test.tsx` | 2026-12-28 |
 | 134 | GPX | Un punto del file (`wpt`) fino a 150 m di lato e più alto della traccia alzava un punto della linea: cima falsa, salita e quota massima sbagliate. Ora vale solo per cime e passi raggiunti davvero. Prova: `tests/gpx.test.ts` | 2026-12-28 |
 | 135 | GPX | Esportando un punto con «&» o «<» nel nome il file era illeggibile. Prova: `tests/gpx.test.ts` | 2026-12-28 |
 | 136 | GPX | «Pendenza Max» misurata tra punti vicini: fino al 98% dove il tratto vero è sotto il 37%. Prova: `tests/datiTraccia.test.ts` | 2026-12-28 |

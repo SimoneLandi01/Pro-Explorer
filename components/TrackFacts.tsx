@@ -8,7 +8,7 @@ import { ownCandidate, placesAlong } from '../services/profilePlaces.ts';
 import { signalAt } from '../services/signalData.ts';
 import { LEVELS, NETWORKS, type NetworkId } from '../services/signalModel.ts';
 import { altitudeBands, arrivalAndSunset, BAND_M, longestClimb, longestGap, routeShape, signalAlong, signalStops, type LinePoint, type steepestStretch, type Stretch } from '../services/trackFacts.ts';
-import { walkSeconds } from '../services/trackEdit.ts';
+import { tripSeconds } from '../services/departure.ts';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 
@@ -76,7 +76,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
   const signal = useSignalAlong(track, line, operator);
   const [open, setOpen] = useState(false);
   const { desc, link, type } = track.info ?? {}, activity = activityName(type), longText = !!desc && desc.length > 180;
-  const end = line[line.length - 1], sun = end && track.stats.elevationUnknown !== true && arrivalAndSunset(end, departureDate, departureTime, walkSeconds(track.stats, speeds));
+  const end = line[line.length - 1], sun = end && track.stats.elevationUnknown !== true && arrivalAndSunset(end, departureDate, departureTime, tripSeconds(track.stats, speeds));
   const gap = (g: Stretch | null, none: string) => (!g ? none : `per ${len(g.km)}, ${where(g)}`);
 
   const rows: [string, React.ReactNode][] = [];

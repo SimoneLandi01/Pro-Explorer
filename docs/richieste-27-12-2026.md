@@ -43,6 +43,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 38 | Dopo un aggiornamento vedere la parte della guida che spiega le novità | 2 bis | fatto (1.9.8) |
 | 39 | Icona dell'acqua coerente con le altre, come nei Filtri | 2 bis | fatto (1.9.8) |
 | 40 | «Ripara»: via i metri di spostamento dal testo; scheda GPX ridotta fuori dalla pagina Lista | 2 bis | fatto (1.9.10) |
+| 41 | Meteo del percorso: data e ora con calendario e orologio | 2 bis | fatto (1.9.12) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)

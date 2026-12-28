@@ -1,6 +1,6 @@
 # Gruppo 2 bis: riparazione, punti dentro il GPX e più dati dal file (fatto)
 
-Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026, confermate da lui il 28/12/2026. Fatte: la 37 con la 1.9.8, la 34 e la 35 con la 1.9.11.
+Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026, confermate da lui il 28/12/2026. Fatte: la 37 con la 1.9.8, la 34 e la 35 con la 1.9.11, la 41 con la 1.9.12.
 
 ## 34. Punti dentro il GPX (1.9.11)
 
@@ -31,6 +31,18 @@ File veri del telefono (28/12/2026, 66): 63 con una traccia, 3 con un solo punto
 Le quote della linea cambiano solo per cime e passi scritti nel file e raggiunti davvero (entro 60 m e 40 m di quota): un parcheggio o un rifugio non le tocca.
 
 Prove: `tests/gpx.test.ts`, `tests/puntiGpx.test.ts`, `tests/datiTraccia.test.ts`, scenario `punti-gpx`.
+
+## 41. Partenza con calendario e orologio (1.9.12)
+
+Richiesta del 28/12/2026. Nel meteo sul percorso si toccano data e ora e si aprono le finestre di Android (`components/DepartureFields.tsx`, regole in `services/departure.ts`): niente da scrivere, stesso aspetto del telefono, nessuna libreria in più. Prima erano due caselle di testo.
+
+- **Giorni:** da oggi, 14 in tutto. Open-Meteo ne dà 16, ma negli ultimi due mancano dei valori (visto il 28/12/2026). Dall'ottavo giorno un avviso dice che la previsione è indicativa.
+- **Mai il meteo di un'altra ora:** se la previsione non copre la partenza scelta, o il servizio risponde male, l'app lo dice. Prima prendeva l'ora più vicina, anche di un altro giorno, o valori fissi (10°, zero termico 3200 m).
+- **Previsione salvata** di un'altra partenza (senza rete): si vede ancora, ma con scritto di quale partenza è.
+- **Orari di passaggio** col passo del profilo, come la riga «Arrivo» (`tripSeconds`). Si rifanno se cambia la traccia o l'andatura.
+- App aperta da ieri: la partenza torna ad adesso.
+
+Prove: `tests/partenza.test.tsx`, scenario `partenza`.
 
 ## 37. Riparare il GPX seguendo i sentieri: fatto con la 1.9.8 (28/12/2026)
 

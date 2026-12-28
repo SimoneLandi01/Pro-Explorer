@@ -160,6 +160,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Crea una copia della traccia com\'è adesso, con i punti che hai aggiunto. Il file di partenza non cambia.' },
     { id: 'track.facts', since: '1.9.11', target: 'track-facts', title: 'Il percorso in breve',
       text: 'Tratto più ripido, salita più lunga, tratti senza acqua o rifugi, segnale e arrivo rispetto al tramonto. Se il file li ha, anche descrizione e pagina del percorso.' },
+    { id: 'track.departure', since: '1.9.12', target: 'track-departure', title: 'Quando parti',
+      text: 'Tocca la data per il calendario e l\'ora per l\'orologio. Il meteo sul percorso e l\'arrivo rispetto al tramonto seguono la partenza scelta.' },
     { id: 'track.repair', since: '1.9.8', target: 'track-repair', title: 'Ripara',
       text: 'Riporta sui sentieri una traccia registrata male dal GPS. Prima la vedi in verde sulla mappa, poi decidi. Dove non c\'è un sentiero la linea resta com\'è. Con due punti a confronto ripara solo quel tratto. Funziona anche senza rete.' },
     { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',

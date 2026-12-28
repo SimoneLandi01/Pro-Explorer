@@ -1,0 +1,38 @@
+// Partenza scelta per il meteo sul percorso: giorni ammessi, ora giusta della previsione, tempo di cammino.
+import type { TrackStats } from './trackTypes.ts';
+import { walkSeconds } from './trackEdit.ts';
+
+/** Giorni tra cui scegliere, oggi compreso. Open-Meteo ne dà 16, ma gli ultimi due sono incompleti: servono solo per chi
+ *  parte l'ultimo giorno e arriva dopo mezzanotte. */
+export const DEPARTURE_DAYS = 14;
+export const FORECAST_DAYS = 16;
+/** Oltre, la previsione è solo indicativa e l'app lo dice. */
+const RELIABLE_DAYS = 7;
+
+const two = (n: number) => String(n).padStart(2, '0');
+/** Giorno e ora come li vogliono i campi data e ora: AAAA-MM-GG e OO:MM, ora del telefono. */
+export const isoDay = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+export const hourMin = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+const plusDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
+
+export const departureRange = (now: Date) => ({ min: isoDay(now), max: isoDay(plusDays(now, DEPARTURE_DAYS - 1)) });
+/** Data scelta, tenuta tra oggi e l'ultimo giorno. null: campo svuotato («Cancella» nel calendario), resta quella di prima. */
+export const pickedDay = (value: string, now: Date): string | null => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;
+  const { min, max } = departureRange(now);
+  return value < min ? min : value > max ? max : value;
+};
+export const isFarDay = (day: string, now: Date) => day >= isoDay(plusDays(now, RELIABLE_DAYS));
+
+/** «sab 2 gen» */
+export const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });
+
+/** Posto dell'ora più vicina nella serie oraria. -1 se la previsione non ci arriva: mai il meteo di un altro giorno. */
+export const forecastHour = (times: string[], when: Date): number => {
+  const d = new Date(when.getTime() + 30 * 60 * 1000);
+  return times.indexOf(`${isoDay(d)}T${two(d.getHours())}:00`);
+};
+
+/** Secondi di cammino di chi rifà il percorso: gli orari del file sono di chi l'ha registrato. */
+export const tripSeconds = (s: TrackStats, speeds: { horizKmh: number; ascentMh: number }): number =>
+  s.isEstimatedTime && s.totalTimeSeconds ? s.totalTimeSeconds : walkSeconds(s, speeds);

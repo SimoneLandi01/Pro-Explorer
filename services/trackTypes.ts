@@ -87,6 +87,8 @@ export interface GpxWeatherWatchData {
   freezingLevel: number;
   departureDate: string;
   departureTime: string;
+  /** Durata usata per gli orari di passaggio: se la traccia o l'andatura cambia si rifà */
+  tripSeconds?: number;
   checkpoints: GpxWeatherCheckpoint[];
   alerts: { level: 'danger' | 'warn' | 'ok'; message: string }[];
 }

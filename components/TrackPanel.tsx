@@ -2,10 +2,10 @@
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
+import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
-import { TrackPoint, LoadedTrack } from '../services/trackTypes.ts';
+import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
 import { ProMarker } from '../services/mainMap.ts';
@@ -16,6 +16,8 @@ import type { POI } from '../types.ts';
 import TrackFacts from './TrackFacts.tsx';
 import { steepestStretch } from '../services/trackFacts.ts';
 import type { NetworkId } from '../services/signalModel.ts';
+import DepartureFields from './DepartureFields.tsx';
+import { shortDay } from '../services/departure.ts';
 import type { TrackEditMode } from './TrackEditBar.tsx';
 
 export interface TrackPanelProps {
@@ -23,6 +25,7 @@ export interface TrackPanelProps {
   gpxWeatherDepartureDate: string;
   gpxWeatherDepartureTime: string;
   exportTrack: (t: LoadedTrack) => void;
+  gpxWeatherError: string | null;
   walkSpeeds: { horizKmh: number; ascentMh: number };
   allPois: POI[];
   endCompare: () => void;
@@ -36,15 +39,11 @@ export interface TrackPanelProps {
   trackEditBar: any;
   centerOnTrack: (track: LoadedTrack, withOffset?: boolean) => void;
   colorChartBySlope: any;
-  commitGpxDateDraft: any;
-  commitGpxTimeDraft: any;
   currentStatsTrack: any;
   fileInputRef: any;
   focusedTrackId: any;
-  gpxDateDraft: any;
-  gpxTimeDraft: any;
   gpxTrailAnalysis: any;
-  gpxWeatherWatch: any;
+  gpxWeatherWatch: Record<string, GpxWeatherWatchData>;
   hoveredTrackIndex: any;
   isLoadingGpxWeather: any;
   isLoadingTrailAnalysis: any;
@@ -56,8 +55,6 @@ export interface TrackPanelProps {
   runGpxTrailAnalysis: any;
   setColorChartBySlope: any;
   setFocusedTrackId: any;
-  setGpxDateDraft: any;
-  setGpxTimeDraft: any;
   setGpxWeatherDepartureDate: any;
   setGpxWeatherDepartureTime: any;
   setHoveredTrackIndex: any;
@@ -66,14 +63,13 @@ export interface TrackPanelProps {
   setIsTrackPanelOpen: any;
   touchStartRef: any;
   tracks: any;
-  tryParseIsoDate: (raw: string) => string | null;
 }
 
 const PLACES_KEY = 'proexplorer_profile_places_v1';
 const NO_PLACES: ProfilePlace[] = [];
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { walkSpeeds, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { walkSpeeds, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
   const track: LoadedTrack | null = currentStatsTrack;
   const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
   useEffect(() => { localStorage.setItem(PLACES_KEY, showPlaces ? '1' : '0'); }, [showPlaces]);
@@ -96,6 +92,8 @@ export default function TrackPanel(props: TrackPanelProps) {
   }, [needLine, noEle, track?.latlngs, track?.eles, track?.eles ? null : track?.points]);
   const climb = useMemo(() => (pairing && line && !noEle ? climbBetween(line.map(p => p.ele), line.map(p => p.dist)) : undefined), [pairing, line, noEle]);
 
+  const watch = track ? gpxWeatherWatch[track.id] : undefined;
+  const watchIsForDeparture = watch?.departureDate === gpxWeatherDepartureDate && watch?.departureTime === gpxWeatherDepartureTime;
   const steepest = useMemo(() => (isTrackPanelExpanded && line ? steepestStretch(line) : null), [isTrackPanelExpanded, line]);
 
   const [places, setPlaces] = useState(NO_PLACES);
@@ -597,103 +595,35 @@ export default function TrackPanel(props: TrackPanelProps) {
                    </div>
 
                  {/* --- [MODULAR FEATURE 1] GPX WEATHER WATCH PANEL (CON SELETTORE DATA E ORA DI PARTENZA + CACHE OFFLINE) --- */}
-                 {(!isOffline || Boolean(gpxWeatherWatch[currentStatsTrack.id])) && (
+                 {(!isOffline || Boolean(watch)) && (
                    <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                      <div className="flex items-center justify-between gap-2 flex-wrap">
                        <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                          <CloudSun size={13} className="text-orange-500" /> GPX Weather Watch (Meteo sul Tracciato)
                        </span>
-                       {gpxWeatherWatch[currentStatsTrack.id] && (
+                       {watch && (
                          <span className="text-[10px] font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
-                           0° Termico: {gpxWeatherWatch[currentStatsTrack.id].freezingLevel} m
+                           0° Termico: {watch.freezingLevel} m
                          </span>
                        )}
                      </div>
 
-                     {/* Selettore Data e Ora di Partenza (layout compatto originario con input di testo per apertura tastiera come nella ricerca) */}
-                     <div className="flex items-center justify-between gap-2 bg-zinc-900/80 border border-zinc-800/80 rounded-xl px-2.5 py-1.5 flex-wrap">
-                       <div className="flex items-center gap-1.5 text-[10px] font-semibold text-zinc-300">
-                         <Calendar size={12} className="text-orange-400 shrink-0" />
-                         <span>Partenza:</span>
-                       </div>
-                       <div className="flex items-center gap-1.5 flex-wrap">
-                         <input
-                           type="text"
-                           value={gpxDateDraft}
-                           onChange={e => {
-                             const val = e.target.value;
-                             setGpxDateDraft(val);
-                             const parsed = tryParseIsoDate(val);
-                             if (parsed) {
-                               setGpxWeatherDepartureDate(parsed);
-                             }
-                           }}
-                           onBlur={e => commitGpxDateDraft(e.target.value)}
-                           onKeyDown={e => {
-                             if (e.key === 'Enter') {
-                               commitGpxDateDraft((e.target as HTMLInputElement).value);
-                               (e.target as HTMLInputElement).blur();
-                             }
-                           }}
-                           placeholder="GG/MM/AAAA"
-                           className="w-[92px] bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono text-zinc-200 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none text-center"
-                           title="Data di partenza (GG/MM/AAAA)"
-                         />
-                         <input
-                           type="text"
-                           value={gpxTimeDraft}
-                           onChange={e => {
-                             const val = e.target.value;
-                             setGpxTimeDraft(val);
-                             const match = val.trim().match(/^(\d{1,2}):(\d{2})$/);
-                             if (match) {
-                               const hh = parseInt(match[1], 10);
-                               const mm = parseInt(match[2], 10);
-                               if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
-                                 setGpxWeatherDepartureTime(`${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`);
-                               }
-                             }
-                           }}
-                           onBlur={e => commitGpxTimeDraft(e.target.value)}
-                           onKeyDown={e => {
-                             if (e.key === 'Enter') {
-                               commitGpxTimeDraft((e.target as HTMLInputElement).value);
-                               (e.target as HTMLInputElement).blur();
-                             }
-                           }}
-                           placeholder="OO:MM"
-                           className="w-[62px] bg-zinc-950 border border-zinc-700 rounded-lg px-2 py-1 text-[11px] font-mono text-zinc-200 focus:ring-2 focus:ring-orange-500 focus:border-orange-500 outline-none text-center"
-                           title="Ora di partenza (OO:MM)"
-                         />
-                         <button
-                           type="button"
-                           onClick={() => {
-                             const now = new Date();
-                             setGpxWeatherDepartureDate(
-                               `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`
-                             );
-                             setGpxWeatherDepartureTime(
-                               `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`
-                             );
-                           }}
-                           className="px-2 py-1 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-[10px] font-bold text-orange-400 border border-zinc-700 transition-colors cursor-pointer"
-                           title="Imposta data e ora attuali"
-                         >
-                           Adesso
-                         </button>
-                       </div>
-                     </div>
+                     <DepartureFields date={gpxWeatherDepartureDate} time={gpxWeatherDepartureTime} onDate={setGpxWeatherDepartureDate} onTime={setGpxWeatherDepartureTime} />
+                     {!isLoadingGpxWeather && gpxWeatherError && <p data-weather-error className="text-xs text-amber-300">{gpxWeatherError}</p>}
+                     {!isLoadingGpxWeather && watch && !watchIsForDeparture && (
+                       <p data-weather-saved className="text-xs text-amber-300">Previsione salvata, per la partenza di {shortDay(watch.departureDate)} alle {watch.departureTime}.</p>
+                     )}
 
                      {isLoadingGpxWeather ? (
                        <div className="flex items-center gap-2 text-xs text-zinc-400 py-2">
                          <Loader2 size={14} className="animate-spin text-orange-500" />
                          <span>Calcolo meteo orario per Partenza, Quota Max e Arrivo...</span>
                        </div>
-                     ) : gpxWeatherWatch[currentStatsTrack.id] ? (
+                     ) : watch ? (
                        <>
                          {/* Alert Badges */}
                          <div className="space-y-1">
-                           {gpxWeatherWatch[currentStatsTrack.id].alerts.map((al, i) => (
+                           {watch.alerts.map((al, i) => (
                              <div
                                key={i}
                                className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
@@ -712,7 +642,7 @@ export default function TrackPanel(props: TrackPanelProps) {
 
                          {/* 3 Key Checkpoints con Orario Stimato di Passaggio */}
                          <div className="grid grid-cols-3 gap-2">
-                           {gpxWeatherWatch[currentStatsTrack.id].checkpoints.map((cp, idx) => (
+                           {watch.checkpoints.map((cp, idx) => (
                              <button
                                key={idx}
                                onClick={() => {

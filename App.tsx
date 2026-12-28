@@ -215,6 +215,7 @@ import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/Pane
 import TrackEditBar, { type TrackEditMode } from './components/TrackEditBar.tsx';
 import { KindIcon } from './components/KindIcon.tsx';
 import { refreshClimb, trackToWaypoints } from './services/trackEdit.ts';
+import { FORECAST_DAYS, forecastHour, hourMin, isoDay, tripSeconds } from './services/departure.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
@@ -752,132 +753,10 @@ export default function App() {
   // --- [MODULAR FEATURE 1] GPX WEATHER WATCH STATE (CON DATA E ORA PARTENZA + INPUT TASTIERA MOBILE) ---
   const [gpxWeatherWatch, setGpxWeatherWatch] = useState<Record<string, GpxWeatherWatchData>>({});
   const [isLoadingGpxWeather, setIsLoadingGpxWeather] = useState(false);
-  const [gpxWeatherDepartureDate, setGpxWeatherDepartureDate] = useState<string>(() => {
-    const now = new Date();
-    const y = now.getFullYear();
-    const m = String(now.getMonth() + 1).padStart(2, '0');
-    const d = String(now.getDate()).padStart(2, '0');
-    return `${y}-${m}-${d}`;
-  });
-  const [gpxWeatherDepartureTime, setGpxWeatherDepartureTime] = useState<string>(() => {
-    const now = new Date();
-    const hh = String(now.getHours()).padStart(2, '0');
-    const mm = String(now.getMinutes()).padStart(2, '0');
-    return `${hh}:${mm}`;
-  });
-
-  // Stati testo editabili da tastiera numerica mobile (GG/MM/AAAA e OO:MM) sincronizzati con gpxWeatherDepartureDate/Time
-  const formatIsoToItaDate = (iso: string) => {
-    const [y, m, d] = iso.split('-');
-    if (y && m && d) return `${d}/${m}/${y}`;
-    return iso;
-  };
-  const [gpxDateDraft, setGpxDateDraft] = useState<string>(() => {
-    const now = new Date();
-    return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
-  });
-  const [gpxTimeDraft, setGpxTimeDraft] = useState<string>(() => {
-    const now = new Date();
-    return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  });
-
-  useEffect(() => {
-    setGpxDateDraft(formatIsoToItaDate(gpxWeatherDepartureDate));
-  }, [gpxWeatherDepartureDate]);
-
-  useEffect(() => {
-    setGpxTimeDraft(gpxWeatherDepartureTime);
-  }, [gpxWeatherDepartureTime]);
-
-  const tryParseIsoDate = (raw: string): string | null => {
-    const cleaned = raw.trim();
-    // Accetta formato GG/MM/AAAA (o GG-MM-AAAA) e AAAA-MM-GG
-    const itaMatch = cleaned.match(/^(\d{1,2})[\/\-\.](\d{1,2})[\/\-\.](\d{4})$/);
-    if (itaMatch) {
-      const dd = parseInt(itaMatch[1], 10);
-      const mm = parseInt(itaMatch[2], 10);
-      const yyyy = parseInt(itaMatch[3], 10);
-      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 2024 && yyyy <= 2035) {
-        return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-      }
-    }
-    const isoMatch = cleaned.match(/^(\d{4})-(\d{2})-(\d{2})$/);
-    if (isoMatch) {
-      const yyyy = parseInt(isoMatch[1], 10);
-      const mm = parseInt(isoMatch[2], 10);
-      const dd = parseInt(isoMatch[3], 10);
-      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 2024 && yyyy <= 2035) {
-        return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-      }
-    }
-    return null;
-  };
-
-  const commitGpxDateDraft = useCallback((raw: string) => {
-    const parsedIso = tryParseIsoDate(raw);
-    if (parsedIso) {
-      setGpxWeatherDepartureDate(parsedIso);
-      setGpxDateDraft(formatIsoToItaDate(parsedIso));
-      return;
-    }
-    const cleaned = raw.trim();
-    const parts = cleaned.split(/[\/\-\.]/);
-    const now = new Date();
-    if (parts.length >= 2) {
-      const dd = parseInt(parts[0], 10);
-      const mm = parseInt(parts[1], 10);
-      let yyyy = parts[2] ? parseInt(parts[2], 10) : now.getFullYear();
-      if (yyyy < 100) yyyy += 2000;
-      if (dd >= 1 && dd <= 31 && mm >= 1 && mm <= 12 && yyyy >= 2024 && yyyy <= 2035) {
-        const iso = `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
-        setGpxWeatherDepartureDate(iso);
-        setGpxDateDraft(`${String(dd).padStart(2, '0')}/${String(mm).padStart(2, '0')}/${yyyy}`);
-        return;
-      }
-    }
-    setGpxDateDraft(formatIsoToItaDate(gpxWeatherDepartureDate));
-  }, [gpxWeatherDepartureDate]);
-
-  const commitGpxTimeDraft = useCallback((raw: string) => {
-    const cleaned = raw.trim();
-    const digitsOnly = cleaned.replace(/\D/g, '');
-    let hh = -1;
-    let mm = -1;
-    if (cleaned.includes(':') || cleaned.includes('.')) {
-      const [hStr, mStr] = cleaned.split(/[:\.]/);
-      hh = parseInt(hStr || '0', 10);
-      mm = parseInt(mStr || '0', 10);
-    } else if (digitsOnly.length >= 3) {
-      hh = parseInt(digitsOnly.slice(0, digitsOnly.length - 2), 10);
-      mm = parseInt(digitsOnly.slice(-2), 10);
-    } else if (digitsOnly.length > 0) {
-      hh = parseInt(digitsOnly, 10);
-      mm = 0;
-    }
-    if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59) {
-      const formatted = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
-      setGpxWeatherDepartureTime(formatted);
-      setGpxTimeDraft(formatted);
-      return;
-    }
-    setGpxTimeDraft(gpxWeatherDepartureTime);
-  }, [gpxWeatherDepartureTime]);
-
-  const shiftGpxDepartureDays = useCallback((deltaDays: number) => {
-    const base = new Date(`${gpxWeatherDepartureDate}T12:00:00`);
-    if (Number.isNaN(base.getTime())) return;
-    base.setDate(base.getDate() + deltaDays);
-    const iso = `${base.getFullYear()}-${String(base.getMonth() + 1).padStart(2, '0')}-${String(base.getDate()).padStart(2, '0')}`;
-    setGpxWeatherDepartureDate(iso);
-  }, [gpxWeatherDepartureDate]);
-
-  const shiftGpxDepartureHours = useCallback((deltaHours: number) => {
-    const [hStr, mStr] = gpxWeatherDepartureTime.split(':');
-    const curH = parseInt(hStr || '8', 10);
-    const curM = parseInt(mStr || '0', 10);
-    const nextH = (curH + deltaHours + 24) % 24;
-    setGpxWeatherDepartureTime(`${String(nextH).padStart(2, '0')}:${String(curM).padStart(2, '0')}`);
-  }, [gpxWeatherDepartureTime]);
+  /** Perché manca il meteo per la partenza scelta */
+  const [gpxWeatherError, setGpxWeatherError] = useState<string | null>(null);
+  const [gpxWeatherDepartureDate, setGpxWeatherDepartureDate] = useState(() => isoDay(new Date()));
+  const [gpxWeatherDepartureTime, setGpxWeatherDepartureTime] = useState(() => hourMin(new Date()));
 
   // --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] GPX TRAIL SURFACES, WAYTYPES, SAC & OSM PEAK STATE ---
   const [gpxTrailAnalysis, setGpxTrailAnalysis] = useState<Record<string, GpxTrailAnalysisResult>>({});
@@ -4137,14 +4016,24 @@ export default function App() {
     } else { pairMarkerRef.current?.remove(); pairMarkerRef.current = null; }
   }, [pairTrackIndex, currentStatsTrack, isMapReady]);
 
+  const walkSpeeds = { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 };
+  const trackTripSec = currentStatsTrack ? Math.round(tripSeconds(currentStatsTrack.stats, walkSpeeds)) : 0;
+  // App rimasta aperta da ieri: la partenza scelta è passata, si torna ad adesso
+  useEffect(() => {
+    const now = new Date();
+    if (isTrackPanelOpen && gpxWeatherDepartureDate < isoDay(now)) { setGpxWeatherDepartureDate(isoDay(now)); setGpxWeatherDepartureTime(hourMin(now)); }
+  }, [isTrackPanelOpen, currentStatsTrack?.id]);
+
   // --- [MODULAR FEATURE 1] GPX WEATHER WATCH AUTOMATIC SAMPLING (CON DATA/ORA PARTENZA E CRONOPROGRAMMA PASSAGGIO) ---
   useEffect(() => {
+    setGpxWeatherError(null);
     if (!currentStatsTrack || isOffline || currentStatsTrack.points.length < 2) return;
     const existing = gpxWeatherWatch[currentStatsTrack.id];
     if (
       existing &&
       existing.departureDate === gpxWeatherDepartureDate &&
-      existing.departureTime === gpxWeatherDepartureTime
+      existing.departureTime === gpxWeatherDepartureTime &&
+      existing.tripSeconds === trackTripSec
     ) {
       return;
     }
@@ -4162,9 +4051,7 @@ export default function App() {
     });
 
     // Calcolo tempi di percorrenza progressivi (Partenza -> Quota Max -> Arrivo)
-    const totalDurationSec =
-      currentStatsTrack.stats.totalTimeSeconds ||
-      Math.round((currentStatsTrack.stats.totalDistance / 4) * 3600 + (currentStatsTrack.stats.elevationGain / 550) * 3600);
+    const totalDurationSec = trackTripSec;
 
     const toPeak = pts.slice(0, peakIdx + 1);
     const gainToPeak = climbAlong(toPeak.map(p => p.ele), toPeak.map(p => p.dist)).up;
@@ -4204,35 +4091,21 @@ export default function App() {
         const targetDate = new Date(startDateObj.getTime() + s.offsetSec * 1000);
         const passageTime = `${String(targetDate.getHours()).padStart(2, '0')}:${String(targetDate.getMinutes()).padStart(2, '0')}`;
 
-        // Arrotonda all'ora più vicina per il match con la serie oraria Open-Meteo
-        const roundedHourDate = new Date(targetDate.getTime() + 30 * 60 * 1000);
-        const targetIsoPrefix = `${roundedHourDate.getFullYear()}-${String(roundedHourDate.getMonth() + 1).padStart(2, '0')}-${String(roundedHourDate.getDate()).padStart(2, '0')}T${String(roundedHourDate.getHours()).padStart(2, '0')}:00`;
-
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${pt.lat.toFixed(4)}&longitude=${pt.lng.toFixed(4)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation_probability,freezing_level_height&forecast_days=7&timezone=auto`;
+        const url = `https://api.open-meteo.com/v1/forecast?latitude=${pt.lat.toFixed(4)}&longitude=${pt.lng.toFixed(4)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation_probability,freezing_level_height&forecast_days=${FORECAST_DAYS}&timezone=auto`;
         const res = await fetch(url);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
 
-        const hourlyTimes: string[] = Array.isArray(data?.hourly?.time) ? data.hourly.time : [];
-        let hourIdx = hourlyTimes.findIndex(t => t === targetIsoPrefix);
-        if (hourIdx < 0 && hourlyTimes.length > 0) {
-          // Fallback all'indice orario temporalmente più vicino
-          let bestDiff = Infinity;
-          hourlyTimes.forEach((t, i) => {
-            const diff = Math.abs(new Date(t).getTime() - targetDate.getTime());
-            if (diff < bestDiff) {
-              bestDiff = diff;
-              hourIdx = i;
-            }
-          });
-        }
-        if (hourIdx < 0) hourIdx = new Date().getHours();
-
+        // Solo dati veri di quell'ora: senza, si dice che mancano
+        const hourIdx = forecastHour(Array.isArray(data?.hourly?.time) ? data.hourly.time : [], targetDate);
+        const at = (key: string): number => {
+          const v = data?.hourly?.[key]?.[hourIdx];
+          if (typeof v !== 'number') throw new Error(`meteo senza ${key}`);
+          return v;
+        };
         const precipProb = data?.hourly?.precipitation_probability?.[hourIdx] ?? 0;
-        const freezingLvl = data?.hourly?.freezing_level_height?.[hourIdx] ?? 3200;
-        const rawTemp = data?.hourly?.temperature_2m?.[hourIdx] ?? data?.current?.temperature_2m ?? 10;
-        const windSpeed = data?.hourly?.wind_speed_10m?.[hourIdx] ?? data?.current?.wind_speed_10m ?? 0;
-        const windGusts = data?.hourly?.wind_gusts_10m?.[hourIdx] ?? data?.current?.wind_gusts_10m ?? 0;
-        const weatherCode = data?.hourly?.weather_code?.[hourIdx] ?? data?.current?.weather_code ?? 0;
+        const freezingLvl = at('freezing_level_height'), rawTemp = at('temperature_2m'), weatherCode = at('weather_code');
+        const windSpeed = at('wind_speed_10m'), windGusts = at('wind_gusts_10m');
 
         // Correzione termica standard (-0.65°C / 100m) rispetto all'elevazione modello se disponibile
         const modelEle = typeof data?.elevation === 'number' ? data.elevation : pt.ele;
@@ -4260,7 +4133,7 @@ export default function App() {
       .then(results => {
         if (cancelled) return;
         const checkpoints = results.map(r => r.checkpoint);
-        const freezingLevel = results[1]?.freezingLvl ?? 3000;
+        const freezingLevel = results[1].freezingLvl;
         const alerts: { level: 'danger' | 'warn' | 'ok'; message: string }[] = [];
 
         const maxGusts = Math.max(...checkpoints.map(c => c.windGusts));
@@ -4304,6 +4177,7 @@ export default function App() {
             freezingLevel,
             departureDate: gpxWeatherDepartureDate,
             departureTime: gpxWeatherDepartureTime,
+            tripSeconds: trackTripSec,
             checkpoints,
             alerts,
           },
@@ -4311,6 +4185,7 @@ export default function App() {
       })
       .catch(err => {
         console.warn('GPX Weather Watch error:', err);
+        if (!cancelled) setGpxWeatherError('Meteo non disponibile per questa partenza. Riprova più tardi o scegli un altro giorno.');
       })
       .finally(() => {
         if (!cancelled) setIsLoadingGpxWeather(false);
@@ -4318,8 +4193,9 @@ export default function App() {
 
     return () => {
       cancelled = true;
+      setIsLoadingGpxWeather(false); // tornando a una partenza già calcolata restava «Calcolo meteo…»
     };
-  }, [currentStatsTrack?.id, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime]);
+  }, [currentStatsTrack?.id, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec]);
 
   // --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI AUTOMATICA SENTIERO, FONDO, DIFFICOLTÀ SAC & QUOTA CIMA OSM ---
   const runGpxTrailAnalysis = useCallback(async (track: LoadedTrack) => {
@@ -5305,7 +5181,7 @@ export default function App() {
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel selectedPoiId={selectedPoi?.id} {...{ walkSpeeds: { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 }, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel selectedPoiId={selectedPoi?.id} {...{ walkSpeeds, gpxWeatherError, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
