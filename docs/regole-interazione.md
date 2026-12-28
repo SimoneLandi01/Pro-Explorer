@@ -17,7 +17,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
 2. **Si apre una scheda** (pressione lunga): anche la colonna a destra resta visibile.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
-4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, Centro Mappe, omino), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
+4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, omino), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
    **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
    **Taglia, unisci o ripara traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
    Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.

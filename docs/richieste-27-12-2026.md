@@ -4,8 +4,8 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 
 | N. | Richiesta | Gruppo | Stato |
 |---|---|---|---|
-| 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | Impostazioni nella Lista: fatto (1.9.15); omino per gli sport: da fare |
-| 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | gruppi e «I miei percorsi»: fatto (1.9.15); meteo, preset e notifiche arrivano con le loro funzioni |
+| 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | Impostazioni nella Lista: fatto (Lista 1.9.15, omino 1.9.16) |
+| 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | gruppi e «I miei percorsi»: fatto (1.9.15); preset sport: fatto (1.9.16); meteo e notifiche arrivano con le loro funzioni |
 | 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | fatto (1.9.7) |
 | 4 | Gestione mappe offline con scelta del tipo di mappa da scaricare (per ora una sola zona) | 3 | da fare |
 | 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | fatto (1.9.15) |
@@ -17,7 +17,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 11 | Tastiera: togliere il nero che appare per un attimo | 1 | con la 1.9.5 va molto meglio (proprietario) |
 | 12 | Aggiornamenti non automatici: con la X un pallino in Impostazioni, mai da soli in montagna | 1 | fatto (1.9.6) |
 | 13 | Meteo con posizioni preferite | 3 | da fare |
-| 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | da fare |
+| 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | Explorer e Scialpinismo, configurabile: fatto (1.9.16). Resta la scelta degli sport praticati: con due soli preset non cambierebbe niente, arriva col terzo |
 | 15 | «Cerca vicino al percorso» senza tendina | 1 | fatto (1.9.6) |
 | 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); rifatto col Garmin (1.9.13, richiesta 42) |
 | 17 | Navigazione dei GPX e registrazione dell'attività | 5 | da fare |
@@ -45,6 +45,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 40 | «Ripara»: via i metri di spostamento dal testo; scheda GPX ridotta fuori dalla pagina Lista | 2 bis | fatto (1.9.10) |
 | 41 | Meteo del percorso: data e ora con calendario e orologio | 2 bis | fatto (1.9.12) |
 | 42 | Dislivello: confronto con le attività vere del Garmin e correzione | 1 | fatto (1.9.13; file Komoot e quota massima con la 1.9.14) |
+| 43 | Pagina delle mappe offline solo nelle Impostazioni, non sulla mappa né nella Lista (28/12/2026) | 3 | fatto (1.9.16) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)

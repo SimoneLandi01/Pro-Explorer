@@ -1,4 +1,5 @@
 // Elenco dei percorsi caricati: lo stesso nel menu Percorsi e in Impostazioni › I miei percorsi.
+import { useEffect, useState } from 'react';
 import { BarChart3, Eye, EyeOff, FileUp, Plus, Trash2 } from 'lucide-react';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { elesUnknown } from '../services/trackEdit.ts';
@@ -22,6 +23,13 @@ export const climbText = (track: LoadedTrack): string =>
   track.stats.elevationUnknown || (!track.stats.elevationGain && elesUnknown(track)) ? '–' : `+${Math.round(track.stats.elevationGain)}`;
 
 export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove, onLoad, roomy }: TrackListProps) {
+  // «Rimuovi» chiede un secondo tocco, come «Svuota Database Locale» (difetto 143)
+  const [confirmId, setConfirmId] = useState<string | null>(null);
+  useEffect(() => {
+    if (!confirmId) return;
+    const t = setTimeout(() => setConfirmId(null), 4000);
+    return () => clearTimeout(t);
+  }, [confirmId]);
   if (tracks.length === 0) return (
     <div className="text-center p-4 border border-dashed border-zinc-700 rounded-xl bg-zinc-800/30">
       <p className="text-xs text-zinc-400 mb-3">Nessuna traccia caricata.</p>
@@ -36,7 +44,7 @@ export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove,
         const actions = [
           { title: track.hidden ? 'Mostra traccia sulla mappa' : 'Nascondi traccia dalla mappa', label: track.hidden ? 'Mostra' : 'Nascondi', Icon: track.hidden ? EyeOff : Eye, color: track.hidden ? 'text-zinc-500 hover:text-zinc-300' : 'text-emerald-400 hover:text-emerald-300', run: () => onToggle(track.id) },
           { title: 'Statistiche', label: 'Statistiche', Icon: BarChart3, color: 'text-zinc-400 hover:text-white', run: () => onStats(track) },
-          { title: 'Rimuovi', label: 'Rimuovi', Icon: Trash2, color: 'text-zinc-400 hover:text-red-400', run: () => onRemove(track.id) },
+          { title: 'Rimuovi', label: 'Rimuovi', Icon: Trash2, color: 'text-zinc-400 hover:text-red-400', run: () => setConfirmId(track.id) },
         ];
         return (
           <div key={track.id} className={`bg-zinc-800 rounded-lg border transition-opacity ${roomy ? '' : 'flex items-center justify-between gap-2 p-2.5'} ${track.hidden ? 'border-zinc-800 opacity-60' : 'border-zinc-700'}`}>
@@ -54,6 +62,11 @@ export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove,
                 )}
               </span>
             </button>
+            {confirmId === track.id ? (
+              <button type="button" onClick={() => { setConfirmId(null); onRemove(track.id); }} className={`flex min-h-11 items-center justify-center gap-1.5 bg-red-600 text-xs font-bold text-white active:bg-red-500 cursor-pointer ${roomy ? 'w-full rounded-b-lg' : '-my-2 shrink-0 rounded-lg px-2.5'}`}>
+                <Trash2 size={16} /> {roomy ? 'Tocca di nuovo per rimuoverla' : 'Conferma'}
+              </button>
+            ) : (
             <div className={roomy ? 'grid grid-cols-3 divide-x divide-zinc-700 border-t border-zinc-700' : 'flex items-center gap-0.5'}>
               {actions.map(({ title, label, Icon, color, run }) => (
                 <button key={label} type="button" title={title} onClick={run} className={`${color} transition-colors cursor-pointer ${roomy ? 'flex min-h-11 items-center justify-center gap-1.5 text-xs font-bold active:bg-zinc-700' : 'p-1.5 hover:bg-zinc-700 rounded shrink-0'}`}>
@@ -61,6 +74,7 @@ export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove,
                 </button>
               ))}
             </div>
+            )}
           </div>
         );
       })}

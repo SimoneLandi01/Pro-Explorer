@@ -1,14 +1,16 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
-import SafeRange from './SafeRange.tsx';
 import HomePicker from './HomePicker.tsx';
 import type { HomePlace } from '../services/homePlace.ts';
 import { fmtMax, fmtNum } from '../utils/poiText.ts';
 import NumberField from './NumberField.tsx';
+import PaceSliders from './PaceSliders.tsx';
+import SportPage from './SportPage.tsx';
+import { sportName, type SportId, type SportState } from '../services/sportPresets.ts';
 import { SECTION_TITLE } from './PanelUi.tsx';
 import TrackList from './TrackList.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
@@ -20,14 +22,16 @@ import { getLoadedBundlePois } from '../services/poiBundle.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
-export type SettingsSubPage = 'profile' | 'tracks' | 'sos' | 'map' | 'data' | 'guide' | 'info';
+export type SettingsSubPage = 'profile' | 'tracks' | 'sport' | 'sos' | 'map' | 'data' | 'guide' | 'info';
 type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
 const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
-const SUB_PAGES: { id: SettingsSubPage; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
+const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
   { id: 'profile', group: 'Tu', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
   { id: 'tracks', group: 'Tu', label: 'I miei percorsi', hint: 'Le tracce GPX che hai caricato', Icon: Footprints, color: 'text-orange-400' },
+  { id: 'sport', group: 'Tu', label: 'Preset sport', hint: 'Mappa, livelli, punti e passo di ogni sport', Icon: MountainSnow, color: 'text-orange-400' },
   { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
   { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
   { id: 'guide', group: 'App', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
   { id: 'info', group: 'App', label: 'Informazioni', hint: 'Versione, aggiornamenti e novità', Icon: Info, color: 'text-zinc-400' },
@@ -65,6 +69,15 @@ export interface SettingsPageProps {
   toggleTrackVisibility: (id: string) => void;
   removeTrack: (id: string) => void;
   loadGpx: () => void;
+  sport: SportId;
+  chooseSport: (id: SportId) => void;
+  currentSportState: (id: SportId) => SportState;
+  editSport: (id: SportId, change: (s: SportState) => SportState) => void;
+  resetSport: (id: SportId) => void;
+  /** Pagina a parte, sopra le Impostazioni */
+  openOffline: () => void;
+  /** Mappa in arrivo: cosa e quanto manca */
+  offlineBusy: string | null;
   /** Aggiornamento pronto ma rimandato con la X: pallino sulla voce Informazioni */
   pendingUpdate: PendingUpdate | null;
   updateUserSettings: any;
@@ -193,14 +206,14 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <button
                           key={sp.id}
                           type="button"
-                          onClick={() => setSettingsPage(sp.id)}
+                          onClick={() => (sp.id === 'offline' ? props.openOffline() : setSettingsPage(sp.id))}
                           className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-zinc-800 cursor-pointer"
                         >
                           <sp.Icon size={20} className={`${sp.color} shrink-0`} />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-bold text-white">{sp.label}</span>
-                            <span className={`block text-[11px] truncate ${sp.id === 'info' && pendingUpdate ? 'text-emerald-400' : 'text-zinc-400'}`}>
-                              {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : sp.hint}
+                            <span className={`block text-[11px] truncate ${(sp.id === 'info' && pendingUpdate) || (sp.id === 'offline' && props.offlineBusy) ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                              {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : (sp.id === 'offline' && props.offlineBusy) || sp.hint}
                             </span>
                           </span>
                           {sp.id === 'info' && pendingUpdate && <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />}
@@ -214,6 +227,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {/* Lo stesso elenco del menu Percorsi, con più spazio (richiesta 5 del 27/12/2026) */}
                 {settingsPage === 'tracks' && (
                   <TrackList roomy tracks={tracks} onShow={props.showTrack} onStats={props.openTrackStats} onToggle={props.toggleTrackVisibility} onRemove={props.removeTrack} onLoad={props.loadGpx} />
+                )}
+
+                {settingsPage === 'sport' && (
+                  <SportPage current={props.sport} choose={props.chooseSport} state={props.currentSportState('skitour')} edit={change => props.editSport('skitour', change)} reset={() => props.resetSport('skitour')} />
                 )}
 
                 {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
@@ -413,6 +430,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
                   </div>
 
+                  {props.sport !== 'explorer' && <p className="text-xs text-amber-200">È acceso {sportName(props.sport)}: questo è il suo passo. Quello di Explorer torna quando torni a Explorer.</p>}
                   {/* Selettore Preset Passo */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(['relaxed', 'standard', 'fast', 'trail_running'] as UserPacePreset[]).map(presetKey => {
@@ -438,59 +456,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     })}
                   </div>
 
-                  {/* Slider Velocità Orizzontale, Salita e Discesa */}
-                  <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 space-y-3">
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-zinc-400 font-medium">Velocità Orizzontale su Sentiero</span>
-                        <span className="font-mono font-bold text-orange-400">
-                          {fmtNum(userSettings.horizSpeedKmh)} km/h
-                        </span>
-                      </div>
-                      <SafeRange
-                        min="2.0"
-                        max="8.0"
-                        step="0.5"
-                        value={userSettings.horizSpeedKmh}
-                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', horizSpeedKmh: v })}
-                        className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-zinc-400 font-medium">Velocità Verticale Salita (VAM)</span>
-                        <span className="font-mono font-bold text-orange-400">
-                          +{userSettings.ascentSpeedMh} m/h
-                        </span>
-                      </div>
-                      <SafeRange
-                        min="200"
-                        max="900"
-                        step="25"
-                        value={userSettings.ascentSpeedMh}
-                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', ascentSpeedMh: v })}
-                        className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
-                      />
-                    </div>
-
-                    <div>
-                      <div className="flex justify-between text-xs mb-1">
-                        <span className="text-zinc-400 font-medium">Velocità Verticale Discesa</span>
-                        <span className="font-mono font-bold text-sky-400">
-                          -{userSettings.descentSpeedMh} m/h
-                        </span>
-                      </div>
-                      <SafeRange
-                        min="300"
-                        max="1000"
-                        step="50"
-                        value={userSettings.descentSpeedMh}
-                        onValueChange={v => updateUserSettings({ pacePreset: 'custom', descentSpeedMh: v })}
-                        className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
-                      />
-                    </div>
-                  </div>
+                  <PaceSliders pace={userSettings} onChange={v => updateUserSettings({ pacePreset: 'custom', ...v })} />
 
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3">
                     <HomePicker home={props.home} setHome={props.setHome} mapCenter={() => mapViewState.current.center} pickOnMap={props.pickHomeOnMap} />

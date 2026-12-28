@@ -31,10 +31,11 @@ const V13 = '1.3.0';
 const V14 = '1.4.0';
 const V15 = '1.5.0';
 const V19 = '1.9.15';
+const V20 = '1.9.16';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
-    text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda.' },
+    text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda. Per usarle senza rete scarica Montagna da Impostazioni › Mappe offline.' },
   { id: 'view3d', since: V13, target: 'view3d', title: 'Vista 3D',
     text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata.' },
 ];
@@ -65,8 +66,6 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Luoghi, cime, rifugi e bivacchi. Puoi anche incollare coordinate GPS (gradi decimali o gradi-minuti-secondi). Senza rete cerca nei dati già scaricati.' },
     { id: 'list', since: V, target: 'list', title: 'Mappa o lista',
       text: 'La lista mostra i punti dell\'area con stato (aperto, gestito), acqua e quota. Tocca di nuovo per tornare alla mappa.' },
-    { id: 'offline', since: V, target: 'offline', title: 'Mappe offline',
-      text: 'Scarica una volta la mappa Montagna: sentieri con difficoltà CAI, ferrate, impianti, rilievo e calcolo dei percorsi funzionano anche in modalità aereo.' },
     { id: 'filters', since: V, target: 'filters', title: 'Filtri',
       text: 'Scegli che punti mettere in evidenza (rifugi, bivacchi, fontane...), la fascia di quota e i servizi: acqua, stufa, accesso libero, posti letto.' },
     { id: 'map-tap-v9', since: V9, title: 'Tocca la mappa',
@@ -78,8 +77,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     ...MAPS_MAIN,
-    { id: 'profile', since: V9, target: 'profile', title: 'Impostazioni',
-      text: 'Il tuo profilo (passo, contatto di emergenza), i tuoi percorsi, le preferenze della mappa, i backup e la guida.' },
+    { id: 'sport', since: V20, target: 'profile', title: 'Sport e impostazioni',
+      text: 'L\'omino sceglie lo sport. Explorer sono le tue scelte di sempre; Scialpinismo cambia mappa, livelli, filtri e passo. Tornando a Explorer ritrovi tutto com\'era. In fondo al menu ci sono le Impostazioni.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
@@ -205,13 +204,17 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
     { id: 'settings.tracks', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
       text: 'Tutte le tracce che hai caricato, in una pagina sola. Si apre anche dal menu Percorsi sulla mappa.' },
+    { id: 'settings.sport', since: V20, target: 'text:Preset sport', title: 'Preset sport',
+      text: 'Decidi cosa cambia quando accendi Scialpinismo: mappa, pendenze, valanghe, punti in evidenza e passo.' },
+    { id: 'settings.offline', since: V20, target: 'text:Mappe offline', title: 'Mappe offline',
+      text: 'Adesso si aprono da qui. Scarica una volta la mappa Montagna: sentieri, ferrate, rilievo e calcolo dei percorsi funzionano anche in modalità aereo.' },
     { id: 'settings.home-map', since: V15, target: 'text:Il mio profilo', title: 'Casa',
       text: 'Metti la casa nel punto preciso sulla mappa: appare un\'icona, e nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
       text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
     { id: 'settings.sos', since: V, target: 'text:Sicurezza e SOS', title: 'Scheda SOS',
       text: 'Coordinate in due formati (quello in gradi-minuti-secondi è per l\'elicottero), quota e rifugio più vicino. Copia tutto o chiama il 112.' },
-    { id: 'settings.backup', since: V, target: 'text:Dati e backup', title: 'Offline e backup',
+    { id: 'settings.backup', since: V, target: 'text:Dati e backup', title: 'Dati e backup',
       text: 'Forza l\'uso dei soli dati scaricati, salva o ripristina tutti i tuoi dati in un file, esporta i preferiti in GPX.' },
   ],
 };

@@ -42,6 +42,7 @@ import {
   buildSosEmergencyReport,
   triggerFullBackupDownload,
   MountProFullBackupPayload,
+  SavedStartupFiltersState,
 } from './services/settingsService.ts';
 import { 
   Map as MapIcon, 
@@ -176,7 +177,7 @@ import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetT
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
-import { loadSatelliteContent, loadWinterContent, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
+import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, saveMapsPrefs, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
@@ -210,7 +211,7 @@ import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, Tile } from './components/PanelUi.tsx';
 import TrackEditBar, { type TrackEditMode } from './components/TrackEditBar.tsx';
 import { KindIcon } from './components/KindIcon.tsx';
-import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withEles, withSummits } from './services/trackEdit.ts';
+import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withEles, withPace, withSummits } from './services/trackEdit.ts';
 import { boxAround, correctedEles } from './services/trackElevation.ts';
 import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
@@ -239,6 +240,8 @@ import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
+import { cleanSportStore, loadSport, saveSport, sportDefault, sportName, sportState, startState, switchSport, type SportId, type SportState, type SportStore } from './services/sportPresets.ts';
+import SportChoice from './components/SportChoice.tsx';
 import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
@@ -269,6 +272,11 @@ export default function App() {
   // --- [MODULAR FEATURE 6] STATO IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP ---
   const [userSettings, setUserSettings] = useState<UserAppSettings>(() => loadUserSettings());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  // Preset sport (services/sportPresets.ts): di partenza «Explorer», le scelte di sempre
+  const [sport, setSport] = useState<SportStore>(loadSport);
+  const [sportStart] = useState(() => startState(sport));
+  const [isSportMenuOpen, setIsSportMenuOpen] = useState(false);
+  const [mapsPrefsEpoch, setMapsPrefsEpoch] = useState(0);
   // A4.4: pulsanti nascosti con un tocco su un punto vuoto della mappa (come Mapy)
   const [trackEditActive, setTrackEditActive] = useState<TrackEditMode>(null);
   // Fa uscire la barra taglia/unisci dal lavoro in corso (Indietro, pannello chiuso)
@@ -366,10 +374,10 @@ export default function App() {
       const savedF = loadSavedFiltersStartupState();
       if (savedF) return Boolean(savedF.showFavoritesOnly);
     }
-    return false;
+    return Boolean(sportStart?.filters.showFavoritesOnly);
   });
   const [home, setHomeState] = useState<HomePlace | null>(loadHome);
-  const [homeMaxKm, setHomeMaxKm] = useState<number>(() => (loadUserSettings().autoSaveFilters && loadSavedFiltersStartupState()?.homeMaxKm) || 0);
+  const [homeMaxKm, setHomeMaxKm] = useState<number>(() => (loadUserSettings().autoSaveFilters ? loadSavedFiltersStartupState() : home && sportStart?.filters)?.homeMaxKm || 0);
   const setHome = (h: HomePlace | null) => { saveHome(h); setHomeState(h); if (!h) setHomeMaxKm(0); };
   const mapViewState = useRef((() => {
     const initSettings = loadUserSettings();
@@ -1073,7 +1081,7 @@ export default function App() {
       const savedM = loadSavedMapStartupState();
       if (savedM?.mapStyle) return normalize(savedM.mapStyle);
     }
-    return normalize(initSettings.defaultMapStyle);
+    return normalize(sportStart?.mapStyle ?? initSettings.defaultMapStyle);
   });
   // --- [MODULAR FEATURE 7 & 8] Curve di livello + Strati Invernali & Scialpinismo ---
   const [satelliteContent, setSatelliteContent] = useState<MapContent>(loadSatelliteContent);
@@ -1350,7 +1358,7 @@ export default function App() {
   // Filters (con ripristino automatico dei filtri preferiti al riavvio se abilitato in userSettings)
   const initialSavedFilters = useMemo(() => {
     const initSettings = loadUserSettings();
-    return initSettings.autoSaveFilters ? loadSavedFiltersStartupState() : null;
+    return initSettings.autoSaveFilters ? loadSavedFiltersStartupState() : sportStart?.filters ?? null;
   }, []);
   const [selectedTypes, setSelectedTypes] = useState<POIType[]>(() => initialSavedFilters?.selectedTypes || []);
   // Punto scelto dalla ricerca: resta visibile anche se i filtri lo escludono (difetto 40)
@@ -1479,6 +1487,80 @@ export default function App() {
     showToast(`Profilo passo impostato: ${cfg.label}`);
   }, []);
 
+  const applyFilters = (f: SavedStartupFiltersState) => {
+    if (Array.isArray(f.selectedTypes)) setSelectedTypes(f.selectedTypes);
+    if (typeof f.minAltitude === 'number') setMinAltitude(f.minAltitude);
+    if (typeof f.maxAltitude === 'number') setMaxAltitude(f.maxAltitude);
+    if (Array.isArray(f.selectedExposures)) setSelectedExposures(f.selectedExposures);
+    setFilterWater(Boolean(f.filterWater));
+    setFilterRoof(Boolean(f.filterRoof));
+    if (typeof f.minCapacity === 'number') setMinCapacity(f.minCapacity);
+    setFilterFireplace(Boolean(f.filterFireplace));
+    setFilterFee(Boolean(f.filterFee));
+    setFilterOpen(Boolean(f.filterOpen));
+    setShowFavoritesOnly(Boolean(f.showFavoritesOnly));
+    setHomeMaxKm(home ? Number(f.homeMaxKm) || 0 : 0);
+  };
+
+  // --- PRESET SPORT: le scelte di adesso, come si mettono da parte e come si rimettono ---
+  const captureSport = (): SportState => ({
+    mapStyle, maps: loadMapsPrefs(), satellite: satelliteContent, winter: winterContent,
+    contours: showContours, slopes: showSlopeAngles, aspect: showAspect, avalanche: showAvalancheLayer,
+    filters: { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm },
+    pace: { pacePreset: userSettings.pacePreset, horizSpeedKmh: userSettings.horizSpeedKmh, ascentSpeedMh: userSettings.ascentSpeedMh, descentSpeedMh: userSettings.descentSpeedMh },
+  });
+  /** Mette in uso le scelte s; con from solo le parti cambiate, così un cursore del passo non rifà i filtri. */
+  const applySport = (s: SportState, from?: Partial<SportState>) => {
+    if (s.maps !== from?.maps) {
+      // Intensità della neve e rete del telefono non dipendono dallo sport
+      const { opacity, coverageNet } = loadMapsPrefs();
+      saveMapsPrefs({ ...s.maps, opacity, coverageNet });
+      setMapsPrefsEpoch(n => n + 1);
+    }
+    setMapStyle(s.mapStyle === 'hybrid' ? 'satellite' : s.mapStyle);
+    setSatelliteContent(s.satellite); setWinterContent(s.winter);
+    setShowContours(s.contours); setShowSlopeAngles(s.slopes); setShowAspect(s.aspect); setShowAvalancheLayer(s.avalanche);
+    if (s.filters !== from?.filters) applyFilters(s.filters);
+    if (s.pace !== from?.pace) updateUserSettings(s.pace);
+  };
+  const storeSport = (next: SportStore) => { saveSport(next); setSport(next); };
+  const chooseSport = (id: SportId) => {
+    setIsSportMenuOpen(false);
+    if (id === sport.current) return;
+    const next = switchSport(sport, id, captureSport());
+    storeSport(next);
+    applySport(sportState(next, id));
+    showToast(id === 'explorer' ? 'Explorer: rimesse le tue scelte di prima' : `${sportName(id)}: cambiati mappa, livelli, filtri e passo`);
+  };
+  const currentSportState = (id: SportId) => (id === sport.current ? captureSport() : sportState(sport, id));
+  /** Dalla pagina «Preset sport»: se lo sport è acceso cambia anche quello che si vede adesso */
+  const editSport = (id: SportId, change: (s: SportState) => SportState) => {
+    const from = currentSportState(id), state = change(from);
+    if (id === sport.current) applySport(state, from);
+    storeSport({ ...sport, saved: { ...sport.saved, [id]: state } });
+  };
+  const editSportRef = useRef(editSport); editSportRef.current = editSport;
+  const resetSport = (id: SportId) => {
+    const before = currentSportState(id);
+    editSport(id, () => sportDefault(id));
+    showToast(`${sportName(id)}: rimessi i valori di partenza`, { label: 'Annulla', run: () => editSportRef.current(id, () => before) });
+  };
+  /** Backup: gli sport salvati nel file. Un file vecchio non li ha e contiene le scelte di Explorer. */
+  const restoreSport = (raw: unknown) => {
+    if (raw) {
+      const next = cleanSportStore(raw);
+      storeSport(next);
+      if (next.saved[next.current]) applySport(sportState(next, next.current));
+    } else if (sport.current !== 'explorer') {
+      storeSport(switchSport(sport, 'explorer', captureSport()));
+      // Filtri e passo arrivano dal file: qui solo mappa e livelli
+      const s = sportState(sport, 'explorer');
+      applySport(s, { filters: s.filters, pace: s.pace });
+    }
+  };
+  const restoreFiltersRef = useRef(applyFilters); restoreFiltersRef.current = applyFilters;
+  const restoreSportRef = useRef(restoreSport); restoreSportRef.current = restoreSport;
+
   // Esporta Backup Completo JSON di tutti i dati utente
   const handleExportFullBackupJson = useCallback(() => {
     const customWaypoints = allPois.filter(
@@ -1505,6 +1587,7 @@ export default function App() {
       exportedAt: new Date().toISOString(),
       app: 'Pro Explorer',
       userSettings,
+      sport: { ...sport, saved: { ...sport.saved, [sport.current]: captureSport() } },
       favorites: Array.from(favorites),
       userNotes: userNotesMap,
       customWaypoints,
@@ -1528,6 +1611,7 @@ export default function App() {
         filterFee,
         filterOpen,
         showFavoritesOnly,
+        homeMaxKm,
       },
     };
     triggerFullBackupDownload(payload);
@@ -1550,6 +1634,14 @@ export default function App() {
     filterFee,
     filterOpen,
     showFavoritesOnly,
+    homeMaxKm,
+    sport,
+    satelliteContent,
+    winterContent,
+    showContours,
+    showSlopeAngles,
+    showAspect,
+    showAvalancheLayer,
   ]);
 
   // Importa Backup Completo JSON e ripristina impostazioni, preferiti, note, tracce GPX e tour
@@ -1610,20 +1702,9 @@ export default function App() {
             setTourWaypoints(parsed.tourWaypoints);
           }
           if (parsed.filtersStartup) {
-            const fs = parsed.filtersStartup;
-            if (Array.isArray(fs.selectedTypes)) setSelectedTypes(fs.selectedTypes);
-            if (typeof fs.minAltitude === 'number') setMinAltitude(fs.minAltitude);
-            if (typeof fs.maxAltitude === 'number') setMaxAltitude(fs.maxAltitude);
-            if (Array.isArray(fs.selectedExposures)) setSelectedExposures(fs.selectedExposures);
-            setFilterWater(Boolean(fs.filterWater));
-            setFilterRoof(Boolean(fs.filterRoof));
-            if (typeof fs.minCapacity === 'number') setMinCapacity(fs.minCapacity);
-            setFilterFireplace(Boolean(fs.filterFireplace));
-            setFilterFee(Boolean(fs.filterFee));
-            setFilterOpen(Boolean(fs.filterOpen));
-            setShowFavoritesOnly(Boolean(fs.showFavoritesOnly));
-            setHomeMaxKm(home ? Number(fs.homeMaxKm) || 0 : 0);
+            restoreFiltersRef.current(parsed.filtersStartup);
           }
+          restoreSportRef.current(parsed.sport);
           showToast('Backup JSON ripristinato con successo!');
         } catch (err) {
           console.error('Backup JSON import error:', err);
@@ -1760,6 +1841,7 @@ export default function App() {
   const fileInputRef = useRef<HTMLInputElement>(null);
   const layersMenuRef = useRef<HTMLDivElement>(null);
   const trailsMenuRef = useRef<HTMLDivElement>(null);
+  const sportMenuRef = useRef<HTMLDivElement>(null);
   const sidebarContentRef = useRef<HTMLDivElement>(null);
   const detailPanelRef = useRef<HTMLDivElement>(null);
   const debounceRef = useRef<any>(null);
@@ -1778,6 +1860,7 @@ export default function App() {
   useEffect(() => { selectedTypesRef.current = selectedTypes; }, [selectedTypes]);
   useOnClickOutside(layersMenuRef, e => { if (!(e.target as Element | null)?.closest?.('[data-maps-sheet]')) setIsLayersMenuOpen(false); });
   useOnClickOutside(trailsMenuRef, () => setIsTrailsMenuOpen(false));
+  useOnClickOutside(sportMenuRef, () => setIsSportMenuOpen(false));
   useOnClickOutside(sidebarContentRef, () => setIsSidebarOpen(false));
   // Removed click outside for DetailPanel since it's full screen
 
@@ -2188,7 +2271,7 @@ export default function App() {
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
-    settings: isSettingsOpen && !settingsPage, // i suoi passi indicano le voci dell'elenco
+    settings: isSettingsOpen && !settingsPage && !isOfflineManagerOpen, // i suoi passi indicano le voci dell'elenco
   };
   const sectionKey = (Object.keys(sectionOpen) as TourSection[]).filter(k => sectionOpen[k]).join(',');
   useEffect(() => {
@@ -2209,7 +2292,7 @@ export default function App() {
 
   /** Apre un menu per la sua guida, chiudendo gli altri. false: serve prima un punto, un percorso o una traccia. */
   function openTourSection(sec: TourSection): boolean {
-    setIsSettingsOpen(false); setIsSidebarOpen(false); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false);
+    setIsSettingsOpen(false); setIsSidebarOpen(false); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); setIsSportMenuOpen(false);
     setIsOfflineManagerOpen(false); setIsWeatherPanelOpen(false); setIsTrackPanelOpen(false);
     setViewMode(sec === 'list' ? 'list' : 'map');
     switch (sec) {
@@ -2756,7 +2839,7 @@ export default function App() {
 
   const focusOfflinePackageOnMap = useCallback(
     (pkg: OfflineMapPackage) => {
-      setIsOfflineManagerOpen(false);
+      setIsOfflineManagerOpen(false); setIsSettingsOpen(false);
       setCustomAreaSelecting(false);
       if (viewMode !== 'map') {
         setViewMode('map');
@@ -4034,6 +4117,13 @@ export default function App() {
     } else { pairMarkerRef.current?.remove(); pairMarkerRef.current = null; }
   }, [pairTrackIndex, currentStatsTrack, isMapReady]);
 
+  // Passo cambiato (profilo o sport): i tempi stimati delle tracce seguono. Con calma, mentre si trascina il cursore
+  useEffect(() => {
+    const speeds = { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 };
+    if (withPace(tracks, speeds) === tracks) return;
+    const t = setTimeout(() => setTracks(prev => withPace(prev, speeds)), 300);
+    return () => clearTimeout(t);
+  }, [tracks, userSettings.horizSpeedKmh, userSettings.ascentSpeedMh]);
   const walkSpeeds = { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 };
   const trackTripSec = currentStatsTrack ? Math.round(tripSeconds(currentStatsTrack.stats, walkSpeeds)) : 0;
   // App rimasta aperta da ieri: la partenza scelta è passata, si torna ad adesso
@@ -4452,7 +4542,7 @@ export default function App() {
   const hideTop = !showSuggestions && (pickingHome || trackEditActive);
   // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
   // il numero sul pulsante Filtri resta visibile
-  const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackSheetVisible || isLayersMenuOpen || isTrailsMenuOpen;
+  const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackSheetVisible || isLayersMenuOpen || isTrailsMenuOpen || isSportMenuOpen;
   // Una scheda del punto chiude quelle di scialpinismo e webcam
   const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
@@ -4462,7 +4552,7 @@ export default function App() {
   const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
-  const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSidebarOpen || !!tapChoices;
+  const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSportMenuOpen || isSidebarOpen || !!tapChoices;
   const menuOpenRef = useRef(false);
   const lastMenuClosedAtRef = useRef(0);
   menuJustClosedRef.current = () => menuOpenRef.current || Date.now() - lastMenuClosedAtRef.current < 600;
@@ -4489,6 +4579,7 @@ export default function App() {
     (isTrackPanelOpen && tracks.length > 0) ||
     isLayersMenuOpen ||
     isTrailsMenuOpen ||
+    isSportMenuOpen ||
     isTourPlannerOpen ||
     mapWork ||
     !!inspectedLocation ||
@@ -4505,12 +4596,14 @@ export default function App() {
     if (tour) { saveSeenTourSteps(tour.steps.map(s => s.id)); setTour(null); return true; }
     if (isSosOpen) { setIsSosOpen(false); return true; }
     if (whatsNew) { closeWhatsNew(); return true; }
+    if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }
+    // Aperta dalle Impostazioni sta sopra: Indietro torna lì
+    if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
     if (isSettingsOpen) {
       // In una sotto-pagina Indietro torna all'elenco delle Impostazioni
       if (settingsPage) setSettingsPage(null); else setIsSettingsOpen(false);
       return true;
     }
-    if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
     if (showSuggestions) { setShowSuggestions(false); return true; }
     if (isWeatherPanelOpen) { setIsWeatherPanelOpen(false); return true; }
     if (isDetailOverlayOpen) {
@@ -4717,42 +4810,34 @@ export default function App() {
                const activeCount = selectedTypes.length + (minAltitude > 0 || maxAltitude < 4810 ? 1 : 0) + (filterWater ? 1 : 0) + (filterRoof ? 1 : 0) + (filterFireplace ? 1 : 0) + (filterOpen ? 1 : 0) + (filterFee ? 1 : 0) + (showFavoritesOnly ? 1 : 0) + (home && homeMaxKm ? 1 : 0) + (minCapacity > 0 ? 1 : 0) + (selectedExposures.length > 0 ? 1 : 0) + (filterByTrack ? 1 : 0);
                return (
                  <>
-                   <button
-                     onClick={() => {
-                       setCustomAreaSelecting(false);
-                       setIsOfflineManagerOpen(true);
-                     }}
-                     className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${
-                       isDownloading
-                         ? 'border-orange-500 text-orange-400'
-                         : savedOfflinePackages.length > 0
-                         ? 'border-emerald-500/60 text-emerald-400 hover:text-emerald-300'
-                         : 'border-zinc-800 text-zinc-300 hover:text-white'
-                     }`}
-                     title="Apri Pagina Mappe Offline"
-                     data-tour="offline"
-                   >
-                     {isDownloading ? (
-                       <Loader2 size={17} className="animate-spin text-orange-400" />
-                     ) : (
-                       <Download size={17} />
-                     )}
-                     {savedOfflinePackages.length > 0 && !isDownloading && (
-                       <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-emerald-600 text-white text-[9px] font-bold flex items-center justify-center border border-zinc-950 shadow">
-                         {savedOfflinePackages.length}
-                       </span>
-                     )}
-                   </button>
                    {viewMode === 'list' ? (
                      <button data-tour="settings" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
                        <Settings size={18}/>
                        {pendingUpdate && <UpdateDot />}
                      </button>
                    ) : (
-                     <button data-tour="profile" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
-                       <UserIcon size={18}/>
-                       {pendingUpdate && <UpdateDot />}
-                     </button>
+                     <div ref={sportMenuRef} data-tour="profile" className="relative shrink-0">
+                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport.current)}`}>
+                         <UserIcon size={18}/>
+                         {pendingUpdate && <UpdateDot />}
+                       </button>
+                       {isSportMenuOpen && (
+                         <div data-sport-menu className="absolute right-0 top-full mt-2 w-[min(285px,calc(100vw-80px))] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl z-[4000] animate-in fade-in slide-in-from-top-2">
+                           <div className="flex items-center justify-between mb-3">
+                             <h2 className={PANEL_TITLE}>Sport</h2>
+                             <CloseButton label="Chiudi sport" onClick={() => setIsSportMenuOpen(false)} className="-my-2 -mr-2" />
+                           </div>
+                           <SportChoice current={sport.current} onPick={chooseSport} />
+                           <button type="button" onClick={() => { setIsSportMenuOpen(false); setIsSettingsOpen(true); }} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-zinc-800 pt-3 text-left text-sm font-bold text-zinc-200 cursor-pointer">
+                             <span className="flex items-center gap-2">
+                               <Settings size={18} className="text-zinc-400" /> Impostazioni
+                               {pendingUpdate && <span className="text-xs font-normal text-emerald-400">aggiornamento pronto</span>}
+                             </span>
+                             <ChevronRight size={18} className="shrink-0 text-zinc-500" />
+                           </button>
+                         </div>
+                       )}
+                     </div>
                    )}
                    <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
                      <Filter size={17}/>
@@ -4950,6 +5035,7 @@ export default function App() {
               open={isLayersMenuOpen}
               setOpen={setIsLayersMenuOpen}
               onView={setMapsView}
+              prefsEpoch={mapsPrefsEpoch}
               askOutdoor={() => {
                 showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
                 setOfflineManagerTab('downloaded');
@@ -4981,7 +5067,7 @@ export default function App() {
                onClick={() => {
                  if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
                  showToast('Per il 3D serve il rilievo della mappa Montagna', {
-                   label: 'Centro Mappe',
+                   label: 'Mappe offline',
                    run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
                  });
                }}
@@ -5273,7 +5359,7 @@ export default function App() {
       )}
 
       {/* --- [MODULAR FEATURE 5] PAGINA INTERA DEDICATA: GESTIONE MAPPE OFFLINE & AREE ALPINE --- */}
-      <OfflineManager {...{ activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload }} />
+      <OfflineManager backLabel={isSettingsOpen ? 'Torna alle Impostazioni' : 'Torna alla Mappa'} goToMap={() => { setIsOfflineManagerOpen(false); setIsSettingsOpen(false); setViewMode('map'); }} {...{ activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload }} />
 
       {/* Hidden File Input for Full Backup JSON Import */}
       <input
@@ -5285,7 +5371,15 @@ export default function App() {
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }} />
+      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
+        sport={sport.current}
+        chooseSport={chooseSport}
+        currentSportState={currentSportState}
+        editSport={editSport}
+        resetSport={resetSport}
+        openOffline={() => setIsOfflineManagerOpen(true)}
+        offlineBusy={outdoorBusy ? `${outdoorBusy.label}${outdoorBusy.total ? ` ${Math.round(outdoorBusy.loaded / outdoorBusy.total * 100)}%` : ''}` : null}
+      />
 
       {/* Toast Notification Banner */}
       {toastMessage && (

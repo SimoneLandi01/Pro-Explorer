@@ -20,12 +20,12 @@ const no = () => {};
 const list = (tracks: LoadedTrack[], roomy = false) => renderToStaticMarkup(<TrackList tracks={tracks} roomy={roomy} onShow={no} onStats={no} onToggle={no} onRemove={no} onLoad={no} />);
 const page = (over = {}) => renderToStaticMarkup(<SettingsPage {...({
   isSettingsOpen: true, settingsPage: null, allPois: [], tracks: [], favorites: new Set(), savedOfflinePackages: [], userSettings: DEFAULT_USER_SETTINGS,
-  mapViewState: { current: { center: { lat: 46.4, lng: 11.8 } } }, pendingUpdate: null, fromList: false, ...over } as any)} />);
+  sport: 'explorer', currentSportState: () => null, offlineBusy: null, mapViewState: { current: { center: { lat: 46.4, lng: 11.8 } } }, pendingUpdate: null, fromList: false, ...over } as any)} />);
 
 describe('impostazioni', () => {
   it('voci divise in gruppi, nessuna persa', () => {
     const html = page();
-    const order = ['>Tu<', 'Il mio profilo', 'I miei percorsi', '>Sicurezza<', 'Sicurezza e SOS 112', '>App<', '>Mappa<', 'Dati e backup', 'Guida dell', 'Informazioni'].map(t => html.indexOf(t));
+    const order = ['>Tu<', 'Il mio profilo', 'I miei percorsi', 'Preset sport', '>Sicurezza<', 'Sicurezza e SOS 112', '>App<', '>Mappa<', 'Mappe offline', 'Dati e backup', 'Guida dell', 'Informazioni'].map(t => html.indexOf(t));
     expect(order.every((at, i) => at > (order[i - 1] ?? -1)), String(order)).toBe(true);
   });
   it('la freccia dice dove si torna', () => {

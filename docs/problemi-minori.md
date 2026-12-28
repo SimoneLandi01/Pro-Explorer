@@ -75,7 +75,6 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
 |   |      |              |                 |          |      |
 | 133 | Centro Mappe Offline | Per la mappa Montagna la data dei dati può essere «1 gen 1970»: nel file `osmosisreplicationtime` è vuoto (1970) e l'app lo mostra così com'è | Centro Mappe, riga della mappa Montagna; si legge in `services/offlineVectorStore.ts` | bassa | 2026-12-28 |
-| 140 | Percorsi | «Rimuovi» toglie una traccia subito, senza conferma e senza «Annulla»: un tocco sbagliato e va ricaricata dal file (le riparazioni e i punti aggiunti si perdono) | Menu Percorsi o «I miei percorsi», cestino; codice in `removeTrack`, `App.tsx` | media | 2026-12-28 |
 
 ## Risolti
 
@@ -90,6 +89,8 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 131 | GPX, percorsi | I sentieri ad anello (4765 tratti, 628 km, comprese carrarecce e stradine) non avevano forma nella rete, e il calcolo non sceglieva il verso più corto. Prova: `tests/ripara.test.ts` (verso e forma) | 2026-12-28 |
 | 141 | Tracce GPX | File Komoot: salita circa il 14% troppo bassa, perché Komoot liscia le quote su 400 m. Ora si riconoscono e si rimette il dettaglio del rilievo. Prova: `tests/quoteFile.test.ts` | 2026-12-28 |
 | 142 | Tracce GPX | Quota massima sotto quella della cima anche passandoci sopra: oltre 40 m di scarto la cima era scartata. Ora entro 10 m vale la quota ufficiale, anche nella salita. Prove: `tests/quoteFile.test.ts`, `tests/cimeTraccia.test.ts`, scenario `cima` | 2026-12-28 |
+| 143 | Percorsi | «Rimuovi» toglieva una traccia al primo tocco, senza conferma: ora chiede un secondo tocco entro 4 secondi, nel menu Percorsi e in «I miei percorsi». Prova: scenario `impostazioni` | 2026-12-28 |
+| 144 | Tracce GPX | Cambiando il passo nel profilo i tempi stimati delle tracce già caricate restavano quelli vecchi. Ora si rifanno (`withPace` in `services/trackEdit.ts`); giri registrati e percorsi pianificati non si toccano. Prova: `tests/sport.test.tsx`, scenario `sport` | 2026-12-28 |
 | 139 | Tracce GPX | Salita il 5-10% sotto quella di un orologio col barometro: la media fissa su 100 m (difetto 120) tagliava le salite vere. Ora la media dipende da quanto sono pulite le quote. Prova: `tests/dislivello.test.ts` | 2026-12-28 |
 | 140 | Pianificatore | Salita sbagliata del 12% in media, fino al 41%: si sommava ogni pezzetto della rete dei sentieri. Ora dalle quote lungo tutto il percorso, una ogni 25 m. Prova: `tests/dislivelloPianificato.test.ts` | 2026-12-28 |
 | 137 | Meteo sul percorso | Per una partenza fuori dai 7 giorni di previsione mostrava l'ora più vicina di un altro giorno, e con una risposta senza dati 10° inventati. Prova: `tests/partenza.test.tsx`, scenario `partenza` | 2026-12-28 |

@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.16", "date": "2026-12-28", "changes": [
+    ["nuovo", "Scegli lo sport dall'omino sulla mappa. Con Scialpinismo cambiano mappa, livelli, punti in evidenza e passo; tornando a Explorer ritrovi le tue scelte."],
+    ["nuovo", "Impostazioni › Preset sport: decidi tu cosa cambia con Scialpinismo."],
+    ["migliorato", "Le mappe offline si aprono dalle Impostazioni: il pulsante in alto non c'è più. Dalla mappa le Impostazioni sono in fondo al menu dell'omino."],
+    ["corretto", "«Rimuovi» chiede conferma prima di togliere un percorso."],
+    ["corretto", "Se cambi il passo, cambiano subito anche i tempi stimati dei percorsi già caricati."]
+  ] },
   { "version": "1.9.15", "date": "2026-12-28", "changes": [
     ["nuovo", "«I miei percorsi»: una pagina con tutte le tue tracce, con distanza, salita e tempo. Si apre dalle Impostazioni o dal menu Percorsi."],
     ["migliorato", "Impostazioni: il pulsante è anche nella Lista, a sinistra dei Filtri, e le voci sono divise in gruppi."],

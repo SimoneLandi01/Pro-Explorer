@@ -47,10 +47,14 @@ export interface OfflineManagerProps {
   showOfflineBoundsOnMap: any;
   showToast: (msg: string) => void;
   startOfflinePackageDownload: any;
+  /** Dove torna la freccia */
+  backLabel: string;
+  /** Chiude questa pagina e le Impostazioni sotto, per guardare la mappa */
+  goToMap: () => void;
 }
 
 export default function OfflineManager(props: OfflineManagerProps) {
-  const { activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
+  const { backLabel, goToMap, activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
   const toDownload = outdoorToDownload(outdoorInfo);
   // Problema 25: i contatori devono contare anche la mappa OSM Montagna (file .pmtiles), non solo i vecchi pacchetti a tessere
   const outdoorBytes = (outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0);
@@ -60,7 +64,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
   return (
     <>
       {isOfflineManagerOpen && (
-        <div className="fixed inset-0 z-[7500] w-full h-full bg-zinc-950 flex flex-col overflow-hidden animate-in fade-in duration-150">
+        <div className="fixed inset-0 z-[7700] w-full h-full bg-zinc-950 flex flex-col overflow-hidden animate-in fade-in duration-150">
           {/* Top Navigation Bar a Pagina Intera */}
           <header className="border-b border-zinc-800 bg-zinc-900/90 backdrop-blur-md shrink-0">
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -69,10 +73,10 @@ export default function OfflineManager(props: OfflineManagerProps) {
                   type="button"
                   onClick={() => setIsOfflineManagerOpen(false)}
                   className="p-2 sm:px-3.5 sm:py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 hover:text-white text-xs font-bold flex items-center gap-1.5 transition-colors cursor-pointer shrink-0 shadow-sm"
-                  title="Torna alla Mappa"
+                  title={backLabel}
                 >
                   <ChevronLeft size={18} className="text-orange-400" />
-                  <span className="hidden sm:inline">Torna alla Mappa</span>
+                  <span className="hidden sm:inline">{backLabel}</span>
                 </button>
 
                 <div className="min-w-0">
@@ -300,7 +304,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                           type="button"
                           onClick={() => {
                             setMapStyle('outdoor');
-                            setIsOfflineManagerOpen(false);
+                            goToMap();
                           }}
                           className="px-4 py-2 rounded-xl bg-emerald-900/50 hover:bg-emerald-900 border border-emerald-600/50 text-xs font-bold text-emerald-200 cursor-pointer"
                         >

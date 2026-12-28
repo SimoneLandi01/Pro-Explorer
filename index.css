@@ -310,7 +310,7 @@ input,
 }
 
 /* Mirino sulla mappa (disegno del percorso, scelta della casa): restano solo i pulsanti utili al lavoro */
-[data-map-work] > [data-tour="list"], [data-map-work] > [data-tour="offline"], [data-map-work] > [data-tour="profile"],
+[data-map-work] > [data-tour="list"], [data-map-work] > [data-tour="profile"],
 [data-map-side][data-map-work] > :has(> [data-tour="trails"]), [data-map-side][data-map-work] > [data-zoom] { display: none; }
 
 /* Telefono in orizzontale: la barra col mirino sta a sinistra, senza grafico, e lascia libera la mappa (difetto 85) */

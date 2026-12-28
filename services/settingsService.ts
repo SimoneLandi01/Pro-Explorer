@@ -75,6 +75,8 @@ export interface MountProFullBackupPayload {
   tourWaypoints: any[];
   mapStartup?: SavedStartupMapState;
   filtersStartup?: SavedStartupFiltersState;
+  /** Dalla 1.9.16: sport acceso e scelte di ognuno (services/sportPresets.ts). Nei file vecchi non c'è. */
+  sport?: unknown;
 }
 
 const SETTINGS_STORAGE_KEY = 'mountpro_user_settings_v1';

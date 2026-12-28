@@ -57,6 +57,21 @@ export function distsOf(full: { lat: number; lng: number }[]): number[] {
 export const walkSeconds = (s: { totalDistance: number; elevationGain: number }, speeds: { horizKmh: number; ascentMh: number }): number =>
   (s.totalDistance / Math.max(1.5, speeds.horizKmh) + s.elevationGain / Math.max(150, speeds.ascentMh)) * 3600;
 
+/** Tempi stimati rifatti quando cambia l'andatura (profilo o sport). Se nessuno cambia torna lo stesso elenco.
+ *  I percorsi pianificati (`tour-`) restano com'erano: il pianificatore ha un'andatura sua. */
+export function withPace(tracks: LoadedTrack[], speeds: { horizKmh: number; ascentMh: number }): LoadedTrack[] {
+  let changed = false;
+  const next = tracks.map(t => {
+    if (!t.stats?.isEstimatedTime || t.id.startsWith('tour-')) return t;
+    const sec = walkSeconds(t.stats, speeds);
+    // Meno di mezzo minuto: solo arrotondamenti della salita
+    if (!(sec > 0) || Math.abs(sec - (t.stats.totalTimeSeconds ?? 0)) < 30) return t;
+    changed = true;
+    return { ...t, stats: { ...t.stats, totalTimeSeconds: sec, avgSpeedKmh: t.stats.totalDistance / (sec / 3600), vam: t.stats.vam && Math.round(Math.max(150, speeds.ascentMh)) } };
+  });
+  return changed ? next : tracks;
+}
+
 /** Traccia salvata con una versione vecchia: salita, discesa, tempo stimato e VAM rifatti col calcolo di oggi
  *  (fino alla 1.9.5 si sommava anche il rumore delle quote). Se non cambia nulla torna la stessa traccia. */
 export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentMh: number }): LoadedTrack {

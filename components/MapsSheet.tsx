@@ -2,14 +2,13 @@
 // (Montagna, Satellite, Neve, Neve satellite), neve stimata, foto Sentinel-2 e itinerari di scialpinismo.
 // Nell'app pubblicata dalla 1.3.0. Gli itinerari sono in components/dati/scialp.json.
 // Neve e foto arrivano ogni giorno dalla rete (services/snowData.ts).
-// Le chiavi «prova» restano: contengono le scelte salvate.
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { Check, Snowflake } from 'lucide-react';
 import { Choice, CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
-import { MAP_CONTENT_ITEMS, WINTER_CONTENT_ITEMS, type MapContent, type WinterContent } from '../services/mapContent.ts';
+import { loadMapsPrefs, MAP_CONTENT_ITEMS, MAP_NAMES, saveMapsPrefs, WINTER_CONTENT_ITEMS, type MapContent, type MapId, type MapsPrefs, type WinterContent } from '../services/mapContent.ts';
 import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
@@ -23,7 +22,6 @@ import thumbNeve from './miniature/neve.webp';
 import thumbNevesat from './miniature/nevesat.webp';
 import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, type DangerLevel } from '../services/avalancheService.ts';
 
-type MapId = 'montagna' | 'satellite' | 'neve' | 'nevesat';
 /** Proprietà di un tratto in dati/scialp.json (creato da maps-build/neve/scialp.py). */
 export interface SkiTour {
   id: string; nome: string; grado: string; sci: string; espo: string; liv: number; disl: number; km: number;
@@ -42,28 +40,6 @@ const LEVELS = [
   { name: 'non indicata', color: '#8e44ad' }, { name: 'facile', color: '#1e8e3e' }, { name: 'media', color: '#1565c0' },
   { name: 'difficile', color: '#d32f2f' }, { name: 'molto difficile', color: '#18181b' },
 ];
-const KEY = 'mountpro_prova_mappe_v2';
-const DEFAULTS = {
-  snowSat: false,
-  opacity: 1,
-  neveSnow: true,
-  satSnow: true,
-  satPhoto: false,
-  webcams: false,
-  coverage: false,
-  /** '' = la rete scelta nel profilo */
-  coverageNet: '' as NetworkId | '',
-  outdoor: { trails: true, points: true, roads: true, names: true, lifts: false, contours: true } as MapContent,
-  sat: { pistes: false, lifts: false, skitour: true, hike: false, contours: false, trails: false, points: true, roads: false, names: true } as WinterContent,
-};
-type Prefs = typeof DEFAULTS;
-function loadPrefs(): Prefs {
-  try {
-    const s = JSON.parse(localStorage.getItem(KEY) || '{}') ?? {};
-    return { ...DEFAULTS, ...s, outdoor: { ...DEFAULTS.outdoor, ...s.outdoor }, sat: { ...DEFAULTS.sat, ...s.sat } };
-  } catch { return DEFAULTS; }
-}
-
 const day = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const span = (a: string, b: string) => (a === b ? `del ${day(a)}` : `dal ${day(a)} al ${day(b)}`);
 
@@ -129,10 +105,10 @@ function syncTours(map: MlMap, on: boolean, selected: string) {
 /** Ritagli veri delle quattro mappe: Passo Pordoi, stesso ingrandimento, senza scritte. Le foto sono Sentinel-2
  *  (19/09/2025 e 15/12/2026), non Esri, perché la licenza Copernicus permette di includerle nell'app. */
 const THUMBS: Record<MapId, { name: string; img: string }> = {
-  montagna: { name: 'Montagna', img: thumbMontagna },
-  satellite: { name: 'Satellite', img: thumbSatellite },
-  neve: { name: 'Neve', img: thumbNeve },
-  nevesat: { name: 'Neve satellite', img: thumbNevesat },
+  montagna: { name: MAP_NAMES.montagna, img: thumbMontagna },
+  satellite: { name: MAP_NAMES.satellite, img: thumbSatellite },
+  neve: { name: MAP_NAMES.neve, img: thumbNeve },
+  nevesat: { name: MAP_NAMES.nevesat, img: thumbNevesat },
 };
 
 const openActions = () => { window.open(SNOW_ACTIONS_PAGE, '_blank', 'noopener'); };
@@ -168,6 +144,8 @@ interface Props {
   inspectCenter: () => void;
   showToast: (msg: string, action?: { label: string; run: () => void }) => void;
   onView: (v: MapsView) => void;
+  /** Cambia quando le scelte salvate sono state riscritte da fuori (preset sport) */
+  prefsEpoch: number;
   skiTour: SkiTour | null;
   setSkiTour: (v: SkiTour | null) => void;
   /** Webcam toccate (più di una se sono vicine); webcamTapRef risponde ai tocchi sulla mappa. */
@@ -179,8 +157,10 @@ interface Props {
 
 export default function MapsSheet(p: Props) {
   const { mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, open, setOpen, outdoorArchive, onView, skiTour, setSkiTour } = p;
-  const [prefs, setPrefs] = useState<Prefs>(loadPrefs);
-  const patch = (v: Partial<Prefs>) => setPrefs(prev => ({ ...prev, ...v }));
+  const [prefs, setPrefs] = useState<MapsPrefs>(loadMapsPrefs);
+  // Sport cambiato: App.tsx ha già scritto le scelte nuove
+  useEffect(() => { if (p.prefsEpoch) setPrefs(loadMapsPrefs()); }, [p.prefsEpoch]);
+  const patch = (v: Partial<MapsPrefs>) => setPrefs(prev => ({ ...prev, ...v }));
   const [snowInfo, setSnowInfo] = useState<SnowManifest | null>(currentSnow);
   const [reload, setReload] = useState(0);
   const [snowProblem, setSnowProblem] = useState<SnowProblem | null>(null);
@@ -245,7 +225,7 @@ export default function MapsSheet(p: Props) {
       if (e?.name !== 'AbortError') p.showToast(e?.message || 'Neve non salvata: riprova con una connessione stabile');
     } finally { setSaving(null); }
   };
-  useEffect(() => { try { localStorage.setItem(KEY, JSON.stringify(prefs)); } catch {} }, [prefs]);
+  useEffect(() => saveMapsPrefs(prefs), [prefs]);
   // OSM Standard non è più in elenco: chi l'aveva scelta passa a Montagna, che ripiega da sola su OSM online
   useEffect(() => { if (mapStyle === 'standard' || mapStyle === 'topo') setMapStyle('outdoor'); }, [mapStyle]);
   useEffect(() => { onView({ outdoor: prefs.outdoor, snowSat: prefs.snowSat ? prefs.sat : null, snowOnPhoto: snowOn && photoBase || photoOn, outOfZone }); }, [prefs, outOfZone, snowOn, photoOn, photoBase]);

@@ -4,10 +4,12 @@ Le parti «Com'è oggi», «da approvare» e «non pubblicato» qui sotto sono s
 
 Albero dei menu dell'app. Serve per A4.2 (Impostazioni) e A4.3 (sottomenu) di `docs/piano-qualita.md`. Prima si approva qui, poi si costruisce.
 
-## Impostazioni dalla 1.9.15 (28/12/2026)
+## Impostazioni e sport dalla 1.9.16 (28/12/2026)
 
-- **Ingressi:** ingranaggio nella Lista, a sinistra dei Filtri; omino sulla mappa, finché non diventa la scelta dello sport.
-- **Tu:** Il mio profilo, I miei percorsi (si apre anche dal menu Percorsi). **Sicurezza:** Sicurezza e SOS 112. **App:** Mappa, Dati e backup, Guida dell'app, Informazioni.
+- **Barra in alto:** sulla mappa Lista, ricerca, omino (sport), Filtri; nella Lista Mappa, ricerca, Impostazioni, Filtri. Il pulsante delle mappe offline non c'è più.
+- **Omino:** Explorer, Scialpinismo, in fondo Impostazioni.
+- **Ingressi delle Impostazioni:** ingranaggio nella Lista, a sinistra dei Filtri; ultima riga del menu dell'omino.
+- **Tu:** Il mio profilo, I miei percorsi (si apre anche dal menu Percorsi), Preset sport. **Sicurezza:** Sicurezza e SOS 112. **App:** Mappa, Mappe offline (pagina a parte), Dati e backup, Guida dell'app, Informazioni.
 - Indietro da una sotto-pagina torna all'elenco, poi dove si era (mappa o Lista).
 
 ## Com'è oggi (21/12/2026)
