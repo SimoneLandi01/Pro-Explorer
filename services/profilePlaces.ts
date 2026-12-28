@@ -2,14 +2,14 @@
 // Solo dati già nell'app (elenco dei nomi e punti d'interesse), così funziona anche senza rete.
 import { POIType, type POI } from '../types.ts';
 import { getDistance } from '../utils/geo.ts';
-import { KIND_OF_TYPE } from '../utils/placeKind.ts';
+import { KIND_OF_TYPE, listKind } from '../utils/placeKind.ts';
 import { namesInBox } from './nameIndex.ts';
 import { nameHitToPoi } from './osmService.ts';
 
-/** poi: lo stesso punto che aprono la ricerca e il filtro, con la sua icona e la sua scheda. */
-export interface PlaceCandidate { id: string; kind: string; name: string; lat: number; lng: number; ele: number; poi: POI }
+/** poi: lo stesso punto che aprono la ricerca e il filtro, con la sua icona e la sua scheda. own: è dentro il GPX. */
+export interface PlaceCandidate { id: string; kind: string; name: string; lat: number; lng: number; ele: number; poi: POI; own?: boolean }
 /** lat, lng: dove sta il luogo. dist: km dalla partenza del punto della traccia più vicino. */
-export interface ProfilePlace { id: string; kind: string; name: string; lat: number; lng: number; dist: number; poi: POI }
+export interface ProfilePlace { id: string; kind: string; name: string; lat: number; lng: number; dist: number; poi: POI; own?: boolean }
 
 /** Oltre 100 m di distanza il percorso non passa da lì. */
 const MAX_KM = 0.1;
@@ -21,9 +21,9 @@ const LINE_STEP_KM = 0.01;
 /** Tratti di 64 punti: quelli lontani dal luogo si saltano interi, così anche una traccia di centinaia di km è veloce. */
 const CHUNK = 64;
 
-/** Dal più importante: se due simboli si sovrappongono resta il primo. */
+/** Dal più importante: se due simboli si sovrappongono resta il primo. Prima di tutti, i punti dentro il GPX. */
 const RANK = ['peak', 'saddle', 'rifugio', 'bivacco', 'app-fountain'];
-const rank = (kind: string) => { const i = RANK.indexOf(kind); return i < 0 ? RANK.length : i; };
+const rank = ({ kind, own }: ProfilePlace) => { const i = own ? -1 : RANK.indexOf(kind); return i < 0 && !own ? RANK.length : i; };
 
 /** Dove il percorso passa da ogni punto. All'andata e ritorno lo stesso rifugio compare due volte.
  *  line: posizione, quota (NaN se non si sa) e km dalla partenza di ogni punto della traccia. */
@@ -47,7 +47,7 @@ export function placesAlong(line: { lat: number; lng: number; ele: number; dist:
     const close = () => {
       if (!best) return;
       const summit = c.kind === 'peak' || c.kind === 'saddle';
-      if (!(summit && c.ele > 0 && Math.abs(c.ele - best.ele) > MAX_SUMMIT_DIFF_M)) out.push({ id: `${c.id}@${best.dist.toFixed(2)}`, kind: c.kind, name: c.name, lat: c.lat, lng: c.lng, dist: best.dist, poi: c.poi });
+      if (!(summit && c.ele > 0 && Math.abs(c.ele - best.ele) > MAX_SUMMIT_DIFF_M)) out.push({ id: `${c.id}@${best.dist.toFixed(2)}`, kind: c.kind, name: c.name, lat: c.lat, lng: c.lng, dist: best.dist, poi: c.poi, own: c.own });
       best = null;
     };
     const padLng = pad / Math.cos((c.lat * Math.PI) / 180);
@@ -73,7 +73,7 @@ export function placesAlong(line: { lat: number; lng: number; ele: number; dist:
 
 const keepApart = (places: ProfilePlace[], apart: (a: ProfilePlace, b: ProfilePlace) => boolean): ProfilePlace[] => {
   const kept: ProfilePlace[] = [];
-  for (const p of [...places].sort((a, b) => rank(a.kind) - rank(b.kind) || a.dist - b.dist)) {
+  for (const p of [...places].sort((a, b) => rank(a) - rank(b) || a.dist - b.dist)) {
     if (kept.every(k => apart(k, p))) kept.push(p);
   }
   return kept.sort((a, b) => a.dist - b.dist);
@@ -87,6 +87,9 @@ export const thinOnMap = (places: ProfilePlace[], project: (p: ProfilePlace) => 
   const at = new Map(places.map(p => [p, project(p)]));
   return keepApart(places, (a, b) => Math.hypot(at.get(a)!.x - at.get(b)!.x, at.get(a)!.y - at.get(b)!.y) >= gapPx);
 };
+
+/** Punto dentro il GPX, da segnare sul profilo e sulla mappa. */
+export const ownCandidate = (poi: POI): PlaceCandidate => ({ id: `gpx-${poi.id}`, kind: listKind(poi), name: poi.name, lat: poi.coordinates.lat, lng: poi.coordinates.lng, ele: poi.altitude || 0, poi, own: true });
 
 const POI_TYPES = [POIType.REFUGE, POIType.BIVOUAC, POIType.FOUNTAIN];
 

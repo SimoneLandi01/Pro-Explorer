@@ -5,6 +5,7 @@ import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, Che
 import { POI, POIType, Exposure } from '../types.ts';
 import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
 import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
+import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import { equipmentText } from '../utils/pointInfo.ts';
 import SignalBox from './SignalBox';
 import { placeKind } from '../utils/placeKind.ts';
@@ -16,6 +17,7 @@ export interface PoiDetailPanelProps {
   mobileOperator: NetworkId | '';
   detailPanelRef: any;
   detailScrollRef: any;
+  gpxPoint: GpxPoint | null;
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
   favorites: any;
   geoAnalysis: any;
@@ -43,7 +45,7 @@ export interface PoiDetailPanelProps {
 }
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
-  const { mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
   return (
     <>
       <div ref={detailPanelRef} className={`fixed inset-0 z-[6000] bg-zinc-950 transition-transform duration-300 ease-in-out flex flex-col ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -163,6 +165,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             </div>
                         </div>
 
+                        <GpxPointButton gpxPoint={gpxPoint} className="mt-3" />
                         {/* Link Esterni, Pianificatore del percorso, Navigazione Bussola & Export GPX */}
                         <div className="flex flex-wrap gap-2 pt-3">
                             <button

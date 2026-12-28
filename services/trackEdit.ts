@@ -51,6 +51,10 @@ export function distsOf(full: { lat: number; lng: number }[]): number[] {
   return dists;
 }
 
+/** Tempo stimato a piedi con l'andatura del profilo, senza soste. */
+export const walkSeconds = (s: { totalDistance: number; elevationGain: number }, speeds: { horizKmh: number; ascentMh: number }): number =>
+  (s.totalDistance / Math.max(1.5, speeds.horizKmh) + s.elevationGain / Math.max(150, speeds.ascentMh)) * 3600;
+
 /** Traccia salvata con una versione vecchia: salita, discesa, tempo stimato e VAM rifatti col calcolo di oggi
  *  (fino alla 1.9.5 si sommava anche il rumore delle quote). Se non cambia nulla torna la stessa traccia. */
 export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentMh: number }): LoadedTrack {

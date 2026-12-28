@@ -22,5 +22,5 @@ La salita mostrata scende di molto sulle tracce rumorose (per esempio 1509 → 9
 
 - L'accordo tra due fonti non è una misura vera. **Da fare un altro giorno (idea del proprietario):** confronto con le attività registrate dal suo Garmin, riferimento affidabile se l'orologio ha il barometro. Se serve, ritoccare i 100 m e i 5 m.
 - Nel pianificatore, i tratti sulla rete dei sentieri usano ancora salita e discesa già scritte nel file della rete (soglia 8 m, `maps-build/build-trails.mjs`). Da allineare con il lavoro sul pianificatore.
-- «Pendenza max» è ancora misurata tra punti vicini, quindi può essere troppo alta; i colori del profilo usano già 100 m.
+- «Pendenza max» dalla 1.9.11 si misura su almeno 200 m (`steepestStretch` in `services/trackFacts.ts`); i colori del profilo usano 100 m.
 - Il file della segnalazione (1158 m contro 700 di PeakVisor) non era tra quelli di prova: da ricontrollare sul telefono.

@@ -4,6 +4,7 @@
 import type * as maplibregl from 'maplibre-gl';
 import { BASE_POI_LAYERS, HUT_LAYERS } from './mainMap.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import { MAP_POI_LABELS } from './mapPoiLabels.ts';
 
 /** Sorgente della mappa Montagna nello stile (vedi maplibreStyle.ts). */
 const SRC = 'outdoor';
@@ -42,16 +43,6 @@ export interface InspectItem {
   /** Solo per le linee: l'elemento da cui ricostruire il tratto */
   line?: maplibregl.MapGeoJSONFeature;
 }
-
-/** Nomi dei tipi di punto della mappa Montagna (campo kind del livello pois). */
-export const MAP_POI_LABELS: Record<string, string> = {
-  water: 'Acqua potabile', spring: 'Sorgente', camp: 'Campeggio', viewpoint: 'Punto panoramico',
-  lift: 'Stazione impianto', cave: 'Grotta', bus: 'Fermata bus', picnic: 'Area picnic',
-  guidepost: 'Cartello sentieri', climbing: 'Falesia', takeoff: 'Decollo parapendio',
-  parking: 'Parcheggio', food: 'Ristoro', shelter: 'Riparo', info: 'Punto informazioni',
-  restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', hotel: 'Albergo', bench: 'Panchina', toilets: 'Bagni',
-  church: 'Chiesa o cappella', cross: 'Croce o capitello', tower: 'Antenna', sos: 'Telefono di emergenza', board: 'Bacheca', lake: 'Lago',
-};
 
 const LIFT_LABELS: Record<string, string> = {
   cable_car: 'Funivia', gondola: 'Cabinovia', chair_lift: 'Seggiovia', mixed_lift: 'Impianto misto',

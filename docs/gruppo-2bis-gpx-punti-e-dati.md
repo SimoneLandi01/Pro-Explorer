@@ -1,34 +1,37 @@
-# Gruppo 2 bis: riparazione (fatta), punti dentro il GPX e più dati dal file (da fare)
+# Gruppo 2 bis: riparazione, punti dentro il GPX e più dati dal file (fatto)
 
-Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026. Confermate da lui il 28/12/2026 («parti dai GPX»): fatta la 37, prossima la 34, poi la 35.
+Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026, confermate da lui il 28/12/2026. Fatte: la 37 con la 1.9.8, la 34 e la 35 con la 1.9.11.
 
-## 34. Aggiungere punti al GPX
+## 34. Punti dentro il GPX (1.9.11)
 
-Richiesta: da «Cerca vicino al percorso» scegliere dei punti, aggiungerli allo stesso GPX, chiedere di salvare. Idea buona. Proposta:
+- **Aggiungere:** «Aggiungi al GPX» nella scheda di un punto, in basso e completa (`components/GpxPointButton.tsx`), con il nome della traccia. C'è solo con una traccia visibile e scelta, a non più di 10 km dal punto. Un secondo tocco toglie. Non si chiama «Aggiungi al percorso» perché quel pulsante esiste già e aggiunge una tappa al pianificatore.
+- **Salvataggio:** subito e da solo in `LoadedTrack.waypoints` (IndexedDB e copia personale), con «Annulla». **La linea non cambia mai.**
+- **Esportare:** «Esporta GPX» nella scheda intera della traccia: copia nuova, l'originale non si tocca. Ci sono linea intera, quote, orari, punti, descrizione, attività e pagina. Non c'è il battito: l'app lo tiene solo per i punti del grafico.
+- **Sulla mappa:** gocce come le altre, di tutte le tracce visibili, anche con «Punti sul percorso» spento. Sul profilo quelli entro 100 m dalla traccia. Se si coprono vince il punto del GPX. Se l'app conosce già il posto (stesso nome entro 30 m; 5 m se il nome è generico, come «Panchina») apre la scheda dell'app e non disegna due gocce.
+- **Leggere e scrivere i file:** `services/gpxFile.ts`, usato anche per i punti filtrati e per il percorso pianificato. Il simbolo viene da `<type>` o `<sym>`, mai dal nome. Massimo 500 punti a traccia, con avviso.
+- **Unire due tracce** unisce anche i punti; invertire, tagliare e riparare li tengono (`services/trackWaypoints.ts`).
 
-- Nella scheda di un punto, con una traccia aperta, un pulsante «Aggiungi al percorso»; vale da ricerca vicino al percorso, gocce e mappa: un modo solo.
-- Il punto entra nel file come `wpt` (standard GPX: di solito lo leggono anche orologi e altre app). **La linea non cambia:** niente deviazione verso il punto.
-- Salvataggio nell'app subito e da solo, con «Annulla». La domanda solo per il file: «Esporta GPX», copia nuova, mai sopra l'originale.
-- I punti aggiunti sono gocce come le altre e restano visibili anche con «Punti sul percorso» spento.
+## 35. «Il percorso in breve» (1.9.11)
 
-Oggi: `handleGpxUpload` in `App.tsx` legge i `wpt` solo per correggere la quota massima e ne butta nome e posizione: prima cosa da sistemare. Una traccia caricata non si può esportare; esistono l'esportazione dei punti (`exportPoisToGpx`) e del percorso pianificato, da riusare.
+Riquadro nella scheda intera (`components/TrackFacts.tsx`, calcoli in `services/trackFacts.ts`), senza rete:
 
-## 35. Più dati dal file
+| Dato | Come |
+|---|---|
+| Descrizione, attività, pagina | dal file, solo se ci sono; la pagina solo se è un indirizzo web e non la pagina iniziale del sito |
+| Tratto più ripido, anche «Pendenza Max» | almeno 200 m, sulle quote mediate; si allunga finché la pendenza resta quasi quella. «Pendenza Max» e «punta» sono i 200 m più ripidi |
+| Salita più lunga | una discesa sotto 30 m, o sotto un decimo di quanto si è saliti, non la spezza; il piano prima e dopo non conta |
+| Km per quota | fasce di 500 m |
+| Senza acqua, senza rifugi | tratto più lungo tra un punto e il successivo entro 100 m, partenza e arrivo compresi |
+| Segnale | stima (`docs/stima-segnale.md`) in un punto per km circa, massimo 20; rete del profilo, altrimenti la migliore |
+| Forma | andata e ritorno se il 70% della seconda metà ripassa entro 50 m dalla prima |
+| Arrivo e tramonto | partenza scelta per il meteo e **andatura del profilo**, senza soste: mai gli orari del file, che sono di chi l'ha registrato. Rosso se si arriva col buio |
 
-Letti il 27/12/2026 i 21 file veri del telefono (19 Outdooractive, 2 Komoot):
+File veri del telefono (28/12/2026, 66): 63 con una traccia, 3 con un solo punto e nessuna linea (l'app avvisa: «Nessuna traccia valida trovata»). Descrizione in 45, attività in 53, link in 56, `wpt` in uno solo dei 63 (29 punti, più 3 doppioni). Tutti i 63, esportati e riletti, danno la stessa linea (scarto massimo 6 cm), la stessa salita e gli stessi punti. La pendenza massima vecchia, tra punti vicini, arrivava al 98% dove il tratto vero è sotto il 37%.
 
-| Cosa c'è | In quanti | L'app la usa |
-|---|---|---|
-| Nome, quote | 21 | sì |
-| Link alla pagina del percorso | 21 | no |
-| Tipo (escursionismo o alpinismo) | 19 | no |
-| Autore | 17 | no |
-| Descrizione, fino a 800 caratteri | 13 | no |
-| Orari sui punti | 2 | sì |
-| Battito, cadenza, temperatura, `wpt` | 0 | battito e temperatura sì |
+Le quote della linea cambiano solo per cime e passi scritti nel file e raggiunti davvero (entro 60 m e 40 m di quota): un parcheggio o un rifugio non le tocca.
 
-Dal file quindi: descrizione, tipo, link. Il resto si calcola da posizione e quote con dati già nell'app: tratto più ripido (dove e quanto lungo), salita più lunga, chilometri per fascia di quota, distanza tra un punto d'acqua o d'appoggio e il successivo, copertura del telefono lungo il percorso, anello o andata e ritorno, ora di arrivo rispetto al tramonto.
-
+Prove: `tests/gpx.test.ts`, `tests/puntiGpx.test.ts`, `tests/datiTraccia.test.ts`, scenario `punti-gpx`.
+
 ## 37. Riparare il GPX seguendo i sentieri: fatto con la 1.9.8 (28/12/2026)
 
 **Migliorato con la 1.9.9**, segnalato dal proprietario guardando la mappa: la verde ora segue ogni curva. Rete dei sentieri rifatta a 0,5 m (`mappe-2026-12-28`), prima 4 m.

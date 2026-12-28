@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { GLYPH_KINDS, poiGlyph } from '../services/mapImages';
-import { MAP_POI_LABELS } from '../services/mapInspect';
+import { MAP_POI_LABELS } from '../services/mapPoiLabels';
 import { listKind } from '../utils/placeKind';
 import { classifyOsmSearchFeature } from '../services/osmService';
 import { createCustomIcon } from '../services/mapIcons';

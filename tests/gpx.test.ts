@@ -5,6 +5,8 @@ import { DOMParser } from '@xmldom/xmldom';
 import { transformSync } from 'esbuild';
 import { describe, expect, it } from 'vitest';
 import { ascentSeconds, climbAlong } from '../utils/climb';
+import { activityName, buildGpx, MAX_WAYPOINTS, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from '../services/gpxFile';
+import { applySummits } from '../services/summitCalibration';
 import { getDistance } from '../utils/geo';
 import type { LoadedTrack } from '../services/trackTypes';
 import { KM_PER_DEG } from './helpers';
@@ -36,7 +38,7 @@ const read = (text: string, name = 'giro.gpx') => {
   const toasts: string[] = [];
   const nop = () => {};
   const env: Record<string, unknown> = {
-    DOMParser: Parser, getDistance, climbAlong, ascentSeconds, showToast: (m: string) => toasts.push(m), tracks: [], TRACK_COLORS: ['#f00'],
+    DOMParser: Parser, MAX_WAYPOINTS, readGpxInfo, readWaypoints, waypointSummits, applySummits, getDistance, climbAlong, ascentSeconds, showToast: (m: string) => toasts.push(m), tracks: [], TRACK_COLORS: ['#f00'],
     userSettingsRef: { current: { horizSpeedKmh: 4, ascentSpeedMh: 300 } },
     setTracks: (f: (p: LoadedTrack[]) => LoadedTrack[]) => { tracks = f(tracks); },
     FileReader: class { onload: any; readAsText(f: any) { this.onload({ target: { result: f.text } }); } },
@@ -127,5 +129,72 @@ describe('lettura GPX', () => {
     const broken = read('questo non è un gpx');
     expect(broken.track).toBeUndefined();
     expect(broken.toasts).toHaveLength(1);
+  });
+  // --- Punti dentro il file (richiesta 34) ---
+  const withWpts = (wpts: string, pts = pt(46, 1000) + pt(46.001, 1050) + pt(46.002, 1100) + pt(46.003, 1050)) =>
+    gpx(pts).replace('<trk>', `${wpts}<trk>`);
+  it('tiene i punti del file con nome, quota, tipo e descrizione', () => {
+    const { track: t } = read(withWpts('<wpt lat="46.001" lon="11"><ele>1051</ele><name>Fonte &amp; prato</name><desc>&lt;p&gt;Acqua buona&lt;/p&gt;</desc><sym>Drinking Water</sym></wpt><wpt lat="x" lon="11"><name>rotto</name></wpt>'));
+    expect(t.waypoints).toHaveLength(1);
+    expect(t.waypoints![0]).toMatchObject({ name: 'Fonte & prato', altitude: 1051, type: 'Fontana', description: 'Acqua buona', coordinates: { lat: 46.001, lng: 11 } });
+    expect(read(gpx(pt(46, 1000) + pt(46.01, 1100))).track.waypoints).toBeUndefined();
+  });
+  it('un punto più alto lì vicino non crea un dente falso nel profilo (difetto 134)', () => {
+    // 100 m di lato e 400 m più in alto: è sopra il percorso, non sul percorso
+    const far = read(withWpts('<wpt lat="46.002" lon="11.0013"><ele>1500</ele><name>Cima</name><type>Cima</type></wpt>')).track;
+    expect(far.eles).toEqual([1000, 1050, 1100, 1050]);
+    expect([far.stats.maxElevation, Math.round(far.stats.elevationGain)]).toEqual([1100, 100]);
+    // cima raggiunta: quota ufficiale, sfumata sui punti vicini
+    const top = read(withWpts('<wpt lat="46.002" lon="11.0001"><ele>1110</ele><name>Cima</name><type>Cima</type></wpt>')).track;
+    expect(top.stats.maxElevation).toBe(1110);
+    expect(top.eles![1]).toBeGreaterThan(1050);
+    // un parcheggio non è una cima: le quote della linea non cambiano
+    expect(read(withWpts('<wpt lat="46.002" lon="11.0001"><ele>1110</ele><name>P</name><type>Parcheggio</type></wpt>')).track.eles).toEqual([1000, 1050, 1100, 1050]);
+  });
+  it('il simbolo si tiene anche con un tipo generico, e dopo esportazione e rilettura', () => {
+    const w = (n: string, x: string) => `<wpt lat="46.00${n}" lon="11"><name>${n}</name>${x}</wpt>`;
+    const a = read(withWpts(w('1', '<sym>Drinking Water</sym><type>user</type>') + w('2', '<sym>Summit</sym>') + w('3', '<type>Sorgente</type>') + w('4', '<type>Acqua potabile</type>'))).track;
+    const kinds = (t: LoadedTrack) => t.waypoints!.map(p => [p.type, p.mapKind]);
+    expect(kinds(a)).toEqual([['Fontana', undefined], ['Punto Panoramico', 'peak'], ['Fontana', 'spring'], ['Fontana', 'water']]);
+    expect(kinds(read(trackToGpx(a)).track)).toEqual(kinds(a));
+  });
+  it('accenti e apostrofi scritti in codice si leggono normali', () => {
+    const t = read(withWpts('<wpt lat="46.001" lon="11"><name>A</name><desc><![CDATA[<p>pi&ugrave; ripida, l&#8217;acqua &#xE8; l&igrave;</p>]]></desc></wpt>')).track;
+    expect(t.waypoints![0].description).toBe('più ripida, l’acqua è lì');
+  });
+  it('due punti nello stesso posto: i doppioni diventano uno, nomi diversi restano', () => {
+    const w = (n: string) => `<wpt lat="46.001" lon="11"><name>${n}</name></wpt>`;
+    const got = read(withWpts(w('A') + w('A') + w('B'))).track.waypoints!;
+    expect(got.map(x => x.name)).toEqual(['A', 'B']);
+    expect(new Set(got.map(x => x.id)).size).toBe(2);
+  });
+  it('esportata e ricaricata: stessa linea, stessi numeri, stessi punti', () => {
+    const at = (m: number) => `<time>2026-07-01T08:${String(m).padStart(2, '0')}:00.000Z</time>`;
+    const src = withWpts('<wpt lat="46.001" lon="11"><ele>1051</ele><name>A &lt;b&gt; &amp; "c"</name><type>Rifugio</type></wpt><wpt lat="46.5" lon="11"><name>Lontano</name><type>Panchina</type></wpt>',
+      pt(46, 1000, at(0)) + pt(46.001, 1050.4, at(9)) + pt(46.002, 1100, at(20)));
+    const a = read(src).track, b = read(trackToGpx(a), 'proexplorer_giro.gpx').track;
+    expect(b.latlngs).toEqual(a.latlngs);
+    expect(b.eles).toEqual(a.eles);
+    expect(b.times).toEqual(a.times);
+    expect(b.stats).toEqual(a.stats);
+    expect(b.waypoints!.map(w => [w.id, w.name, w.type, w.mapKind])).toEqual(a.waypoints!.map(w => [w.id, w.name, w.type, w.mapKind]));
+    expect(b.waypoints![1].mapKind).toBe('bench');
+  });
+  it('senza quote vere non ne scrive', () => {
+    expect(trackToGpx(read(gpx('<trkpt lat="46" lon="11"/><trkpt lat="46.01" lon="11"/>')).track)).not.toContain('<ele>');
+  });
+  it('un nome con «&» non rovina il file esportato (difetto 135)', () => {
+    const doc = new DOMParser({ onError: (l: string, m: string) => { throw new Error(`${l} ${m}`); } } as any).parseFromString(buildGpx({ name: 'Bar <Neve> & "Sole"\u0007', points: [{ lat: 46, lng: 11, name: 'a & b' }] }), 'text/xml');
+    expect(doc.getElementsByTagName('name')[0].textContent).toBe('Bar <Neve> & "Sole"');
+  });
+  it('descrizione, attività e pagina del percorso', () => {
+    const doc = gpx(pt(46, 1000) + pt(46.01, 1100)).replace('<trk>', '<metadata><link href="https://esempio.it/giri/12"/><author><link href="https://esempio.it/autore"/></author></metadata><trk><name>x</name><desc>Bel &lt;b&gt;giro&lt;/b&gt;</desc><type>hikingTourTrail</type>');
+    expect(read(doc).track.info).toEqual({ desc: 'Bel giro', type: 'hikingTourTrail', link: 'https://esempio.it/giri/12' });
+    expect(activityName('hikingTourTrail')).toBe('Escursionismo');
+    expect(activityName('mountaineering')).toBe('Alpinismo');
+    expect(activityName('boh')).toBeUndefined();
+    // la pagina iniziale del sito e gli indirizzi non web non servono
+    for (const bad of ['https://esempio.it', 'https://esempio.it/', 'javascript:alert(1)', 'testo']) expect(read(doc.replace('https://esempio.it/giri/12', bad)).track.info!.link).toBeUndefined();
+    expect(read(gpx(pt(46, 1000) + pt(46.01, 1100))).track.info).toBeUndefined();
   });
 });

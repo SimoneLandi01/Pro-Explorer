@@ -21,6 +21,7 @@ Richieste 3, 9 e 10 di `docs/richieste-27-12-2026.md`. Qui resta com'è fatta, p
 | Punti sul percorso | `services/profilePlaces.ts`: entro 100 m; cime e passi solo se entro 60 m di quota; all'andata e ritorno compaiono due volte; se si coprono resta il più importante (cima, passo, rifugio, bivacco, acqua) |
 | Punti sulla mappa | `createCustomIcon(poi, …, asDrop)`, disegnate in `TrackPanel.tsx`; nascoste mentre si modifica la traccia; `routePinIds` in `App.tsx` li toglie dai segnaposto del filtro (niente doppioni); `thinOnMap` toglie quelli che si coprono a ogni spostamento |
 | Dati dei punti | cime e passi da `public/data/nomi-nordest.json` (`namesInBox`), il resto dai punti dell'app: sempre senza rete. L'analisi del sentiero invece trova le cime quasi solo online |
+| Punti dentro il GPX, percorso in breve | `docs/gruppo-2bis-gpx-punti-e-dati.md` (1.9.11) |
 | Quote mancanti | `elesUnknown` in `services/trackEdit.ts`: «–», mai 0 |
 
 I percorsi in linea retta del pianificatore hanno i km allungati del 18% (stima delle curve): la traccia intera va riportata ai km del profilo, come fa `TrackPanel.tsx`.

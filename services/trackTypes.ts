@@ -1,4 +1,6 @@
 // Tipi delle tracce GPX caricate e dei loro dati.
+import type { POI } from '../types.ts';
+
 export interface TrackPoint {
   lat: number;
   lng: number;
@@ -55,7 +57,14 @@ export interface LoadedTrack {
   times?: (number | undefined)[];
   /** Com'era prima di «Ripara»: «Annulla» la rimette anche dopo aver chiuso l'app */
   beforeRepair?: LoadedTrack;
+  /** Punti dentro il GPX: letti dal file o aggiunti dalla scheda di un punto. Si salvano e si esportano con la traccia */
+  waypoints?: POI[];
+  /** Quello che il file dice del percorso */
+  info?: GpxInfo;
 }
+
+/** desc: testo semplice; type: attività com'è scritta nel file; link: pagina del percorso */
+export interface GpxInfo { desc?: string; type?: string; link?: string }
 
 // --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---
 export interface GpxWeatherCheckpoint {

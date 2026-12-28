@@ -3,7 +3,7 @@
 import { POIType, type POI } from '../types.ts';
 
 /** Etichetta della ricerca → simbolo (services/mapImages.ts, poiGlyph) */
-const KIND_OF_LABEL: Record<string, string> = {
+export const KIND_OF_LABEL: Record<string, string> = {
   'Picco montuoso': 'peak', 'Passo montano': 'saddle',
   'Città': 'city', 'Paese': 'town', 'Comune': 'municipality', 'Quartiere': 'district', 'Frazione': 'hamlet',
   'Località': 'place', 'Località alpina': 'place', 'Luogo': 'place', 'Luogo alpino': 'place', // l'ultima era in uso fino alla 1.2.17
@@ -20,7 +20,8 @@ export const FILTER_LABELS = ['Rifugio', 'Bivacco', 'Ricovero', 'Fontana / Sorge
 
 /** Simbolo di un luogo che non è uno dei cinque tipi dei Filtri; null se lo è (o se non si sa).
  *  Solo per i risultati della ricerca: i punti dell'app e dell'utente possono avere in memoria un'etichetta vecchia sbagliata. */
-export const placeKind = (poi: Pick<POI, 'id' | 'categoryLabel'>): string | null => {
+export const placeKind = (poi: Pick<POI, 'id' | 'categoryLabel' | 'mapKind'>): string | null => {
+  if (poi.mapKind) return poi.mapKind;
   const label = poi.categoryLabel;
   if (!label || !/^(nam|pho|nom|coord)-/.test(poi.id)) return null;
   return KIND_OF_LABEL[label] ?? (label.startsWith('Coordinate GPS') ? 'coords' : null);
@@ -31,4 +32,4 @@ export const KIND_OF_TYPE: Record<POIType, string> = {
   [POIType.REFUGE]: 'rifugio', [POIType.BIVOUAC]: 'bivacco', [POIType.FOUNTAIN]: 'app-fountain', [POIType.PICNIC]: 'app-picnic', [POIType.VIEWPOINT]: 'app-viewpoint',
 };
 /** Simbolo nei risultati della ricerca: lo stesso che avrà il punto sulla mappa. */
-export const listKind = (poi: Pick<POI, 'id' | 'type' | 'categoryLabel'>): string => placeKind(poi) ?? KIND_OF_TYPE[poi.type] ?? 'place';
+export const listKind = (poi: Pick<POI, 'id' | 'type' | 'categoryLabel' | 'mapKind'>): string => placeKind(poi) ?? KIND_OF_TYPE[poi.type] ?? 'place';

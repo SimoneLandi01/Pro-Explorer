@@ -8,8 +8,8 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
 2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
-   - **2 bis, in corso:** fatta la riparazione sui sentieri; **prossimo: aggiungere punti al GPX (34), poi più dati dal file (35)** (`docs/gruppo-2bis-gpx-punti-e-dati.md`). Dopo, punto 3.
-3. **Menu e profilo:**
+   - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve.
+3. **Menu e profilo**, **prossimo: richieste 1, 2 e 5** (`docs/gruppo-3-menu-profilo.md`):
    - sulla mappa il pulsante profilo diventa la scelta dello sport (preset); Impostazioni va nella pagina lista, a sinistra dei filtri. Il pallino degli aggiornamenti va anche sul pulsante della lista, altrimenti dalla mappa non si vede;
    - sezioni di Impostazioni: profilo personale (con gli sport praticati: per ora trekking, sci e snowboard), I miei percorsi (anche dal menu percorsi), meteo, preset sport, notifiche, più quelle di oggi;
    - preset configurabili (mappe e altro), di partenza «Explorer»; si parte dalla «Modalità Scialpinismo»;
@@ -25,8 +25,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.10** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.10.
-- **Prossimo lavoro: richieste 34 e 35** in `docs/gruppo-2bis-gpx-punti-e-dati.md`; poi il gruppo 3, menu e profilo (`docs/gruppo-3-menu-profilo.md`).
+- **Versione pubblicata: web 1.9.11** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.11.
+- **Prossimo lavoro: richieste 1, 2 e 5** in `docs/gruppo-3-menu-profilo.md` (menu e profilo, primo passo); poi le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -145,7 +145,8 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
-| `docs/gruppo-2bis-gpx-punti-e-dati.md`, poi `docs/gruppo-3-menu-profilo.md` | Schede dei prossimi lavori, in ordine |
+| `docs/gruppo-3-menu-profilo.md` | Schede dei prossimi lavori, in ordine |
+| `services/gpxFile.ts`, `services/trackWaypoints.ts`, `services/trackFacts.ts` | GPX: leggere ed esportare, punti aggiunti, percorso in breve (`docs/gruppo-2bis-gpx-punti-e-dati.md`) |
 | `services/trackMatch.ts`, `services/trailGraph.ts`, `maps-build/build-trails.mjs` | «Ripara», rete dei sentieri e come si rigenera |
 | `services/profilePlaces.ts`, `docs/gruppo-2-scheda-gpx.md` | Punti sul percorso; com'è fatta la scheda GPX |
 | `docs/offline-online.md` | Cosa funziona sempre offline e cosa solo online; piano della ricerca offline |

@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { createCustomIcon, createSelectedPin } from '../services/mapIcons';
 import { poiGlyph } from '../services/mapImages';
-import { MAP_POI_LABELS } from '../services/mapInspect';
+import { MAP_POI_LABELS } from '../services/mapPoiLabels';
 import { enrichPoiWithOsmAndMeta } from '../services/localSearch';
 import { NAME_KIND_INFO } from '../services/osmService';
 import { POIType, type POI } from '../types';

@@ -5,6 +5,7 @@ import { ArrowLeftRight, Scissors, Link2, PenLine, Undo2, Footprints } from 'luc
 import TrackRepair from './TrackRepair.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { buildTrack, cutPoints, fullIndexOfPoint, joinedPoints, reversedPoints } from '../services/trackEdit.ts';
+import { mergeWaypoints } from '../services/trackWaypoints.ts';
 import { fmtNum } from '../utils/poiText.ts';
 
 export type TrackEditMode = null | 'cut' | 'join' | 'repair';
@@ -109,7 +110,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
               onClick={() => {
                 const j = joinedPoints(track, o);
                 const gap = j.gapKm > 0.05 ? ` (salto di ${Math.round(j.gapKm * 1000)} m in linea retta)` : '';
-                onReplace(buildTrack(track, j.points, speeds, `${track.name} + ${o.name}`), `Tracce unite${gap}`);
+                onReplace({ ...buildTrack(track, j.points, speeds, `${track.name} + ${o.name}`), waypoints: mergeWaypoints(track.waypoints, o.waypoints) }, `Tracce unite${gap}`);
                 setMode(null);
               }}>
               {o.name} · {fmtNum(o.stats.totalDistance, 1)} km

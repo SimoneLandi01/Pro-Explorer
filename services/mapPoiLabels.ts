@@ -1,0 +1,9 @@
+/** Nomi dei tipi di punto della mappa Montagna (campo kind del livello pois). */
+export const MAP_POI_LABELS: Record<string, string> = {
+  water: 'Acqua potabile', spring: 'Sorgente', camp: 'Campeggio', viewpoint: 'Punto panoramico',
+  lift: 'Stazione impianto', cave: 'Grotta', bus: 'Fermata bus', picnic: 'Area picnic',
+  guidepost: 'Cartello sentieri', climbing: 'Falesia', takeoff: 'Decollo parapendio',
+  parking: 'Parcheggio', food: 'Ristoro', shelter: 'Riparo', info: 'Punto informazioni',
+  restaurant: 'Ristorante', cafe: 'Caffè', bar: 'Bar', hotel: 'Albergo', bench: 'Panchina', toilets: 'Bagni',
+  church: 'Chiesa o cappella', cross: 'Croce o capitello', tower: 'Antenna', sos: 'Telefono di emergenza', board: 'Bacheca', lake: 'Lago',
+};

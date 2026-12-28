@@ -61,6 +61,7 @@ export interface POI {
   // OsmAnd-style Search Metadata (opzionali, non alterano la logica POI pre-esistente)
   categoryLabel?: string;  // es. "Picco montuoso", "Ruscello", "Riserva naturale", "Valle", "Pensilina o ricovero", "Strada"
   locality?: string;       // es. "Castello Tesino"
+  mapKind?: string;        // punti dentro un GPX: simbolo della goccia (peak, bench...), se non è uno dei cinque tipi
   osmSubkind?: 'peak' | 'saddle' | 'valley' | 'stream' | 'water' | 'reserve' | 'shelter' | 'bivouac' | 'refuge' | 'road' | 'fountain' | 'place';
 }
 

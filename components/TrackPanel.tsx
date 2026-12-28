@@ -2,19 +2,28 @@
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
+import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, Calendar, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack } from '../services/trackTypes.ts';
-import { candidatesNear, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
+import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
+import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
 import { ProMarker } from '../services/mainMap.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
 import { distsOf, elesUnknown, fullPoints } from '../services/trackEdit.ts';
 import { climbBetween } from '../utils/climb.ts';
 import type { POI } from '../types.ts';
+import TrackFacts from './TrackFacts.tsx';
+import { steepestStretch } from '../services/trackFacts.ts';
+import type { NetworkId } from '../services/signalModel.ts';
 import type { TrackEditMode } from './TrackEditBar.tsx';
 
 export interface TrackPanelProps {
+  mobileOperator: NetworkId | '';
+  gpxWeatherDepartureDate: string;
+  gpxWeatherDepartureTime: string;
+  exportTrack: (t: LoadedTrack) => void;
+  walkSpeeds: { horizKmh: number; ascentMh: number };
   allPois: POI[];
   endCompare: () => void;
   isMapReady: boolean;
@@ -64,7 +73,7 @@ const PLACES_KEY = 'proexplorer_profile_places_v1';
 const NO_PLACES: ProfilePlace[] = [];
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
+  const { walkSpeeds, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate } = props;
   const track: LoadedTrack | null = currentStatsTrack;
   const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
   useEffect(() => { localStorage.setItem(PLACES_KEY, showPlaces ? '1' : '0'); }, [showPlaces]);
@@ -73,7 +82,10 @@ export default function TrackPanel(props: TrackPanelProps) {
   const pairing = pairTrackIndex != null;
   // GPX senza quote (tutte a 0) o percorso senza rilievo: niente numeri inventati
   const noEle = useMemo(() => !!track && elesUnknown(track), [track?.points, track?.stats]);
-  const needLine = !!track && (pairing || showPlaces);
+  // Punti dentro il GPX: sulla mappa sempre, per ogni traccia visibile; sul profilo quelli della traccia scelta
+  const own = useMemo(() => withKnownPois(mergeWaypoints(...(tracks as LoadedTrack[]).filter(t => !t.hidden).map(t => t.waypoints)), allPois), [tracks, allPois]);
+  const mine = useMemo(() => withKnownPois(track?.waypoints ?? [], allPois), [track?.waypoints, allPois]);
+  const needLine = !!track && (pairing || showPlaces || mine.length > 0 || isTrackPanelExpanded);
   const line = useMemo(() => {
     if (!needLine || !track) return null;
     const full = fullPoints(track), dists = distsOf(full);
@@ -84,17 +96,25 @@ export default function TrackPanel(props: TrackPanelProps) {
   }, [needLine, noEle, track?.latlngs, track?.eles, track?.eles ? null : track?.points]);
   const climb = useMemo(() => (pairing && line && !noEle ? climbBetween(line.map(p => p.ele), line.map(p => p.dist)) : undefined), [pairing, line, noEle]);
 
+  const steepest = useMemo(() => (isTrackPanelExpanded && line ? steepestStretch(line) : null), [isTrackPanelExpanded, line]);
+
   const [places, setPlaces] = useState(NO_PLACES);
   useEffect(() => {
-    if (!showPlaces || !line) { setPlaces(NO_PLACES); return; }
+    if (!line || !(showPlaces || mine.length)) { setPlaces(NO_PLACES); return; }
     let stale = false;
-    candidatesNear(line, allPois).then(c => { if (!stale) setPlaces(placesAlong(line, c)); });
+    (showPlaces ? candidatesNear(line, allPois) : Promise.resolve([])).then(near => {
+      if (!stale) setPlaces(placesAlong(line, [...mine.map(ownCandidate), ...near.filter(c => !mine.some(m => samePlace(m, c.poi)))]));
+    });
     return () => { stale = true; };
-  }, [showPlaces, line, allPois]);
+  }, [showPlaces, line, allPois, mine]);
 
   // Gli stessi punti lungo la traccia sulla mappa, anche a scheda chiusa: gocce come col filtro acceso, il tocco apre la
   // scheda. Non mentre si modifica la traccia: coprirebbero i punti da spostare
-  const pins = useMemo(() => (track?.hidden || trackEditActive ? NO_PLACES : places.filter((p, i) => places.findIndex(q => q.poi.id === p.poi.id) === i)), [places, track?.hidden, trackEditActive]);
+  const pins = useMemo(() => {
+    if (trackEditActive) return NO_PLACES;
+    const near = track?.hidden ? NO_PLACES : places.filter((p, i) => !p.own && places.findIndex(q => q.poi.id === p.poi.id) === i && !own.some(o => samePlace(o, p.poi)));
+    return [...own.map(poi => ({ ...ownCandidate(poi), dist: 0 })), ...near];
+  }, [own, places, track?.hidden, trackEditActive]);
   // Da vuoto a vuoto niente: rifarebbe l'indice di tutti i punti a ogni avvio
   useEffect(() => { setRoutePinIds(old => (!old.size && !pins.length ? old : new Set(pins.map(p => p.poi.id)))); }, [pins]);
   useEffect(() => {
@@ -252,7 +272,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                      <div className="grid grid-cols-4 gap-2 animate-in fade-in slide-in-from-bottom-2">
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Pendenza Max</span>
-                            <span className="text-sm font-bold text-orange-400">{fmtNum(currentStatsTrack.stats.maxGrade || 0)}%</span>
+                            <span className="text-sm font-bold text-orange-400">{steepest ? `${Math.abs(Math.round(steepest.max))}%` : '–'}</span>
                         </div>
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">VAM</span>
@@ -321,8 +341,16 @@ export default function TrackPanel(props: TrackPanelProps) {
                    )}
                  </div>}
 
+                 {/* Copia nuova da salvare o mandare: il file di partenza non si tocca */}
+                 {isTrackPanelExpanded && !trackEditActive && (
+                   <button type="button" data-tour="track-export" onClick={() => exportTrack(track!)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-200 active:bg-zinc-700">
+                     <Download size={14} className="text-orange-400" /> Esporta GPX{mine.length ? ` con ${mine.length} ${mine.length === 1 ? 'punto' : 'punti'}` : ''}
+                   </button>
+                 )}
+
                  {/* Il resto solo a scheda intera: ridotta mostra dati e profilo (richiesta del 27/12/2026) */}
                  {isTrackPanelExpanded && <>
+                 {line && line.length > 1 && <TrackFacts track={track!} line={line} steepest={steepest} pois={allPois} operator={mobileOperator} departureDate={gpxWeatherDepartureDate} departureTime={gpxWeatherDepartureTime} speeds={walkSpeeds} />}
                  {/* --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI TIPOLOGIA PERCORSO, SUPERFICIE, DIFFICOLTÀ SAC & CIME OSM --- */}
                  <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">
                    <div className="flex items-center justify-between gap-2 flex-wrap">

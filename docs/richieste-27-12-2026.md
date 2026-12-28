@@ -37,8 +37,8 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 31 | Legenda delle icone della mappa | 3 | da fare |
 | 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | da fare (APK nuovo) |
-| 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | da fare: `docs/gruppo-2bis-gpx-punti-e-dati.md` |
-| 35 | Ricavare più informazioni da un file GPX | 2 bis | da fare: stesso documento |
+| 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |
+| 35 | Ricavare più informazioni da un file GPX | 2 bis | fatto (1.9.11): stesso documento |
 | 37 | Riparare un GPX che non combacia coi sentieri, facendolo seguire i sentieri veri | 2 bis | fatto (1.9.8, verde esatta sul sentiero dalla 1.9.9) |
 | 38 | Dopo un aggiornamento vedere la parte della guida che spiega le novità | 2 bis | fatto (1.9.8) |
 | 39 | Icona dell'acqua coerente con le altre, come nei Filtri | 2 bis | fatto (1.9.8) |

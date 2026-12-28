@@ -6,6 +6,7 @@ import AvalancheCard from './AvalancheCard.tsx';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 import type { CardPoint } from '../utils/mapPoint.ts';
 import type { POI } from '../types.ts';
+import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import SignalBox, { OperatorSignal } from './SignalBox';
 import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
@@ -16,6 +17,8 @@ export interface InspectedPointCardProps {
   point: CardPoint | null;
   /** Punto dell'elenco dell'app (rifugio, bivacco...); null per un punto qualsiasi della mappa. */
   poi: POI | null;
+  /** Traccia a cui si può aggiungere il punto; null: nessuna traccia visibile qui vicino. */
+  gpxPoint: GpxPoint | null;
   onClose: () => void;
   openDetails: () => void;
   isFavorite: boolean;
@@ -57,7 +60,7 @@ function Action({ icon, label, look, onClick, pressed, title }: { icon: React.Re
 }
 
 export default function InspectedPointCard(props: InspectedPointCardProps) {
-  const { point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
+  const { gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
   if (!point) return null;
   const { lat, lng, weather } = point;
   const altText = point.isLoadingAltitude ? '...' : point.altitude !== null ? `${point.altitude} m` : 'Quota non nota';
@@ -259,6 +262,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
           <Action icon={<Plus size={17} />} label="Salva" look={MAIN} onClick={handleSaveWaypointFromPoint} title="Salva nei tuoi punti" />
         )}
       </div>
+      <GpxPointButton gpxPoint={gpxPoint} className="mt-1.5" />
     </div>
   );
 }

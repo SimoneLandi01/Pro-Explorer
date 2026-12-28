@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.11", "date": "2026-12-28", "changes": [
+    ["nuovo", "«Aggiungi al GPX» nella scheda di un punto: con una traccia aperta il punto entra nel suo GPX e resta sulla mappa. La linea non cambia."],
+    ["nuovo", "«Esporta GPX» nella scheda della traccia: una copia nuova con i punti aggiunti, il file di partenza non si tocca."],
+    ["nuovo", "«Il percorso in breve»: tratto più ripido, salita più lunga, km per quota, tratti senza acqua o rifugi, segnale, arrivo rispetto al tramonto."],
+    ["nuovo", "I punti già presenti in un file GPX si vedono sulla mappa, con nome e descrizione."],
+    ["corretto", "La pendenza massima di una traccia era troppo alta: ora si misura su almeno 200 metri."],
+    ["corretto", "Un punto del file più alto del sentiero poteva creare una cima falsa nel profilo."]
+  ] },
   { "version": "1.9.10", "date": "2026-12-28", "changes": [
     ["corretto", "Nella Lista la scheda della traccia GPX non copre più la pagina: la ritrovi tornando sulla mappa."],
     ["migliorato", "In «Ripara» il testo è più corto: quanti chilometri seguono i sentieri e quanti restano come prima."]
