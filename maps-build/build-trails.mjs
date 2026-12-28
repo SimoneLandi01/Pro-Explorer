@@ -11,7 +11,7 @@
 //   u8 attributi[E]                                      (bit 0-2 tipo, 3-5 SAC, 6-7 fondo)
 //   JSON con i numeri dei sentieri (indice 0 = nessuno)
 //
-// Uso: node maps-build/build-trails.mjs
+// Uso: node maps-build/build-trails.mjs [file di uscita]
 import fs from 'node:fs';
 import path from 'node:path';
 import zlib from 'node:zlib';
@@ -22,9 +22,9 @@ import { PNG } from 'pngjs';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const PBF = path.join(HERE, 'data', 'nord-est-latest.osm.pbf');
 const DEM_DIR = path.join(HERE, 'data', 'rilievo', '12');
-const OUT = path.join(HERE, 'out', 'rilievo', 'sentieri-nordest.bin.gz');
+const OUT = process.argv[2] ? path.resolve(process.argv[2]) : path.join(HERE, 'out', 'rilievo', 'sentieri-nordest.bin.gz');
 const BBOX = [10.25, 44.75, 13.25, 47.25];
-const SIMPLIFY_M = 4;
+const SIMPLIFY_M = 0.5; // come la mappa disegnata: con 4 m percorsi e tracce riparate tagliavano le curve (difetto 129)
 
 // Tipo: 0 sentiero, 1 carrareccia, 2 strada minore, 3 strada principale, 4 via ferrata
 const KIND = {
@@ -196,9 +196,10 @@ function simplify(seq) { // Douglas-Peucker in metri, seq = [[lat, lon], ...]
   while (stack.length) {
     const [a, b] = stack.pop();
     let best = -1, bd = 0;
-    const dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy) || 1e-9;
+    const dx = X[b] - X[a], dy = Y[b] - Y[a], L = Math.hypot(dx, dy);
     for (let i = a + 1; i < b; i++) {
-      const d = Math.abs(dy * (X[i] - X[a]) - dx * (Y[i] - Y[a])) / L;
+      // anello: gli estremi coincidono, conta la distanza dal punto (difetto 131: gli anelli perdevano la forma)
+      const d = L > 0.01 ? Math.abs(dy * (X[i] - X[a]) - dx * (Y[i] - Y[a])) / L : Math.hypot(X[i] - X[a], Y[i] - Y[a]);
       if (d > bd) { bd = d; best = i; }
     }
     if (bd > SIMPLIFY_M) { keep[best] = 1; stack.push([a, best], [best, b]); }

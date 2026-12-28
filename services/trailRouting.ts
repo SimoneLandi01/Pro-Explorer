@@ -1,5 +1,5 @@
 // Calcolo dei percorsi sui sentieri senza rete, per il pianificatore della mappa principale.
-// La rete dei sentieri (file «trails» del Centro Mappe, ~40 MB) si carica nel worker solo al primo
+// La rete dei sentieri (file «trails» del Centro Mappe, ~70 MB) si carica nel worker solo al primo
 // percorso: prima non occupa memoria. Se il file manca si torna ai router in rete o alla linea retta.
 import { readTrailGraphFile } from './offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from './trailRouter.worker';

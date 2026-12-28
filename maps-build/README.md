@@ -34,7 +34,7 @@ Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/
    ```
    npm run maps:trails
    ```
-   Esce `sentieri-nordest.bin.gz` (~42 MB): sentieri, carrarecce, ferrate e strade minori con grado SAC,
+   Esce `sentieri-nordest.bin.gz` (~70 MB): sentieri, carrarecce, ferrate e strade minori con grado SAC,
    fondo e numero del sentiero. Il formato è descritto in cima a `build-trails.mjs`.
 5. I file finiscono in `maps-build/out/`.
 

@@ -52,7 +52,7 @@ semplificate, quindi i collegamenti tra sentieri non sono affidabili.
 
 Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 
-- Rete costruita da OSM: 1,9 milioni di tratti, 42 MB compressi.
+- Rete costruita da OSM: 1,9 milioni di tratti, 70 MB compressi dal 28/12/2026 (curve a 0,5 m, prima 42 MB a 4 m).
 - Sul Galaxy S20: caricamento 2,4 s (nel worker, la mappa resta fluida), un percorso con due tratti
   in 36 ms. Memoria dell'app circa 320 MB.
 - Tocco = tappa, tappe trascinabili, annulla, profilo escursionismo/alpinismo, totali, tipo, fondo,
@@ -71,7 +71,7 @@ Prima prova fatta, nella pagina della nuova mappa (tasto "Pianifica"):
 
 ## Domande per Simone (risposte del 16–17/12/2026)
 
-- Il file della rete dei sentieri va bene da scaricare a parte? **Sì.** Oggi si scarica dal Centro Mappe Offline (40 MB).
+- Il file della rete dei sentieri va bene da scaricare a parte? **Sì.** Oggi si scarica dal Centro Mappe Offline (70 MB).
 - Andatura: va bene la formula CAI (salita 300 m/h, 4 km/h in piano), regolabile? **Sì.**
 
 ## Stato nella mappa principale (17/12/2026, versione 1.2.0)

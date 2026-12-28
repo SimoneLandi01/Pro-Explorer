@@ -31,6 +31,8 @@ Dal file quindi: descrizione, tipo, link. Il resto si calcola da posizione e quo
 
 ## 37. Riparare il GPX seguendo i sentieri: fatto con la 1.9.8 (28/12/2026)
 
+**Migliorato con la 1.9.9**, segnalato dal proprietario guardando la mappa: la verde ora segue ogni curva. Rete dei sentieri rifatta a 0,5 m (`mappe-2026-12-28`), prima 4 m.
+
 Pulsante «Ripara» nella scheda intera. Anteprima sulla mappa: traccia originale più linea verde, intera sui sentieri e tratteggiata dove resta com'era; poi «Usa quella verde» o «Tieni l'originale». Con due punti a confronto ripara solo quel tratto. «Annulla» rimette l'originale anche dopo aver chiuso l'app (`LoadedTrack.beforeRepair`). Senza rete.
 
 - **Calcolo:** `services/trackMatch.ts`, nel worker della rete dei sentieri. Sceglie la sequenza intera di sentieri più probabile (modello di Markov nascosto, Viterbi) tra «su questo sentiero» e «fuori sentiero». Un sentiero oltre circa 25-30 m non cattura la traccia: **mai portare qualcuno su un sentiero che non ha fatto.**
@@ -44,6 +46,8 @@ Misure del 28/12/2026:
 | 21 tracce di `Download/GPX`, distanza dal sentiero | di solito 1-9 m; una per il 44% lontana dai sentieri |
 | Percorsi noti sporcati con errore GPS di 4 / 8 / 14 m, parte sbagliata | 0,6% / 1-2% / 8% (punto per punto: 2% / 8% / 22%) |
 | 63 tracce vere riparate | nessun pezzo perso (al massimo 53 m dalla linea originale), quota massima uguale entro 2,3 m |
-| Tempo | 5-50 ms per traccia; sul telefono circa 3 s la prima volta, per caricare la rete |
+| Verde rispetto al sentiero, 63 tracce vere | 1.9.8: 95% entro 2,6 m, massimo 20 m; 1.9.9: massimo 0,01 m (sul telefono 0,6 m dal disegno della mappa) |
+| Sentieri ad anello veri, percorsi nei due versi con rumore GPS | 128 su 128 riparati bene |
+| Tempo | 5-50 ms per traccia; sul telefono 3-4,5 s la prima volta, per caricare la rete |
 
 **Limiti:** con errori GPS forti (14 m e oltre) può sbagliare un bivio: per questo c'è l'anteprima. I salti isolati del GPS lontano da ogni sentiero restano, tratteggiati (2 in 63 tracce): senza orari non si distinguono da una cima raggiunta fuori sentiero.

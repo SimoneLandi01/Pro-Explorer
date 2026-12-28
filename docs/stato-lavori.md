@@ -25,9 +25,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.8** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.8.
+- **Versione pubblicata: web 1.9.9** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.9.
 - **Prossimo lavoro: richieste 34 e 35** in `docs/gruppo-2bis-gpx-punti-e-dati.md`; poi il gruppo 3, menu e profilo (`docs/gruppo-3-menu-profilo.md`).
-- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili) e rete dei sentieri: `mappe-2026-12-24`.
+- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
 
@@ -185,7 +185,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
   - Deve funzionare anche offline; online può avere più funzioni.
   - Funzioni: tocco sulla mappa, profilo e tipo di fondo, modifica GPX.
   - Ordine: prima MapLibre e 3D, poi il planner.
-  - Rete dei sentieri come file a parte (circa 42 MB): approvato.
+  - Rete dei sentieri come file a parte (circa 70 MB dal 28/12/2026): approvato.
   - Formula dei tempi CAI/DIN: approvata.
 - **Stile mappa (17/12/2026).**
   - Scelto lo stile «classica».

@@ -4,6 +4,7 @@ Dettagli dei lavori già fatti, spostati qui da `stato-lavori.md` il 27/12/2026 
 
 ## Lavori fatti e stato al 27/12/2026
 
+- **Verde esatta sul sentiero (28/12/2026, 1.9.9):** il proprietario ha visto che «Ripara» tagliava le curve. Rete dei sentieri rifatta con `maps-build/build-trails.mjs` a 0,5 m e con gli anelli, pubblicata col suo sì (`mappe-2026-12-28`, 70 MB); difetti 129-131. La prova precedente non se n'era accorta perché il «sentiero vero» veniva dalla stessa rete semplificata: ora si confronta col sentiero disegnato. Aperto: nel Centro Mappe la mappa Montagna mostra «dati del 1 gen 1970» (nel file `osmosisreplicationtime` vale 1970-01-01), da correggere.
 - **«Ripara» sui sentieri (28/12/2026, 1.9.8):** richiesta 37, `docs/gruppo-2bis-gpx-punti-e-dati.md`; con lei la guida delle novità dopo un aggiornamento (38) e l'icona dell'acqua a linee (39). 258 test, 18 scenari, 21 tracce vere in modalità aereo; calcolo provato al computer su 63 tracce vere (anche quelle di `Download/saved`).
 - **Scheda GPX (27/12/2026, 1.9.7):** richieste 3, 9 e 10, `docs/gruppo-2-scheda-gpx.md`. Punti anche lungo la traccia sulla mappa, come gocce dei filtri, chiesti dal proprietario guardando le prove. 243 test, 20 scenari, 21 tracce vere in modalità aereo. Lo scenario `ricerca` è fallito due volte per pochi fotogrammi (25, soglia 30), mai per lo schermo nero; poi passato 4 volte di fila, e 4 su 4 sia con la 1.9.6 sia con la 1.9.7: non dipende da queste modifiche. Ora il messaggio dice quale delle due cose è successa.
 - **Radar a 27 ore e tre segnalazioni (25/12/2026, 1.9.3):** modello tedesco dopo quello francese (`docs/radar-previsione.md`, «Modello tedesco»); difetti 114-117: grotte con simbolo proprio, scheda GPX a metà senza pulsanti di modifica, niente pulsanti dietro la scheda della webcam.
@@ -133,4 +134,4 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 7. Planner e modifica GPX, stile Komoot: fatto il 20/12/2026 (pianificatore 1.2.6–1.2.7; modifica GPX, andatura e tappa in mezzo nella 1.2.8). Dettagli in `docs/piano-planner.md`.
    - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
    - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
-   - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 42 MB).
+   - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 70 MB dal 28/12/2026).

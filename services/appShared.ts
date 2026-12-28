@@ -11,7 +11,8 @@ export const OUTDOOR_KIND_LABELS: Record<OfflineArchiveKind, string> = {
 };
 // Rete sentieri e rilievo a 26 m del 24/12/2026. Neve e copertura del telefono si calcolano con quel rilievo (TERRAIN_BASE):
 // gli zoom 8-12 del rilievo fine sono gli stessi (lo controlla maps-build/controlla-fine.py)
-export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-24';
+// Rete dei sentieri con tutte le curve, 0,5 m invece di 4 (difetto 129): pubblicare questa release PRIMA dell'app
+export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-28';
 export const TERRAIN_BASE = { release: 'mappe-2026-12-24', bytes: 122351824 };
 // Rilievo fine, 6,6 m sui monti (docs/rilievo-quote.md): pubblicare questa release PRIMA dell'app
 export const OUTDOOR_TERRAIN_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-24-fine';
@@ -22,7 +23,7 @@ export const OUTDOOR_VECTOR_RELEASE = OUTDOOR_TERRAIN_RELEASE;
 export const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
   vector: 319510144,
   terrain: 794196966,
-  trails: 41492608,
+  trails: 69745967,
 };
 export const OUTDOOR_UPDATE_DISMISSED_KEY = 'proexplorer_map_update_dismissed_v1';
 export const outdoorStale = (kind: OfflineArchiveKind, info?: OfflineArchiveInfo) => !!info && (!!info.damaged || info.sizeBytes !== OUTDOOR_LATEST_SIZES[kind]);

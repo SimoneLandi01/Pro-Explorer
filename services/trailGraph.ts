@@ -240,10 +240,13 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
   // arrivo: dai due estremi del tratto di b fino al punto agganciato
   const eb = b.edge;
   const fromFromB = partial(g, eb, 0, b.t), fromToB = partial(g, eb, 1, b.t);
-  const endCost = new Map<number, number>([
+  const endCosts: [number, number][] = [
     [g.from[eb], cost(g.attr[eb], fromFromB.len, fromFromB.up, fromFromB.down)],
     [g.to[eb], cost(g.attr[eb], fromToB.len, fromToB.up, fromToB.down)],
-  ]);
+  ];
+  // Capo del tratto (0 o 1) da usare per un incrocio: in un anello sono lo stesso incrocio e si prende il verso migliore
+  const side = (c: [number, number][], v: number) => (c[1][0] !== v || (c[0][0] === v && c[0][1] <= c[1][1]) ? 0 : 1);
+  const endCost = new Map(endCosts.map(([v]) => [v, endCosts[side(endCosts, v)][1]]));
   let bestTotal = direct ? direct.c : Infinity, bestEnd = -1;
 
   while (heapF.length) {
@@ -277,8 +280,8 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
       v = rev ? g.to[edge] : g.from[edge];
     }
     mid.reverse();
-    const startPiece = { edge: ea, t0: a.t, t1: v === g.from[ea] ? 0 : 1 };
-    const endPiece = { edge: eb, t0: bestEnd === g.from[eb] ? 0 : 1, t1: b.t };
+    const startPiece = { edge: ea, t0: a.t, t1: side(startCosts, v) };
+    const endPiece = { edge: eb, t0: side(endCosts, bestEnd), t1: b.t };
     pieces = [startPiece, ...mid, endPiece];
   }
 

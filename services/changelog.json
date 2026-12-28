@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.9", "date": "2026-12-28", "changes": [
+    ["corretto", "«Ripara» e i percorsi disegnati seguono il sentiero in ogni curva: prima le tagliavano fino a 4 metri."],
+    ["migliorato", "Rete dei sentieri nuova e più precisa, anche per i sentieri ad anello: tocca «Aggiorna» quando l'app la propone."],
+    ["corretto", "In «Ripara» la parte tratteggiata segue la traccia originale anche nel punto in cui lascia il sentiero."]
+  ] },
   { "version": "1.9.8", "date": "2026-12-28", "changes": [
     ["nuovo", "«Ripara» nella scheda GPX: riporta sui sentieri una traccia registrata male dal GPS, tutta o solo tra due punti, anche senza rete."],
     ["nuovo", "Dopo un aggiornamento «Fammi vedere come funziona» apre i menu cambiati e spiega le novità."],

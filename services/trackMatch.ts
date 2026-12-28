@@ -24,6 +24,8 @@ const SIGMA = 10;        // errore tipico del GPS
 const BETA = 5;          // metri di differenza tollerati tra strada sulla rete e strada della traccia
 const OFF = 3.1;         // costo di restare fuori: come un sentiero a 25 m
 const SWITCH = 9;        // costo di lasciare o prendere un sentiero
+const LEFT = 12;         // più lontano di così, in cima o in fondo a un pezzo, la traccia sta lasciando il sentiero
+const STILL = 15;        // metri lungo il sentiero entro cui la traccia è ferma nello stesso punto
 const SPUR = 20;         // andate e ritorni più corti sono rumore
 const MAX_CAND = 12;
 const M = 111195;
@@ -136,13 +138,15 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
     reachCache.set(v, { limit, m });
     return m;
   };
-  const ends = (c: Cand): [number, number][] => [[g.from[c.edge], c.s], [g.to[c.edge], edge(c.edge).len - c.s]];
-  const link = (a: Cand, b: Cand, limit: number): { d: number; va?: number; vb?: number } => {
-    let best: { d: number; va?: number; vb?: number } = { d: a.edge === b.edge ? Math.abs(a.s - b.s) : Infinity };
-    for (const [va, da] of ends(a)) {
+  // Incrocio, metri per arrivarci, posizione di quel capo sul tratto: in un anello i due capi sono lo stesso incrocio
+  const ends = (c: Cand): [number, number, number][] => { const L = edge(c.edge).len; return [[g.from[c.edge], c.s, 0], [g.to[c.edge], L - c.s, L]]; };
+  type Link = { d: number; va?: number; vb?: number; sa?: number; sb?: number };
+  const link = (a: Cand, b: Cand, limit: number): Link => {
+    let best: Link = { d: a.edge === b.edge ? Math.abs(a.s - b.s) : Infinity };
+    for (const [va, da, sa] of ends(a)) {
       if (da >= best.d || da > limit) continue;
       const m = reach(va, limit);
-      for (const [vb, db] of ends(b)) { const d = da + (m.get(vb)?.d ?? Infinity) + db; if (d < best.d) best = { d, va, vb }; }
+      for (const [vb, db, sb] of ends(b)) { const d = da + (m.get(vb)?.d ?? Infinity) + db; if (d < best.d) best = { d, va, vb, sa, sb }; }
     }
     return best;
   };
@@ -173,6 +177,34 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
   for (let k = obs.length - 1; k > 0; k--) state[k - 1] = back[k - 1][state[k]];
   const at = (k: number): Cand | null => (state[k] ? cands[k][state[k] - 1] : null);
 
+  // Quando la traccia lascia un sentiero i primi punti lontani gli restano agganciati, perché cambiare costa: si torna a
+  // dove lo tocca davvero, così il pezzo fuori comincia lì e non salta punti originali. Da `k` verso l'interno (`dir`) fino a `stop`.
+  const release = (k: number, dir: number, stop: number): number => {
+    const d = (q: number) => ((stop - q) * dir >= 0 ? at(q)!.d : Infinity);
+    if (d(k) <= LEFT) return k;
+    let best = k, walked = 0;
+    // Fermo in un punto del sentiero mentre la traccia va avanti: finito il sentiero, o attraversato
+    for (let q = k, near = k; q !== stop;) {
+      walked += obs[dir > 0 ? q + 1 : q].step; q += dir;
+      const along = link(at(q)!, at(k)!, 60).d;
+      if (along > STILL) break;
+      if (d(q) < d(near)) near = q;
+      if (walked - along > STILL) best = near;
+    }
+    // In cima e in fondo alla traccia un punto lontano può essere solo rumore; accanto a un pezzo fuori la lascia di sicuro
+    if (k === 0 || k === obs.length - 1) return best;
+    let q = k;
+    while (Math.min(d(q + dir), d(q + 2 * dir)) < d(q) - 1) q += dir;
+    return (q - best) * dir > 0 ? q : best;
+  };
+  for (let a = 0, b; a < obs.length; a = b + 1) {
+    b = a;
+    if (!state[a]) continue;
+    while (b + 1 < obs.length && state[b + 1]) b++;
+    const j = release(b, -1, a), i = release(a, 1, j), alone = i === j; // un punto solo non è un sentiero percorso
+    for (let k = a; k <= b; k++) if (k < i || k > j || alone) state[k] = 0;
+  }
+
   // Dalla sequenza alla linea: pezzi continui sui sentieri, senza i va e vieni del rumore
   const points: MatchedPoint[] = [], shifts: number[] = [];
   let onM = 0, offM = 0, k = 0, doneSrc = -1;
@@ -183,11 +215,11 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
   };
   while (k < obs.length) {
     const first = k, on = !!at(k);
-    while (k + 1 < obs.length && !!at(k + 1) === on && (!on || back[k][state[k + 1]] > 0)) k++;
+    while (k + 1 < obs.length && !!at(k + 1) === on && !(on && obs[k + 1].step > MAX_GAP)) k++;
     if (!on) {
       // Punti originali, tutti: qui la traccia non si tocca
-      for (let i = Math.max(Math.ceil(obs[first].src), doneSrc + 1); i <= obs[k].src; i++) add({ lat: track[i][0], lng: track[i][1], src: i, onTrail: false });
-      doneSrc = Math.floor(obs[k].src);
+      const end = k + 1 < obs.length ? obs[k + 1].src : track.length;
+      for (let i = doneSrc + 1; i < end; i++) { add({ lat: track[i][0], lng: track[i][1], src: i, onTrail: false }); doneSrc = i; }
     } else {
       const runs: Run[] = [];
       const push = (r: Run) => {
@@ -197,13 +229,13 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
       const c0 = at(first)!;
       push({ edge: c0.edge, s0: c0.s, s1: c0.s, k0: first, k1: first, marks: [[c0.s, first]] });
       for (let q = first + 1; q <= k; q++) {
-        const a = at(q - 1)!, b = at(q)!, l = link(a, b, limitOf(obs[q].step)), lb = edge(b.edge).len;
+        const a = at(q - 1)!, b = at(q)!, l = link(a, b, limitOf(obs[q].step));
         if (l.va == null) { push({ edge: b.edge, s0: a.s, s1: b.s, k0: q - 1, k1: q, marks: [[b.s, q]] }); continue; }
-        push({ edge: a.edge, s0: a.s, s1: l.va === g.from[a.edge] ? 0 : edge(a.edge).len, k0: q - 1, k1: q, marks: [] });
+        push({ edge: a.edge, s0: a.s, s1: l.sa!, k0: q - 1, k1: q, marks: [] });
         const chain: number[] = [], m = reach(l.va, limitOf(obs[q].step));
         for (let v = l.vb!; v !== l.va;) { const ad = m.get(v)!.via; chain.push(ad); v = ad & 1 ? g.to[ad >> 1] : g.from[ad >> 1]; }
         for (const ad of chain.reverse()) { const L = edge(ad >> 1).len; push({ edge: ad >> 1, s0: ad & 1 ? L : 0, s1: ad & 1 ? 0 : L, k0: q - 1, k1: q, marks: [] }); }
-        push({ edge: b.edge, s0: l.vb === g.from[b.edge] ? 0 : lb, s1: b.s, k0: q - 1, k1: q, marks: [[b.s, q]] });
+        push({ edge: b.edge, s0: l.sb!, s1: b.s, k0: q - 1, k1: q, marks: [[b.s, q]] });
       }
       dropSpurs(runs);
       for (let q = first; q <= k; q++) shifts.push(at(q)!.d);

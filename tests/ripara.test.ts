@@ -1,7 +1,7 @@
 // «Ripara»: traccia riportata sui sentieri (services/trackMatch.ts)
 import { describe, expect, it } from 'vitest';
 import { matchTrack, type MatchResult } from '../services/trackMatch';
-import { parseTrailGraph } from '../services/trailGraph';
+import { findRoute, parseTrailGraph, snapToTrail } from '../services/trailGraph';
 import { buildTrack, cutPoints, repairedPoints } from '../services/trackEdit';
 import { repairLines } from '../components/TrackRepair';
 import { graphFile } from './helpers';
@@ -62,6 +62,28 @@ describe('riparazione della traccia', () => {
     expect(m.offM).toBeGreaterThan(550);
     for (const p of kept) expect([p.lat, p.lng]).toEqual(track[p.src]);
     expect(dist(lineOf(m)[m.points.length - 1], at(1100, 400))).toBeLessThan(0.1);
+  });
+  it('dove la traccia lascia il sentiero nessun punto originale va perso (difetto 130)', () => {
+    // Finito il sentiero la traccia gira e torna indietro: i primi punti restavano agganciati alla fine del sentiero
+    const v = [at(0, 0), at(500, 0)], g = net(v, [[0, 1]]), off = [at(500, 9), at(496, 18), at(490, 27), at(484, 36), at(478, 45), at(470, 60), at(470, 300)];
+    for (const back of [false, true]) {
+      const track = [...record(v, 3), ...off], m = matchTrack(g, back ? track.reverse() : track)!, line = lineOf(m);
+      for (const q of off.slice(1)) expect(farFrom(line, q)).toBeLessThan(0.5);
+      expect(m.points.filter((p, i) => i && p.onTrail !== m.points[i - 1].onTrail).length).toBe(1);
+    }
+  });
+  it('un errore forte del GPS in partenza o in arrivo non stacca dal sentiero', () => {
+    const g = net([at(-100, 0), at(900, 0)], [[0, 1]]), line = Array.from({ length: 60 }, (_, k) => at(k * 10, [19.5, 11.6, 8.7, 3.9, 3.4][k] ?? 2));
+    for (const track of [line, [...line].reverse()]) expect(matchTrack(g, track)!.offM).toBe(0);
+  });
+  it('sentiero ad anello: segue il giro nei due versi e prende la via più corta (difetto 131)', () => {
+    const v = [at(-300, 0), at(0, 0)], mid = [at(100, 80), at(250, 80), at(300, 0), at(250, -80), at(100, -80)], ring = [v[1], ...mid, v[1]];
+    const g = parseTrailGraph(graphFile(v, [{ a: 0, b: 1, len: 300, up: 0, down: 0, attr: 0, ref: 0 }, { a: 1, b: 1, len: Math.round(length(ring)), up: 0, down: 0, attr: 0, ref: 0, mid }], ['']));
+    for (const way of [ring, [...ring].reverse()]) { const truth = [v[0], ...way, v[0]]; expectOn(matchTrack(g, record(truth, 5))!, truth); }
+    for (const p of [at(100, 80), at(100, -80)]) {
+      const there = snapToTrail(g, ...p)!, home = snapToTrail(g, ...v[0])!, m = 300 + Math.hypot(100, 80);
+      for (const r of [findRoute(g, home, there)!, findRoute(g, there, home)!]) { expect(Math.abs(r.lengthM - m)).toBeLessThan(3); expect(Math.abs(length(r.coords) - m)).toBeLessThan(3); }
+    }
   });
   it('un sentiero attraversato in linea retta non cattura chi scende fuori sentiero', () => {
     const g = net([at(-400, 0), at(400, 0)], [[0, 1]]), m = matchTrack(g, record([at(0, 400), at(0, -400)]))!;
