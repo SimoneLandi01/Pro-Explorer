@@ -32,6 +32,7 @@ const V14 = '1.4.0';
 const V15 = '1.5.0';
 const V19 = '1.9.15';
 const V20 = '1.9.16';
+const V21 = '1.9.17';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -77,8 +78,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     ...MAPS_MAIN,
-    { id: 'sport', since: V20, target: 'profile', title: 'Sport e impostazioni',
-      text: 'L\'omino sceglie lo sport. Explorer sono le tue scelte di sempre; Scialpinismo cambia mappa, livelli, filtri e passo. Tornando a Explorer ritrovi tutto com\'era. In fondo al menu ci sono le Impostazioni.' },
+    { id: 'sport', since: V21, target: 'profile', title: 'Sport e impostazioni',
+      text: 'L\'omino sceglie lo sport: Explorer sono le tue scelte di sempre, poi ci sono gli sport che pratichi e un preset tuo. Ognuno ha mappa, livelli, filtri e passo; tornando a Explorer ritrovi tutto com\'era. In fondo al menu ci sono le Impostazioni.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
@@ -204,8 +205,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
     { id: 'settings.tracks', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
       text: 'Tutte le tracce che hai caricato, in una pagina sola. Si apre anche dal menu Percorsi sulla mappa.' },
-    { id: 'settings.sport', since: V20, target: 'text:Preset sport', title: 'Preset sport',
-      text: 'Decidi cosa cambia quando accendi Scialpinismo: mappa, pendenze, valanghe, punti in evidenza e passo.' },
+    { id: 'settings.practiced', since: V21, target: 'text:Il mio profilo', title: 'Sport che pratichi',
+      text: 'Nel profilo segni i tuoi sport: solo quelli compaiono nel menu dell\'omino.' },
+    { id: 'settings.sport', since: V21, target: 'text:Preset sport', title: 'Preset sport',
+      text: 'Accendi uno sport e decidi cosa cambia: mappa, livelli, filtri e passo. Al preset personale puoi dare il nome che vuoi.' },
     { id: 'settings.offline', since: V20, target: 'text:Mappe offline', title: 'Mappe offline',
       text: 'Adesso si aprono da qui. Scarica una volta la mappa Montagna: sentieri, ferrate, rilievo e calcolo dei percorsi funzionano anche in modalità aereo.' },
     { id: 'settings.home-map', since: V15, target: 'text:Il mio profilo', title: 'Casa',

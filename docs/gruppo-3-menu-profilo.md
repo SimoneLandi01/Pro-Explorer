@@ -1,6 +1,6 @@
 # Gruppo 3: menu e profilo
 
-Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15 e 1.9.16); prossimo: il punto 3, mappe offline.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
+Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17); prossimo: il punto 3, mappe offline.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
 
 ## Ordine
 
@@ -16,7 +16,10 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
    - Scialpinismo di partenza: mappa Neve, pendenze oltre 30°, rifugi e bivacchi, 4 km/h, +400 e −1000 m/h (metodo Munter: 4 unità l'ora in salita, 10 in discesa con gli sci). Intensità della neve e rete del telefono non cambiano con lo sport.
    - Se l'app non ricorda mappa o filtri, con Scialpinismo acceso si riapre con quelli messi da parte. Il backup contiene gli sport; un file vecchio riporta a Explorer.
    - Il pianificatore ha un'andatura sua (lenta, normale, veloce): non segue il passo dello sport. Da decidere col gruppo del pianificatore.
-   - Sport praticati nel profilo: rimandati al terzo preset (sci o snowboard in pista), con due soli non cambierebbero niente.
+   - **Dalla 1.9.17 i preset non sono più fissi** (richiesta del 28/12/2026). In Impostazioni › Il mio profilo si segnano gli sport praticati (trekking, corsa in montagna, scialpinismo, ciaspole, sci e snowboard) e solo quelli compaiono dall'omino. In più c'è sempre un preset personale (`custom`): nome a scelta, parte dalle scelte di Explorer.
+   - Preset sport configura lo sport acceso, per intero: mappa, voci da mostrare, livelli, tutti i filtri (`components/FilterGroups.tsx`, gli stessi del menu Filtri), passo. Con Explorer acceso non c'è niente da configurare: valgono le scelte fatte nell'app.
+   - Togliere uno sport dal profilo non cancella le sue scelte; se era acceso si torna a Explorer. Chi aveva usato Scialpinismo con la 1.9.16 lo ritrova già segnato.
+   - Passi di partenza: trekking e sci in pista quello standard CAI; corsa il preset «Veloce / corsa»; ciaspole 3 km/h, +300 e −500 m/h. Le ciaspole vengono dal riassunto di una ricerca (Alpenverein: 300 m/h e 3 km/h): il documento originale non si è potuto aprire. Ferrate senza preset: nessuna fonte per il passo.
    - **Mappe offline solo nelle Impostazioni** (richiesta del 28/12/2026): via il pulsante dalla barra in alto. La pagina sta sopra le Impostazioni e Indietro torna lì. Restano gli avvisi sulla mappa quando la mappa è da aggiornare, danneggiata o serve al 3D.
 3. **Mappe offline** con scelta del tipo (4), **legenda delle icone** (31), **«info»** per le funzioni complesse (8).
 4. **Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).

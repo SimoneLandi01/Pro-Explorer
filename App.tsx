@@ -240,7 +240,7 @@ import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
-import { cleanSportStore, loadSport, saveSport, sportDefault, sportName, sportState, startState, switchSport, type SportId, type SportState, type SportStore } from './services/sportPresets.ts';
+import { loadSport, saveSport, sportFromBackup, sportName, sportStart, sportState, startState, switchSport, type PracticedId, type SportId, type SportState, type SportStore } from './services/sportPresets.ts';
 import SportChoice from './components/SportChoice.tsx';
 import type { MapsView, SkiTour } from './components/MapsSheet.tsx';
 import type { Webcam } from './services/webcams.ts';
@@ -274,7 +274,7 @@ export default function App() {
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // Preset sport (services/sportPresets.ts): di partenza «Explorer», le scelte di sempre
   const [sport, setSport] = useState<SportStore>(loadSport);
-  const [sportStart] = useState(() => startState(sport));
+  const [sportAtStart] = useState(() => startState(sport));
   const [isSportMenuOpen, setIsSportMenuOpen] = useState(false);
   const [mapsPrefsEpoch, setMapsPrefsEpoch] = useState(0);
   // A4.4: pulsanti nascosti con un tocco su un punto vuoto della mappa (come Mapy)
@@ -374,10 +374,10 @@ export default function App() {
       const savedF = loadSavedFiltersStartupState();
       if (savedF) return Boolean(savedF.showFavoritesOnly);
     }
-    return Boolean(sportStart?.filters.showFavoritesOnly);
+    return Boolean(sportAtStart?.filters.showFavoritesOnly);
   });
   const [home, setHomeState] = useState<HomePlace | null>(loadHome);
-  const [homeMaxKm, setHomeMaxKm] = useState<number>(() => (loadUserSettings().autoSaveFilters ? loadSavedFiltersStartupState() : home && sportStart?.filters)?.homeMaxKm || 0);
+  const [homeMaxKm, setHomeMaxKm] = useState<number>(() => (loadUserSettings().autoSaveFilters ? loadSavedFiltersStartupState() : home && sportAtStart?.filters)?.homeMaxKm || 0);
   const setHome = (h: HomePlace | null) => { saveHome(h); setHomeState(h); if (!h) setHomeMaxKm(0); };
   const mapViewState = useRef((() => {
     const initSettings = loadUserSettings();
@@ -1081,7 +1081,7 @@ export default function App() {
       const savedM = loadSavedMapStartupState();
       if (savedM?.mapStyle) return normalize(savedM.mapStyle);
     }
-    return normalize(sportStart?.mapStyle ?? initSettings.defaultMapStyle);
+    return normalize(sportAtStart?.mapStyle ?? initSettings.defaultMapStyle);
   });
   // --- [MODULAR FEATURE 7 & 8] Curve di livello + Strati Invernali & Scialpinismo ---
   const [satelliteContent, setSatelliteContent] = useState<MapContent>(loadSatelliteContent);
@@ -1358,7 +1358,7 @@ export default function App() {
   // Filters (con ripristino automatico dei filtri preferiti al riavvio se abilitato in userSettings)
   const initialSavedFilters = useMemo(() => {
     const initSettings = loadUserSettings();
-    return initSettings.autoSaveFilters ? loadSavedFiltersStartupState() : sportStart?.filters ?? null;
+    return initSettings.autoSaveFilters ? loadSavedFiltersStartupState() : sportAtStart?.filters ?? null;
   }, []);
   const [selectedTypes, setSelectedTypes] = useState<POIType[]>(() => initialSavedFilters?.selectedTypes || []);
   // Punto scelto dalla ricerca: resta visibile anche se i filtri lo escludono (difetto 40)
@@ -1530,7 +1530,9 @@ export default function App() {
     const next = switchSport(sport, id, captureSport());
     storeSport(next);
     applySport(sportState(next, id));
-    showToast(id === 'explorer' ? 'Explorer: rimesse le tue scelte di prima' : `${sportName(id)}: cambiati mappa, livelli, filtri e passo`);
+    showToast(id === 'explorer' ? 'Explorer: rimesse le tue scelte di prima'
+      : id === 'custom' && !sport.saved.custom ? `${sportName(next, id)}: parte dalle scelte di Explorer. Lo configuri in Impostazioni › Preset sport`
+      : `${sportName(next, id)}: cambiati mappa, livelli, filtri e passo`);
   };
   const currentSportState = (id: SportId) => (id === sport.current ? captureSport() : sportState(sport, id));
   /** Dalla pagina «Preset sport»: se lo sport è acceso cambia anche quello che si vede adesso */
@@ -1542,13 +1544,23 @@ export default function App() {
   const editSportRef = useRef(editSport); editSportRef.current = editSport;
   const resetSport = (id: SportId) => {
     const before = currentSportState(id);
-    editSport(id, () => sportDefault(id));
-    showToast(`${sportName(id)}: rimessi i valori di partenza`, { label: 'Annulla', run: () => editSportRef.current(id, () => before) });
+    editSport(id, () => sportStart(sport, id));
+    showToast(`${sportName(sport, id)}: ${id === 'custom' ? 'copiate le scelte di Explorer' : 'rimessi i valori di partenza'}`, { label: 'Annulla', run: () => editSportRef.current(id, () => before) });
+  };
+  const renameSport = (customName: string) => storeSport({ ...sport, customName });
+  /** Dal profilo: togliere uno sport lo toglie dal menu, le sue scelte restano se lo si rimette. Se è acceso si torna a Explorer. */
+  const togglePracticed = (id: PracticedId) => {
+    if (!sport.practiced.includes(id)) return storeSport({ ...sport, practiced: [...sport.practiced, id] });
+    const wasOn = sport.current === id, next = wasOn ? switchSport(sport, 'explorer', captureSport()) : sport;
+    storeSport({ ...next, practiced: next.practiced.filter(x => x !== id) });
+    if (!wasOn) return;
+    applySport(sportState(next, 'explorer'));
+    showToast(`${sportName(sport, id)} tolto: rimesse le scelte di Explorer`);
   };
   /** Backup: gli sport salvati nel file. Un file vecchio non li ha e contiene le scelte di Explorer. */
   const restoreSport = (raw: unknown) => {
     if (raw) {
-      const next = cleanSportStore(raw);
+      const next = sportFromBackup(raw, { ...sport, saved: { ...sport.saved, [sport.current]: captureSport() } });
       storeSport(next);
       if (next.saved[next.current]) applySport(sportState(next, next.current));
     } else if (sport.current !== 'explorer') {
@@ -3925,7 +3937,6 @@ export default function App() {
     updateMapClusters();
   }, [updateMapClusters]);
 
-  const toggleExposure = (exp: Exposure) => { setSelectedExposures(prev => prev.includes(exp) ? prev.filter(e => e !== exp) : [...prev, exp]); };
   // --- GPS: watch unico; gli errori temporanei (timeout / segnale assente) non cancellano l'ultima posizione nota.
   // Il watch viene sospeso quando l'app va in background e ripreso al ritorno, per risparmiare batteria.
   const wantsLocationRef = useRef(false);
@@ -4755,7 +4766,7 @@ export default function App() {
         }
       `}</style>
       
-      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef, toggleExposure, toggleType }} />
+      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
 
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
@@ -4817,17 +4828,17 @@ export default function App() {
                      </button>
                    ) : (
                      <div ref={sportMenuRef} data-tour="profile" className="relative shrink-0">
-                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport.current)}`}>
+                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport, sport.current)}`}>
                          <UserIcon size={18}/>
                          {pendingUpdate && <UpdateDot />}
                        </button>
                        {isSportMenuOpen && (
-                         <div data-sport-menu className="absolute right-0 top-full mt-2 w-[min(285px,calc(100vw-80px))] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl z-[4000] animate-in fade-in slide-in-from-top-2">
+                         <div data-sport-menu className="absolute right-0 top-full mt-2 w-[min(285px,calc(100vw-80px))] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl z-[4000] max-h-[calc(100vh-130px)] overflow-y-auto overscroll-contain scroll-tondo animate-in fade-in slide-in-from-top-2">
                            <div className="flex items-center justify-between mb-3">
                              <h2 className={PANEL_TITLE}>Sport</h2>
                              <CloseButton label="Chiudi sport" onClick={() => setIsSportMenuOpen(false)} className="-my-2 -mr-2" />
                            </div>
-                           <SportChoice current={sport.current} onPick={chooseSport} />
+                           <SportChoice sport={sport} onPick={chooseSport} addSports={() => { setIsSportMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }} />
                            <button type="button" onClick={() => { setIsSportMenuOpen(false); setIsSettingsOpen(true); }} className="mt-3 flex min-h-11 w-full items-center justify-between border-t border-zinc-800 pt-3 text-left text-sm font-bold text-zinc-200 cursor-pointer">
                              <span className="flex items-center gap-2">
                                <Settings size={18} className="text-zinc-400" /> Impostazioni
@@ -5372,11 +5383,13 @@ export default function App() {
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
       <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
-        sport={sport.current}
+        sport={sport}
         chooseSport={chooseSport}
         currentSportState={currentSportState}
         editSport={editSport}
         resetSport={resetSport}
+        renameSport={renameSport}
+        togglePracticed={togglePracticed}
         openOffline={() => setIsOfflineManagerOpen(true)}
         offlineBusy={outdoorBusy ? `${outdoorBusy.label}${outdoorBusy.total ? ` ${Math.round(outdoorBusy.loaded / outdoorBusy.total * 100)}%` : ''}` : null}
       />

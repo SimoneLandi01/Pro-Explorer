@@ -7,14 +7,16 @@ const store = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
 
 import SportPage from '../components/SportPage';
+import SportChoice from '../components/SportChoice';
 import { loadMapsPrefs, MAPS_DEFAULT } from '../services/mapContent';
 import { loadUserSettings } from '../services/settingsService';
-import { cleanSportStore, loadSport, mapOf, saveSport, sportDefault, sportState, startState, switchSport, withMap, type SportState } from '../services/sportPresets';
+import { cleanSportStore, loadSport, mapOf, PRACTICED, saveSport, sportDefault, sportFromBackup, sportName, sportStart, sportState, startState, switchSport, visibleSports, withMap, type SportState, type SportStore } from '../services/sportPresets';
 import { walkSeconds, withPace } from '../services/trackEdit';
 import type { LoadedTrack } from '../services/trackTypes';
 import { POIType } from '../types';
 
 beforeEach(() => store.clear());
+const EMPTY: SportStore = { current: 'explorer', saved: {}, practiced: [], customName: '' };
 const app = fs.readFileSync('App.tsx', 'utf8').replace(/\r\n/g, '\n');
 const mine: SportState = {
   ...sportDefault('explorer'), mapStyle: 'satellite', contours: false, avalanche: true,
@@ -25,7 +27,7 @@ const mine: SportState = {
 
 describe('preset sport', () => {
   it('chi aggiorna parte da Explorer e non cambia niente', () => {
-    expect(loadSport()).toEqual({ current: 'explorer', saved: {} });
+    expect(loadSport()).toEqual(EMPTY);
     expect(startState(loadSport())).toBeNull();
   });
   it('andata e ritorno: Explorer torna identico, Scialpinismo ricorda le sue scelte', () => {
@@ -50,22 +52,75 @@ describe('preset sport', () => {
   });
   it('salvataggio rovinato o di un\'altra versione: sempre uno stato valido', () => {
     for (const bad of ['', '{', 'null', '[]', '{"current":"sub","saved":7}', '{"saved":{"explorer":null}}']) {
-      store.set('mountpro_sport_v1', bad); expect(loadSport(), bad).toEqual({ current: 'explorer', saved: {} });
+      store.set('mountpro_sport_v1', bad); expect(loadSport(), bad).toEqual(EMPTY);
     }
     const s = cleanSportStore({ current: 'skitour', saved: { skitour: { mapStyle: 'x', slopes: 'sì', pace: { ascentSpeedMh: null, pacePreset: 'x' }, filters: { selectedTypes: 3 } } } });
     const d = sportDefault('skitour');
     expect(s.saved.skitour).toEqual(d);
-    expect(startState({ current: 'skitour', saved: {} })).toEqual(d);
+    expect(startState({ ...EMPTY, current: 'skitour' })).toEqual(d);
   });
   it('le scelte del menu Mappe restano nella chiave di prima', () => {
     store.set('mountpro_prova_mappe_v2', JSON.stringify({ snowSat: true, sat: { pistes: true } }));
     expect(loadMapsPrefs()).toEqual({ ...MAPS_DEFAULT, snowSat: true, sat: { ...MAPS_DEFAULT.sat, pistes: true } });
   });
   it('la pagina mostra le scelte di Scialpinismo', () => {
-    const html = renderToStaticMarkup(<SportPage current="explorer" choose={() => {}} state={sportDefault('skitour')} edit={() => {}} reset={() => {}} />);
+    const html = renderToStaticMarkup(<SportPage sport={{ ...EMPTY, current: 'skitour', practiced: ['skitour'] }} choose={() => {}} state={sportDefault('skitour')} edit={() => {}} reset={() => {}} rename={() => {}} openProfile={() => {}} home={null} />);
     const on = (label: string) => new RegExp(`aria-checked="true"[^>]*>(?:(?!</button>).)*${label}`).test(html);
-    expect(on('Explorer') && /aria-checked="true"[^>]*>Neve</.test(html) && on('Pendenze oltre 30°') && on('Rifugi')).toBe(true);
-    expect(html).toMatch(/aria-checked="false" aria-label="Fontane"/); expect(html).toContain('+400 m/h');
+    expect(on('Scialpinismo') && /aria-checked="true"[^>]*>Neve</.test(html) && on('Pendenze oltre 30°') && on('Rifugio')).toBe(true);
+    expect(html).toMatch(/aria-checked="false" aria-label="Fontana"/); expect(html).toContain('+400 m/h');
+  });
+  it('gli sport praticati compaiono nel menu, più Explorer e il preset personale', () => {
+    expect(visibleSports(EMPTY).map(s => s.id)).toEqual(['explorer', 'custom']);
+    // Ordine fisso, qualunque sia quello in cui si segnano; doppioni e sport sconosciuti non contano
+    const s = cleanSportStore({ practiced: ['ski', 'trekking', 'ski', 'sub', 3] });
+    expect(visibleSports(s).map(x => x.id)).toEqual(['explorer', 'trekking', 'ski', 'custom']);
+    const html = (x: SportStore) => renderToStaticMarkup(<SportChoice sport={x} onPick={() => {}} addSports={() => {}} />);
+    expect(html(EMPTY)).toContain('Scegli gli sport che pratichi'); expect(html(s)).not.toContain('Scegli gli sport che pratichi');
+    expect(html(s)).toContain('data-sport="ski"'); expect(html(s)).not.toContain('data-sport="trail"');
+  });
+  it('dalla 1.9.16: chi ha usato Scialpinismo lo ritrova, chi l\'ha tolto no', () => {
+    const skitour = sportDefault('skitour');
+    expect(cleanSportStore({ current: 'explorer', saved: { skitour } }).practiced).toEqual(['skitour']);
+    expect(cleanSportStore({ current: 'explorer', saved: { skitour }, practiced: [] }).practiced).toEqual([]);
+    expect(cleanSportStore({ current: 'skitour', saved: {}, practiced: [] }).practiced).toEqual(['skitour']);
+  });
+  it('il preset personale parte da Explorer, tiene nome e scelte', () => {
+    const on = switchSport(EMPTY, 'custom', mine);
+    expect(sportState(on, 'custom')).toEqual(mine); expect(sportName(on, 'custom')).toBe('Personalizzato');
+    const changed = { ...mine, slopes: true, maps: { ...mine.maps, webcams: false } };
+    saveSport({ ...switchSport(on, 'explorer', changed), customName: ' Ferrate ' });
+    const back = loadSport();
+    expect(sportName(back, 'custom')).toBe('Ferrate'); expect(sportState(back, 'custom')).toEqual(changed); expect(sportState(back, 'explorer')).toEqual(mine);
+    // «Riparti dalle scelte di Explorer»
+    expect(sportStart(back, 'custom')).toEqual(mine); expect(sportStart(back, 'skitour')).toEqual(sportDefault('skitour'));
+    expect(cleanSportStore({ customName: 'x'.repeat(99) }).customName).toHaveLength(24); expect(cleanSportStore({ customName: 7 }).customName).toBe('');
+  });
+  it('un backup della 1.9.16 non cancella sport praticati e preset personale', () => {
+    const now: SportStore = { current: 'custom', saved: { custom: mine, explorer: sportDefault('explorer') }, practiced: ['trekking', 'snowshoe'], customName: 'Ferrate' };
+    const old = { current: 'explorer', saved: { explorer: mine, skitour: sportDefault('skitour') } };
+    const s = sportFromBackup(old, now);
+    expect(s).toEqual({ current: 'explorer', saved: { ...now.saved, ...old.saved }, practiced: ['trekking', 'skitour', 'snowshoe'], customName: 'Ferrate' });
+    // Un file nuovo invece vale per intero
+    expect(sportFromBackup({ ...old, practiced: ['ski'], customName: 'Mio' }, now)).toMatchObject({ practiced: ['ski'], customName: 'Mio', saved: old.saved });
+  });
+  it('passando da una pagina delle Impostazioni all\'altra si parte dall\'alto', () => {
+    expect(fs.readFileSync('components/SettingsPage.tsx', 'utf8')).toMatch(/key=\{settingsPage \?\? 'list'\} className="[^"]*overflow-y-auto/);
+  });
+  it('ogni sport parte da valori che reggono al riavvio', () => {
+    for (const { id } of PRACTICED) {
+      const s = sportDefault(id);
+      expect(cleanSportStore({ saved: { [id]: JSON.parse(JSON.stringify(s)) } }).saved[id], id).toEqual(s);
+      store.set('mountpro_user_settings_v1', JSON.stringify(s.pace)); expect(loadUserSettings(), id).toMatchObject(s.pace);
+      expect(s.slopes && s.aspect, id).toBe(false);
+    }
+    expect(mapOf(sportDefault('ski'))).toBe('neve'); expect(sportDefault('ski').winter).toMatchObject({ pistes: true, lifts: true, skitour: false, hike: false });
+    expect(sportDefault('snowshoe').winter).toMatchObject({ hike: true, skitour: false }); expect(mapOf(sportDefault('trekking'))).toBe('montagna');
+  });
+  it('la pagina: nome solo per il preset personale, niente da configurare con Explorer', () => {
+    const html = (current: SportStore['current']) => renderToStaticMarkup(<SportPage sport={{ ...EMPTY, current, customName: 'Ferrate' }} choose={() => {}} state={mine} edit={() => {}} reset={() => {}} rename={() => {}} openProfile={() => {}} home={null} />);
+    expect(html('custom')).toContain('value="Ferrate"'); expect(html('custom')).toContain('Cosa cambia con Ferrate'); expect(html('custom')).toContain('Riparti dalle scelte di Explorer');
+    expect(html('trekking')).not.toContain('Nome del preset'); expect(html('trekking')).toContain('Rimetti i valori di partenza');
+    expect(html('explorer')).not.toContain('data-sport-config');
   });
   it('il menu dell\'omino si chiude con Indietro e porta alle Impostazioni', () => {
     expect(app).toContain('if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }');

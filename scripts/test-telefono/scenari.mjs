@@ -393,7 +393,7 @@ const S = {
     const read = () => p.js(`const g=k=>localStorage.getItem(k),u=JSON.parse(g('mountpro_user_settings_v1')||'{}');return JSON.stringify([${JSON.stringify(KEYS)}.map(g),JSON.parse(g('mountpro_startup_map_v1')||'{}').mapStyle,u.pacePreset,u.horizSpeedKmh,u.ascentSpeedMh,u.descentSpeedMh])`);
     const secs = () => p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1'))).value[0].stats.totalTimeSeconds`));
     const pick = async id => { await p.tap('[data-tour="profile"]'); await sleep(400); await p.tap(`[data-sport="${id}"]`); await sleep(1500); };
-    await p.js(`localStorage.removeItem('mountpro_sport_v1');const u=JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}');localStorage.setItem('mountpro_user_settings_v1',JSON.stringify({...u,pacePreset:'relaxed',horizSpeedKmh:3.2,ascentSpeedMh:280,descentSpeedMh:420,autoSaveFilters:true,autoSaveMapPosition:true}))`);
+    await p.js(`localStorage.setItem('mountpro_sport_v1','{"practiced":["skitour"]}');const u=JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}');localStorage.setItem('mountpro_user_settings_v1',JSON.stringify({...u,pacePreset:'relaxed',horizSpeedKmh:3.2,ascentSpeedMh:280,descentSpeedMh:420,autoSaveFilters:true,autoSaveMapPosition:true}))`);
     await p.reload(); ok(!await p.js(`return !!document.querySelector('[data-tour="offline"]')`), 'c\'è ancora il pulsante delle mappe offline');
     await load(p, 'salita.gpx', '()=>{let s=\'<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>\';for(let i=0;i<200;i++)s+=`<trkpt lat="${46.47+i*1e-4}" lon="11.77"><ele>${1500+i*3}</ele></trkpt>`;return s+"</trkseg></trk></gpx>"}');
     await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await p.tap('[aria-label="Chiudi traccia"]'); await sleep(1500);
@@ -415,11 +415,44 @@ const S = {
     const again = await secs(); ok(Math.abs(again - slow) < 1, `tempo non tornato: ${slow} -> ${again}`); ok(!p.errors.length, p.errors[0]);
     return `Scialpinismo cambia mappa, livelli, filtri e passo (tempo ${Math.round(slow / 60)} -> ${Math.round(fast / 60)} min), resta dopo il riavvio; Explorer torna identico`;
   },
+  /** Sport segnati nel profilo: compaiono dall'omino; preset personale con nome, scelte e filtri; toglierlo riporta a Explorer */
+  async 'sport-profilo'(p) {
+    const st = () => p.js(`return JSON.parse(localStorage.getItem('mountpro_sport_v1')||'{}')`);
+    const map = () => p.js(`const g=k=>JSON.parse(localStorage.getItem(k)||'{}');return JSON.stringify([g('mountpro_startup_map_v1').mapStyle,g('mountpro_startup_filters_v1').selectedTypes,g('mountpro_startup_filters_v1').filterWater,g('mountpro_user_settings_v1').ascentSpeedMh,g('mountpro_prova_mappe_v2').webcams||false])`);
+    const menu = () => p.js(`return [...document.querySelectorAll('[data-sport-menu] [data-sport]')].map(b=>b.dataset.sport).join()`);
+    const omino = async () => { await p.tap('[data-tour="profile"]'); await sleep(500); };
+    const show = async text => { await p.js(`[...document.querySelectorAll('button')].filter(b=>(b.getAttribute('aria-label')||b.innerText).includes(${JSON.stringify(text)})&&b.offsetParent).pop().scrollIntoView({block:'center'})`); await sleep(350); };
+    const press1 = async text => { await show(text); await p.tap(text); await sleep(500); };
+    const old = await p.js(`return JSON.stringify(localStorage)`);
+    try {
+      await p.js(`localStorage.removeItem('mountpro_sport_v1');const u=JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}');localStorage.setItem('mountpro_user_settings_v1',JSON.stringify({...u,autoSaveFilters:true,autoSaveMapPosition:true}))`); await p.reload();
+      const before = await map(); await omino(); ok(await menu() === 'explorer,custom', `menu di partenza: ${await menu()}`);
+      await p.tap('Scegli gli sport che pratichi'); await sleep(700); ok(await p.js(`return !!document.querySelector('[data-practiced]')`), 'il profilo non si è aperto');
+      for (const n of ['Sci e snowboard', 'Trekking']) await press1(n);
+      ok((await st()).practiced?.sort().join() === 'ski,trekking', `praticati: ${JSON.stringify((await st()).practiced)}`);
+      back(); await sleep(500); back(); await sleep(700); await omino(); ok(await menu() === 'explorer,trekking,ski,custom', `menu: ${await menu()}`);
+      ok(await p.js(`const m=document.querySelector('[data-sport-menu]'),r=m.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<=innerHeight`), 'menu tagliato');
+      await p.tap('[data-sport="ski"]'); await sleep(1500); ok(/^\["winter",\["Rifugio"\]/.test(await map()), `sci: ${await map()}`);
+      await omino(); await p.tap('[data-sport="custom"]'); await sleep(1500); ok(await map() === before, `il preset personale non parte da Explorer: ${before} ${await map()}`);
+      // Nome, mappa, webcam e un filtro nascosto in un gruppo
+      await openSettings(p); await p.tap('Preset sport'); await sleep(600);
+      await p.js(`const i=document.querySelector('[data-sport-config="custom"] input[type=text]');i.scrollIntoView({block:'center'});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Ferrate');i.dispatchEvent(new Event('input',{bubbles:true}))`); await sleep(400);
+      ok(await p.js(`return document.querySelector('[data-sport="custom"]').innerText.includes('Ferrate')`), 'il nome nuovo non si vede');
+      await press1('Satellite'); await press1('Webcam'); await press1('Altri filtri'); await press1('Dotazioni e posti letto'); await press1('Acqua potabile nelle vicinanze');
+      const mine = await map(); ok(/^\["satellite"/.test(mine) && JSON.parse(mine)[2] === true && JSON.parse(mine)[4] !== JSON.parse(before)[4], `scelte non applicate: ${mine}`);
+      await p.reload(); ok(await map() === mine && (await st()).customName === 'Ferrate', `dopo il riavvio: ${await map()}`);
+      await omino(); await p.tap('[data-sport="explorer"]'); await sleep(1500); ok(await map() === before, `Explorer diverso: ${before} ${await map()}`);
+      // Togliere dal profilo lo sport acceso riporta a Explorer
+      await omino(); await p.tap('[data-sport="ski"]'); await sleep(1200); await openSettings(p); await p.tap('Il mio profilo'); await sleep(600); await press1('Sci e snowboard'); await sleep(900);
+      const end = await st(); ok(end.current === 'explorer' && end.practiced.join() === 'trekking' && await map() === before, `tolto lo sport acceso: ${end.current} ${end.practiced} ${await map()}`);
+      ok(!p.errors.length, p.errors[0]); return 'sport dal profilo al menu; preset «Ferrate» con mappa, webcam e filtri suoi, resta dopo il riavvio; tolto lo sport acceso torna Explorer';
+    } finally { await p.js(`const o=JSON.parse(${JSON.stringify(old)});localStorage.clear();for(const k in o)localStorage.setItem(k,o[k])`); await p.reload(); }
+  },
   /** Backup e sport: un file vecchio riporta a Explorer, uno nuovo rimette lo sport salvato */
   async 'sport-backup'(p) {
     const now = () => p.js(`const g=k=>JSON.parse(localStorage.getItem(k)||'{}');return [g('mountpro_sport_v1').current??'explorer',g('mountpro_startup_map_v1').mapStyle,g('mountpro_user_settings_v1').ascentSpeedMh].join()`);
     const give = async data => { await p.file('input[accept*="json"]', 'backup.json', `()=>${JSON.stringify(JSON.stringify(data))}`); await sleep(1500); };
-    await p.js(`localStorage.removeItem('mountpro_sport_v1')`); await p.reload(); const before = (await now()).split(',');
+    await p.js(`localStorage.setItem('mountpro_sport_v1','{"practiced":["skitour"]}')`); await p.reload(); const before = (await now()).split(',');
     await p.tap('[data-tour="profile"]'); await sleep(400); await p.tap('[data-sport="skitour"]'); await sleep(1200); ok(await now() === 'skitour,winter,400', `Scialpinismo: ${await now()}`);
     await give({ userSettings: { ascentSpeedMh: 325 } }); ok(await now() === `explorer,${before[1]},325`, `file vecchio: ${await now()}`);
     await give({ sport: { current: 'skitour', saved: { skitour: { mapStyle: 'satellite', pace: { ascentSpeedMh: 450 } } } } }); ok(await now() === 'skitour,satellite,450', `file nuovo: ${await now()}`);
@@ -1110,7 +1143,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { impostazioni: 70, sport: 60, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

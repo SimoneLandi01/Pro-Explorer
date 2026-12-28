@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.17", "date": "2026-12-28", "changes": [
+    ["nuovo", "Nel tuo profilo scegli gli sport che pratichi: trekking, corsa in montagna, scialpinismo, ciaspole, sci e snowboard. Compaiono nel menu dell'omino."],
+    ["nuovo", "Un preset tutto tuo: gli dai il nome e decidi mappa, livelli, filtri e passo."],
+    ["migliorato", "Preset sport: ora si configura ogni sport, comprese le voci da mostrare sulla mappa e tutti i filtri."]
+  ] },
   { "version": "1.9.16", "date": "2026-12-28", "changes": [
     ["nuovo", "Scegli lo sport dall'omino sulla mappa. Con Scialpinismo cambiano mappa, livelli, punti in evidenza e passo; tornando a Explorer ritrovi le tue scelte."],
     ["nuovo", "Impostazioni › Preset sport: decidi tu cosa cambia con Scialpinismo."],

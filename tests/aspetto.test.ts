@@ -41,7 +41,7 @@ describe('elementi uguali in tutta l\'app', () => {
     expect(where(/className=.*\buppercase\b/, l => /AppTour/.test(l.f))).toEqual([]);
   });
   it('Filtri con le caselle del menu Mappe', () => {
-    const menu = fs.readFileSync('components/SideMenu.tsx', 'utf8');
+    const menu = fs.readFileSync('components/SideMenu.tsx', 'utf8') + fs.readFileSync('components/FilterGroups.tsx', 'utf8');
     expect((menu.match(/<Tile /g) ?? []).length).toBeGreaterThanOrEqual(7);
     expect(menu).not.toMatch(/bg-(red|blue|yellow|emerald)-900/);
   });

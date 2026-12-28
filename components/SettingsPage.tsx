@@ -10,8 +10,8 @@ import { fmtMax, fmtNum } from '../utils/poiText.ts';
 import NumberField from './NumberField.tsx';
 import PaceSliders from './PaceSliders.tsx';
 import SportPage from './SportPage.tsx';
-import { sportName, type SportId, type SportState } from '../services/sportPresets.ts';
-import { SECTION_TITLE } from './PanelUi.tsx';
+import { PRACTICED, sportName, type PracticedId, type SportId, type SportState, type SportStore } from '../services/sportPresets.ts';
+import { GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import TrackList from './TrackList.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
@@ -26,7 +26,7 @@ export type SettingsSubPage = 'profile' | 'tracks' | 'sport' | 'sos' | 'map' | '
 type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
 const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
 const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
-  { id: 'profile', group: 'Tu', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
+  { id: 'profile', group: 'Tu', label: 'Il mio profilo', hint: 'Sport che pratichi, emergenza, casa, passo, peso', Icon: User, color: 'text-orange-400' },
   { id: 'tracks', group: 'Tu', label: 'I miei percorsi', hint: 'Le tracce GPX che hai caricato', Icon: Footprints, color: 'text-orange-400' },
   { id: 'sport', group: 'Tu', label: 'Preset sport', hint: 'Mappa, livelli, punti e passo di ogni sport', Icon: MountainSnow, color: 'text-orange-400' },
   { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
@@ -69,11 +69,13 @@ export interface SettingsPageProps {
   toggleTrackVisibility: (id: string) => void;
   removeTrack: (id: string) => void;
   loadGpx: () => void;
-  sport: SportId;
+  sport: SportStore;
   chooseSport: (id: SportId) => void;
   currentSportState: (id: SportId) => SportState;
   editSport: (id: SportId, change: (s: SportState) => SportState) => void;
   resetSport: (id: SportId) => void;
+  renameSport: (name: string) => void;
+  togglePracticed: (id: PracticedId) => void;
   /** Pagina a parte, sopra le Impostazioni */
   openOffline: () => void;
   /** Mappa in arrivo: cosa e quanto manca */
@@ -195,7 +197,7 @@ export default function SettingsPage(props: SettingsPageProps) {
             </div>
 
             {/* Body Scrollable a Pagina Intera */}
-            <div className="flex-1 overflow-y-auto p-4 sm:p-6">
+            <div key={settingsPage ?? 'list'} className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-12">
                 {/* Elenco delle sotto-pagine (come il menu Mappe) */}
                 {!settingsPage && GROUPS.map(group => (
@@ -230,7 +232,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 )}
 
                 {settingsPage === 'sport' && (
-                  <SportPage current={props.sport} choose={props.chooseSport} state={props.currentSportState('skitour')} edit={change => props.editSport('skitour', change)} reset={() => props.resetSport('skitour')} />
+                  <SportPage sport={props.sport} choose={props.chooseSport} state={props.currentSportState(props.sport.current)} edit={change => props.editSport(props.sport.current, change)} reset={() => props.resetSport(props.sport.current)} rename={props.renameSport} openProfile={() => setSettingsPage('profile')} home={props.home} />
                 )}
 
                 {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
@@ -414,6 +416,17 @@ export default function SettingsPage(props: SettingsPageProps) {
 
                 </section>)}
 
+                {settingsPage === 'profile' && (<section data-practiced className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
+                  <h3 className="text-sm sm:text-base font-bold text-white">Sport che pratichi</h3>
+                  <p className="text-xs leading-snug text-zinc-400">Compaiono nel menu dell'omino sulla mappa, insieme a Explorer e al tuo preset. Cosa cambia con ognuno si decide in Preset sport.</p>
+                  <div className={GRID}>
+                    {PRACTICED.map(({ id, name }) => <Tile key={id} label={name} on={props.sport.practiced.includes(id)} onToggle={() => props.togglePracticed(id)} />)}
+                  </div>
+                  <button type="button" onClick={() => setSettingsPage('sport')} className="flex min-h-11 w-full items-center justify-between border-t border-zinc-800 pt-3 text-left text-sm font-bold text-zinc-200 cursor-pointer">
+                    Preset sport <ChevronRight size={18} className="shrink-0 text-zinc-500" />
+                  </button>
+                </section>)}
+
                 {/* 2. PROFILO PASSO CAI & PARAMETRI FISICI (PESO E ZAINO) */}
                 {settingsPage === 'profile' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-center gap-2.5">
@@ -430,7 +443,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
                   </div>
 
-                  {props.sport !== 'explorer' && <p className="text-xs text-amber-200">È acceso {sportName(props.sport)}: questo è il suo passo. Quello di Explorer torna quando torni a Explorer.</p>}
+                  {props.sport.current !== 'explorer' && <p className="text-xs text-amber-200">È acceso {sportName(props.sport, props.sport.current)}: questo è il suo passo. Quello di Explorer torna quando torni a Explorer.</p>}
                   {/* Selettore Preset Passo */}
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                     {(['relaxed', 'standard', 'fast', 'trail_running'] as UserPacePreset[]).map(presetKey => {
