@@ -71,7 +71,7 @@ export default function TrackRepair({ track, range, speeds, mapRef, onReplace, o
       {state === 'error' && <p>Il calcolo non è riuscito. La traccia non è cambiata.</p>}
       {ready && (
         <p>{ready.medianShift < 1.5 && ready.maxShift < 12 ? 'Segue già bene i sentieri. ' : ''}
-            <b className="text-emerald-400">Verde:</b> {km(ready.onM)} sui sentieri, spostati di solito di {Math.max(1, Math.round(ready.medianShift))} m, al massimo {Math.round(ready.maxShift)} m.
+            <b className="text-emerald-400">Verde:</b> {km(ready.onM)}{ready.offM > 50 ? ' sui sentieri.' : ', tutta sui sentieri.'}
             {ready.offM > 50 && <> <b className="text-emerald-400">Tratteggiato:</b> {km(ready.offM)} come prima: lì la mappa non ha un sentiero vicino.</>}</p>
       )}
       <div className="flex gap-2">

@@ -331,6 +331,8 @@ export default function App() {
   const [hoveredTrackIndex, setHoveredTrackIndex] = useState<number | null>(null);
   const [pairTrackIndex, setPairTrackIndex] = useState<number | null>(null); // secondo punto del profilo («Confronta due punti»)
   const [isTrackPanelOpen, setIsTrackPanelOpen] = useState(false);
+  /** Aperta e sulla mappa: nella Lista resta in attesa e torna con la mappa */
+  const isTrackSheetVisible = isTrackPanelOpen && viewMode === 'map';
   const [isTrackPanelExpanded, setIsTrackPanelExpanded] = useState(false);
   const touchStartRef = useRef<number | null>(null);
   const hoveredTrackPoint = useMemo(() => {
@@ -2335,7 +2337,7 @@ ${wptsXml}
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
     draw: isDrawingTour,
-    track: isTrackPanelOpen && isTrackPanelExpanded && tracks.length > 0, // i suoi passi spiegano i pulsanti di modifica
+    track: isTrackSheetVisible && isTrackPanelExpanded && tracks.length > 0, // i suoi passi spiegano i pulsanti di modifica
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
@@ -2373,7 +2375,7 @@ ${wptsXml}
       case 'settings': setIsSettingsOpen(true); return true;
       case 'track':
         if (!tracks.length) return false;
-        setIsTrackPanelOpen(true); setIsTrackPanelExpanded(true); return true;
+        setViewMode('map'); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(true); return true;
       default: return false;
     }
   }
@@ -4543,11 +4545,13 @@ ${trkptsXml}
   // Barra in alto: tocco sulla mappa, disegno, taglia/unisci traccia. Mai con la ricerca aperta.
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
   useEffect(() => { if (!isTrackPanelOpen) setTrackEditExitKey(k => k + 1); }, [isTrackPanelOpen]);
+  // Aprire una traccia porta sulla mappa: nella Lista la sua scheda non si vede (difetto 132)
+  useEffect(() => { if (isTrackPanelOpen) setViewMode('map'); }, [isTrackPanelOpen, focusedTrackId]);
   // Dal 23/12/2026 il tocco sulla mappa non nasconde più nulla. Mentre si disegna restano ricerca, mappe, 3D, SOS e posizione.
   const hideTop = !showSuggestions && (pickingHome || trackEditActive);
   // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
   // il numero sul pulsante Filtri resta visibile
-  const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackPanelOpen || isLayersMenuOpen || isTrailsMenuOpen;
+  const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackSheetVisible || isLayersMenuOpen || isTrailsMenuOpen;
   // Una scheda del punto chiude quelle di scialpinismo e webcam
   const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
   useEffect(() => { if (pointCardKey) { setSkiTour(null); setWebcams(null); } }, [pointCardKey]);
@@ -4622,8 +4626,8 @@ ${trkptsXml}
     }
     if (isSidebarOpen) { setIsSidebarOpen(false); return true; }
     // Taglia/unisci traccia: Indietro esce prima dal lavoro, poi chiude il pannello
-    if (isTrackPanelOpen && trackEditActive) { setTrackEditExitKey(k => k + 1); return true; }
-    if (isTrackPanelOpen && tracks.length > 0) {
+    if (isTrackSheetVisible && trackEditActive) { setTrackEditExitKey(k => k + 1); return true; }
+    if (isTrackSheetVisible && tracks.length > 0) {
       if (isTrackPanelExpanded) setIsTrackPanelExpanded(false);
       else setIsTrackPanelOpen(false);
       return true;
@@ -5330,7 +5334,7 @@ ${trkptsXml}
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel selectedPoiId={selectedPoi?.id} {...{ setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
+      <TrackPanel selectedPoiId={selectedPoi?.id} {...{ setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, commitGpxDateDraft, commitGpxTimeDraft, currentStatsTrack, fileInputRef, focusedTrackId, gpxDateDraft, gpxTimeDraft, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxDateDraft, setGpxTimeDraft, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks, tryParseIsoDate }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

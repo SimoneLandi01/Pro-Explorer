@@ -149,6 +149,13 @@ const S = {
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600);
     const km = await p.js(`return [...document.querySelectorAll('[data-profile-place]')].map(e=>[e.dataset.profilePlace,+e.dataset.km])`);
     ok(km.some(([k, d]) => k === 'saddle' && Math.abs(d - 3) < 0.15), `punti: ${JSON.stringify(km)}`);
+    // Difetto 132: nella Lista e nelle altre pagine la scheda non c'è; tornando sulla mappa è come prima
+    const vista = () => p.js(`const r=${sheet}.getBoundingClientRect();return{su:r.height>2&&r.top<innerHeight-1,basso:!!document.elementFromPoint(innerWidth/2,innerHeight-60)?.closest('.fixed')?.querySelector('[data-track-stats]'),alta:+(r.height/innerHeight).toFixed(2)}`);
+    const suMappa = await vista(); ok(suMappa.su && suMappa.basso, 'scheda non visibile sulla mappa');
+    await p.tap('[data-tour="list"]'); await sleep(700); let v = await vista(); ok(!v.su && !v.basso, `scheda della traccia sopra la Lista: ${JSON.stringify(v)}`);
+    back(); await sleep(900); v = await vista(); ok(v.su && v.basso && v.alta === suMappa.alta, `tornando dalla Lista la scheda non è com'era: ${JSON.stringify(v)}`);
+    for (const pagina of ['[data-tour="profile"]', '[data-tour="offline"]', '[data-tour="filters"]']) { await p.tap(pagina); await sleep(700); ok(!(await vista()).basso, `scheda della traccia sopra ${pagina}`); back(); await sleep(700); }
+    ok((await vista()).basso, 'chiuse le altre pagine la scheda non c\'è più');
     // Gli stessi punti lungo la traccia sulla mappa: gocce come col filtro, anche a scheda chiusa, senza coprirsi; il tocco apre la scheda
     const onMap = () => p.js(`return [...document.querySelectorAll('[data-map-place]')].map(e=>{const r=e.firstElementChild.getBoundingClientRect();return{k:e.dataset.mapPlace,x:r.x+r.width/2,y:r.y+r.height*0.4,w:r.width,goccia:e.innerHTML.includes('M12 2C7.58')}}).filter(m=>m.w)`);
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(1200); const m = await onMap(), pass = m.find(x => x.k === 'saddle');
@@ -191,7 +198,7 @@ const S = {
     await intera(); await p.tap('Ripara'); const ms = await pronta();
     const vista = () => p.js(`const c=document.querySelector('[data-track-repair]').closest('.fixed'),r=c.getBoundingClientRect(),b=[...document.querySelectorAll('[data-track-repair] button')].map(e=>e.getBoundingClientRect());return{parte:r.height/innerHeight,dentro:b.length===2&&b.every(x=>x.bottom<=innerHeight&&x.height>=44),testo:c.innerText.replace(/\\s+/g,' '),verde:__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length}`);
     await p.until(`__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length`, 5000, 'linea verde sulla mappa');
-    const v = await vista(); ok(v.parte < 0.36 && v.dentro, `anteprima fuori posto: ${JSON.stringify(v)}`); ok(/Verde: \d,\d km sui sentieri/.test(v.testo), `testo: ${v.testo}`);
+    const v = await vista(); ok(v.parte < 0.36 && v.dentro, `anteprima fuori posto: ${JSON.stringify(v)}`); ok(/Verde: \d,\d km(, tutta)? sui sentieri\./.test(v.testo) && !/spostat|massimo/.test(v.testo), `testo: ${v.testo}`);
     ok(JSON.stringify(await linea()) === JSON.stringify(prima), 'traccia cambiata prima della conferma');
     // Quello che si vede: la verde sta sopra il sentiero disegnato, curve comprese (difetto 129: le tagliava fino a 4 m)
     await p.js(`__mlMap.jumpTo({center:[11.8155,46.4822],zoom:15.2})`); await sleep(1500);

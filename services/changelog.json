@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.10", "date": "2026-12-28", "changes": [
+    ["corretto", "Nella Lista la scheda della traccia GPX non copre più la pagina: la ritrovi tornando sulla mappa."],
+    ["migliorato", "In «Ripara» il testo è più corto: quanti chilometri seguono i sentieri e quanti restano come prima."]
+  ] },
   { "version": "1.9.9", "date": "2026-12-28", "changes": [
     ["corretto", "«Ripara» e i percorsi disegnati seguono il sentiero in ogni curva: prima le tagliavano fino a 4 metri."],
     ["migliorato", "Rete dei sentieri nuova e più precisa, anche per i sentieri ad anello: tocca «Aggiorna» quando l'app la propone."],
