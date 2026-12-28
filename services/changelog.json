@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.18", "date": "2026-12-28", "changes": [
+    ["nuovo", "Mappe offline: scegli tu cosa tenere sul telefono tra Montagna, Neve e Satellite, e vedi subito quanto pesa."],
+    ["nuovo", "Satellite senza rete, leggero o dettagliato: in Trentino e Alto Adige si vedono sentieri e singoli alberi."],
+    ["migliorato", "Le Impostazioni si aprono solo dalla Lista, con l'ingranaggio. Sulla mappa l'omino serve solo per lo sport."],
+    ["migliorato", "Un pallino solo quando c'è un aggiornamento pronto, sul pulsante della Lista."],
+    ["corretto", "Mappe offline: la mappa Montagna non mostra più la data sbagliata del 1970."]
+  ] },
   { "version": "1.9.17", "date": "2026-12-28", "changes": [
     ["nuovo", "Nel tuo profilo scegli gli sport che pratichi: trekking, corsa in montagna, scialpinismo, ciaspole, sci e snowboard. Compaiono nel menu dell'omino."],
     ["nuovo", "Un preset tutto tuo: gli dai il nome e decidi mappa, livelli, filtri e passo."],

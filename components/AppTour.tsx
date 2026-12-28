@@ -33,10 +33,11 @@ const V15 = '1.5.0';
 const V19 = '1.9.15';
 const V20 = '1.9.16';
 const V21 = '1.9.17';
+const V22 = '1.9.18';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
-    text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda. Per usarle senza rete scarica Montagna da Impostazioni › Mappe offline.' },
+    text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda. Montagna, Neve e Satellite si possono scaricare per l\'uso senza rete: Impostazioni › Mappe offline.' },
   { id: 'view3d', since: V13, target: 'view3d', title: 'Vista 3D',
     text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata.' },
 ];
@@ -78,8 +79,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     ...MAPS_MAIN,
-    { id: 'sport', since: V21, target: 'profile', title: 'Sport e impostazioni',
-      text: 'L\'omino sceglie lo sport: Explorer sono le tue scelte di sempre, poi ci sono gli sport che pratichi e un preset tuo. Ognuno ha mappa, livelli, filtri e passo; tornando a Explorer ritrovi tutto com\'era. In fondo al menu ci sono le Impostazioni.' },
+    { id: 'sport', since: V21, target: 'profile', title: 'Sport',
+      text: 'L\'omino sceglie lo sport: Explorer sono le tue scelte di sempre, poi ci sono gli sport che pratichi e un preset tuo. Ognuno ha mappa, livelli, filtri e passo; tornando a Explorer ritrovi tutto com\'era.' },
+    { id: 'settings-in-list', since: V22, target: 'list', title: 'Impostazioni',
+      text: 'Si aprono dalla Lista: tocca qui, poi l\'ingranaggio accanto ai Filtri. Un pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
@@ -101,7 +104,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'list.items', since: V, title: 'Lista dei punti',
       text: 'Ci sono i punti dell\'area inquadrata che passano i filtri. Ogni riga mostra stato, acqua e quota: toccala per la scheda completa.' },
     { id: 'list.settings', since: V19, target: 'settings', title: 'Impostazioni',
-      text: 'Le Impostazioni sono anche qui, accanto ai Filtri. Il pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
+      text: 'Le Impostazioni sono qui, accanto ai Filtri. Il pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
   ],
   layers: MAPS_LAYERS,
   trails: [
@@ -113,8 +116,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Mostra solo rifugi, bivacchi e fontane entro il raggio che scegli dalla traccia.' },
   ],
   offline: [
-    { id: 'offline.main', since: V, target: 'text:Mappa OSM Montagna', title: 'Mappa Montagna',
-      text: 'Il pacchetto consigliato: mappa, rilievo e rete sentieri. Si scarica una volta (meglio in Wi-Fi). Quando esce una versione nuova compare «Aggiorna».' },
+    { id: 'offline.main', since: V, target: 'offline-types', title: 'Mappa Montagna',
+      text: 'È la base: mappa, rilievo e rete sentieri. Si scarica una volta (meglio in Wi-Fi). Quando esce una versione nuova te lo dice qui.' },
+    { id: 'offline.types', since: V22, target: 'offline-types', title: 'Scegli cosa scaricare',
+      text: 'Tocca Montagna, Neve o Satellite per metterci la spunta, poi «Scarica»: vedi subito quanto pesa. Per il Satellite scegli anche la qualità. Il cestino toglie dal telefono solo quella mappa.' },
     { id: 'offline.import', since: V, target: 'text:Importa file', title: 'Importa un file',
       text: 'Se hai già il file .pmtiles (per esempio copiato dal computer) lo carichi da qui senza scaricarlo.' },
   ],
@@ -176,7 +181,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   draw: [
     { id: 'draw.tap', since: V6, title: 'Disegna il percorso',
-      text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la «Rete sentieri». Toccando un rifugio o una cima la tappa prende il suo nome.' },
+      text: 'Tocca la mappa: il primo tocco è la partenza, gli altri le tappe. Il percorso segue i sentieri da solo, anche senza rete, se hai scaricato la mappa Montagna. Toccando un rifugio o una cima la tappa prende il suo nome.' },
     { id: 'draw.search', since: V15, target: 'search', title: 'Cerca una tappa',
       text: 'Cerca un rifugio, una cima o un paese: la mappa ci va e basta un tocco su «Aggiungi». A destra puoi cambiare mappa anche mentre disegni.' },
     { id: 'draw.insert', since: '1.2.8', title: 'Tappa in mezzo',

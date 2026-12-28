@@ -1,5 +1,6 @@
 // Protocolli MapLibre per le tessere che non arrivano da un normale indirizzo web:
 // - pmtiles-local://outdoor/{z}/{x}/{y}: mappa vettoriale dal file PMTiles salvato nel telefono;
+// - pmtiles-local://satellite/{z}/{x}/{y}: foto dal satellite dal file salvato;
 // - dem-local://terrain/{z}/{x}/{y}: rilievo Terrarium dal file salvato, con la rete come ripiego;
 // - slope://{z}/{x}/{y} e aspect://{z}/{x}/{y}: pendenze ed esposizione disegnate nel telefono.
 import * as maplibregl from 'maplibre-gl';
@@ -13,7 +14,7 @@ import { encodePng } from './png';
 
 maplibregl.setWorkerUrl(workerUrl);
 
-const archives: Record<string, PMTiles | null> = { outdoor: null, terrain: null };
+const archives: Record<string, PMTiles | null> = { outdoor: null, terrain: null, satellite: null, detail: null };
 let registered = false;
 const EMPTY = () => ({ data: new ArrayBuffer(0) });
 
@@ -100,8 +101,10 @@ let version = 0;
 /** Cambia quando cambia il file del rilievo: chi tiene tessere in memoria deve ripartire */
 export const terrainVersion = () => version;
 
-export function registerLocalProtocols(outdoor: PMTiles | null, terrain: PMTiles | null) {
+export function registerLocalProtocols(outdoor: PMTiles | null, terrain: PMTiles | null, satellite: PMTiles | null = null, detail: PMTiles | null = null) {
   archives.outdoor = outdoor;
+  archives.satellite = satellite;
+  archives.detail = detail;
   if (archives.terrain !== terrain) { version++; derived.clear(); }
   archives.terrain = terrain;
   if (registered) return;

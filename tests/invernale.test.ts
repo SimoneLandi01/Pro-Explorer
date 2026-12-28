@@ -5,7 +5,7 @@ vi.mock('../services/maplibreProtocols', () => ({ getDemTile: () => null })); //
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 
-import { applyBaseVisibility, type BaseVisibility } from '../services/mainMap';
+import { applyBaseVisibility, SAVED_DETAIL, SAVED_PHOTO, type BaseVisibility } from '../services/mainMap';
 import { buildOutdoorStyle } from '../services/maplibreStyle';
 import { loadSatelliteContent, loadWinterContent, saveWinterContent, WINTER_LAYERS } from '../services/mapContent';
 import { WINTER_LABELS, WINTER_LINES, WINTER_PAINT } from '../services/winterStyle';
@@ -16,6 +16,7 @@ function fakeMap() {
     ...buildOutdoorStyle({ origin: '', demMaxZoom: 12, hillshade: true, contourUrl: 'c' } as any).layers, ...WINTER_LINES, ...WINTER_LABELS,
     { id: 'base-osm', type: 'raster', source: 'osm', paint: {} },
   ]);
+  layers.splice(layers.findIndex(l => l.id === 'satellite'), 0, ...[SAVED_PHOTO, SAVED_DETAIL].map(id => ({ id, type: 'raster', source: id, paint: {} })) as any[]);
   const get = (id: string) => layers.find(l => l.id === id);
   return {
     layers,
@@ -64,6 +65,25 @@ describe('mappa Invernale', () => {
     for (const s of ['winter', 'satellite', 'winter', 'standard', 'winter', 'outdoor'] as const) applyBaseVisibility(m as any, view(s));
     expect(JSON.stringify(m.layers)).toBe(before);
     for (const l of m.layers.filter(l => l.id.startsWith('win-'))) expect(visible(m, l.id), l.id).toBe(false);
+  });
+
+  it('foto salvata: sotto quella della rete e sopra i disegni del terreno; senza rete resta solo lei', () => {
+    const m = fakeMap(), at = (id: string) => m.layers.findIndex(l => l.id === id);
+    applyBaseVisibility(m as any, view('satellite', { hasSavedPhoto: true, offline: false }));
+    expect([visible(m, SAVED_PHOTO), visible(m, 'satellite')]).toEqual([true, true]);
+    expect(at('water')).toBeLessThan(at(SAVED_PHOTO)); expect(at(SAVED_PHOTO)).toBeLessThan(at('satellite'));
+    applyBaseVisibility(m as any, view('satellite', { hasSavedPhoto: true, offline: true }));
+    expect([visible(m, SAVED_PHOTO), visible(m, 'satellite')]).toEqual([true, false]);
+    expect(visible(m, SAVED_DETAIL)).toBe(false);
+    applyBaseVisibility(m as any, view('satellite', { hasSavedPhoto: true, hasSavedDetail: true, offline: true }));
+    expect(visible(m, SAVED_DETAIL)).toBe(true); expect(at(SAVED_PHOTO)).toBeLessThan(at(SAVED_DETAIL)); expect(at(SAVED_DETAIL)).toBeLessThan(at('satellite'));
+    applyBaseVisibility(m as any, view('satellite', { hasSavedDetail: true, offline: true }));
+    expect(visible(m, 'satellite')).toBe(false);
+    // Senza il file scaricato tutto come prima, anche senza rete
+    applyBaseVisibility(m as any, view('satellite', { offline: true }));
+    expect([visible(m, SAVED_PHOTO), visible(m, 'satellite')]).toEqual([false, true]);
+    applyBaseVisibility(m as any, view('outdoor', { hasSavedPhoto: true, hasSavedDetail: true, offline: true }));
+    expect([visible(m, SAVED_PHOTO), visible(m, SAVED_DETAIL)]).toEqual([false, false]);
   });
 
   it('senza la mappa scaricata usa OSM online', () => {

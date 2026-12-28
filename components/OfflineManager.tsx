@@ -1,9 +1,9 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
-import { formatDataDate } from '../services/poiBundle.ts';
 import { getOfflineMapStyleMeta } from '../services/offlineMapService.ts';
-import { Map as MapIcon, Mountain, Navigation, ChevronLeft, Loader2, Download, CheckCircle2, RefreshCw, Trash2 } from 'lucide-react';
-import { formatBytes, isOpfsSupported } from '../services/offlineVectorStore.ts';
-import { OUTDOOR_KIND_LABELS, OUTDOOR_LATEST_SIZES, outdoorDownloadBytes, outdoorFreeSpaceGB, outdoorStale, outdoorToDownload } from '../services/appShared.ts';
+import { Map as MapIcon, ChevronLeft, Loader2, Trash2 } from 'lucide-react';
+import { formatBytes } from '../services/offlineVectorStore.ts';
+import type { OfflineMapType } from '../services/appShared.ts';
+import OfflineTypes, { savedTypeBytes } from './OfflineTypes.tsx';
 import { POI } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
 
@@ -12,10 +12,10 @@ export interface OfflineManagerProps {
   cancelOfflinePackageDownload: any;
   currentViewportBounds: any;
   customAreaNameDraft: any;
-  deleteOutdoorPackage: () => Promise<void>;
+  deleteOfflineType: (type: OfflineMapType) => Promise<void>;
   downloadedTypeFilter: any;
   downloadMapArea: () => Promise<void>;
-  downloadOutdoorPackage: () => Promise<void>;
+  downloadOfflineTypes: (types: OfflineMapType[], fine: boolean) => Promise<void>;
   focusOfflinePackageOnMap: any;
   handleDeleteOfflinePackage: any;
   importOutdoorFiles: (files: FileList | null) => Promise<void>;
@@ -23,14 +23,12 @@ export interface OfflineManagerProps {
   isOffline: any;
   isOfflineManagerOpen: any;
   mapRef: any;
-  mapStyle: any;
   offlineDownloadStyle: any;
   offlineManagerTab: any;
   outdoorAbortRef: any;
   outdoorBusy: any;
   outdoorFileInputRef: any;
   outdoorInfo: any;
-  outdoorStaleKinds: ("vector" | "terrain" | "trails")[];
   regionSearchFilter: any;
   savedOfflinePackages: any;
   selectedMacroZone: any;
@@ -38,7 +36,6 @@ export interface OfflineManagerProps {
   setCustomAreaSelecting: any;
   setDownloadedTypeFilter: any;
   setIsOfflineManagerOpen: any;
-  setMapStyle: any;
   setOfflineManagerTab: any;
   setRegionSearchFilter: any;
   setSelectedMacroZone: any;
@@ -50,17 +47,14 @@ export interface OfflineManagerProps {
   /** Dove torna la freccia */
   backLabel: string;
   /** Chiude questa pagina e le Impostazioni sotto, per guardare la mappa */
-  goToMap: () => void;
 }
 
 export default function OfflineManager(props: OfflineManagerProps) {
-  const { backLabel, goToMap, activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOutdoorPackage, downloadedTypeFilter, downloadMapArea, downloadOutdoorPackage, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, mapStyle, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, outdoorStaleKinds, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setMapStyle, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
-  const toDownload = outdoorToDownload(outdoorInfo);
-  // Problema 25: i contatori devono contare anche la mappa OSM Montagna (file .pmtiles), non solo i vecchi pacchetti a tessere
-  const outdoorBytes = (outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0);
-  const outdoorCount = outdoorInfo.vector ? 1 : 0;
-  const totalMapsCount = savedOfflinePackages.length + outdoorCount;
-  const totalMapsBytes = savedOfflinePackages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0) + outdoorBytes;
+  const { backLabel, activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOfflineType, downloadedTypeFilter, downloadMapArea, downloadOfflineTypes, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
+  // Problema 25: i contatori contano tutte le mappe sul telefono, non solo i vecchi pacchetti a tessere
+  const used = savedTypeBytes(outdoorInfo);
+  const totalMapsCount = savedOfflinePackages.length + used.length;
+  const totalMapsBytes = savedOfflinePackages.reduce((acc, p) => acc + (p.sizeBytes || 0), 0) + used.reduce((a, b) => a + b, 0);
   return (
     <>
       {isOfflineManagerOpen && (
@@ -190,161 +184,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
           {/* Corpo Principale Scorrevole a Pagina Intera */}
           <div className="flex-1 overflow-y-auto touch-scroll">
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-24 space-y-5">
-              {/* --- Pacchetto consigliato: OSM Montagna (file unico, funziona in modalità aereo) --- */}
-              <section className="rounded-2xl border border-emerald-500/30 bg-emerald-950/20 p-4 sm:p-5">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
-                    <h2 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
-                      <Mountain size={16} className="text-emerald-400" />
-                      Mappa OSM Montagna · Nord-Est
-                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-900/70 text-emerald-300">consigliata</span>
-                    </h2>
-                    <p className="text-xs text-zinc-400 mt-1 max-w-2xl leading-relaxed">
-                      Trentino, Alto Adige, Veneto e dintorni. Sentieri con difficoltà CAI, ferrate, impianti, cime,
-                      curve di livello e rilievo. Si scarica una volta e funziona anche in modalità aereo.
-                    </p>
-                  </div>
-                  {(outdoorInfo.vector || outdoorInfo.terrain) && (
-                    <div className="text-right text-xs font-mono tabular-nums text-zinc-300">
-                      Spazio usato:{' '}
-                      <strong className="text-emerald-400">
-                        {formatBytes((outdoorInfo.vector?.sizeBytes || 0) + (outdoorInfo.terrain?.sizeBytes || 0) + (outdoorInfo.trails?.sizeBytes || 0))}
-                      </strong>
-                    </div>
-                  )}
-                </div>
-
-                <div className="grid sm:grid-cols-2 gap-2 mt-3">
-                  {(['vector', 'terrain', 'trails'] as const).map(kind => {
-                    const info = outdoorInfo[kind];
-                    return (
-                      <div key={kind} className="rounded-xl bg-zinc-900/70 border border-zinc-800 px-3 py-2.5 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="text-xs font-bold text-zinc-100">
-                            {OUTDOOR_KIND_LABELS[kind]}
-                          </div>
-                          <div className="text-[11px] text-zinc-400">
-                            {info
-                              ? `${formatBytes(info.sizeBytes)}${info.dataDate ? ` · dati del ${formatDataDate(info.dataDate)}` : ''}`
-                              : 'Non presente sul telefono'}
-                          </div>
-                          {outdoorStale(kind, info) && (
-                            <div className="text-[11px] font-bold text-orange-300">{info?.damaged ? 'File danneggiato: va scaricato di nuovo' : 'Aggiornamento disponibile'} ({formatBytes(OUTDOOR_LATEST_SIZES[kind])})</div>
-                          )}
-                        </div>
-                        {outdoorStale(kind, info) ? (
-                          <RefreshCw size={18} className="text-orange-300 shrink-0" />
-                        ) : info ? (
-                          <CheckCircle2 size={18} className="text-emerald-400 shrink-0" />
-                        ) : (
-                          <span className="w-4 h-4 rounded-full border-2 border-zinc-600 shrink-0" />
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {outdoorBusy && (
-                  <div className="mt-3">
-                    <div className="flex items-center justify-between text-xs text-zinc-200 mb-1">
-                      <span className="flex items-center gap-2 min-w-0 truncate">
-                        <Loader2 size={14} className="animate-spin text-emerald-400 shrink-0" />
-                        {outdoorBusy.label}
-                      </span>
-                      <span className="font-mono tabular-nums shrink-0">
-                        {formatBytes(outdoorBusy.loaded)}
-                        {outdoorBusy.total ? ` / ${formatBytes(outdoorBusy.total)}` : ''}
-                      </span>
-                    </div>
-                    <div className="w-full h-2 bg-zinc-900 rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-emerald-500 transition-all duration-150"
-                        style={{ width: `${outdoorBusy.total ? Math.min(100, (outdoorBusy.loaded / outdoorBusy.total) * 100) : 5}%` }}
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {!isOpfsSupported() && (
-                  <p className="mt-3 text-xs text-orange-300">Questo dispositivo non permette di salvare la mappa offline.</p>
-                )}
-
-                <div className="flex flex-wrap gap-2 mt-3">
-                  {outdoorBusy ? (
-                    <button
-                      type="button"
-                      onClick={() => outdoorAbortRef.current?.abort()}
-                      disabled={!outdoorAbortRef.current}
-                      className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40"
-                    >
-                      Annulla
-                    </button>
-                  ) : (
-                    <>
-                      <button
-                        type="button"
-                        onClick={downloadOutdoorPackage}
-                        disabled={isOffline || !isOpfsSupported() || (!!(outdoorInfo.vector && outdoorInfo.terrain && outdoorInfo.trails) && outdoorStaleKinds.length === 0)}
-                        className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
-                      >
-                        <Download size={14} />
-                        {toDownload.length === 0 ? 'Tutto scaricato'
-                          : `${outdoorStaleKinds.length > 0 ? 'Aggiorna' : outdoorInfo.vector ? 'Scarica quello che manca' : 'Scarica'} (${formatBytes(outdoorDownloadBytes(toDownload))}, meglio in Wi-Fi)`}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => outdoorFileInputRef.current?.click()}
-                        disabled={!isOpfsSupported()}
-                        className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40"
-                      >
-                        Importa file .pmtiles
-                      </button>
-                      {outdoorInfo.vector && mapStyle !== 'outdoor' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setMapStyle('outdoor');
-                            goToMap();
-                          }}
-                          className="px-4 py-2 rounded-xl bg-emerald-900/50 hover:bg-emerald-900 border border-emerald-600/50 text-xs font-bold text-emerald-200 cursor-pointer"
-                        >
-                          Usa questa mappa
-                        </button>
-                      )}
-                      {(outdoorInfo.vector || outdoorInfo.terrain) && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (window.confirm('Eliminare la mappa OSM Montagna dal telefono? Per riaverla dovrai scaricarla di nuovo.')) {
-                              deleteOutdoorPackage();
-                            }
-                          }}
-                          className="px-4 py-2 rounded-xl bg-zinc-900 hover:bg-red-950/60 border border-zinc-800 hover:border-red-800 text-xs font-bold text-zinc-300 hover:text-red-200 flex items-center gap-1.5 cursor-pointer"
-                        >
-                          <Trash2 size={14} />
-                          Elimina
-                        </button>
-                      )}
-                      {toDownload.length > 0 && (
-                        <p data-spazio-mappe className="basis-full text-[11.5px] leading-snug text-zinc-400">
-                          Prima di scaricare tieni liberi almeno {String(outdoorFreeSpaceGB(toDownload)).replace('.', ',')} GB sul telefono: con meno spazio Android può cancellare le mappe salvate.
-                        </p>
-                      )}
-                    </>
-                  )}
-                  <input
-                    ref={outdoorFileInputRef}
-                    type="file"
-                    accept=".pmtiles,application/octet-stream"
-                    multiple
-                    className="hidden"
-                    onChange={e => {
-                      importOutdoorFiles(e.target.files);
-                      e.target.value = '';
-                    }}
-                  />
-                </div>
-              </section>
+              <OfflineTypes info={outdoorInfo} busy={outdoorBusy} abortRef={outdoorAbortRef} fileInputRef={outdoorFileInputRef} isOffline={isOffline} download={downloadOfflineTypes} remove={deleteOfflineType} importFiles={importOutdoorFiles} />
 
               {/* I vecchi pacchetti a tessere non si scaricano più (i server lo vietano): chi li ha può usarli o eliminarli */}
                 <>

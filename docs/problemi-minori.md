@@ -74,7 +74,8 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 63 | Tracce GPX | Un punto senza coordinate finisce a 0,0 (in mezzo al mare) | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: i punti senza posizione valida si saltano, con avviso |
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
 |   |      |              |                 |          |      |
-| 133 | Centro Mappe Offline | Per la mappa Montagna la data dei dati può essere «1 gen 1970»: nel file `osmosisreplicationtime` è vuoto (1970) e l'app lo mostra così com'è | Centro Mappe, riga della mappa Montagna; si legge in `services/offlineVectorStore.ts` | bassa | 2026-12-28 |
+| 147 | Satellite | Con segnale presente ma senza dati, la foto online già vista da lontano viene ingrandita e copre, sfocata, quella salvata. Rimedio: attivare la modalità offline forzata | Satellite salvato, zona vista prima da lontano con la rete, poi zoom vicino con rete che non risponde; regola in `applyBaseVisibility`, `services/mainMap.ts`. Trovato leggendo il codice, non riprodotto | media | 2026-12-28 |
+| 148 | Satellite | Senza rete, chi ha il satellite nuovo non vede più i vecchi pacchetti «Satellite» o «Ibrida» (restano nell'elenco) | Vecchio pacchetto più satellite scaricato, senza rete, «Apri» sul pacchetto; stessa regola del 147 | bassa | 2026-12-28 |
 
 ## Risolti
 
@@ -91,6 +92,9 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 142 | Tracce GPX | Quota massima sotto quella della cima anche passandoci sopra: oltre 40 m di scarto la cima era scartata. Ora entro 10 m vale la quota ufficiale, anche nella salita. Prove: `tests/quoteFile.test.ts`, `tests/cimeTraccia.test.ts`, scenario `cima` | 2026-12-28 |
 | 143 | Percorsi | «Rimuovi» toglieva una traccia al primo tocco, senza conferma: ora chiede un secondo tocco entro 4 secondi, nel menu Percorsi e in «I miei percorsi». Prova: scenario `impostazioni` | 2026-12-28 |
 | 144 | Tracce GPX | Cambiando il passo nel profilo i tempi stimati delle tracce già caricate restavano quelli vecchi. Ora si rifanno (`withPace` in `services/trackEdit.ts`); giri registrati e percorsi pianificati non si toccano. Prova: `tests/sport.test.tsx`, scenario `sport` | 2026-12-28 |
+| 145 | Mappe offline | Tre secondi senza rete e si buttava via tutto il file, fino a 1,7 GB: ora ogni pezzo insiste per circa due minuti, e si ferma subito solo se è il server a rifiutare. Prova: `tests/restiDownload.test.ts` | 2026-12-28 |
+| 146 | Impostazioni | Il contatore delle mappe ignorava Neve e Satellite, e tre testi mandavano a scaricare «Rete sentieri», che ora è dentro la mappa Montagna. Prova: `tests/tipiMappe.test.ts` | 2026-12-28 |
+| 133 | Mappe offline | La mappa Montagna mostrava «dati del 1 gen 1970»: il file unisce più estratti OSM e la data vera non c'è. Ora senza una data vera non se ne mostra nessuna (`formatDataDate` in `services/poiBundle.ts`). Prova: `tests/tipiMappe.test.ts` | 2026-12-28 |
 | 139 | Tracce GPX | Salita il 5-10% sotto quella di un orologio col barometro: la media fissa su 100 m (difetto 120) tagliava le salite vere. Ora la media dipende da quanto sono pulite le quote. Prova: `tests/dislivello.test.ts` | 2026-12-28 |
 | 140 | Pianificatore | Salita sbagliata del 12% in media, fino al 41%: si sommava ogni pezzetto della rete dei sentieri. Ora dalle quote lungo tutto il percorso, una ogni 25 m. Prova: `tests/dislivelloPianificato.test.ts` | 2026-12-28 |
 | 137 | Meteo sul percorso | Per una partenza fuori dai 7 giorni di previsione mostrava l'ora più vicina di un altro giorno, e con una risposta senza dati 10° inventati. Prova: `tests/partenza.test.tsx`, scenario `partenza` | 2026-12-28 |

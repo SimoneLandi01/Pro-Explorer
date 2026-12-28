@@ -53,7 +53,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |
 | Numeri | virgola; se il dato manca «–», mai 0 | `fmtNum`, `fmtMax` in `utils/poiText.ts` |
 | Elenco dei percorsi | lo stesso nel menu Percorsi e in Impostazioni › I miei percorsi: tocco sul nome = sulla mappa, poi mostra/nascondi, statistiche, rimuovi | `components/TrackList.tsx` |
-| Aggiornamento pronto | pallino arancione su omino, pulsante della Lista e Impostazioni | `UpdateDot` in `components/UpdateChecker.tsx` |
+| Aggiornamento pronto | un pallino arancione solo: sulla mappa sul pulsante della Lista, nella Lista sull'ingranaggio delle Impostazioni. Mai sull'omino (28/12/2026) | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
 | Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |
 

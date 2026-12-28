@@ -409,6 +409,14 @@ const raster = (tiles: string[], maxzoom: number, attribution: string): SourceSp
 });
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services';
 const hidden = { visibility: 'none' as const };
+/** Zona delle mappe da scaricare: ovest, sud, est, nord */
+const ZONE: [number, number, number, number] = [10.25, 44.75, 13.25, 47.25];
+export const SAVED_PHOTO = 'satellite-salvato';
+/** Foto a 1,6 m, da vicino, sopra quella da 10 m: fuori da Trentino e Alto Adige è trasparente */
+export const SAVED_DETAIL = 'satellite-salvato-dettaglio';
+const DETAIL_ZONE: [number, number, number, number] = [10.38, 45.67, 12.48, 47.1];
+/** La versione cambia quando si scarica o si elimina il file: la mappa ricarica i tasselli */
+export const savedPhotoTiles = (version: string, file: 'satellite' | 'detail' = 'satellite') => `pmtiles-local://${file}/{z}/{x}/{y}?v=${version}`;
 
 export interface MainStyleOptions {
   demMaxZoom: number;
@@ -430,6 +438,9 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
     waymarked: raster(['https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png'], 17, '© Waymarked Trails'),
     'esri-places': raster([`${ESRI}/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
     'esri-roads': raster([`${ESRI}/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}`], 19, 'Esri'),
+    // Foto salvata sul telefono: sta sotto quella della rete, quindi si vede quando la rete manca o è debole
+    [SAVED_PHOTO]: { type: 'raster', tiles: [savedPhotoTiles('')], tileSize: 256, minzoom: 7, maxzoom: 14, bounds: ZONE, attribution: 'Contiene dati Copernicus Sentinel modificati' },
+    [SAVED_DETAIL]: { type: 'raster', tiles: [savedPhotoTiles('', 'detail')], tileSize: 256, minzoom: 13, maxzoom: 16, bounds: DETAIL_ZONE, attribution: 'Ortofoto: Provincia di Bolzano 2023, Provincia di Trento 2015 (CC BY)' },
     slope: { type: 'raster', tiles: ['slope://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
     aspect: { type: 'raster', tiles: ['aspect://{z}/{x}/{y}'], tileSize: 256, minzoom: 10, maxzoom: 15 },
   });
@@ -442,7 +453,7 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
   );
   // La foto satellitare sta sopra colori del suolo e rilievo: dove manca (senza rete) si vede la mappa Montagna
   const [photo] = layers.splice(at('satellite'), 1);
-  layers.splice(at('hillshade') + 1, 0, photo);
+  layers.splice(at('hillshade') + 1, 0, ...[SAVED_PHOTO, SAVED_DETAIL].map(id => ({ id, type: 'raster' as const, source: id, layout: hidden, paint: { 'raster-fade-duration': 0 } })), photo);
   // Bordo chiaro sotto sentieri e strade forestali, per leggerli sulla foto (solo Satellite)
   const casing = (id: string, over: string[], width: ExpressionSpecification): LayerSpecification => ({
     id, type: 'line', source: 'outdoor', 'source-layer': 'roads', layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
@@ -472,6 +483,12 @@ export interface BaseVisibility {
   style: BaseMapStyle;
   /** C'è il file "OSM Montagna": senza, la mappa Montagna ripiega su OSM online. */
   hasOutdoor: boolean;
+  /** Foto dal satellite salvata sul telefono */
+  hasSavedPhoto?: boolean;
+  /** ...e anche quella a 1,6 m */
+  hasSavedDetail?: boolean;
+  /** Senza rete, o rete spenta dalle impostazioni */
+  offline?: boolean;
   contours: boolean;
   slope: boolean;
   aspect: boolean;
@@ -519,9 +536,9 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
     if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector || winterVector);
   }
   const order = map.getLayersOrder();
-  const terrainIsUnder = order.indexOf('water') < order.indexOf('satellite');
-  if (terrainIsUnder !== sat && map.getLayer('satellite') && map.getLayer('piste')) {
-    for (const id of UNDER_PHOTO) if (map.getLayer(id)) map.moveLayer(id, sat ? 'satellite' : 'piste');
+  const terrainIsUnder = order.indexOf('water') < order.indexOf(SAVED_PHOTO);
+  if (terrainIsUnder !== sat && map.getLayer(SAVED_PHOTO) && map.getLayer('piste')) {
+    for (const id of UNDER_PHOTO) if (map.getLayer(id)) map.moveLayer(id, sat ? SAVED_PHOTO : 'piste');
   }
   for (const [key, ids] of Object.entries(CONTENT_LAYERS)) {
     for (const id of ids) {
@@ -533,7 +550,10 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
     }
   }
   for (const key of ['pistes', 'skitour', 'hike'] as const) for (const id of WINTER_LAYERS[key]) show(id, (winterVector && v.winter[key]) || (satVector && !!v.snowSat?.[key]));
-  show('satellite', sat);
+  show(SAVED_PHOTO, sat && !!v.hasSavedPhoto);
+  show(SAVED_DETAIL, sat && !!v.hasSavedDetail);
+  // Senza rete resterebbero pezzi sparsi della foto online, visti in passato, sopra quella salvata
+  show('satellite', sat && !(v.offline && (v.hasSavedPhoto || v.hasSavedDetail)));
   show('base-osm', osm);
   show('base-topo', v.style === 'topo');
   show('ovl-waymarked', v.style === 'topo' || (sat && !v.hasOutdoor && v.satellite.trails));

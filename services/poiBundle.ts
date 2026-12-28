@@ -78,6 +78,7 @@ export const isGridCellInBundle = (meta: PoiBundleMeta | null, latIdx: number, l
 export const formatDataDate = (iso?: string): string | null => {
   if (!iso) return null;
   const d = new Date(iso);
-  if (isNaN(d.getTime())) return null;
+  // Le mappe unite da più estratti OSM hanno come data il 1970: vuol dire «non si sa»
+  if (!(d.getFullYear() > 2000)) return null;
   return d.toLocaleDateString('it-IT', { day: 'numeric', month: 'short', year: 'numeric' });
 };

@@ -10,6 +10,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 |---|---|---|
 | Mappa Montagna (sentieri CAI, ferrate, impianti, cime, laghi, icone) | `montagna-nordest.pmtiles`, Centro Mappe | fatto |
 | Rilievo, curve di livello, pendenze, esposizione, 3D | `rilievo-nordest.pmtiles` | fatto |
+| Foto dal satellite (dalla 1.9.18, se scaricata) | `satellite-nordest.pmtiles` 10 m ovunque; `satellite-dettaglio.pmtiles` 1,6 m solo Trentino e Alto Adige | fatto |
 | Calcolo dei percorsi (planner) e tempi | `sentieri-nordest.bin.gz` | fatto |
 | Punti utili: rifugi, bivacchi, ricoveri, fontane, sorgenti, picnic, panorami | `public/data/poi-nordest.json` (nell'app) | fatto |
 | **Ricerca per nome** di cime, passi, laghi, valli, paesi, torrenti, impianti, ferrate, sentieri con nome e locali | `public/data/nomi-nordest.json` (nell'app), ricavato dalla mappa Montagna | fatto (1.2.33) |
@@ -27,7 +28,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 | Radar pioggia, ultime 2 ore | RainViewer | strato non disponibile |
 | Pioggia prevista, circa 5 ore avanti | release `pioggia` (AROME di Météo-France, via Open-Meteo; `docs/radar-previsione.md`) | resta il radar misurato, la barra dice «Previsione non disponibile» |
 | Bollettini valanghe | static.avalanche.report (raccolta EAWS) | ultimo bollettino scaricato; se scaduto, avviso rosso e zone grigie (1.2.34) |
-| Mappe online alternative (OSM, OpenTopoMap, satellite, Waymarked) | server di tessere | si usa la mappa Montagna offline |
+| Mappe online alternative (OSM, OpenTopoMap, satellite, Waymarked) | server di tessere | si usano le mappe scaricate: Montagna, Neve, Satellite. «Neve satellite» solo con la rete |
 | Ricerca di indirizzi e luoghi fuori zona | Photon, Nominatim | solo i risultati dell'elenco offline |
 | Punti fuori dall'archivio (fuori zona) | Overpass | nessun punto in più |
 | Analisi del fondo delle tracce GPX | Overpass | analisi saltata, la traccia funziona lo stesso |

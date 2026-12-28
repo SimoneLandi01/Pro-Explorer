@@ -66,7 +66,7 @@ export default function TrackRepair({ track, range, speeds, mapRef, onReplace, o
   return (
     <div data-track-repair={ready ? 'ready' : state} className="space-y-2 rounded-xl border border-zinc-700 bg-zinc-800/60 px-3 py-2 text-[13px] leading-snug text-zinc-200">
       {state === 'work' && <p className="flex items-center gap-2"><Loader2 size={16} className="shrink-0 animate-spin text-orange-400" /> Cerco i sentieri giusti…</p>}
-      {state === 'no-network' && <p>Serve la rete dei sentieri: scarica «Rete sentieri» da Impostazioni › Mappe offline, poi funziona anche senza rete.</p>}
+      {state === 'no-network' && <p>Serve la rete dei sentieri: scarica la mappa Montagna da Impostazioni › Mappe offline, poi funziona anche senza rete.</p>}
       {state === 'no-trails' && <p>Vicino a {range ? 'questo tratto' : 'questa traccia'} non ci sono sentieri conosciuti: resta com'è.</p>}
       {state === 'error' && <p>Il calcolo non è riuscito. La traccia non è cambiata.</p>}
       {ready && (

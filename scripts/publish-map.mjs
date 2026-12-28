@@ -44,7 +44,9 @@ const relRes = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
     target_commitish: 'main',
     name: `Mappe ${tag.replace(/^mappe-/, '')}`,
     make_latest: 'false',
-    body: (note ? note + '\n\n' : '') + 'File delle mappe offline di Pro Explorer. Dati © OpenStreetMap contributors (ODbL).',
+    body: (note ? note + '\n\n' : '') + 'File delle mappe offline di Pro Explorer. ' + (files.every(f => path.basename(f).startsWith('satellite-'))
+      ? 'satellite-nordest: contiene dati Copernicus Sentinel modificati 2026. satellite-dettaglio: ortofoto della Provincia autonoma di Bolzano 2023 e della Provincia autonoma di Trento 2015, licenza CC BY 4.0, ridotte a 1,6 m e ricomposte.'
+      : 'Dati © OpenStreetMap contributors (ODbL).'),
   }),
 });
 const rel = await relRes.json();

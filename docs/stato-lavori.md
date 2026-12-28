@@ -9,9 +9,9 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
 2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
    - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
-3. **Menu e profilo**, **prossimo: mappe offline con scelta del tipo, richiesta 4** (`docs/gruppo-3-menu-profilo.md`, punto 3). Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Resta:
+3. **Menu e profilo**, **prossimo: legenda delle icone, richiesta 31** (`docs/gruppo-3-menu-profilo.md`, punto 3), poi i pulsanti «info» (8). Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Resta:
    - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
-   - gestione mappe offline con scelta del tipo (una sola zona), legenda delle icone, pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
+   - legenda delle icone, pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
    - insieme: schermate deboli (`docs/analisi-grafica.md`, punto 5).
 4. **Nomi e numeri dei sentieri:** come PeakVisor («512», T3). Toccando un sentiero si evidenzia **tutto il sentiero**, non solo il tratto (scelta del proprietario). Oggi la mappa ha solo il `ref` del singolo tratto; probabilmente il numero sta sulla relazione del percorso in OSM: da verificare, serve una mappa nuova.
 5. **Un solo APK nuovo:** navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e luoghi salvati) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta ancora da fare). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
@@ -23,9 +23,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.17** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.17.
-- **Prossimo lavoro: mappe offline con scelta del tipo, richiesta 4** in `docs/gruppo-3-menu-profilo.md` (punto 3); poi le altre della stessa scheda.
-- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`.
+- **Versione pubblicata: web 1.9.18** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.18.
+- **Prossimo lavoro: legenda delle icone, richiesta 31** in `docs/gruppo-3-menu-profilo.md` (punto 3, «Da dove partire»); poi «info» (8) e le altre della stessa scheda.
+- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
 
@@ -35,9 +35,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 - **Dislivello:** tarato col Garmin (1.9.14); manca il confronto con Mapy. `docs/dislivello.md`.
 - **Rilievo:** `maps-build/cime-da-guardare.json`, due conche dubbie, scialpinismo e altezze delle webcam sul rilievo vecchio. `docs/rilievo-quote.md`.
 - **Memoria:** 500-570 MB in uso, obiettivo sotto 400 (difetto 64). In `App.tsx` restano funzioni dei vecchi pacchetti non più raggiungibili: col controllo di tutto il codice.
-- **Centro Mappe:** la data dei dati può risultare «1 gen 1970» (difetto 133, non corretto).
 - **Icona:** in corso in un'altra chat, vedi l'ultima sezione. La cartella `docs/icona/` è solo sul PC, non su GitHub (repo pubblico).
-- **Per ora no:** percorsi MTB, Play Store, server Overpass nostro. Idee lontane: un'app sola con modalità separate (`docs/scheda-prodotto.md`); armadio virtuale, modello indicato https://baseweight.live/ (da analizzare prima di progettare).
+- **Per ora no:** messaggio ad AGEA per foto più recenti (`docs/messaggio-agea.md`: lo manderà lui, non richiederlo), percorsi MTB, Play Store, server Overpass nostro. Idee lontane: un'app sola con modalità separate (`docs/scheda-prodotto.md`); armadio virtuale, modello indicato https://baseweight.live/ (da analizzare prima di progettare).
 - **Pianificatore (gruppo 6), difetti visti dal proprietario:** riordinare le tappe è poco pratico; invertendo la direzione le tappe si mescolano; dopo la seconda tappa la barra cresce e il mirino si sposta. Prima di riprogettarlo studiare a fondo Komoot e salvare l'analisi in `docs/`.
 - **Controlli che aspettano il proprietario:** in fondo a `docs/richieste-27-12-2026.md`.
 

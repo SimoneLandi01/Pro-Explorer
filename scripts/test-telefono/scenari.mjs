@@ -16,7 +16,11 @@ const GPX = '.gpx';
 /** GPX di n punti a nord-est di Canazei, scritto dentro la pagina */
 const gpx = (n, extra = '') => `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<${n};i++)s+='<trkpt lat="'+(46.4769+Math.sin(i/500)*0.02+i*1e-7).toFixed(6)+'" lon="'+(11.7706+i*2e-6).toFixed(6)+'"><ele>'+(1465+Math.round(200*Math.sin(i/900)))+'</ele></trkpt>';return s+${JSON.stringify(extra)}+'</trkseg></trk></gpx>'}`;
 /** Dalla mappa: omino, poi «Impostazioni» in fondo al suo menu */
-const openSettings = async p => { await p.tap('[data-tour="profile"]'); await sleep(400); await p.tap('Impostazioni'); await sleep(500); };
+// Dalla 1.9.18 si aprono solo dalla Lista
+const openSettings = async p => {
+  if (!await p.js(`return !!document.querySelector('[data-tour="settings"]')`)) { await p.tap('[data-tour="list"]'); await sleep(700); }
+  await p.tap('[data-tour="settings"]'); await sleep(500);
+};
 const openOffline = async p => { await openSettings(p); await p.tap('Mappe offline'); await sleep(600); };
 const load = (p, name, make) => p.file(`input[accept="${GPX}"]`, name, make);
 const go = (p, [lng, lat], zoom = 13) => p.js(`__mlMap.jumpTo({center:[${lng},${lat}],zoom:${zoom},pitch:0,bearing:0})`);
@@ -75,7 +79,7 @@ const S = {
     ok(kinds.includes('app-picnic') && kinds.includes('app-viewpoint'), `icone dei Filtri: ${kinds}`);
     await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500);
     const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
-    const n = await count(); ok(n > 100, `solo ${n} rifugi`);
+    const n = await count(); ok(n > 100, `solo ${n} rifugi; filtri ${n > 100 ? '' : await p.js(`return localStorage.getItem('mountpro_startup_filters_v1')`)}`);
     await p.tap('Applica e mostra'); await sleep(500); await p.reload(); await sleep(800);
     ok(await count() === n, 'il filtro non è rimasto dopo il riavvio');
     await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(400);
@@ -343,6 +347,7 @@ const S = {
       await p.reload(); await p.until(dot, 9000, 'pallino dopo la riapertura'); ok(!await p.js(`return ${banner}`), 'l\'avviso torna dopo la X');
       // Dalla mappa il pallino si vede sul pulsante della Lista, e nella Lista su quello delle Impostazioni
       ok(await p.js(`return !!document.querySelector('[data-tour="list"] [data-update-dot]')`), 'niente pallino sul pulsante della Lista');
+      ok(await p.js(`return document.querySelectorAll('[data-update-dot]').length`) === 1, 'più di un pallino sulla mappa');
       await p.tap('[data-tour="list"]'); await sleep(700); ok(await p.js(`return !!document.querySelector('[data-tour="settings"] [data-update-dot]')`), 'nella Lista niente pallino sulle Impostazioni');
       await p.tap('[data-tour="settings"]'); await sleep(500); await p.tap('Informazioni'); await sleep(500);
       ok(await p.js('return /Versione 99\\.0\\.0 scaricata/.test(document.body.innerText)'), 'in Informazioni manca');
@@ -396,9 +401,11 @@ const S = {
     await p.js(`localStorage.setItem('mountpro_sport_v1','{"practiced":["skitour"]}');const u=JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}');localStorage.setItem('mountpro_user_settings_v1',JSON.stringify({...u,pacePreset:'relaxed',horizSpeedKmh:3.2,ascentSpeedMh:280,descentSpeedMh:420,autoSaveFilters:true,autoSaveMapPosition:true}))`);
     await p.reload(); ok(!await p.js(`return !!document.querySelector('[data-tour="offline"]')`), 'c\'è ancora il pulsante delle mappe offline');
     await load(p, 'salita.gpx', '()=>{let s=\'<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>\';for(let i=0;i<200;i++)s+=`<trkpt lat="${46.47+i*1e-4}" lon="11.77"><ele>${1500+i*3}</ele></trkpt>`;return s+"</trkseg></trk></gpx>"}');
-    await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await p.tap('[aria-label="Chiudi traccia"]'); await sleep(1500);
+    await p.until(`document.querySelector('[aria-label="Chiudi traccia"]')?.getBoundingClientRect().top<innerHeight`, 8000, 'scheda della traccia'); await sleep(600); await p.tap('[aria-label="Chiudi traccia"]'); await sleep(1500);
     const before = await read(), slow = await secs();
     await p.tap('[data-tour="profile"]'); await sleep(500);
+    // Richiesta del 28/12/2026: impostazioni e pallino solo nella Lista
+    ok(await p.js(`return !/Impostazioni/.test(document.querySelector('[data-sport-menu]').innerText)`), 'le Impostazioni sono ancora nel menu dello sport');
     ok(await p.js(`const r=document.querySelector('[data-sport-menu]').getBoundingClientRect();return r.left>=0&&r.right<=innerWidth&&r.bottom<innerHeight&&!!document.elementFromPoint(r.left+30,r.bottom-30).closest('[data-sport-menu]')&&!!document.elementFromPoint(r.left+30,r.top+90).closest('[data-sport-menu]')`), 'menu dello sport tagliato o coperto');
     await p.tap('[data-sport="skitour"]'); await sleep(1500);
     const ski = JSON.parse(await read()); ok(ski[1] === 'winter' && ski[4] === 400 && ski[0][5] === '1' && /Rifugio.*Bivacco/.test(ski[0][0]), `Scialpinismo non applicato: ${JSON.stringify(ski)}`);
@@ -409,9 +416,9 @@ const S = {
     await openSettings(p); await p.tap('Preset sport'); await sleep(500); await p.tap('Satellite'); await sleep(500);
     ok(JSON.parse(await read())[1] === 'satellite', 'la mappa scelta nella pagina non si vede'); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Rimetti i valori')).scrollIntoView({block:'center'})`); await sleep(400); await p.tap('Rimetti i valori'); await sleep(500); ok(JSON.parse(await read())[1] === 'winter', 'valori di partenza non rimessi');
     // Mappe offline sopra le Impostazioni: Indietro torna all'elenco, poi alla mappa
-    back(); await sleep(600); await p.tap('Mappe offline'); const off = `/Mappa OSM Montagna/.test(document.body.innerText)`, index = `/Sicurezza e SOS 112/.test(document.body.innerText)`;
-    await p.until(off, 4000, 'pagina mappe offline'); await sleep(300); back(); await p.until(`!${off}&&${index}`, 4000, 'Indietro torna alle Impostazioni'); await sleep(300); back(); await p.until(`!${index}`, 4000, 'Indietro torna alla mappa'); ok(inFront(), 'app chiusa');
-    await sleep(500); await pick('explorer'); const after = await read(); ok(after === before, `Explorer non è tornato com'era:\n${before}\n${after}`);
+    back(); await sleep(600); await p.tap('Mappe offline'); const off = `!!document.querySelector('[data-offline-type]')`, index = `/Sicurezza e SOS 112/.test(document.body.innerText)`;
+    await p.until(off, 4000, 'pagina mappe offline'); await sleep(300); back(); await p.until(`!${off}&&${index}`, 4000, 'Indietro torna alle Impostazioni'); await sleep(300); back(); await p.until(`!${index}`, 4000, 'Indietro torna alla Lista'); ok(inFront(), 'app chiusa');
+    await sleep(500); await p.tap('[data-tour="list"]'); await sleep(700); await pick('explorer'); const after = await read(); ok(after === before, `Explorer non è tornato com'era:\n${before}\n${after}`);
     const again = await secs(); ok(Math.abs(again - slow) < 1, `tempo non tornato: ${slow} -> ${again}`); ok(!p.errors.length, p.errors[0]);
     return `Scialpinismo cambia mappa, livelli, filtri e passo (tempo ${Math.round(slow / 60)} -> ${Math.round(fast / 60)} min), resta dopo il riavvio; Explorer torna identico`;
   },
@@ -918,20 +925,55 @@ const S = {
     const good = await p.js(sha(F));
     await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
     try {
-      await p.reload(); await openOffline(p); await p.tap('Scarica quello che manca');
+      await p.reload(); await openOffline(p); await p.tap('[data-offline-download]');
       await p.until('/[1-9]\\d* MB \\/ /.test(document.body.innerText)', 20000, 'download partito');
       const busy = "[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Annulla'&&b.offsetParent)";
       await p.tap('Annulla'); const ms = await p.until(`!${busy}`, 5000, 'download fermato'); await sleep(2500);
       const left = await p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return f.filter(n=>n==='${F}'||n.endsWith('.part'))`));
       ok(!left.length, `restano pezzi: ${left}`); ok(ms < 1000, `fermato solo dopo ${ms} ms`);
-      const t0 = Date.now(); await p.tap('Scarica quello che manca'); await p.until(busy, 3000, 'secondo download'); await p.until(`!${busy}`, 60000, 'download finito');
+      const t0 = Date.now(); await p.tap('[data-offline-download]'); await p.until(busy, 3000, 'secondo download');
+      // Difetto 145: rete assente per 8 secondi (prima dopo 3 si buttava via tutto)
+      await p.js(`const c=window.Capacitor,o=c.nativePromise,end=Date.now()+8000;window.__cadute=0;c.nativePromise=function(n,m){if(n==='FileTransfer'&&m==='downloadFile'&&Date.now()<end){window.__cadute++;return Promise.reject(new Error('rete assente'))}return o.apply(c,arguments)}`);
+      await p.until(`!${busy}`, 80000, 'download finito'); const falls = await p.js('return window.__cadute'); ok(falls >= 3, `la rete non è caduta: ${falls}`);
       const again = await p.js(sha(F)).catch(() => 'assente'); ok(again === good, `file scaricato diverso: ${again} / ${good}`);
-      return `fermato in ${ms} ms senza resti; poi scaricato intero in ${((Date.now() - t0) / 1000).toFixed(0)} s, identico all'originale`;
+      return `fermato in ${ms} ms senza resti; poi scaricato intero, con la rete assente per 8 s, in ${((Date.now() - t0) / 1000).toFixed(0)} s, identico all'originale`;
     } finally { await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`)); }
+  },
+  /** Satellite salvato: senza rete si vede la foto a 1,6 m in Trentino, quella a 10 m in Veneto, mai quella online */
+  async 'satellite-salvato'(p) {
+    const have = await p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return ['satellite-nordest.pmtiles','satellite-dettaglio.pmtiles'].every(n=>f.includes(n))`));
+    ok(have, 'mancano i due file del satellite sul telefono di prova');
+    const start = await p.js(`return localStorage.getItem('mountpro_startup_map_v1')`), HI = 'satellite-salvato-dettaglio', LO = 'satellite-salvato';
+    // Nitidezza: differenza media tra punti vicini della sola foto, letta appena disegnata
+    const sharp = (lon, lat, hide) => p.js(`const m=__mlMap;for(const l of m.getStyle().layers)if(!['${LO}','${HI}'].includes(l.id))m.setLayoutProperty(l.id,'visibility','none');m.setLayoutProperty('${HI}','visibility',${hide}?'none':'visible');m.jumpTo({center:[${lon},${lat}],zoom:15});await new Promise(r=>m.once('idle',r));
+      return await new Promise(r=>{m.once('render',()=>{const g=m.painter.context.gl,n=300,b=new Uint8Array(n*n*4);g.readPixels((g.drawingBufferWidth-n)>>1,(g.drawingBufferHeight-n)>>1,n,n,g.RGBA,g.UNSIGNED_BYTE,b);let s=0,lit=0;for(let i=0;i<b.length-4*n;i+=4){s+=Math.abs(b[i]-b[i+4]);if(b[i]+b[i+1]+b[i+2]>30)lit++}r([s/(n*n),lit/(n*n)])});m.triggerRepaint()})`);
+    try {
+      await p.js(`const s=JSON.parse(localStorage.getItem('mountpro_startup_map_v1')||'{}');localStorage.setItem('mountpro_startup_map_v1',JSON.stringify({...s,mapStyle:'satellite'}))`); await p.reload(SENZA_RETE); await sleep(1500);
+      const vis = await p.js(`return ['${LO}','${HI}','satellite'].map(i=>__mlMap.getLayoutProperty(i,'visibility')).join()`); ok(vis === 'visible,visible,none', `livelli senza rete: ${vis}`);
+      const [fine] = await sharp(11.773, 46.476, false), [soft, lit] = await sharp(11.773, 46.476, true); ok(lit > 0.9, 'foto a 10 m vuota a Canazei'); ok(fine > soft * 1.5, `la foto dettagliata non è più nitida: ${fine} / ${soft}`);
+      const [, veneto] = await sharp(12.13, 46.54, false); ok(veneto > 0.8, `Veneto vuoto: ${veneto}`); ok(!p.errors.length, p.errors[0]);
+      return `senza rete: dettaglio ${fine.toFixed(1)} contro ${soft.toFixed(1)} a Canazei, Veneto con la foto a 10 m`;
+    } finally { await p.js(start === null ? `localStorage.removeItem('mountpro_startup_map_v1')` : `localStorage.setItem('mountpro_startup_map_v1',${JSON.stringify(start)})`); await p.reload(); }
   },
   async 'centro-mappe'(p) {
     await openOffline(p); const txt = await p.text();
-    ok(/Mappa OSM Montagna/.test(txt), 'manca la mappa Montagna');
+    ok(/Montagna/.test(txt) && /«Neve satellite» si vede solo con la rete/.test(txt), 'mancano le mappe da scegliere');
+    // Tre tipi; la spunta cambia il peso da scaricare e si ricorda
+    const types = () => p.js(`return [...document.querySelectorAll('[data-offline-type]')].map(e=>e.dataset.offlineType).join()`); ok(await types() === 'montagna,neve,satellite', `tipi: ${await types()}`);
+    const kept = await p.js(`return localStorage.getItem('mountpro_offline_types_v1')`), on = () => p.js(`return document.querySelector('[data-offline-type="satellite"] [role=switch]').getAttribute('aria-checked')`);
+    if (!await p.js(`return !!document.querySelector('[aria-label="Elimina Satellite"]')`)) {
+      const first = await on(); await p.tap('[data-offline-type="satellite"] [role=switch]'); await sleep(300); ok(await on() !== first, 'la spunta non cambia');
+      await p.reload(); await openOffline(p); ok(await on() !== first, 'scelta dimenticata dopo il riavvio'); await p.tap('[data-offline-type="satellite"] [role=switch]'); await sleep(300); ok(await on() === first, 'la spunta non torna');
+    }
+    // Qualità del satellite: una sola accesa, si ricorda dopo il riavvio
+    if (!await p.js(`return !!document.querySelector('[aria-label="Elimina Satellite"]')`)) {
+      const q = () => p.js(`return [...document.querySelectorAll('[aria-label="Qualità del satellite"] [role=radio]')].filter(b=>b.getAttribute('aria-checked')==='true').map(b=>b.innerText.split(' ')[0]).join()`);
+      const tapQ = name => p.js(`[...document.querySelectorAll('[aria-label="Qualità del satellite"] [role=radio]')].find(b=>b.innerText.startsWith('${name}')).click()`);
+      const was = await q(), other = was === 'Leggera' ? 'Dettagliata' : 'Leggera';
+      await tapQ(other); await sleep(300); ok(await q() === other, `qualità non cambiata: ${await q()}`);
+      await p.reload(); await openOffline(p); ok(await q() === other, 'qualità dimenticata dopo il riavvio'); await tapQ(was); await sleep(300); ok(await q() === was, 'qualità non rimessa');
+    }
+    if (kept !== null) await p.js(`localStorage.setItem('mountpro_offline_types_v1',${JSON.stringify(kept)})`);
     const old = /Regioni & Zone Alpine|Riquadro Manuale|Ibrida|Altri formati|Sfoglia Regioni/i.exec(txt); ok(!old, `c'è ancora «${old?.[0]}»`);
     // Un vecchio pacchetto già scaricato resta visibile, senza pulsanti per scaricare
     const pkg = { id: 'prova__hybrid', baseRegionId: 'prova', name: 'Pacchetto di prova', subtitle: 'x', regionGroup: 'x', mapStyle: 'hybrid', bounds: { south: 46.4, west: 11.7, north: 46.5, east: 11.8 }, sizeBytes: 1e6, tileCount: 1, poiCount: 0, areaKm2: 1, minZoom: 9, maxNativeZoom: 16, downloadedAt: Date.now() };
@@ -944,7 +986,7 @@ const S = {
     } finally {
       await p.js(db(before === null ? `await q(st('readwrite').delete('${KEY}'))` : `await q(st('readwrite').put({key:'${KEY}',value:${JSON.stringify(before)},updatedAt:Date.now()}))`));
     }
-    return 'solo la mappa Montagna da scaricare; i vecchi pacchetti restano visibili';
+    return 'si sceglie tra Montagna, Neve e Satellite; i vecchi pacchetti restano visibili';
   },
   async invernale(p) {
     // Senza rete: piste e fondo dai nostri dati. Poi cambio mappa ripetuto: Montagna e Satellite devono tornare identici

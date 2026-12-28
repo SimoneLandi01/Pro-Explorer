@@ -52,10 +52,10 @@ def blocco(q, buone, altre):
     for serena, L in ((True, buone), (False, altre)):
         for f in L:
             if W.min() > .98: break
-            ox, oy = angolo(f['tassello'])
+            ox, oy = f.get('angolo') or angolo(f['tassello'])                 # angolo e crs li dà maps-build/satellite.py, per i tasselli fuori dal fuso 32
             def maschera(a):
                 m = np.zeros((LATO, LATO), 'f4'); c = 109800/a.shape[0]
-                reproject(a, m, src_transform=from_origin(ox, oy, c, c), src_crs=CRS, dst_transform=T, dst_crs='EPSG:3857', resampling=Resampling.bilinear); return m/255
+                reproject(a, m, src_transform=from_origin(ox, oy, c, c), src_crs=f.get('crs', CRS), dst_transform=T, dst_crs='EPSG:3857', resampling=Resampling.bilinear); return m/255
             v = maschera(f['dentro']); w = np.minimum(v, maschera(f['libero'])) if serena else v
             if not (w*(1-W)).max() > .02: continue
             o = np.zeros((3, LATO, LATO), 'f4')

@@ -17,6 +17,7 @@ import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
 import { VersionHistory } from './WhatsNew.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
+import { savedTypeBytes } from './OfflineTypes.tsx';
 import { dbService } from '../services/dbService.ts';
 import { getLoadedBundlePois } from '../services/poiBundle.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
@@ -611,7 +612,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <div>
                       <div className="text-xs font-bold text-zinc-500">Mappe Offline</div>
                       <div className="text-sm font-mono font-bold text-emerald-400">
-                        {savedOfflinePackages.length + (outdoorInfo?.vector ? 1 : 0)}
+                        {savedOfflinePackages.length + savedTypeBytes(outdoorInfo).length}
                       </div>
                     </div>
                     <div>

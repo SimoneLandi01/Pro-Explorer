@@ -6,6 +6,9 @@
 //  - vector:  mappa vettoriale generata dai dati OpenStreetMap (maps-build/montagna.yml)
 //  - terrain: quote del terreno (Terrarium) per curve di livello, ombreggiatura, pendenze
 //  - trails:  rete dei sentieri per il planner senza rete (maps-build/build-trails.mjs, gzip)
+// A parte, se la si sceglie:
+//  - satellite: foto dal satellite per la mappa Satellite senza rete, 10 m (maps-build/satellite.py)
+//  - detail: foto aerea 1,6 m di Trentino e Alto Adige, sopra quella da 10 m (maps-build/satellite-dettaglio.py)
 
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
@@ -13,12 +16,17 @@ import { fmtNum } from '../utils/poiText.ts';
 
 const DIR_NAME = 'offline-maps';
 
-export type OfflineArchiveKind = 'vector' | 'terrain' | 'trails';
+export type OfflineArchiveKind = 'vector' | 'terrain' | 'trails' | 'satellite' | 'detail';
 export const ARCHIVE_FILE_NAMES: Record<OfflineArchiveKind, string> = {
   vector: 'montagna-nordest.pmtiles',
   terrain: 'rilievo-nordest.pmtiles',
   trails: 'sentieri-nordest.bin.gz',
+  satellite: 'satellite-nordest.pmtiles',
+  detail: 'satellite-dettaglio.pmtiles',
 };
+/** Nome scritto dentro il file della foto: rilievo e foto sono tutti e due immagini, si distinguono da qui */
+export const SATELLITE_FILE_NAME = 'Satellite Nord-Est';
+export const DETAIL_FILE_NAME = 'Satellite dettagliato';
 
 export interface OfflineArchiveInfo {
   kind: OfflineArchiveKind;
@@ -218,6 +226,14 @@ const writeStream = async (
 const CHUNK_BYTES = 8 * 1024 * 1024;
 
 /**
+ * Quanto aspettare prima di richiedere un pezzo non arrivato; `null` = basta così. Senza rete si insiste per
+ * circa due minuti (una galleria, l'hotspot che cade): arrendersi butta via tutto il file. Se invece è il server
+ * a rifiutare (file tolto, richiesta sbagliata) insistere non serve.
+ */
+export const pieceRetryWait = (attempt: number, httpStatus?: number): number | null =>
+  attempt >= (httpStatus && httpStatus >= 400 && httpStatus < 500 ? 3 : 12) ? null : Math.min(15000, 1000 * 2 ** (attempt - 1));
+
+/**
  * Nell'APK il download lo fa Android (plugin File Transfer): niente limiti CORS (le release di
  * GitHub non li consentono) e niente file intero in memoria. Il plugin non sa interrompere un
  * download, quindi si chiede il file a pezzi: con «Annulla» non ne parte più nessuno.
@@ -246,8 +262,9 @@ const downloadNative = async (
         if (piece.byteLength !== to - from + 1) throw new Error('Download incompleto: riprova con una connessione stabile.');
         return piece;
       } catch (e) {
-        if (attempt >= 3 || signal?.aborted) throw e;
-        await new Promise(r => setTimeout(r, 1000 * attempt));
+        const wait = pieceRetryWait(attempt, (e as any)?.data?.httpStatus ?? (e as any)?.httpStatus);
+        if (wait === null || signal?.aborted) throw e;
+        await untilAborted(new Promise(r => setTimeout(r, wait)), signal); // con «Annulla» non riparte
       } finally {
         await cleanup();
       }
@@ -280,13 +297,16 @@ export const downloadOfflineArchive = async (
   return saveStream(kind, res.body, Number.isFinite(len) && len > 0 ? len : null, onProgress, signal);
 };
 
-/** Riconosce il tipo di archivio dal contenuto (vettoriale MVT o rilievo PNG). */
+/** Riconosce il tipo di archivio dal contenuto (vettoriale MVT, foto dal satellite o rilievo). */
 export const detectArchiveKind = async (file: File): Promise<OfflineArchiveKind | null> => {
   if (await checkMagic(file, 'trails')) return 'trails';
   if (!(await checkMagic(file))) return null;
   const head = new Uint8Array(await file.slice(99, 100).arrayBuffer());
   if (head[0] === 1) return 'vector';
-  if (head[0] === 2 || head[0] === 4) return 'terrain'; // png / webp
+  if (head[0] === 2 || head[0] === 4) { // png / webp
+    const meta: any = await new PMTiles(new FileSource(file)).getMetadata().catch(() => null);
+    return meta?.name === SATELLITE_FILE_NAME ? 'satellite' : meta?.name === DETAIL_FILE_NAME ? 'detail' : 'terrain';
+  }
   return null;
 };
 

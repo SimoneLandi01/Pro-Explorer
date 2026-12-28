@@ -74,7 +74,7 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
             {gaps > 0 && !isComputingTour && (
               <div className="mt-1 text-[11px] leading-snug text-amber-300">
                 {computedTourRoute?.routingSource === 'direct_trail'
-                  ? 'Linea retta: per seguire i sentieri anche senza rete scarica la «Rete sentieri» da Impostazioni › Mappe offline.'
+                  ? 'Linea retta: per seguire i sentieri anche senza rete scarica la mappa Montagna da Impostazioni › Mappe offline.'
                   : `${gaps === 1 ? 'Un tratto è' : `${gaps} tratti sono`} in linea retta: avvicina la tappa a un sentiero.`}
               </div>
             )}

@@ -7,8 +7,8 @@ Albero dei menu dell'app. Serve per A4.2 (Impostazioni) e A4.3 (sottomenu) di `d
 ## Impostazioni e sport dalla 1.9.17 (28/12/2026)
 
 - **Barra in alto:** sulla mappa Lista, ricerca, omino (sport), Filtri; nella Lista Mappa, ricerca, Impostazioni, Filtri. Il pulsante delle mappe offline non c'è più.
-- **Omino:** Explorer, gli sport segnati nel profilo, il preset personale; in fondo Impostazioni. Senza sport segnati c'è il pulsante «Scegli gli sport che pratichi».
-- **Ingressi delle Impostazioni:** ingranaggio nella Lista, a sinistra dei Filtri; ultima riga del menu dell'omino.
+- **Omino:** Explorer, gli sport segnati nel profilo, il preset personale. Senza sport segnati c'è il pulsante «Scegli gli sport che pratichi».
+- **Ingressi delle Impostazioni:** solo l'ingranaggio nella Lista, a sinistra dei Filtri. Dalla 1.9.18 il menu dell'omino contiene solo gli sport (richiesta del 28/12/2026: niente doppioni).
 - **Tu:** Il mio profilo, I miei percorsi (si apre anche dal menu Percorsi), Preset sport. **Sicurezza:** Sicurezza e SOS 112. **App:** Mappa, Mappe offline (pagina a parte), Dati e backup, Guida dell'app, Informazioni.
 - Indietro da una sotto-pagina torna all'elenco, poi dove si era (mappa o Lista).
 
@@ -25,7 +25,7 @@ Albero dei menu dell'app. Serve per A4.2 (Impostazioni) e A4.3 (sottomenu) di `d
 
 ## Proposta per le Impostazioni (A4.2)
 
-Ingresso nuovo: pulsante **profilo** (omino) nella barra in alto. Apre una pagina con un elenco corto; ogni voce apre una sotto-pagina (come il menu Mappe).
+Ingresso di allora (oggi l'ingranaggio nella Lista): pulsante **profilo** (omino) nella barra in alto. Apre una pagina con un elenco corto; ogni voce apre una sotto-pagina (come il menu Mappe).
 
 - **Il mio profilo**: nome, contatto di emergenza, passo CAI, peso e zaino
 - **Sicurezza e SOS 112**: scheda coordinate, punto d'appoggio, copia scheda, chiama 112

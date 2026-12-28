@@ -157,6 +157,8 @@ export function currentSnow(): SnowManifest | null {
   return (navigator.onLine && Date.now() > badUntil ? s.latest : s.saved) ?? s.latest;
 }
 export const savedSnow = () => read().saved;
+/** Ultima stima pubblicata di cui l'app sa, anche se non salvata: è quella che si scarica. */
+export const latestSnow = () => read().latest;
 
 /** Chiede se c'è una stima nuova, al massimo una volta all'ora. */
 export async function refreshSnow(): Promise<SnowManifest | null> {
@@ -187,6 +189,7 @@ export function freshSnow(): SnowManifest | null {
 export async function saveSnow(onProgress: (part: number) => void, signal: AbortSignal): Promise<void> {
   const m = read().latest;
   if (!m) throw new Error('Dati della neve non ancora disponibili.');
+  if (downloading) throw new Error('La neve si sta già scaricando.');
   const { source } = archive(m.neve), total = Math.ceil(m.neve.byte / BLOCK);
   let next = 0, done = 0;
   downloading = m.neve.file;
@@ -209,6 +212,19 @@ export async function saveSnow(onProgress: (part: number) => void, signal: Abort
   const s = { ...read(), saved: m };
   write(s);
   await prune(s);
+  changed();
+}
+
+/** Toglie dal telefono la neve salvata, compresi i pezzi già visti sulla mappa. */
+export async function deleteSavedSnow(): Promise<void> {
+  const s = read(), file = s.saved?.neve.file;
+  if (!file) return;
+  write({ ...s, saved: null });
+  open.delete(file);
+  const cache = await caches.open(CACHE).catch(() => null);
+  for (const r of (await cache?.keys()) ?? []) if (r.url.includes(`/${file}?`)) await cache!.delete(r);
+  await prune(read());
+  changed();
 }
 
 // --- Tasselli per la mappa: neve://sat/z/x/y (bianca, disegnata sulla foto), neve://mappa/… (azzurra), neve://foto/… ---
