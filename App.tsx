@@ -181,7 +181,7 @@ import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetT
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
-import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, saveMapsPrefs, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
+import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, mapIdOf, saveMapsPrefs, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
@@ -189,7 +189,7 @@ import { cleanDescription, fmtMax } from './utils/poiText.ts';
 import WhatsNew from './components/WhatsNew.tsx';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isUpdateLater, updateLater } from './services/appUpdater.ts';
-import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
+import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   cleanPartialArchives,
   openOfflineArchive,
@@ -228,6 +228,7 @@ import DrawRouteBar from './components/DrawRouteBar.tsx';
 import WeatherMapStrip from './components/WeatherMapStrip.tsx';
 // Menu Mappe con neve e scialpinismo: si carica a parte, serve solo nella vista mappa
 const MapsSheet = React.lazy(() => import('./components/MapsSheet.tsx'));
+const LegendPage = React.lazy(() => import('./components/LegendPage.tsx'));
 import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
@@ -1226,6 +1227,7 @@ export default function App() {
   // --- [MODULAR FEATURE 5] CENTRO MAPPE OFFLINE (STILE KOMOOT / MAPY.CZ / OSMAND) ---
   // Stati modulari per gestione pacchetti regionali, selezione riquadro personalizzato e stato download
   const [isOfflineManagerOpen, setIsOfflineManagerOpen] = useState(false);
+  const [isLegendOpen, setIsLegendOpen] = useState(false);
   const [offlineManagerTab, setOfflineManagerTab] = useState<'downloaded' | 'regions' | 'custom'>('regions');
   const [savedOfflinePackages, setSavedOfflinePackages] = useState<OfflineMapPackage[]>([]);
   const [activeDownloadProgress, setActiveDownloadProgress] = useState<OfflineDownloadProgress | null>(null);
@@ -1880,7 +1882,7 @@ export default function App() {
 
   useEffect(() => { isOfflineRef.current = isOffline; }, [isOffline]);
   useEffect(() => { selectedTypesRef.current = selectedTypes; }, [selectedTypes]);
-  useOnClickOutside(layersMenuRef, e => { if (!(e.target as Element | null)?.closest?.('[data-maps-sheet]')) setIsLayersMenuOpen(false); });
+  useOnClickOutside(layersMenuRef, e => { if (!(e.target as Element | null)?.closest?.('[data-maps-sheet],[data-legend-page]')) setIsLayersMenuOpen(false); });
   useOnClickOutside(trailsMenuRef, () => setIsTrailsMenuOpen(false));
   useOnClickOutside(sportMenuRef, () => setIsSportMenuOpen(false));
   useOnClickOutside(sidebarContentRef, () => setIsSidebarOpen(false));
@@ -2284,7 +2286,7 @@ export default function App() {
   const sectionOpen: Partial<Record<TourSection, boolean>> = {
     filters: isSidebarOpen,
     list: viewMode === 'list',
-    layers: isLayersMenuOpen,
+    layers: isLayersMenuOpen && !isLegendOpen,
     trails: isTrailsMenuOpen,
     offline: isOfflineManagerOpen,
     planner: isTourPlannerOpen,
@@ -2315,7 +2317,7 @@ export default function App() {
   /** Apre un menu per la sua guida, chiudendo gli altri. false: serve prima un punto, un percorso o una traccia. */
   function openTourSection(sec: TourSection): boolean {
     setIsSettingsOpen(false); setIsSidebarOpen(false); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false); setIsSportMenuOpen(false);
-    setIsOfflineManagerOpen(false); setIsWeatherPanelOpen(false); setIsTrackPanelOpen(false);
+    setIsOfflineManagerOpen(false); setIsLegendOpen(false); setIsWeatherPanelOpen(false); setIsTrackPanelOpen(false);
     setViewMode(sec === 'list' ? 'list' : 'map');
     switch (sec) {
       case 'filters': setIsSidebarOpen(true); return true;
@@ -3750,7 +3752,7 @@ export default function App() {
           stroke: isLow ? '#3f6212' : '#27272a',
           weight: isLow ? 1.2 : 0.8,
           strokeOpacity: isLow ? 0.7 : 0.6,
-          fill: expired ? '#71717a' : DANGER_COLORS[level],
+          fill: expired ? DANGER_EXPIRED : DANGER_COLORS[level],
           fillOpacity: expired ? 0.3 : b && level > 0 ? (isLow ? 0.3 : 0.26) : 0,
         },
       };
@@ -4606,6 +4608,7 @@ export default function App() {
     isSosOpen ||
     isSettingsOpen ||
     isOfflineManagerOpen ||
+    isLegendOpen ||
     showSuggestions ||
     isWeatherPanelOpen ||
     isDetailOverlayOpen ||
@@ -4631,6 +4634,8 @@ export default function App() {
     if (isSosOpen) { setIsSosOpen(false); return true; }
     if (whatsNew) { closeWhatsNew(); return true; }
     if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }
+    // Sopra il menu Mappe o le Impostazioni: Indietro torna lì
+    if (isLegendOpen) { setIsLegendOpen(false); return true; }
     // Aperta dalle Impostazioni sta sopra: Indietro torna lì
     if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
     if (isSettingsOpen) {
@@ -5062,6 +5067,7 @@ export default function App() {
               setOpen={setIsLayersMenuOpen}
               onView={setMapsView}
               prefsEpoch={mapsPrefsEpoch}
+              openLegend={() => setIsLegendOpen(true)}
               askOutdoor={() => {
                 showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
                 setOfflineManagerTab('downloaded');
@@ -5406,8 +5412,15 @@ export default function App() {
         renameSport={renameSport}
         togglePracticed={togglePracticed}
         openOffline={() => setIsOfflineManagerOpen(true)}
+        openLegend={() => setIsLegendOpen(true)}
         offlineBusy={outdoorBusy ? `${outdoorBusy.label}${outdoorBusy.total ? ` ${Math.round(outdoorBusy.loaded / outdoorBusy.total * 100)}%` : ''}` : null}
       />
+
+      {isLegendOpen && (
+        <React.Suspense fallback={null}>
+          <LegendPage map={mapIdOf(mapStyle, !!mapsView?.snowSat)} theme={mapThemeRef.current} hasOutdoor={!!outdoorArchive} backLabel={isSettingsOpen ? 'Torna alle Impostazioni' : 'Torna alle Mappe'} onClose={() => setIsLegendOpen(false)} />
+        </React.Suspense>
+      )}
 
       {/* Toast Notification Banner */}
       {toastMessage && (

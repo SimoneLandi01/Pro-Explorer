@@ -30,11 +30,11 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | da fare |
 | 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | da fare |
 | 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | da fare |
-| 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | da fare |
+| 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | da fare; poi aggiungere la riga nella legenda |
 | 28 | Notifica quando il telefono è online o offline (configurabile) | 5 | da fare |
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
 | 30 | Widget dell'app | 5 | da fare |
-| 31 | Legenda delle icone della mappa | 3 | da fare |
+| 31 | Legenda delle icone della mappa | 3 | fatto con la 1.9.19: menu Mappe, in fondo, e Impostazioni › Guida dell'app |
 | 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | da fare (APK nuovo) |
 | 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |

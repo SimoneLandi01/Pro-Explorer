@@ -9,11 +9,11 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
 2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
    - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
-3. **Menu e profilo**, **prossimo: legenda delle icone, richiesta 31** (`docs/gruppo-3-menu-profilo.md`, punto 3), poi i pulsanti «info» (8). Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Resta:
+3. **Menu e profilo**, **prossimo: pulsanti «info», richiesta 8** (`docs/gruppo-3-menu-profilo.md`, punto 3). Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Con la 1.9.19: legenda della mappa. Resta:
    - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
-   - legenda delle icone, pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
+   - pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
    - insieme: schermate deboli (`docs/analisi-grafica.md`, punto 5).
-4. **Nomi e numeri dei sentieri:** come PeakVisor («512», T3). Toccando un sentiero si evidenzia **tutto il sentiero**, non solo il tratto (scelta del proprietario). Oggi la mappa ha solo il `ref` del singolo tratto; probabilmente il numero sta sulla relazione del percorso in OSM: da verificare, serve una mappa nuova.
+4. **Nomi e numeri dei sentieri:** come PeakVisor («512», T3). Toccando un sentiero si evidenzia **tutto il sentiero**, non solo il tratto (scelta del proprietario). Oggi la mappa ha solo il `ref` del singolo tratto; probabilmente il numero sta sulla relazione del percorso in OSM: da verificare, serve una mappa nuova. Alla fine aggiungere nomi e numeri anche alla legenda (`services/mapLegend.ts`, sezione `sentieri`).
 5. **Un solo APK nuovo:** navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e luoghi salvati) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta ancora da fare). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
 6. **Pianificatore:** difetti noti e studio di Komoot, poi generatore di giri da partenza, dislivello, distanza, tempo, difficoltà e punti di passaggio.
 7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
@@ -23,9 +23,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.18** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.18.
-- **Prima cosa da fare:** prova in modalità aereo vera della 1.9.18, non ancora fatta perché il computer usava l'hotspot del telefono. Col computer su un'altra rete: `bash scripts/test-telefono/aereo.sh` (un minuto, rimette tutto). Poi togliere questa riga.
-- **Prossimo lavoro: legenda delle icone, richiesta 31** in `docs/gruppo-3-menu-profilo.md` (punto 3, «Da dove partire»); poi «info» (8) e le altre della stessa scheda.
+- **Versione pubblicata: web 1.9.19** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.19.
+- Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
+- **Prossimo lavoro: pulsanti «info», richiesta 8** in `docs/gruppo-3-menu-profilo.md` (punto 3, «Da dove partire»): prima l'elenco delle funzioni da spiegare, da far approvare. Poi le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -130,6 +130,7 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `services/mapIcons.ts`, `services/mapImages.ts` | Icone dei punti e immagini dello stile |
 | `services/poiBundle.ts`, `scripts/build-poi-data.mjs` | Dati dei punti di interesse |
 | `components/MapsSheet.tsx` | Menu a quattro mappe, neve, scialpinismo e webcam |
+| `components/LegendPage.tsx`, `services/mapLegend.ts` | Legenda della mappa, letta dallo stile vero |
 | `services/localSearch.ts` | Ricerca tra i punti dell'app a ogni lettera scritta (deve restare veloce) |
 | `services/snowData.ts`, `services/snowPaint.ts`, `scripts/neve/` | Neve stimata: lettura, disegno e calcolo di ogni notte su GitHub |
 | `services/webcams.ts`, `components/WebcamCard.tsx`, `scripts/webcam/` | Webcam: elenco, foto e controllo di ogni giorno su GitHub |

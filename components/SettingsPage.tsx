@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import HomePicker from './HomePicker.tsx';
@@ -34,7 +34,7 @@ const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label:
   { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
-  { id: 'guide', group: 'App', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
+  { id: 'guide', group: 'App', label: "Guida dell'app", hint: 'Rivedi la guida e la legenda della mappa', Icon: BookOpen, color: 'text-emerald-400' },
   { id: 'info', group: 'App', label: 'Informazioni', hint: 'Versione, aggiornamenti e novità', Icon: Info, color: 'text-zinc-400' },
 ];
 
@@ -79,6 +79,7 @@ export interface SettingsPageProps {
   togglePracticed: (id: PracticedId) => void;
   /** Pagina a parte, sopra le Impostazioni */
   openOffline: () => void;
+  openLegend: () => void;
   /** Mappa in arrivo: cosa e quanto manca */
   offlineBusy: string | null;
   /** Aggiornamento pronto ma rimandato con la X: pallino sulla voce Informazioni */
@@ -266,6 +267,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                       ))}
                     </div>
                   </div>
+                  <button type="button" onClick={props.openLegend} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-100 active:bg-zinc-700">
+                    <Shapes className="h-4 w-4 text-orange-400" /> Legenda: simboli, linee e colori
+                  </button>
                 </section>)}
 
                 {/* 1. MODULO EMERGENZA SOS 112 CON QUOTA E POSIZIONE ESATTA */}

@@ -418,6 +418,17 @@ const DETAIL_ZONE: [number, number, number, number] = [10.38, 45.67, 12.48, 47.1
 /** La versione cambia quando si scarica o si elimina il file: la mappa ricarica i tasselli */
 export const savedPhotoTiles = (version: string, file: 'satellite' | 'detail' = 'satellite') => `pmtiles-local://${file}/{z}/{x}/{y}?v=${version}`;
 
+/** Bordo chiaro sotto sentieri e strade forestali, per leggerli sulla foto. Lo usa anche la Legenda */
+export const SAT_CASING = {
+  track: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 1.8, 15, 3.6, 17, 5] as ExpressionSpecification },
+  path: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 2, 15, 3.8, 17, 5.4] as ExpressionSpecification },
+};
+/** Colore delle curve di livello dove quello della Montagna non si legge */
+export const CONTOUR_ON = { photo: '#d6d3d1', snowPhoto: '#24406e', winter: '#4a6592' };
+/** Con la neve le curve sono più marcate: [ogni tanto, le altre]. Il bordo chiaro è solo sulla foto */
+export const CONTOUR_SNOWY = { opacity: [0.85, 0.5], width: [1.3, 0.7], casing: { opacity: [0.5, 0.25], width: [3, 1.8] } };
+export const byContourLevel = ([main, thin]: number[]) => ['match', ['get', 'level'], 1, main, thin] as unknown as ExpressionSpecification;
+
 export interface MainStyleOptions {
   demMaxZoom: number;
   theme: MapTheme;
@@ -454,15 +465,14 @@ export function buildMainStyle(opts: MainStyleOptions): StyleSpecification {
   // La foto satellitare sta sopra colori del suolo e rilievo: dove manca (senza rete) si vede la mappa Montagna
   const [photo] = layers.splice(at('satellite'), 1);
   layers.splice(at('hillshade') + 1, 0, ...[SAVED_PHOTO, SAVED_DETAIL].map(id => ({ id, type: 'raster' as const, source: id, layout: hidden, paint: { 'raster-fade-duration': 0 } })), photo);
-  // Bordo chiaro sotto sentieri e strade forestali, per leggerli sulla foto (solo Satellite)
-  const casing = (id: string, over: string[], width: ExpressionSpecification): LayerSpecification => ({
+  const casing = (id: string, over: string[], paint: (typeof SAT_CASING)['path']): LayerSpecification => ({
     id, type: 'line', source: 'outdoor', 'source-layer': 'roads', layout: { ...hidden, 'line-join': 'round', 'line-cap': 'round' },
     filter: ['any', ...over.map(l => (layers.find(x => x.id === l) as any).filter)] as any,
-    paint: { 'line-color': '#ffffff', 'line-opacity': 0.75, 'line-width': width },
+    paint: { ...paint },
   });
   layers.splice(at('road-casing'), 0,
-    casing('sat-track-casing', ['track', 'track-grade2', 'track-grade1'], ['interpolate', ['linear'], ['zoom'], 12, 1.8, 15, 3.6, 17, 5]),
-    casing('sat-path-casing', ['path-unknown', 'path-t1', 'path-t2-3', 'path-t4', 'ferrata'], ['interpolate', ['linear'], ['zoom'], 12, 2, 15, 3.8, 17, 5.4]),
+    casing('sat-track-casing', ['track', 'track-grade2', 'track-grade1'], SAT_CASING.track),
+    casing('sat-path-casing', ['path-unknown', 'path-t1', 'path-t2-3', 'path-t4', 'ferrata'], SAT_CASING.path),
   );
   // Piste, fondo e scialpinismo dell'Invernale: sopra strade e sentieri, sotto gli impianti; nomi sotto quelli degli impianti
   layers.splice(at('aerialway'), 0, ...structuredClone(WINTER_LINES));
@@ -583,13 +593,13 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
   };
   // Sulla neve le curve chiare sparivano: blu scuro e più marcate
   const snowy = winter || !!v.snowOnPhoto;
-  recolor('contour', 'line-color', v.snowOnPhoto ? '#24406e' : '#d6d3d1', '#4a6592');
+  recolor('contour', 'line-color', v.snowOnPhoto ? CONTOUR_ON.snowPhoto : CONTOUR_ON.photo, CONTOUR_ON.winter);
   recolor('contour-label', 'text-color', v.snowOnPhoto ? '#1d3560' : '#e7e5e4', '#3d5480');
   recolor('contour-label', 'text-halo-color', v.snowOnPhoto ? '#f5f8fc' : 'rgba(9,9,11,0.85)', '#f5f8fc');
   if (map.getLayer('contour')) {
     const opacity = paintOf(map, 'contour', 'line-opacity'), width = paintOf(map, 'contour', 'line-width');
-    map.setPaintProperty('contour', 'line-opacity', snowy ? ['match', ['get', 'level'], 1, 0.85, 0.5] : opacity as any);
-    map.setPaintProperty('contour', 'line-width', snowy ? ['match', ['get', 'level'], 1, 1.3, 0.7] : width as any);
+    map.setPaintProperty('contour', 'line-opacity', snowy ? byContourLevel(CONTOUR_SNOWY.opacity) : opacity as any);
+    map.setPaintProperty('contour', 'line-width', snowy ? byContourLevel(CONTOUR_SNOWY.width) : width as any);
   }
   recolor('hillshade', 'hillshade-shadow-color', '#6b5d50', '#5b6f8f');
   // Colori da neve sui dati della Montagna; sulle altre mappe tornano quelli originali

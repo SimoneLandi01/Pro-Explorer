@@ -8,7 +8,7 @@ Richiesta del proprietario (21/12/2026): «molta coerenza». Queste regole valgo
 |---|---|---|---|
 | **Menu** (a comparsa, temporanei) | Mappa e Livelli, Percorsi, Filtri, lista di scelta quando il dito prende più cose | tocco fuori, X, Indietro | chiude il menu e basta |
 | **Schede** (informazioni che si consultano) | scheda del punto tenuto premuto (anche sentieri, cime, rifugi in basso), scheda completa del punto, scheda della traccia (statistiche), pianificatore, meteo, destinazione «Punta» | **solo X** (o la freccia) e Indietro | **non le chiude** |
-| **Pagine intere** | Impostazioni, Centro Mappe, SOS | freccia in alto e Indietro | — |
+| **Pagine intere** | Impostazioni, Centro Mappe, SOS, Legenda | freccia in alto e Indietro | — |
 
 ## Pulsanti della mappa
 
@@ -53,6 +53,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |
 | Numeri | virgola; se il dato manca «–», mai 0 | `fmtNum`, `fmtMax` in `utils/poiText.ts` |
 | Elenco dei percorsi | lo stesso nel menu Percorsi e in Impostazioni › I miei percorsi: tocco sul nome = sulla mappa, poi mostra/nascondi, statistiche, rimuovi | `components/TrackList.tsx` |
+| Legenda | simboli della mappa col loro bordo bianco (`mapIconSvg`), linee e colori letti dallo stile vero della mappa; mai disegni o colori riscritti. Un simbolo o una linea nuova sulla mappa riceve la sua voce: `tests/legenda.test.tsx` fallisce se manca | `services/mapLegend.ts`, `components/LegendPage.tsx` |
 | Aggiornamento pronto | un pallino arancione solo: sulla mappa sul pulsante della Lista, nella Lista sull'ingranaggio delle Impostazioni. Mai sull'omino (28/12/2026) | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
 | Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |

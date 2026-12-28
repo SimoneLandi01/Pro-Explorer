@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.19", "date": "2026-12-28", "changes": [
+    ["nuovo", "Legenda della mappa: cosa vogliono dire simboli, linee e colori. Si apre in fondo al menu Mappe e da Impostazioni › Guida dell'app."],
+    ["migliorato", "Esposizione dei versanti: nel menu Mappe ci sono i colori di tutte e otto le direzioni."],
+    ["corretto", "Pericolo valanghe: nel menu Mappe il numero del grado era scritto due volte."]
+  ] },
   { "version": "1.9.18", "date": "2026-12-28", "changes": [
     ["nuovo", "Mappe offline: scegli tu cosa tenere sul telefono tra Montagna, Neve e Satellite, e vedi subito quanto pesa."],
     ["nuovo", "Satellite senza rete, leggero o dettagliato: in Trentino e Alto Adige si vedono sentieri e singoli alberi."],

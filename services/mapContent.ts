@@ -94,6 +94,9 @@ export const saveWinterContent = (content: WinterContent) => save(WINTER_KEY, co
 /** Le quattro mappe del menu Mappe. */
 export type MapId = 'montagna' | 'satellite' | 'neve' | 'nevesat';
 export const MAP_NAMES: Record<MapId, string> = { montagna: 'Montagna', satellite: 'Satellite', neve: 'Neve', nevesat: 'Neve satellite' };
+/** Quale delle quattro mappe è accesa: le due con la foto hanno lo stesso stile, le distingue la neve */
+export const mapIdOf = (mapStyle: string, snowSat: boolean): MapId =>
+  mapStyle === 'winter' ? 'neve' : mapStyle === 'satellite' || mapStyle === 'hybrid' ? (snowSat ? 'nevesat' : 'satellite') : 'montagna';
 
 /** Scelte del menu Mappe (components/MapsSheet.tsx). La chiave «prova» resta: contiene le scelte salvate. */
 export const MAPS_DEFAULT = {

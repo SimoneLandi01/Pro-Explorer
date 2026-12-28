@@ -135,6 +135,8 @@ export const poiGlyph = (kind: string): { color: string; paths: string } => {
 /** Tutti i tipi che hanno un simbolo proprio */
 export const GLYPH_KINDS = [...new Set([...Object.keys(HUT_KINDS), ...[...Object.keys(POI_ICONS), ...Object.keys(POI_GLYPHS)].map(k => k.slice(4)), ...Object.keys(PLACE_ICONS), ...Object.keys(PLACE_GLYPHS), ...Object.keys(APP_KINDS)])];
 
+/** L'icona come sta sulla mappa, col bordo bianco: per la Legenda */
+export const mapIconSvg = (kind: string) => { if (kind === 'lake') return LAKE_ICON; const { color, paths } = poiGlyph(kind); return glyphIcon(paths, color); };
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 
 // Lago o laghetto, come Mapy: tondo blu con onde bianche, si vede anche sopra l acqua
@@ -200,6 +202,16 @@ export const prepareMapImages = (): Promise<void> => {
     })();
   }
   return ready;
+};
+
+/** Trama della mappa come immagine per una pagina; vuota se la mappa non è ancora stata preparata */
+export const textureUrl = (id: string): string => {
+  const t = cache.get(id);
+  if (!t || !('data' in t)) return '';
+  const c = document.createElement('canvas');
+  c.width = t.width; c.height = t.height;
+  c.getContext('2d')!.putImageData(t, 0, 0);
+  return c.toDataURL();
 };
 
 /** Aggiunge le immagini alla mappa e le rimette se uno stile nuovo le chiede. */

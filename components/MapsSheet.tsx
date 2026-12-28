@@ -6,13 +6,15 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
-import { Check, Snowflake } from 'lucide-react';
-import { Choice, CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
-import { loadMapsPrefs, MAP_CONTENT_ITEMS, MAP_NAMES, saveMapsPrefs, WINTER_CONTENT_ITEMS, type MapContent, type MapId, type MapsPrefs, type WinterContent } from '../services/mapContent.ts';
+import { Check, Shapes, Snowflake } from 'lucide-react';
+import { Choice, CloseButton, ColorLegend, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { loadMapsPrefs, MAP_CONTENT_ITEMS, MAP_NAMES, mapIdOf, saveMapsPrefs, WINTER_CONTENT_ITEMS, type MapContent, type MapId, type MapsPrefs, type WinterContent } from '../services/mapContent.ts';
 import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
-import { COVERAGE_COLORS, syncCoverage } from '../services/coverageLayer.ts';
+import { byContourLevel, CONTOUR_SNOWY } from '../services/mainMap.ts';
+import { syncCoverage } from '../services/coverageLayer.ts';
+import { ASPECT_LEGEND, COVERAGE_LEGEND, DANGER_LEGEND, SLOPE_LEGEND, TOUR_DOWN_DASH, TOUR_LEVELS as LEVELS } from '../services/mapLegend.ts';
 import { NETWORKS, type NetworkId } from '../services/signalModel.ts';
 import { syncWebcams, WebcamCard, webcamsAt } from './WebcamCard.tsx';
 import toursUrl from './dati/scialp.json?url';
@@ -20,7 +22,7 @@ import thumbMontagna from './miniature/montagna.webp';
 import thumbSatellite from './miniature/satellite.webp';
 import thumbNeve from './miniature/neve.webp';
 import thumbNevesat from './miniature/nevesat.webp';
-import { allBulletinsExpired, DANGER_COLORS, DANGER_LABELS, type DangerLevel } from '../services/avalancheService.ts';
+import { allBulletinsExpired } from '../services/avalancheService.ts';
 
 /** Proprietà di un tratto in dati/scialp.json (creato da maps-build/neve/scialp.py). */
 export interface SkiTour {
@@ -36,10 +38,6 @@ const TOURS = 'ov-scialp';
 const TOUR_LAYERS = [`${TOURS}-sel`, `${TOURS}-casing`, `${TOURS}-line`, `${TOURS}-giu`, `${TOURS}-frecce`];
 /** Livelli degli itinerari che rispondono alla pressione lunga. */
 export const TOUR_TAP_LAYERS = [`${TOURS}-line`, `${TOURS}-giu`];
-const LEVELS = [
-  { name: 'non indicata', color: '#8e44ad' }, { name: 'facile', color: '#1e8e3e' }, { name: 'media', color: '#1565c0' },
-  { name: 'difficile', color: '#d32f2f' }, { name: 'molto difficile', color: '#18181b' },
-];
 const day = (iso: string) => iso.split('-').reverse().slice(0, 2).join('/');
 const span = (a: string, b: string) => (a === b ? `del ${day(a)}` : `dal ${day(a)} al ${day(b)}`);
 
@@ -67,7 +65,7 @@ function syncContourCasing(map: MlMap, on: boolean) {
   if (on && map.getLayer('contour') && !map.getLayer(CONTOUR_CASING)) {
     map.addLayer({
       id: CONTOUR_CASING, type: 'line', source: 'contours', 'source-layer': 'contours', minzoom: 11,
-      paint: { 'line-color': '#ffffff', 'line-opacity': ['match', ['get', 'level'], 1, 0.5, 0.25], 'line-width': ['match', ['get', 'level'], 1, 3, 1.8] },
+      paint: { 'line-color': '#ffffff', 'line-opacity': byContourLevel(CONTOUR_SNOWY.casing.opacity), 'line-width': byContourLevel(CONTOUR_SNOWY.casing.width) },
     }, 'contour');
   }
   if (!map.getLayer(CONTOUR_CASING)) return;
@@ -86,7 +84,7 @@ function syncTours(map: MlMap, on: boolean, selected: string) {
     map.addLayer({ id: TOUR_LAYERS[0], type: 'line', source: TOURS, layout: round, filter: ['==', ['get', 'id'], ''], paint: { 'line-color': '#facc15', 'line-width': width(8, 12, 18) } }, below);
     map.addLayer({ id: TOUR_LAYERS[1], type: 'line', source: TOURS, layout: round, paint: { 'line-color': '#ffffff', 'line-width': width(3, 5.5, 9) } }, below);
     map.addLayer({ id: TOUR_LAYERS[2], type: 'line', source: TOURS, layout: round, filter: ['!', down], paint: { 'line-color': color, 'line-width': width(1.6, 3, 5) } }, below);
-    map.addLayer({ id: TOUR_LAYERS[3], type: 'line', source: TOURS, filter: down, paint: { 'line-color': color, 'line-width': width(1.6, 3, 5), 'line-dasharray': [2, 1.2] } }, below);
+    map.addLayer({ id: TOUR_LAYERS[3], type: 'line', source: TOURS, filter: down, paint: { 'line-color': color, 'line-width': width(1.6, 3, 5), 'line-dasharray': TOUR_DOWN_DASH } }, below);
     // Le frecce seguono il verso della linea: in su per le salite, in giù per le discese
     map.addLayer({
       id: TOUR_LAYERS[4], type: 'symbol', source: TOURS, minzoom: 12,
@@ -142,6 +140,7 @@ interface Props {
   avalancheError: any;
   refreshAvalanche: () => void;
   inspectCenter: () => void;
+  openLegend: () => void;
   showToast: (msg: string, action?: { label: string; run: () => void }) => void;
   onView: (v: MapsView) => void;
   /** Cambia quando le scelte salvate sono state riscritte da fuori (preset sport) */
@@ -173,7 +172,7 @@ export default function MapsSheet(p: Props) {
   const drag = useRef<{ y: number; h: number } | null>(null);
 
   const photoBase = mapStyle === 'satellite' || mapStyle === 'hybrid';
-  const current: MapId = mapStyle === 'winter' ? 'neve' : photoBase ? (prefs.snowSat ? 'nevesat' : 'satellite') : 'montagna';
+  const current: MapId = mapIdOf(mapStyle, prefs.snowSat);
   const snowOn = current === 'neve' ? prefs.neveSnow : current === 'nevesat' && prefs.satSnow;
   const photoOn = current === 'nevesat' && prefs.satPhoto;
   const toursOn = current === 'neve' ? p.winterContent.skitour : current === 'nevesat' && prefs.sat.skitour;
@@ -422,9 +421,9 @@ export default function MapsSheet(p: Props) {
         <h3 data-tour="maps-all" className="pb-2 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
         <div className={GRID}>
         <Tile label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
-        {p.showSlopeAngles && <Legend items={[['30°', '#facc15'], ['35°', '#f97316'], ['40°', '#ef4444'], ['45° e oltre', '#a855f7']]} />}
+        {p.showSlopeAngles && <ColorLegend items={SLOPE_LEGEND} />}
         <Tile label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
-        {p.showAspect && <Legend items={[['Nord', '#2563eb'], ['Est', '#14b8a6'], ['Sud', '#facc15'], ['Ovest', '#8b5cf6']]} />}
+        {p.showAspect && <ColorLegend items={ASPECT_LEGEND} />}
         <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
         <Tile wide label="Copertura del telefono" note={prefs.coverage ? 'Stima dalle antenne vere, con montagne e boschi in mezzo. Non è una misura' : 'Dove prende la tua rete. Anche senza rete'} on={prefs.coverage} onToggle={() => patch({ coverage: !prefs.coverage })} />
         {prefs.coverage && (
@@ -434,7 +433,7 @@ export default function MapsSheet(p: Props) {
                 <Choice key={n.id} label={n.name} on={n.id === coverageNet} onPick={() => patch({ coverageNet: n.id })} />
               ))}
             </div>
-            <Legend items={[...COVERAGE_COLORS].reverse().map(c => [c.label, c.color] as [string, string])} />
+            <ColorLegend items={COVERAGE_LEGEND} />
           </>
         )}
         <Tile label="Radar precipitazioni" on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
@@ -444,7 +443,7 @@ export default function MapsSheet(p: Props) {
         }} />
         {p.showAvalancheLayer && (
           <>
-            <Legend items={([1, 2, 3, 4, 5] as DangerLevel[]).map(l => [`${l} ${DANGER_LABELS[l]}`, DANGER_COLORS[l]] as [string, string])} />
+            <ColorLegend items={DANGER_LEGEND} />
             <p className="col-span-2 px-1 pb-1 text-[11px] leading-snug text-zinc-400">
               {p.avalancheLoading ? 'Scarico il bollettino...'
                 : p.avalancheError && !p.avalancheSet ? `Bollettino non disponibile: ${p.avalancheError}`
@@ -456,6 +455,9 @@ export default function MapsSheet(p: Props) {
         </div>
         <button type="button" onClick={() => { setOpen(false); p.inspectCenter(); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Snowflake className="h-4 w-4 text-sky-400" /> Bollettino e pendio al centro mappa
+        </button>
+        <button type="button" data-tour="maps-legend" onClick={p.openLegend} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
+          <Shapes className="h-4 w-4 text-orange-400" /> Legenda: simboli, linee e colori
         </button>
         <p className="pt-3 text-[10px] leading-snug text-zinc-500">
           Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics; senza rete Provincia autonoma di Bolzano 2023 e Provincia autonoma di Trento 2015 (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>, ridotte e ricomposte) e dati Copernicus Sentinel modificati 2026. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), miniature: contengono dati Copernicus Sentinel modificati 2025–2026, bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Antenne: Provincia di Bolzano (CC0), APPA Trento, ARPAV (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
@@ -489,12 +491,4 @@ export default function MapsSheet(p: Props) {
     </div>
   );
   return createPortal(<>{sheet}{card}{p.webcams && !open && <WebcamCard cams={p.webcams} onClose={() => p.setWebcams(null)} />}</>, document.body);
-}
-
-function Legend({ items }: { items: [string, string][] }) {
-  return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-[11px] text-zinc-300 col-span-2">
-      {items.map(([label, color]) => <span key={label} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: color }} />{label}</span>)}
-    </div>
-  );
 }

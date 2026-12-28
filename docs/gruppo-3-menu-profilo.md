@@ -1,6 +1,6 @@
 # Gruppo 3: menu e profilo
 
-Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17); prossimo: il punto 3, mappe offline.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
+Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Del punto 3 fatte mappe offline (1.9.18) e legenda (1.9.19); prossimo: i pulsanti «info» (8).** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
 
 ## Ordine
 
@@ -33,10 +33,13 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
    - Il file da 10 m (`maps-build/satellite.py`, 237 MB, un'ora) usa foto da luglio a settembre 2026. Restano giunte leggere in pianura e sul mare.
    - Se un giorno si volesse tutto offline: «Neve satellite» è facile (foto già pubblicata ogni giorno, circa 165 MB); radar, webcam e previsioni nuove avranno sempre bisogno della rete.
    - Difetti aperti trovati rileggendo: 147 e 148 in `docs/problemi-minori.md`. Se l'app viene chiusa durante lo scaricamento, il file riparte da zero.
-   - **Restano da fare: legenda delle icone (31), prossimo lavoro, e «info» (8).** Da dove partire:
-     - *Legenda:* oggi le icone sono spiegate solo in parte, nei Filtri (`components/FilterGroups.tsx`). Le icone della mappa vengono tutte da `poiGlyph` e `GLYPH_KINDS` (`services/mapImages.ts`) e si disegnano nelle pagine con `components/KindIcon.tsx`: la legenda deve usare gli stessi, mai disegni nuovi. Le legende dei colori (pendenze, esposizione, copertura, valanghe) ci sono già: `Legend` in `components/MapsSheet.tsx`.
-     - Da coprire anche ciò che non è un'icona: tipi di linea dei sentieri per difficoltà CAI, ferrate, impianti, piste, itinerari di scialpinismo; colori in `services/maplibreStyle.ts` e `docs/stili-mappe.md`.
-     - Da chiedere al proprietario prima di costruire: dove si apre (proposta: menu Mappe, in fondo, e Impostazioni › Guida dell'app) e se mostrare solo le icone della mappa accesa o tutte.
+   - **Legenda (31): fatta con la 1.9.19** (28/12/2026). Scelte del proprietario: si apre in fondo al menu Mappe e da Impostazioni › Guida dell'app; parte dalla mappa accesa, un pulsante passa a «Tutte le mappe».
+     - Dati in `services/mapLegend.ts`, pagina in `components/LegendPage.tsx`. Colori, spessori e tratteggi si calcolano dallo stile vero (`buildOutdoorStyle`, `WINTER_PAINT`, `WINTER_LINES`): cambiando lo stile la legenda si aggiorna da sola. I nomi dei punti sono quelli di `MAP_POI_LABELS`.
+     - I gradi T1–T6 sono la scala svizzera di OpenStreetMap, non quella del CAI: la pagina lo dice.
+     - **Nomi e numeri dei sentieri non ci sono** (ricordato dal proprietario il 28/12/2026): sulla mappa mancano ancora. Aggiungere la riga nella sezione `sentieri` quando si fa il gruppo 4 del piano.
+     - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre. Lo stesso difetto è aperto per Mappe offline (151).
+     - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
+   - **Resta da fare: «info» (8), prossimo lavoro.** Da dove partire:
      - *«Info»:* prima l'elenco delle funzioni poco comuni da spiegare, da approvare; poi un solo pulsante uguale ovunque (non esiste ancora).
 4. **Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.

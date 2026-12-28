@@ -9,7 +9,7 @@ const SRC = 'ov-webcam';
 const GROUP = `${SRC}-gruppi`, COUNT = `${SRC}-numeri`, ICON = `${SRC}-icone`;
 
 /** Pallino con la macchina fotografica: pieno se la foto si vede nell'app, chiaro se si apre il sito. */
-function icon(full: boolean): ImageData {
+function drawIcon(full: boolean): HTMLCanvasElement {
   const c = document.createElement('canvas'); c.width = c.height = 84;
   const g = c.getContext('2d')!;
   g.scale(3, 3);
@@ -18,8 +18,11 @@ function icon(full: boolean): ImageData {
   const ink = full ? '#ffffff' : '#0f766e';
   g.fillStyle = ink; g.beginPath(); g.roundRect(7, 10, 14, 9.5, 2); g.fill(); g.fillRect(11, 8, 6, 3);
   g.fillStyle = full ? '#0f766e' : '#ffffff'; g.beginPath(); g.arc(14, 14.8, 3, 0, 7); g.fill();
-  return g.getImageData(0, 0, 84, 84);
+  return c;
 }
+const icon = (full: boolean) => drawIcon(full).getContext('2d')!.getImageData(0, 0, 84, 84);
+/** La stessa icona per la Legenda */
+export const webcamIconUrl = (full: boolean) => drawIcon(full).toDataURL();
 
 export function syncWebcams(map: MlMap, on: boolean, cams: Webcam[]) {
   if (on && cams.length) {

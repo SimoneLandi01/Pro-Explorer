@@ -43,6 +43,15 @@ export function Tile({ label, note, icon, on, onToggle, wide }: { key?: React.Ke
   );
 }
 
+/** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */
+export function ColorLegend({ items }: { items: [label: string, color: string][] }) {
+  return (
+    <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-[11px] text-zinc-300 col-span-2">
+      {items.map(([label, color]) => <span key={label} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: color }} />{label}</span>)}
+    </div>
+  );
+}
+
 /** Scelta corta in riga (km, posti letto, esposizione, rete). radio: una sola; switch: anche più d'una. */
 export function Choice({ label, on, onPick, role = 'radio' }: { key?: React.Key; label: string; on: boolean; onPick: () => void; role?: 'radio' | 'switch' }) {
   return (

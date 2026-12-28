@@ -34,6 +34,7 @@ const V19 = '1.9.15';
 const V20 = '1.9.16';
 const V21 = '1.9.17';
 const V22 = '1.9.18';
+const V23 = '1.9.19';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -56,6 +57,8 @@ const MAPS_LAYERS: TourStep[] = [
     text: 'Accendile e tocca una macchina fotografica sulla mappa. Verde piena: la foto si apre qui. Bianca: si apre il sito della webcam. Serve la rete.' },
   { id: 'maps.coverage', since: V14, target: 'text:Copertura del telefono', title: 'Copertura del telefono',
     text: 'Colora la mappa dove la tua rete dovrebbe prendere: verde buono, grigio assente. È una stima fatta con le antenne vere, le montagne e i boschi. Funziona anche senza rete.' },
+  { id: 'maps.legend', since: V23, target: 'maps-legend', title: 'Legenda',
+    text: 'Spiega simboli, linee e colori della mappa accesa. «Tutte le mappe» li mostra tutti. La trovi anche in Impostazioni › Guida dell\'app.' },
   { id: 'maps.drag', since: V13, target: 'maps-drag', title: 'Più grande o chiuso',
     text: 'Trascina questa barra in su per il menu a tutto schermo, in giù per chiuderlo. Lo chiudono anche la X, Indietro e un tocco sulla mappa.' },
 ];

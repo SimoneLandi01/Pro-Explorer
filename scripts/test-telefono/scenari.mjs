@@ -1012,6 +1012,28 @@ const S = {
     ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Neve'); ok(!(await visScialp()) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
     return `senza rete ${piste} piste a Canazei (dopo ${attesa} ms), ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
   },
+  /** Legenda: dalla mappa accesa a tutte, anche senza rete; Indietro torna al menu Mappe o alle Impostazioni */
+  async legenda(p) {
+    const start = await p.js(`return localStorage.getItem('mountpro_startup_map_v1')`), scelte = await p.js(`return localStorage.getItem('mountpro_prova_mappe_v2')`);
+    const page = `!!document.querySelector('[data-legend-page]')`, items = () => p.js(`return [...document.querySelectorAll('[data-legend-item]')].map(e=>e.dataset.legendItem)`);
+    const pick = async v => { await p.tap(`[aria-label="Mappa ${v}"]`); await sleep(400); };
+    try {
+      await p.reload(SENZA_RETE); p.errors.length = 0; await p.tap('[data-tour="layers"]'); await sleep(500);
+      const count = {};
+      for (const [map, si, no] of [['Montagna', 'Bosco', 'Pista da fondo'], ['Satellite', 'Via ferrata', 'Bosco'], ['Neve', 'Pista da fondo', null], ['Neve satellite', 'Solo discesa', 'Bosco']]) {
+        await pick(map); await p.js(`document.querySelector('[data-tour="maps-legend"]').scrollIntoView({block:'center'})`); await sleep(200); await p.tap('[data-tour="maps-legend"]'); await p.until(page, 4000, 'legenda aperta'); await sleep(300);
+        const list = await items(); count[map] = list.length; ok(list.includes(si) && !list.includes(no), `${map}: voci sbagliate`) /* la Neve disegna tutto: niente da escludere */;
+        const over = await p.js(`return [.2,.5,.95].filter(y=>!document.elementFromPoint(innerWidth/2,innerHeight*y)?.closest('[data-legend-page]')).length`); ok(!over, 'il menu Mappe copre la legenda');
+        const empty = await p.js(`return [...document.querySelectorAll('[data-legend-item]')].filter(e=>{const d=e.firstElementChild,r=d.getBoundingClientRect();return r.width<40||!d.firstElementChild}).map(e=>e.dataset.legendItem)`); ok(!empty.length, `senza disegno: ${empty}`);
+        const wide = await p.js(`const b=document.querySelector('[data-legend-page] .overflow-y-auto');return b.scrollWidth-b.clientWidth`); ok(wide <= 0, `esce dallo schermo di ${wide} px`);
+        back(); await p.until(`!${page}`, 4000, 'Indietro chiude la legenda'); ok(await p.js(`return !!document.querySelector('[data-maps-sheet]')`), 'Indietro ha chiuso anche il menu Mappe'); await sleep(300);
+      }
+      await p.tap('[data-tour="maps-legend"]'); await p.until(page, 4000, 'legenda aperta'); await p.tap('Tutte le mappe'); await sleep(300); const all = await items();
+      ok(all.includes('Bosco') && all.includes('Pista da fondo') && new Set(all).size === all.length, 'Tutte le mappe: voci mancanti o doppie'); back(); await sleep(500); back(); await sleep(500);
+      await openSettings(p); await p.tap("Guida dell'app"); await sleep(400); await p.tap('Legenda: simboli'); await p.until(page, 4000, 'legenda dalle Impostazioni'); back(); await p.until(`!${page}`, 4000, 'Indietro'); ok(/Guida completa/.test(await p.text()), 'Indietro non torna alla Guida');
+      ok(!p.errors.length, p.errors[0]); return `senza rete, voci: ${Object.entries(count).map(x => x.join(' ')).join(', ')}, tutte ${all.length}; Indietro torna al menu di partenza`;
+    } finally { await p.reload(`if(!sessionStorage.__leg){sessionStorage.__leg=1;for(const [k,v] of ${JSON.stringify([['mountpro_startup_map_v1', start], ['mountpro_prova_mappe_v2', scelte]])})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__leg")'); }
+  },
   async '3d'(p) {
     // Pulsante sulla mappa (solo app di prova): rilievo e inclinazione, senza spostare centro e nord
     await go(p, CANAZEI, 13); await p.js('__mlMap.setBearing(25)'); await sleep(500);
@@ -1072,7 +1094,7 @@ const S = {
       throw new Error('la guida non finisce');
     };
     await p.until(`document.querySelector('${G}')`, 8000, 'novità all\'avvio'); const main = await scorri(); ok(main.length === 2, `novità: ${main}`);
-    await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('${G}')`, 5000, 'guida del menu mappe'); const menu = await scorri(); ok(menu.length === 8, `guida del menu: ${menu}`);
+    await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('${G}')`, 5000, 'guida del menu mappe'); const menu = await scorri(); ok(menu.length === steps.filter(id => id.startsWith('maps.')).length, `guida del menu: ${menu}`);
     await p.tap('[aria-label="Chiudi mappe"]'); await sleep(500); await p.tap('[data-tour="layers"]'); await sleep(1600); ok(!await p.js(`return !!document.querySelector('${G}')`), 'la guida del menu riparte ogni volta');
     return `novità: ${main.join(', ')}; menu: ${menu.join(', ')}`;
   },

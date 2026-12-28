@@ -24,6 +24,8 @@ export const DANGER_LABELS: Record<DangerLevel, string> = {
 };
 
 // Colori ufficiali della scala europea del pericolo valanghe
+/** Zona con il bollettino scaduto */
+export const DANGER_EXPIRED = '#71717a';
 export const DANGER_COLORS: Record<DangerLevel, string> = {
   0: '#9ca3af',
   1: '#ccff66',

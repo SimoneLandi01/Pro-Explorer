@@ -150,7 +150,7 @@ const slopeColor: PixelColor = (dzdx, dzdy) => {
   return SLOPE_COLORS.v;
 };
 
-const ASPECT_COLORS = [
+export const ASPECT_COLORS = [
   [37, 99, 235, 122], // N (Blu freddo)
   [56, 189, 248, 108], // NE (Azzurro)
   [20, 184, 166, 92], // E (Verde acqua)
