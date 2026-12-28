@@ -57,6 +57,8 @@ export interface LoadedTrack {
   times?: (number | undefined)[];
   /** Com'era prima di «Ripara»: «Annulla» la rimette anche dopo aver chiuso l'app */
   beforeRepair?: LoadedTrack;
+  /** Quote già controllate con rilievo e cime (`services/trackElevation.ts`): non si rifà */
+  elesChecked?: boolean;
   /** Punti dentro il GPX: letti dal file o aggiunti dalla scheda di un punto. Si salvano e si esportano con la traccia */
   waypoints?: POI[];
   /** Quello che il file dice del percorso */

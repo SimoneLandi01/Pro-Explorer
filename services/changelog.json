@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.14", "date": "2026-12-28", "changes": [
+    ["corretto", "Tracce di Komoot: salita e quota massima erano troppo basse, perché il file taglia le cime. Ora l'app rimette quello che manca, anche nelle tracce già salvate."],
+    ["corretto", "Se il percorso passa sulla cima, la quota massima è quella ufficiale."],
+    ["corretto", "Percorsi disegnati: dislivello più preciso sotto le pareti e sulle cime."]
+  ] },
   { "version": "1.9.13", "date": "2026-12-28", "changes": [
     ["corretto", "Dislivello delle tracce più vicino a quello di un orologio col barometro: prima l'app contava il 5-10% in meno. Le tracce già salvate si correggono da sole."],
     ["corretto", "Dislivello dei percorsi disegnati più preciso: prima contava anche salite che non c'erano."]

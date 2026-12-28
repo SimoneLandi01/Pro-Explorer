@@ -1,9 +1,10 @@
 
 import { climbAlong, climbBetween } from '../utils/climb.ts';
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
-import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
+import { NameHit, nameParts, namesInBox, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
-import { applySummits, summitReached } from './summitCalibration';
+import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
+import { boxAround, calmGround, summitsOnLine } from './trackElevation.ts';
 import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
@@ -3052,6 +3053,10 @@ export const computeHikingTourRoute = async (
   const noEle = sampledCoords.filter(p => p.ele === undefined);
   (await fetchAltitudes(noEle, profileDemZoom())).forEach((e, i) => { if (e !== null) noEle[i].ele = e; });
 
+  // Tutte le quote dal rilievo: più sotto si tolgono i salti finti sotto le pareti e si mettono le cime ufficiali
+  const allGround = noEle.length === sampledCoords.length && sampledCoords.every(p => p.ele !== undefined);
+  const known3D: SummitUpdate[] = [];
+
   // Ancora le quote note delle tappe (es. Bivacco o Cima con quota nota) sul vertice più vicino
   const waypointVertexIndices: number[] = [];
   let searchStart = 0;
@@ -3073,8 +3078,17 @@ export const computeHikingTourRoute = async (
     searchStart = bestIdx;
 
     if (wp.altitude && wp.altitude > 0) {
-      sampledCoords[bestIdx].ele = Math.round(wp.altitude);
+      if (allGround) known3D.push({ index: bestIdx, newEle: Math.round(wp.altitude) });
+      else sampledCoords[bestIdx].ele = Math.round(wp.altitude);
     }
+  }
+  if (allGround) {
+    let km = 0;
+    const line = sampledCoords.map((p, i) => ({ lat: p.lat, lng: p.lng, ele: p.ele!, dist: i ? (km += distKmFast(sampledCoords[i - 1].lat, sampledCoords[i - 1].lng, p.lat, p.lng)) : 0 }));
+    calmGround(line.map(p => p.ele), line.map(p => p.dist)).forEach((ele, i) => { line[i].ele = ele; });
+    const peaks = await namesInBox(['peak'], boxAround(line)).catch(() => []);
+    applySummits(line, [...known3D, ...summitsOnLine(line, peaks).filter(u => !known3D.some(k => k.index === u.index))])
+      .points.forEach((p, i) => { sampledCoords[i].ele = p.ele; });
   }
 
   // 6. Punti ancora senza quota: tra due quote note si va in linea retta, in testa e in coda vale la più vicina.

@@ -44,7 +44,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 39 | Icona dell'acqua coerente con le altre, come nei Filtri | 2 bis | fatto (1.9.8) |
 | 40 | «Ripara»: via i metri di spostamento dal testo; scheda GPX ridotta fuori dalla pagina Lista | 2 bis | fatto (1.9.10) |
 | 41 | Meteo del percorso: data e ora con calendario e orologio | 2 bis | fatto (1.9.12) |
-| 42 | Dislivello: confronto con le attività vere del Garmin e correzione | 1 | fatto (1.9.13) |
+| 42 | Dislivello: confronto con le attività vere del Garmin e correzione | 1 | fatto (1.9.13; file Komoot e quota massima con la 1.9.14) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)

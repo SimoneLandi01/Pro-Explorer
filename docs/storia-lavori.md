@@ -4,6 +4,7 @@ Dettagli dei lavori già fatti, spostati qui da `stato-lavori.md` il 27/12/2026 
 
 ## Lavori fatti e stato al 27/12/2026
 
+- **File Komoot e quota delle cime (28/12/2026, 1.9.14):** difetti 141 e 142, `docs/dislivello.md`.
 - **Dislivello tarato col Garmin (28/12/2026, 1.9.13):** richiesta 42, difetti 139 e 140. Metodo, misure e limiti in `docs/dislivello.md`.
 - **Partenza con calendario e orologio (28/12/2026, 1.9.12):** richiesta 41, difetti 137 e 138. Dettagli in `docs/gruppo-2bis-gpx-punti-e-dati.md`.
 - **Punti dentro il GPX e percorso in breve (28/12/2026, 1.9.11):** richieste 34 e 35, difetti 134-136. Tutto in `docs/gruppo-2bis-gpx-punti-e-dati.md`. Prima di pubblicare: 312 test, 18 scenari e 21 tracce vere in modalità aereo passati sul telefono; una revisione del codice ha trovato 11 errori nella parte nuova, corretti prima dell'uscita, ognuno con la sua prova quando è un calcolo.

@@ -214,7 +214,10 @@ import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/PanelUi.tsx';
 import TrackEditBar, { type TrackEditMode } from './components/TrackEditBar.tsx';
 import { KindIcon } from './components/KindIcon.tsx';
-import { refreshClimb, trackToWaypoints } from './services/trackEdit.ts';
+import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withEles, withSummits } from './services/trackEdit.ts';
+import { boxAround, correctedEles } from './services/trackElevation.ts';
+import { elevationsFromDem, profileDemZoom } from './services/demSample';
+import { namesInBox } from './services/nameIndex.ts';
 import { FORECAST_DAYS, forecastHour, hourMin, isoDay, tripSeconds } from './services/departure.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
@@ -4198,6 +4201,10 @@ export default function App() {
   }, [currentStatsTrack?.id, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec]);
 
   // --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI AUTOMATICA SENTIERO, FONDO, DIFFICOLTÀ SAC & QUOTA CIMA OSM ---
+  const elesTriedRef = useRef(new Set<string>());
+  const elesSettledRef = useRef(new Set<string>());
+  const elesBusyRef = useRef(false);
+  const [elesTick, setElesTick] = useState(0);
   const runGpxTrailAnalysis = useCallback(async (track: LoadedTrack) => {
     if (!track || track.points.length < 2) return;
     setIsLoadingTrailAnalysis(true);
@@ -4223,7 +4230,10 @@ export default function App() {
       if (needsMaxUpdate || result.calibratedPointUpdates.length > 0) {
         setTracks(prevTracks =>
           prevTracks.map(tr => {
-            if (tr.id !== track.id) return tr;
+            if (tr.id !== track.id || tr.points !== track.points) return tr; // quote cambiate nel frattempo
+            // Cima che manca di molto (zone senza elenco delle cime nel telefono): anche salita e discesa
+            const raised = withSummits(tr, result.calibratedPointUpdates, { horizKmh: userSettingsRef.current.horizSpeedKmh || 4, ascentMh: userSettingsRef.current.ascentSpeedMh || 350 });
+            if (raised) return raised;
             const { points: updatedPts, max } = applySummits(tr.points, result.calibratedPointUpdates);
             const actualMax = Math.round(Math.max(max, result.calibratedMaxElevation));
 
@@ -4265,8 +4275,36 @@ export default function App() {
   useEffect(() => {
     if (!currentStatsTrack || currentStatsTrack.points.length < 2) return;
     if (gpxTrailAnalysis[currentStatsTrack.id]) return;
+    // Prima si sistemano le quote del file, poi si cercano cime e fondo su quelle giuste
+    if (!currentStatsTrack.elesChecked && !elesUnknown(currentStatsTrack) && !elesSettledRef.current.has(currentStatsTrack.id)) return;
     runGpxTrailAnalysis(currentStatsTrack);
-  }, [currentStatsTrack?.id, isOffline, gpxTrailAnalysis, runGpxTrailAnalysis]);
+  }, [currentStatsTrack?.id, isOffline, gpxTrailAnalysis, runGpxTrailAnalysis, elesTick]);
+
+  // Quote dei file corrette una volta sola con rilievo e cime (difetti 141 e 142). Senza rilievo si riprova quando torna la rete.
+  useEffect(() => {
+    if (elesBusyRef.current) return;
+    const key = (t: LoadedTrack) => `${t.id}|${t.latlngs.length}|${isOffline}|${Math.round(t.stats.elevationGain)}`;
+    const waiting = tracks.filter(t => !t.elesChecked && t.latlngs?.length > 1 && !elesUnknown(t) && !elesTriedRef.current.has(key(t)));
+    const track = waiting.find(t => t.id === focusedTrackId) ?? waiting[0]; // prima quella che si sta guardando
+    if (!track) return;
+    elesBusyRef.current = true;
+    elesTriedRef.current.add(key(track));
+    (async () => {
+      const full = fullPoints(track), dists = distsOf(full);
+      const line = full.map((p, i) => ({ lat: p.lat, lng: p.lng, ele: p.ele, dist: dists[i] }));
+      const peaks = await namesInBox(['peak'], boxAround(line));
+      const { eles, done } = await correctedEles(line, pts => elevationsFromDem(pts, profileDemZoom()), peaks);
+      const changed = eles.some((e, i) => Math.abs(e - full[i].ele) > 0.05);
+      if (!changed && !done) return;
+      const speeds = { horizKmh: userSettingsRef.current.horizSpeedKmh || 4, ascentMh: userSettingsRef.current.ascentSpeedMh || 350 };
+      // Modificata nel frattempo: si rifà al giro dopo
+      setTracks(prev => prev.map(t => t.id !== track.id || t.latlngs !== track.latlngs || t.eles !== track.eles ? t
+        : { ...(changed ? withEles(t, eles, speeds) : t), elesChecked: done || undefined }));
+      if (changed) setGpxTrailAnalysis(prev => { const { [track.id]: _drop, ...rest } = prev; return rest; });
+    })()
+      .catch(err => console.warn('Quote della traccia non controllate:', err))
+      .finally(() => { elesBusyRef.current = false; elesSettledRef.current.add(track.id); setElesTick(n => n + 1); });
+  }, [tracks, isOffline, elesTick, focusedTrackId]);
 
   // --- Modifica delle tracce GPX: ogni modifica salva la versione precedente per «Annulla» ---
   const trackUndoRef = useRef<Record<string, LoadedTrack[]>>({});

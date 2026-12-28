@@ -42,6 +42,9 @@ describe('quota delle cime sulla traccia (difetto 79)', () => {
   it('limiti di distanza e dislivello', () => {
     expect(summitReached(0.05, 2125, 2100)).toBe(true);
     expect(summitReached(0.07, 2101, 2100)).toBe(false);
-    expect(summitReached(0.01, 2145, 2100)).toBe(false);
+    expect(summitReached(0.02, 2145, 2100)).toBe(false);
+    // Difetto 142: la linea passa sopra la cima, ma il file la dà 89 m più bassa
+    expect(summitReached(0.005, 3220, 3131)).toBe(true);
+    expect(summitReached(0.005, 3220, 3090)).toBe(false);
   });
 });

@@ -288,6 +288,18 @@ const S = {
     return `da ${lontano(prima).toFixed(0)} a ${max.toFixed(1)} m dal sentiero vero, al massimo ${storto.max.toFixed(1)} m da quello disegnato, anteprima in ${ms} ms senza rete, Annulla anche dopo il riavvio, solo un tratto`;
   },
   /** Difetti 120 e 123: quote con rumore di 2 m non gonfiano la salita, anche in una traccia già salvata; filtro senza tendina */
+  async cima(p) {
+    // Linea sopra il Sas de Pordoi (2950 m) con le quote del file 90 m troppo basse in cima
+    await load(p, 'cima.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=200;i++)s+='<trkpt lat="'+(46.50053+(i-100)*0.0001).toFixed(6)+'" lon="11.80802"><ele>'+(2860-Math.abs(100-i)*3)+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
+    await p.until('/cima/i.test(document.body.innerText)', 8000, 'traccia in elenco');
+    const stats = async () => (await p.js(getTracks)).find(t => t.name === 'cima')?.stats;
+    let s; for (let i = 0; i < 20 && !((s = await stats())?.maxElevation === 2950); i++) await sleep(500);
+    ok(s?.maxElevation === 2950, `quota massima ${s?.maxElevation} m invece di 2950`);
+    ok(s.elevationGain >= 380 && s.elevationGain < 480, `salita ${Math.round(s.elevationGain)} m, attesi circa 390`);
+    await p.reload(); await sleep(1500); s = await stats();
+    ok(s.maxElevation === 2950, `dopo il riavvio ${s.maxElevation} m`);
+    return `quota massima 2950 m, salita ${Math.round(s.elevationGain)} m, uguale dopo il riavvio`;
+  },
   async dislivello(p) {
     // 6 km, 1000 → 1300 → 1000 m: salita vera 300
     await load(p, 'salita.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=600;i++)s+='<trkpt lat="'+(46.45+i*0.00009).toFixed(6)+'" lon="11.77"><ele>'+(1300-Math.abs(300-i)+(i%600?(i%2?2:-2):0))+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
@@ -865,6 +877,8 @@ const S = {
     await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità per chi viene da una versione vecchia'); ok((await shown()).length === 3, 'attese le ultime 3');
     // «Fammi vedere come funziona»: apre la scheda GPX e spiega solo i passi nuovi; senza tracce li mostra al centro
     const passo = () => p.js(`const g=document.querySelector('[data-app-tour]');return g&&g.innerText`), chiedi = async () => { await p.tap('Fammi vedere come funziona'); await p.until(`document.querySelector('[data-app-tour]')`, 4000, 'guida delle novità'); await sleep(500); return passo(); };
+    // Da una versione fissa: con le ultime 3 il passo cercato usciva a ogni pubblicazione
+    await start(log[log.findIndex(v => v.version === '1.9.11') + 1].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità');
     const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1) && /Aggiungi al GPX|due punti|Ripara/.test(g1), `guida: ${g1}`);
     for (let i = 0; i < 9 && await passo(); i++) { await p.tap(/Fine/.test(await passo()) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), 'la guida delle novità non finisce');
     await load(p, 'novita.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await start(log[log.findIndex(v => v.version === '1.9.8') + 1].version); // «Ripara» è della 1.9.8

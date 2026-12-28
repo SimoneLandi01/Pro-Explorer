@@ -1,5 +1,7 @@
 // Modifica delle tracce GPX caricate: invertire, tagliare, unire, trasformare in tappe del pianificatore.
 // Ogni operazione restituisce una traccia nuova (la vecchia resta per «Annulla").
+import { applySummits, type SummitUpdate } from './summitCalibration.ts';
+import { BIG_GAP } from './trackElevation.ts';
 import type { LoadedTrack, TrackPoint } from './trackTypes.ts';
 import { getDistance } from '../utils/geo.ts';
 import { ascentSeconds, climbAlong } from '../utils/climb.ts';
@@ -75,6 +77,36 @@ export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentM
     stats.vam = sec > 600 && up > 50 ? Math.round(up / (sec / 3600)) : undefined;
   }
   return { ...t, stats };
+}
+
+/** Traccia con le quote corrette (`correctedEles`): profilo, salita, quota massima e minima, tempo stimato. */
+export function withEles(t: LoadedTrack, eles: number[], speeds: { horizKmh: number; ascentMh: number }): LoadedTrack {
+  const full = fullPoints(t), dists = distsOf(full);
+  if (eles.length !== full.length) return t;
+  let hi = 0, lo = 0;
+  eles.forEach((e, i) => { if (e > eles[hi]) hi = i; if (e < eles[lo]) lo = i; });
+  let k = 0;
+  const points = t.points.map(p => {
+    while (k < dists.length - 1 && dists[k] < p.dist - 1e-6) k++;
+    return { ...p, ele: eles[k] };
+  });
+  // Il punto più alto e il più basso ci sono sempre, anche se il profilo è sfoltito
+  for (const i of [hi, lo]) {
+    if (points.some(p => Math.abs(p.dist - dists[i]) < 1e-6)) continue;
+    const at = points.findIndex(p => p.dist > dists[i]);
+    points.splice(at < 0 ? points.length : at, 0, { lat: full[i].lat, lng: full[i].lng, ele: eles[i], dist: dists[i], time: full[i].time });
+  }
+  return refreshClimb({ ...t, eles, points, stats: { ...t.stats, maxElevation: eles[hi], minElevation: eles[lo] } }, speeds);
+}
+
+/** Cime molto più alte della traccia, trovate dall'analisi (indici in `points`): corrette anche in salita e discesa.
+ *  null se non ce ne sono. */
+export function withSummits(t: LoadedTrack, updates: SummitUpdate[], speeds: { horizKmh: number; ascentMh: number }): LoadedTrack | null {
+  if (!updates.some(u => t.points[u.index] && u.newEle - t.points[u.index].ele > BIG_GAP)) return null;
+  const full = fullPoints(t), dists = distsOf(full);
+  const line = full.map((p, i) => ({ ele: p.ele, dist: dists[i] }));
+  const moved = updates.filter(u => t.points[u.index]).map(u => ({ index: fullIndexOfPoint(t, u.index), newEle: u.newEle }));
+  return withEles(t, applySummits(line, moved).points.map(p => p.ele), speeds);
 }
 
 /** Traccia nuova dai punti, con statistiche ricalcolate. Senza ore valide il tempo è stimato (km/h e m/h). */
