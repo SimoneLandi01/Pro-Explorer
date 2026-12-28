@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.13", "date": "2026-12-28", "changes": [
+    ["corretto", "Dislivello delle tracce più vicino a quello di un orologio col barometro: prima l'app contava il 5-10% in meno. Le tracce già salvate si correggono da sole."],
+    ["corretto", "Dislivello dei percorsi disegnati più preciso: prima contava anche salite che non c'erano."]
+  ] },
   { "version": "1.9.12", "date": "2026-12-28", "changes": [
     ["nuovo", "Meteo sul percorso: la partenza si sceglie con calendario e orologio, fino a due settimane avanti."],
     ["corretto", "Per una data oltre la previsione il meteo sul percorso mostrava quello di un altro giorno. Ora l'app dice che non c'è."],

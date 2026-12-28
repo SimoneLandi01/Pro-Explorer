@@ -19,7 +19,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 13 | Meteo con posizioni preferite | 3 | da fare |
 | 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | da fare |
 | 15 | «Cerca vicino al percorso» senza tendina | 1 | fatto (1.9.6) |
-| 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); confronto con il Garmin un altro giorno |
+| 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); rifatto col Garmin (1.9.13, richiesta 42) |
 | 17 | Navigazione dei GPX e registrazione dell'attività | 5 | da fare |
 | 18 | Avvisi meteo per la posizione attuale o per quelle salvate | 5 | da fare |
 | 19 | Collegamento a Garmin | 7 | da fare, accordo con Garmin da verificare |
@@ -44,6 +44,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 39 | Icona dell'acqua coerente con le altre, come nei Filtri | 2 bis | fatto (1.9.8) |
 | 40 | «Ripara»: via i metri di spostamento dal testo; scheda GPX ridotta fuori dalla pagina Lista | 2 bis | fatto (1.9.10) |
 | 41 | Meteo del percorso: data e ora con calendario e orologio | 2 bis | fatto (1.9.12) |
+| 42 | Dislivello: confronto con le attività vere del Garmin e correzione | 1 | fatto (1.9.13) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)

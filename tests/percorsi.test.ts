@@ -53,8 +53,8 @@ describe('rete dei sentieri', () => {
 });
 
 describe('dislivello e tappe', () => {
-  it('il rumore sotto 5 m non si somma', () => {
-    expect(climbWithThreshold([1000, 1003, 1000, 1003, 1000])).toEqual({ up: 0, down: 0 });
+  it('il rumore sotto 3 m non si somma', () => {
+    expect(climbWithThreshold([1000, 1002, 1000, 1002, 1000])).toEqual({ up: 0, down: 0 });
   });
   it('salita meno discesa = arrivo meno partenza; nei due versi cambia meno della soglia (5 m)', () => {
     const e = [1000, 1004, 1050, 1047, 1100, 1020, 1022];

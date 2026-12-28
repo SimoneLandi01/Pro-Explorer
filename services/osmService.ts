@@ -1,5 +1,5 @@
 
-import { climbAlong } from '../utils/climb.ts';
+import { climbAlong, climbBetween } from '../utils/climb.ts';
 import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
 import { NameHit, nameParts, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
@@ -2880,6 +2880,9 @@ export const computeHikingTourRoute = async (
       for (const [lat, lng] of leg!.coords) {
         const last = rawCoords3D[rawCoords3D.length - 1];
         if (last && Math.abs(last.lat - lat) < 1e-7 && Math.abs(last.lng - lng) < 1e-7) continue;
+        // Una quota almeno ogni 25 m (il passo del rilievo): sui tratti dritti i vertici sono radi e la salita in mezzo si perdeva
+        const steps = last ? Math.max(1, Math.ceil((distKmFast(last.lat, last.lng, lat, lng) * 1000) / 25)) : 1;
+        for (let k = 1; k < steps; k++) rawCoords3D.push({ lat: last.lat + ((lat - last.lat) * k) / steps, lng: last.lng + ((lng - last.lng) * k) / steps });
         rawCoords3D.push({ lat, lng });
       }
     }
@@ -3038,8 +3041,8 @@ export const computeHikingTourRoute = async (
     });
   }
 
-  // Sfoltimento ad alta risoluzione (max ~420 punti per preservare ogni tornante dei sentieri sulla mappa)
-  const maxPts = 420;
+  // Sfoltimento: con 420 punti (prima della 1.9.13) un giro di 20 km aveva una quota ogni 50 m e la salita non tornava
+  const maxPts = 1600;
   const step = rawCoords3D.length > maxPts ? Math.ceil(rawCoords3D.length / maxPts) : 1;
   const sampledCoords = rawCoords3D.filter(
     (_, idx) => idx === 0 || idx === rawCoords3D.length - 1 || idx % step === 0
@@ -3134,15 +3137,16 @@ export const computeHikingTourRoute = async (
     });
   }
 
-  { const c = climbAlong(points.map(p => p.ele), points.map(p => p.dist)); gain = c.up; loss = c.down; }
+  const pointEles = points.map(p => p.ele), pointDists = points.map(p => p.dist);
+  { const c = climbAlong(pointEles, pointDists); gain = c.up; loss = c.down; }
+  const climbOfLeg = climbBetween(pointEles, pointDists);
 
   // Calcolo statistiche per singola tappa (Leg)
   const legs: TourLegSummary[] = [];
   for (let w = 0; w < effectiveWaypoints.length - 1; w++) {
     const idxA = waypointVertexIndices[w] ?? 0;
     const idxB = waypointVertexIndices[w + 1] ?? points.length - 1;
-    const legPts = points.slice(idxA, idxB + 1);
-    const legClimb = climbAlong(legPts.map(p => p.ele), legPts.map(p => p.dist));
+    const legClimb = climbOfLeg(pointDists[idxA], pointDists[idxB]);
     const legGain = legClimb.up;
     const legLoss = legClimb.down;
     const legDistKm = Math.max(0.05, (points[idxB]?.dist ?? 0) - (points[idxA]?.dist ?? 0));
@@ -3161,26 +3165,22 @@ export const computeHikingTourRoute = async (
     });
   }
 
-  // Con la rete dei sentieri: salita, discesa e tempi presi dai tratti (quote del rilievo, più
-  // affidabili delle quote stimate punto per punto quando non c'è rete)
+  // Con la rete dei sentieri: lunghezza e tempi dai tratti. Salita e discesa no: ogni pezzetto porta con sé i piccoli su
+  // e giù del rilievo e la somma dava in media il 12% di errore. Restano solo se mancano le quote del rilievo.
   if (graphComplete && graphLegs!.length === legs.length) {
-    gain = 0;
-    loss = 0;
+    if (profileUnknown) gain = loss = 0;
     graphLegs!.forEach((g, i) => {
       if (isStraight(i)) {
         // linea retta: valori dalle quote del rilievo (già in legs[i]), lunghezza esatta
         legs[i] = { ...legs[i], distanceKm: Number((g!.lengthM / 1000).toFixed(2)) };
-        gain += legs[i].elevationGain;
-        loss += legs[i].elevationLoss;
+        if (profileUnknown) { gain += legs[i].elevationGain; loss += legs[i].elevationLoss; }
         return;
       }
-      gain += g!.upM;
-      loss += g!.downM;
+      if (profileUnknown) { gain += g!.upM; loss += g!.downM; }
       legs[i] = {
         ...legs[i],
         distanceKm: Number((g!.lengthM / 1000).toFixed(2)),
-        elevationGain: Math.round(g!.upM),
-        elevationLoss: Math.round(g!.downM),
+        ...(profileUnknown ? { elevationGain: Math.round(g!.upM), elevationLoss: Math.round(g!.downM) } : {}),
         durationMinutes: Math.max(1, Math.round((g!.seconds / 60) * pace)),
       };
     });
@@ -3222,7 +3222,7 @@ export const computeHikingTourRoute = async (
       maxGrade,
       avgGrade: gradeCount > 0 ? gradeSum / gradeCount : 0,
       isEstimatedTime: true,
-      // Con la rete dei sentieri salita e discesa sono già nei tratti: servono le quote solo per le linee rette
+      // Senza rilievo salita e discesa vengono dai tratti della rete dei sentieri: servono le quote solo per le linee rette
       elevationUnknown: (profileUnknown && !(graphComplete && graphLegs!.length === legs.length && !legs.some((_, i) => isStraight(i)))) || undefined,
       vam,
     },

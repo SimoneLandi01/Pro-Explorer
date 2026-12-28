@@ -21,11 +21,11 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
 8. **Alla fine:** armadio virtuale e controllo di tutto il codice.
 
-In parallelo: radar (il proprietario sa che non è semplice, si affronta più avanti); confronto del dislivello con il Garmin (`docs/dislivello.md`).
+In parallelo: radar (il proprietario sa che non è semplice, si affronta più avanti).
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.12** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.12.
+- **Versione pubblicata: web 1.9.13** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.13.
 - **Prossimo lavoro: richieste 1, 2 e 5** in `docs/gruppo-3-menu-profilo.md` (menu e profilo, primo passo); poi le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
@@ -34,7 +34,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 ### Aperti fuori dal piano
 
 - **Radar:** al primo giorno di pioggia confrontare le ore previste col radar misurato. GitHub avvia il flusso di rado (ogni 3-7 ore), il modello tedesco copre i buchi. `docs/radar-previsione.md`.
-- **Dislivello:** confronto con le attività del Garmin del proprietario; «Pendenza max» ancora tra punti vicini. `docs/dislivello.md`.
+- **Dislivello:** tarato col Garmin (1.9.13); manca il confronto con Mapy. `docs/dislivello.md`.
 - **Rilievo:** `maps-build/cime-da-guardare.json`, due conche dubbie, scialpinismo e altezze delle webcam sul rilievo vecchio. `docs/rilievo-quote.md`.
 - **Memoria:** 500-570 MB in uso, obiettivo sotto 400 (difetto 64). In `App.tsx` restano funzioni dei vecchi pacchetti non più raggiungibili: col controllo di tutto il codice.
 - **Centro Mappe:** la data dei dati può risultare «1 gen 1970» (difetto 133, non corretto).

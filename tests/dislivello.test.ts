@@ -1,7 +1,7 @@
 // Dislivello: il rumore delle quote non deve gonfiare la salita (segnalato dal proprietario: 1158 m contro circa 700).
 import { describe, expect, it } from 'vitest';
 import { buildTrack, fullPoints, refreshClimb } from '../services/trackEdit';
-import { climbAlong, climbWithThreshold, smoothAlong } from '../utils/climb';
+import { climbAlong, climbBetween, climbWithThreshold, smoothAlong } from '../utils/climb';
 import { KM_PER_DEG, track } from './helpers';
 
 // Giro finto di 12 km, un punto ogni 10 m: 900 → 1300 → 1200 → 1460 → 900. Salita vera 660, discesa vera 660.
@@ -34,9 +34,32 @@ describe('dislivello', () => {
     expect(back.down).toBeCloseTo(go.up, 6);
   });
   it('i saliscendi veri si contano, il rumore no', () => {
-    expect(climbWithThreshold([1000, 1003, 1000, 1003, 1000])).toEqual({ up: 0, down: 0 });
+    expect(climbWithThreshold([1000, 1002, 1000, 1002, 1000])).toEqual({ up: 0, down: 0 });
     expect(climbWithThreshold([1000, 1020, 1010, 1050])).toEqual({ up: 60, down: 10 });
     expect(climbWithThreshold([1000, 1009, 1000])).toEqual({ up: 9, down: 9 });
+  });
+  // Difetto 139: con la media fissa su 100 m l'app stava il 5-10% sotto un orologio col barometro
+  it('con quote pulite i saliscendi corti si contano tutti', () => {
+    // Un punto ogni 5 m, salita di 400 m in 4 km con un avvallamento ogni 350 m: salita vera nota
+    const d = Array.from({ length: 801 }, (_, i) => i * 0.005);
+    const e = d.map(km => 1000 + 100 * km + 12 * Math.sin((2 * Math.PI * km) / 0.35));
+    const real = e.reduce((s, v, i) => s + (i ? Math.max(0, v - e[i - 1]) : 0), 0);
+    const { up, down } = climbAlong(e, d);
+    expect(Math.abs(up / real - 1)).toBeLessThan(0.02);
+    expect(climbWithThreshold(smoothAlong(e, d), 5).up / real).toBeLessThan(0.95); // il calcolo di prima
+    const part = climbBetween(e, d)(0, 4);
+    expect([part.up, part.down]).toEqual([up, down]);
+  });
+  it('con quote lette da un rilievo i salti finti non gonfiano la salita', () => {
+    // Traverso quasi in piano su terreno ripido: il rilievo sbaglia di ±12 m ogni 60 m di percorso
+    const wrong = truth.map((e, i) => (i === 0 || i === 1200 ? e : e + 12 * Math.sin((2 * Math.PI * dists[i]) / 0.06)));
+    const up = climbAlong(wrong, dists).up;
+    expect(Math.abs(up / 660 - 1)).toBeLessThan(0.1);
+    expect(climbWithThreshold(smoothAlong(wrong, dists, 0.01), 3).up).toBeGreaterThan(660 * 1.5); // con la media corta
+  });
+  it('in piano il rumore non diventa salita', () => {
+    const flat = noisy.map((e, i) => 1000 + e - truth[i]);
+    expect(climbAlong(flat, dists).up).toBeLessThan(15);
   });
   it('partenza, arrivo e punti radi restano esatti; una sosta con punti sovrapposti non rompe la media', () => {
     expect(smoothAlong([1000, 1200, 1100], [0, 1, 2])).toEqual([1000, 1200, 1100]);

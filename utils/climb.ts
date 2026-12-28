@@ -1,15 +1,14 @@
 // Salita e discesa di un percorso: un solo calcolo per tracce GPX e pianificatore.
-// Le quote dei file hanno un rumore di 1-3 m a punto: sommando ogni piccola salita uno stesso giro passava da 700 a
-// oltre 1100 m. Quindi prima si fa la media delle quote su circa 100 m di percorso (come per le pendenze del
-// profilo), poi un cambio di direzione conta solo da 5 m in su.
-// Verificato il 27/12/2026 su 21 tracce vere: quote del file e quote del rilievo, fonti diverse, danno così quasi lo
-// stesso valore. Dettagli in `docs/dislivello.md`.
+// Sommando ogni piccola salita il rumore delle quote gonfia il totale; con una media troppo lunga si tagliano le salite
+// vere. Quanto mediare dipende da chi ha misurato: quasi niente col barometro di un orologio, molto con le quote lette
+// da un rilievo. Lo dicono le quote stesse (`climbSeries`). Poi un cambio di direzione conta solo da 3 m in su.
+// Tarato il 28/12/2026 su giri veri registrati con un orologio col barometro. Dettagli in `docs/dislivello.md`.
 
 const HALF_WINDOW_KM = 0.05;
 
-/** Quote con la media su ±50 m di percorso. Partenza e arrivo restano esatti; i punti radi non si toccano.
+/** Quote con la media su ±half km di percorso (±50 m, come per le pendenze del profilo). Partenza e arrivo restano esatti; i punti radi non si toccano.
  *  dists: km dalla partenza, crescenti. */
-export function smoothAlong(eles: number[], dists: number[]): number[] {
+export function smoothAlong(eles: number[], dists: number[], half = HALF_WINDOW_KM): number[] {
   const n = eles.length;
   if (n < 3) return [...eles];
   // Area sotto il profilo fino a ogni punto: la media di un tratto è una differenza, senza dipendere da quanti punti ha
@@ -23,7 +22,7 @@ export function smoothAlong(eles: number[], dists: number[]): number[] {
   const start = dists[0], end = dists[n - 1];
   let a = 0, b = 0;
   return eles.map((e, i) => {
-    const d = dists[i], r = Math.min(HALF_WINDOW_KM, d - start, end - d);
+    const d = dists[i], r = Math.min(half, d - start, end - d);
     if (r <= 0 || (d - dists[i - 1] > r && dists[i + 1] - d > r)) return e;
     while (a < n - 1 && dists[a + 1] <= d - r) a++;
     while (b < n - 1 && dists[b + 1] <= d + r) b++;
@@ -33,7 +32,7 @@ export function smoothAlong(eles: number[], dists: number[]): number[] {
 
 /** Salita e discesa da una serie di quote: si sale o si scende solo se il cambio supera la soglia, e ogni cima o
  *  conca conta alla sua quota vera. Salita - discesa = arrivo - partenza. */
-export function climbWithThreshold(eles: number[], threshold = 5): { up: number; down: number } {
+export function climbWithThreshold(eles: number[], threshold = 3): { up: number; down: number } {
   let up = 0, down = 0;
   if (eles.length < 2) return { up, down };
   let last = eles[0], lo = last, hi = last, dir = 0;
@@ -50,13 +49,30 @@ export function climbWithThreshold(eles: number[], threshold = 5): { up: number;
   return { up, down };
 }
 
+/** Mezza media per quote pulite e per quote molto rumorose (km). */
+const CLEAN_HALF_KM = 0.01, NOISY_HALF_KM = 0.075;
+/** Dislivello con media corta diviso quello con media lunga: fino al primo valore le quote sono pulite (barometro:
+ *  1,00-1,10), dal secondo in poi sono molto rumorose (rilievo su terreno ripido: 1,1-1,4). */
+const CLEAN_RATIO = 1.08, NOISY_RATIO = 1.3;
+
+/** Quote mediate quanto serve per contare la salita: più sono rumorose, più lunga è la media. */
+function climbSeries(eles: number[], dists: number[]): number[] {
+  const total = (half: number, threshold: number) => {
+    const { up, down } = climbWithThreshold(smoothAlong(eles, dists, half), threshold);
+    return up + down;
+  };
+  const short = total(CLEAN_HALF_KM, 3), long = total(HALF_WINDOW_KM, 5);
+  const noise = short > 0 ? Math.min(1, Math.max(0, (short / long - CLEAN_RATIO) / (NOISY_RATIO - CLEAN_RATIO))) : 0;
+  return smoothAlong(eles, dists, CLEAN_HALF_KM + (NOISY_HALF_KM - CLEAN_HALF_KM) * noise);
+}
+
 /** Salita e discesa lungo un percorso (quote in m, distanze in km dalla partenza). */
-export const climbAlong = (eles: number[], dists: number[]) => climbWithThreshold(smoothAlong(eles, dists));
+export const climbAlong = (eles: number[], dists: number[]) => climbWithThreshold(climbSeries(eles, dists));
 
 /** Salita e discesa tra due punti dello stesso percorso (km dalla partenza). La media delle quote si fa una volta sola,
  *  su tutto il percorso: così dall'inizio alla fine viene lo stesso valore di climbAlong. */
 export function climbBetween(eles: number[], dists: number[]): (fromKm: number, toKm: number) => { up: number; down: number } {
-  const smooth = smoothAlong(eles, dists), EPS = 1e-6; // un millimetro
+  const smooth = climbSeries(eles, dists), EPS = 1e-6; // un millimetro
   return (fromKm, toKm) => {
     const from = dists.findIndex(d => d >= fromKm - EPS);
     let to = from;
