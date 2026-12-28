@@ -13,7 +13,7 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
    - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
    - pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
    - insieme: schermate deboli (`docs/analisi-grafica.md`, punto 5).
-4. **Nomi e numeri dei sentieri:** come PeakVisor («512», T3). Toccando un sentiero si evidenzia **tutto il sentiero**, non solo il tratto (scelta del proprietario). Oggi la mappa ha solo il `ref` del singolo tratto; probabilmente il numero sta sulla relazione del percorso in OSM: da verificare, serve una mappa nuova. Alla fine aggiungere nomi e numeri anche alla legenda (`services/mapLegend.ts`, sezione `sentieri`).
+4. **Nomi e numeri dei sentieri:** come PeakVisor («512», T3). Toccando un sentiero si evidenzia **tutto il sentiero**, non solo il tratto (scelta del proprietario). Oggi la mappa ha solo il `ref` del singolo tratto; probabilmente il numero sta sulla relazione del percorso in OSM: da verificare, serve una mappa nuova. Nella mappa nuova separare acqua potabile e fontane (150). Alla fine aggiungere nomi e numeri anche alla legenda (`services/mapLegend.ts`, sezione `sentieri`).
 5. **Un solo APK nuovo:** navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e luoghi salvati) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta ancora da fare). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
 6. **Pianificatore:** difetti noti e studio di Komoot, poi generatore di giri da partenza, dislivello, distanza, tempo, difficoltà e punti di passaggio.
 7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
@@ -23,7 +23,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.19** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.19.
+- **Versione pubblicata: web 1.9.20** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.20.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
 - **Prossimo lavoro: pulsanti «info», richiesta 8** in `docs/gruppo-3-menu-profilo.md` (punto 3, «Da dove partire»): prima l'elenco delle funzioni da spiegare, da far approvare. Poi le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.

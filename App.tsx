@@ -5069,6 +5069,7 @@ export default function App() {
               prefsEpoch={mapsPrefsEpoch}
               openLegend={() => setIsLegendOpen(true)}
               askOutdoor={() => {
+                setIsLayersMenuOpen(false); // sta sopra a tutte le pagine: ne coprirebbe la parte bassa (difetto 151)
                 showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
                 setOfflineManagerTab('downloaded');
                 setIsOfflineManagerOpen(true);

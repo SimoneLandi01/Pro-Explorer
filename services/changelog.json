@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.20", "date": "2026-12-28", "changes": [
+    ["corretto", "Le fontane della mappa si chiamano «Fontana o acqua potabile»: prima l'app diceva sempre «Acqua potabile», anche quando non è sicuro."],
+    ["corretto", "Senza la mappa Montagna sul telefono, sceglierla nel menu Mappe apre Mappe offline a schermo intero: prima il menu ne copriva la parte bassa."]
+  ] },
   { "version": "1.9.19", "date": "2026-12-28", "changes": [
     ["nuovo", "Legenda della mappa: cosa vogliono dire simboli, linee e colori. Si apre in fondo al menu Mappe e da Impostazioni › Guida dell'app."],
     ["migliorato", "Esposizione dei versanti: nel menu Mappe ci sono i colori di tutte e otto le direzioni."],

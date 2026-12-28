@@ -37,7 +37,7 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
      - Dati in `services/mapLegend.ts`, pagina in `components/LegendPage.tsx`. Colori, spessori e tratteggi si calcolano dallo stile vero (`buildOutdoorStyle`, `WINTER_PAINT`, `WINTER_LINES`): cambiando lo stile la legenda si aggiorna da sola. I nomi dei punti sono quelli di `MAP_POI_LABELS`.
      - I gradi T1–T6 sono la scala svizzera di OpenStreetMap, non quella del CAI: la pagina lo dice.
      - **Nomi e numeri dei sentieri non ci sono** (ricordato dal proprietario il 28/12/2026): sulla mappa mancano ancora. Aggiungere la riga nella sezione `sentieri` quando si fa il gruppo 4 del piano.
-     - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre. Lo stesso difetto è aperto per Mappe offline (151).
+     - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
    - **Resta da fare: «info» (8), prossimo lavoro.** Da dove partire:
      - *«Info»:* prima l'elenco delle funzioni poco comuni da spiegare, da approvare; poi un solo pulsante uguale ovunque (non esiste ancora).

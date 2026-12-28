@@ -40,6 +40,7 @@ const KIND_OF_TEXT: Record<string, string> = Object.fromEntries([
   ...Object.entries(MAP_POI_LABELS).map(([kind, label]) => [label.toLowerCase(), kind]),
   ...Object.entries(KIND_OF_LABEL).map(([label, kind]) => [label.toLowerCase(), kind]),
   ['cima', 'peak'], ['passo o forcella', 'saddle'],
+  ['acqua potabile', 'water'], // nome scritto nei GPX esportati fino alla 1.9.19
 ]);
 /** Parole usate da Garmin e da altre app nel tipo o nel simbolo. Il nome non conta: «Fontana Santa» è un'area picnic (difetto 118). */
 const WORDS: [RegExp, POIType | string][] = [

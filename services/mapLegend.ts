@@ -169,8 +169,7 @@ function build(theme: MapTheme) {
         icon('rifugio', 'Rifugio'), icon('bivacco', 'Bivacco'),
         // «food» c'è solo nelle mappe vecchie; il lago sta con le acque
         ...Object.entries(MAP_POI_LABELS).filter(([k]) => k !== 'food' && k !== 'lake')
-          // La mappa non distingue l'acqua potabile dalle fontane qualsiasi (difetto 150)
-          .map(([k, label]) => (k === 'water' ? icon(k, 'Fontana o acqua potabile', 'Non sempre è segnato se si può bere') : icon(k, label))),
+          .map(([k, label]) => (k === 'water' ? icon(k, label, 'Non sempre è segnato se si può bere') : icon(k, label))),
       ],
     },
     {

@@ -547,6 +547,23 @@ const S = {
     ok(out.every(o => o.stato === 'mappa pronta' && !o.err && /danneggiat/i.test(o.msg)), txt);
     return txt;
   },
+  /** Difetto 151: senza la mappa Montagna, sceglierla apre Mappe offline; il menu Mappe restava aperto e ne copriva la parte bassa */
+  async 'montagna-assente'(p) {
+    const F = 'montagna-nordest.pmtiles', KEYS = ['mountpro_startup_map_v1', 'mountpro_prova_mappe_v2'], page = `!!document.querySelector('[data-offline-type]')`, sheet = `!!document.querySelector('[data-maps-sheet]')`;
+    const start = await p.js(`return ${JSON.stringify(KEYS)}.map(k=>[k,localStorage.getItem(k)])`);
+    await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
+    try {
+      await p.reload(); p.errors.length = 0;
+      await p.tap('[data-tour="layers"]'); await sleep(500); await p.tap('[aria-label="Mappa Satellite"]'); await sleep(400); ok(await p.js(`return ${sheet}`), 'cambiare mappa chiude il menu');
+      await p.tap('[aria-label="Mappa Montagna"]'); await p.until(page, 4000, 'Mappe offline aperta'); await sleep(500);
+      const over = await p.js(`return [.3,.5,.7,.95].filter(y=>document.elementFromPoint(innerWidth/2,innerHeight*y)?.closest('[data-maps-sheet]')).length`); ok(!over, 'il menu Mappe copre Mappe offline');
+      back(); await p.until(`!${page}`, 4000, 'Indietro chiude Mappe offline'); await sleep(300); ok(!(await p.js(`return ${sheet}`)), 'Indietro non torna alla mappa: il menu è ancora aperto');
+      ok(!p.errors.length, p.errors[0]); return 'senza la mappa Montagna si apre Mappe offline tutta visibile; Indietro torna alla mappa';
+    } finally {
+      await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`));
+      await p.reload(`if(!sessionStorage.__mon){sessionStorage.__mon=1;for(const [k,v] of ${JSON.stringify(start)})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__mon")');
+    }
+  },
   async 'rete-assente'(p) {
     await p.reload(SENZA_RETE); p.errors.length = 0;
     await p.tap('[data-tour="search"]'); await sleep(500); await p.send('Input.insertText', { text: 'pordoi' });
