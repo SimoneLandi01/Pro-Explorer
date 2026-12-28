@@ -24,6 +24,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 ## Stato attuale
 
 - **Versione pubblicata: web 1.9.18** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.18.
+- **Prima cosa da fare:** prova in modalità aereo vera della 1.9.18, non ancora fatta perché il computer usava l'hotspot del telefono. Col computer su un'altra rete: `bash scripts/test-telefono/aereo.sh` (un minuto, rimette tutto). Poi togliere questa riga.
 - **Prossimo lavoro: legenda delle icone, richiesta 31** in `docs/gruppo-3-menu-profilo.md` (punto 3, «Da dove partire»); poi «info» (8) e le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
