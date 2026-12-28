@@ -20,7 +20,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 ## Aperti
 
-**Ancora da fare:** 5, 6, 8, 64 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
+**Ancora da fare:** 5, 6, 8, 64, 133 e il nome della traccia tagliato (38). **Da osservare:** 42 (server Overpass) e 58 («Riavvia ora»). Le altre righe di questa tabella sono già fatte: vanno solo spostate in «Risolti».
 
 | # | Dove | Cosa succede | Come riprodurlo | Priorità | Data |
 |---|------|--------------|-----------------|----------|------|
@@ -74,6 +74,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 63 | Tracce GPX | Un punto senza coordinate finisce a 0,0 (in mezzo al mare) | Come sopra, stesso codice bloccato | bassa | 2026-12-22 — **fatto il 22/12/2026 (1.2.38)**: i punti senza posizione valida si saltano, con avviso |
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
 |   |      |              |                 |          |      |
+| 133 | Centro Mappe Offline | Per la mappa Montagna la data dei dati può essere «1 gen 1970»: nel file `osmosisreplicationtime` è vuoto (1970) e l'app lo mostra così com'è | Centro Mappe, riga della mappa Montagna; si legge in `services/offlineVectorStore.ts` | bassa | 2026-12-28 |
 
 ## Risolti
 

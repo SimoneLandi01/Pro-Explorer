@@ -14,6 +14,7 @@ Richieste 3, 9 e 10 di `docs/richieste-27-12-2026.md`. Qui resta com'è fatta, p
 | Parte | Dove |
 |---|---|
 | Altezza della ridotta | `--scheda-traccia` in `index.css`: un terzo di schermo, 264 px almeno, mai oltre il 40% (in orizzontale SOS finiva fuori schermo). La usano anche i pulsanti della mappa; `centerOnTrack` in `App.tsx` ripete la stessa misura |
+| Solo sulla mappa | `isTrackSheetVisible` in `App.tsx` (1.9.10): nella Lista la scheda non si vede e torna con la mappa; aprire una traccia porta sulla mappa |
 | Dita sul profilo | `press`, `drag`, `release` in `components/RouteProfile.tsx`: ogni dito tiene il suo punto. `onPair` accende il confronto, `compact` è la ridotta. Disegno e pianificatore non li passano: restano com'erano |
 | Secondo punto | `pairTrackIndex` in `App.tsx`; `endCompare` toglie tutti e due i punti, altrimenti «Taglia» prenderebbe quello messo dal confronto |
 | Salita tra due punti | `climbBetween` in `utils/climb.ts`, sulla traccia intera: dall'inizio alla fine dà il valore della scheda |

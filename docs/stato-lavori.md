@@ -1,6 +1,6 @@
 # Stato dei lavori (per ripartire in una chat nuova)
 
-Aggiornato: 27 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: piano, stato attuale, regole e comandi, decisioni. I lavori già chiusi stanno in `docs/storia-lavori.md`.
+Aggiornato: 28 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: piano, stato attuale, regole e comandi, decisioni. I lavori già chiusi stanno in `docs/storia-lavori.md`.
 
 ## Piano del 27/12/2026 (richieste del proprietario, da qui si riparte)
 
@@ -37,6 +37,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 - **Dislivello:** confronto con le attività del Garmin del proprietario; «Pendenza max» ancora tra punti vicini. `docs/dislivello.md`.
 - **Rilievo:** `maps-build/cime-da-guardare.json`, due conche dubbie, scialpinismo e altezze delle webcam sul rilievo vecchio. `docs/rilievo-quote.md`.
 - **Memoria:** 500-570 MB in uso, obiettivo sotto 400 (difetto 64). In `App.tsx` restano funzioni dei vecchi pacchetti non più raggiungibili: col controllo di tutto il codice.
+- **Centro Mappe:** la data dei dati può risultare «1 gen 1970» (difetto 133, non corretto).
 - **Icona:** in corso in un'altra chat, vedi l'ultima sezione. La cartella `docs/icona/` è solo sul PC, non su GitHub (repo pubblico).
 - **Per ora no:** percorsi MTB, Play Store, server Overpass nostro. Idee lontane: un'app sola con modalità separate (`docs/scheda-prodotto.md`); armadio virtuale, modello indicato https://baseweight.live/ (da analizzare prima di progettare).
 - **Pianificatore (gruppo 6), difetti visti dal proprietario:** riordinare le tappe è poco pratico; invertendo la direzione le tappe si mescolano; dopo la seconda tappa la barra cresce e il mirino si sposta. Prima di riprogettarlo studiare a fondo Komoot e salvare l'analisi in `docs/`.
@@ -76,7 +77,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 - Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
 - Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
 - Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
-- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16`, `mappe-2026-12-17` e `mappe-2026-12-21-laghi`.
+- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16`, `mappe-2026-12-17` e `mappe-2026-12-21-laghi`; per `mappe-2026-12-28` il via libera valeva solo per la rete dei sentieri a 0,5 m, già caricata.
 
 ## Pubblicare un aggiornamento
 
@@ -119,8 +120,8 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 
 | File | A cosa serve |
 |---|---|
-| `App.tsx` | Stato e logica dell'app, mappa (circa 5100 righe dopo la divisione del 20/12/2026) |
-| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
+| `App.tsx` | Stato e logica dell'app, mappa (circa 5400 righe) |
+| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `TrackRepair` («Ripara»), `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
 | `services/appShared.ts` | Costanti e tipi usati da App e dai pannelli (indirizzi delle mappe, dimensioni, `MapPointInfo`, `TapChoice`) |
 | `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
 | `services/mapContent.ts` | Elenco «Cosa mostrare»: voci, livelli accesi da ogni voce, scelte salvate |
@@ -142,7 +143,9 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `docs/analisi-grafica.md` | Problemi di grafica e coerenza in ordine di importanza, con le proposte |
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
-| `docs/richieste-27-12-2026.md`, `docs/gruppo-3-menu-profilo.md` | Richieste con lo stato; scheda del prossimo lavoro |
+| `docs/richieste-27-12-2026.md` | Richieste con lo stato |
+| `docs/gruppo-2bis-gpx-punti-e-dati.md`, poi `docs/gruppo-3-menu-profilo.md` | Schede dei prossimi lavori, in ordine |
+| `services/trackMatch.ts`, `services/trailGraph.ts`, `maps-build/build-trails.mjs` | «Ripara», rete dei sentieri e come si rigenera |
 | `services/profilePlaces.ts`, `docs/gruppo-2-scheda-gpx.md` | Punti sul percorso; com'è fatta la scheda GPX |
 | `docs/offline-online.md` | Cosa funziona sempre offline e cosa solo online; piano della ricerca offline |
 | `docs/chiavi-di-firma.md` | Spiega le chiavi di firma salvate su Drive |
@@ -158,7 +161,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 ## Stato di git
 
 - Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
-- Al 27/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
+- Al 28/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
 - I flussi «Neve di oggi» e «Webcam» aggiornano da soli le release `neve` e `webcam`. L'indirizzo «latest» deve restare quello dell'app.
 
 ## Decisioni prese (in ordine di tempo)
