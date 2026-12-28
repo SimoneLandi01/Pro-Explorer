@@ -2,25 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { attrKind, attrSac, attrSurface, findRoute, parseTrailGraph, snapToTrail, walkSeconds } from '../services/trailGraph';
 import { reverseWaypointLegs } from '../services/osmService';
 import { climbWithThreshold } from '../utils/climb';
-
-type Edge = { a: number; b: number; len: number; up: number; down: number; attr: number; ref: number };
-/** Scrive un file della rete come descritto in maps-build/build-trails.mjs (senza punti intermedi). */
-const graphFile = (v: [number, number][], edges: Edge[], refs: string[]) => {
-  const r = new TextEncoder().encode(JSON.stringify(refs));
-  const e = edges.length, n = v.length;
-  const buf = new ArrayBuffer(24 + n * 8 + e * 8 + (e + 1) * 4 + e * 8 + e + r.length);
-  const dv = new DataView(buf);
-  [...'PXRN'].forEach((c, i) => dv.setUint8(i, c.charCodeAt(0)));
-  [1, n, e, 0, r.length].forEach((x, i) => dv.setUint32(4 + i * 4, x, true));
-  let o = 24;
-  const w32 = (x: number) => { dv.setInt32(o, x, true); o += 4; };
-  const w16 = (x: number) => { dv.setUint16(o, x, true); o += 2; };
-  v.forEach(p => w32(Math.round(p[0] * 1e6))); v.forEach(p => w32(Math.round(p[1] * 1e6)));
-  edges.forEach(x => w32(x.a)); edges.forEach(x => w32(x.b)); for (let i = 0; i <= e; i++) w32(0);
-  edges.forEach(x => w16(x.len)); edges.forEach(x => w16(x.up)); edges.forEach(x => w16(x.down)); edges.forEach(x => w16(x.ref));
-  edges.forEach(x => dv.setUint8(o++, x.attr)); new Uint8Array(buf, o).set(r);
-  return buf;
-};
+import { graphFile } from './helpers';
 
 // 0 --(ferrata diretta)-- 1, oppure 0 -- 2 -- 1 sul sentiero, poco più lungo
 const FERRATA = 4, SENTIERO = 0;

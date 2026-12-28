@@ -12,6 +12,7 @@ import { createCustomIcon } from '../services/mapIcons.ts';
 import { distsOf, elesUnknown, fullPoints } from '../services/trackEdit.ts';
 import { climbBetween } from '../utils/climb.ts';
 import type { POI } from '../types.ts';
+import type { TrackEditMode } from './TrackEditBar.tsx';
 
 export interface TrackPanelProps {
   allPois: POI[];
@@ -40,7 +41,7 @@ export interface TrackPanelProps {
   isLoadingTrailAnalysis: any;
   isOffline: any;
   isTrackPanelExpanded: any;
-  trackEditActive: boolean;
+  trackEditActive: TrackEditMode;
   isTrackPanelOpen: any;
   mapRef: any;
   runGpxTrailAnalysis: any;
@@ -273,7 +274,8 @@ export default function TrackPanel(props: TrackPanelProps) {
                  {(isTrackPanelExpanded || trackEditActive) && trackEditBar}
 
                  {/* INTERACTIVE CHART (KOMOOT SLOPE-COLORED OR CLASSIC) */}
-                 <div className="space-y-2">
+                 {/* Durante l'anteprima di «Ripara» il profilo lascia il posto alla scelta: conta la mappa */}
+                 {(isTrackPanelExpanded || trackEditActive !== 'repair') && <div className="space-y-2">
                    {isTrackPanelExpanded && <div className="flex items-center justify-between px-0.5">
                      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                        <TrendingUp size={12} className="text-orange-500" /> Profilo altimetrico
@@ -317,7 +319,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                        <div data-tour="track-places" className="grid"><Tile label="Punti sul percorso" icon={<Mountain size={18} className="shrink-0" />} on={showPlaces} onToggle={() => setShowPlaces(v => !v)} /></div>
                      </div>
                    )}
-                 </div>
+                 </div>}
 
                  {/* Il resto solo a scheda intera: ridotta mostra dati e profilo (richiesta del 27/12/2026) */}
                  {isTrackPanelExpanded && <>

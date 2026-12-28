@@ -5,13 +5,20 @@ import { describe, expect, it, vi } from 'vitest';
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
 
-import { pendingTourSteps, saveSeen, TOURS } from '../components/AppTour';
+import { newsTourSteps, pendingTourSteps, saveSeen, TOURS } from '../components/AppTour';
 
 const files = ['App.tsx', ...fs.readdirSync('components').filter(f => f.endsWith('.tsx') && f !== 'AppTour.tsx').map(f => `components/${f}`)];
 const source = files.map(f => fs.readFileSync(f, 'utf8')).join('\n').replace(/&agrave;/g, 'à');
 const steps = Object.values(TOURS).flat();
 
 describe('guida', () => {
+  it('dopo un aggiornamento spiega solo le versioni nuove, menu per menu', () => {
+    const ids = (v: string[]) => newsTourSteps(v).flatMap(x => x.steps.map(s => `${x.section}:${s.id}`));
+    expect(ids(['1.9.7'])).toEqual(['track:track.compare', 'track:track.places']);
+    expect(ids(['1.9.8', '1.9.7'])).toContain('track:track.repair');
+    expect(ids(['1.9.6'])).toEqual([]); // solo correzioni: niente pulsante
+    expect(ids(['1.2.5'])).not.toContain('main:welcome');
+  });
   it('ogni passo ha un id diverso e un testo', () => {
     expect(new Set(steps.map(s => s.id)).size).toBe(steps.length);
     for (const s of steps) expect(s.text.length, s.id).toBeGreaterThan(20);

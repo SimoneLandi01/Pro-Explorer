@@ -177,7 +177,7 @@ import { ONLINE_DEM_MAX_ZOOM } from './services/demOnline';
 import { applySummits } from './services/summitCalibration';
 import { resetTrailRouter } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
-import AppTour, { TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
+import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
@@ -212,7 +212,7 @@ import WeatherPanel from './components/WeatherPanel.tsx';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/PanelUi.tsx';
-import TrackEditBar from './components/TrackEditBar.tsx';
+import TrackEditBar, { type TrackEditMode } from './components/TrackEditBar.tsx';
 import { KindIcon } from './components/KindIcon.tsx';
 import { refreshClimb, trackToWaypoints } from './services/trackEdit.ts';
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
@@ -268,7 +268,7 @@ export default function App() {
   const [userSettings, setUserSettings] = useState<UserAppSettings>(() => loadUserSettings());
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // A4.4: pulsanti nascosti con un tocco su un punto vuoto della mappa (come Mapy)
-  const [trackEditActive, setTrackEditActive] = useState(false);
+  const [trackEditActive, setTrackEditActive] = useState<TrackEditMode>(null);
   // Fa uscire la barra taglia/unisci dal lavoro in corso (Indietro, pannello chiuso)
   const [trackEditExitKey, setTrackEditExitKey] = useState(0);
   const [profileTouching, setProfileTouching] = useState(false);
@@ -2300,10 +2300,26 @@ ${wptsXml}
     return () => window.clearTimeout(t);
   }, [isMapReady]);
 
-  const closeWhatsNew = (showAll = false) => {
+  // «Fammi vedere come funziona»: un menu alla volta, coi soli passi delle versioni nuove
+  const [newsTour, setNewsTour] = useState<ReturnType<typeof newsTourSteps>>([]);
+  const showNextNews = (queue: ReturnType<typeof newsTourSteps>) => {
+    const [now, ...rest] = queue;
+    setNewsTour(rest);
+    if (!now) return;
+    const opened = now.section !== 'main' && openTourSection(now.section);
+    // Menu che ha bisogno di un punto o di un percorso: la spiegazione si legge lo stesso, al centro
+    window.setTimeout(() => {
+      tourOpenRef.current = true; // la guida automatica del menu appena aperto non deve sostituirsi a questa
+      setTour({ steps: now.steps, isNews: true, section: opened ? now.section : undefined });
+    }, opened ? 600 : 0);
+  };
+
+  const closeWhatsNew = (then: 'all' | 'guide' | null = null) => {
     markNewsSeen();
+    const news = whatsNew ?? [];
     setWhatsNew(null);
-    if (showAll) { setIsSettingsOpen(true); setSettingsPage('info'); return; }
+    if (then === 'all') { setIsSettingsOpen(true); setSettingsPage('info'); return; }
+    if (then === 'guide') { showNextNews(newsTourSteps(news.map(r => r.version))); return; }
     const pending = pendingTourSteps();
     if (pending.steps.length) setTour(pending);
   };
@@ -2339,28 +2355,40 @@ ${wptsXml}
   }, [sectionKey, isSosOpen]);
   // Menu chiuso mentre la sua guida è aperta: la guida si chiude (i passi non visti ripartono la prossima volta)
   useEffect(() => {
-    if (tour?.section && !sectionOpen[tour.section]) setTour(null);
+    if (tour?.section && !sectionOpen[tour.section]) { setTour(null); setNewsTour([]); }
   }, [sectionKey, tour]);
+
+  /** Apre un menu per la sua guida, chiudendo gli altri. false: serve prima un punto, un percorso o una traccia. */
+  function openTourSection(sec: TourSection): boolean {
+    setIsSettingsOpen(false); setIsSidebarOpen(false); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(false);
+    setIsOfflineManagerOpen(false); setIsWeatherPanelOpen(false); setIsTrackPanelOpen(false);
+    setViewMode(sec === 'list' ? 'list' : 'map');
+    switch (sec) {
+      case 'filters': setIsSidebarOpen(true); return true;
+      case 'layers': setIsLayersMenuOpen(true); return true;
+      case 'trails': setIsTrailsMenuOpen(true); return true;
+      case 'offline': setIsOfflineManagerOpen(true); return true;
+      case 'list': return true;
+      case 'weather': handleOpenWeatherPanel(); return true;
+      case 'settings': setIsSettingsOpen(true); return true;
+      case 'track':
+        if (!tracks.length) return false;
+        setIsTrackPanelOpen(true); setIsTrackPanelExpanded(true); return true;
+      default: return false;
+    }
+  }
 
   /** Dalle Impostazioni: apre il menu e la sua guida. Le schede (punto, pianificatore...) servono un punto:
    *  la loro guida riparte la prossima volta che si aprono. */
   const openSectionGuide = (sec: TourSection) => {
     setIsSettingsOpen(false);
     forgetTourSection(sec);
-    const show = () => window.setTimeout(() => setTour({ steps: TOURS[sec], isNews: false, section: sec }), 700);
-    switch (sec) {
-      case 'filters': setViewMode('map'); setIsSidebarOpen(true); show(); break;
-      case 'layers': setViewMode('map'); setIsTrailsMenuOpen(false); setIsLayersMenuOpen(true); show(); break;
-      case 'trails': setViewMode('map'); setIsLayersMenuOpen(false); setIsTrailsMenuOpen(true); show(); break;
-      case 'offline': setIsOfflineManagerOpen(true); show(); break;
-      case 'list': setViewMode('list'); show(); break;
-      case 'weather': setViewMode('map'); handleOpenWeatherPanel(); show(); break;
-      case 'settings': setIsSettingsOpen(true); show(); break;
-      case 'draw': startDrawingTour(); show(); break;
-      default:
-        setViewMode('map');
-        showToast('La guida partirà quando apri ' + TOUR_SECTION_LABELS[sec].toLowerCase());
+    if (sec === 'draw') startDrawingTour();
+    else if (!openTourSection(sec)) {
+      showToast('La guida partirà quando apri ' + TOUR_SECTION_LABELS[sec].toLowerCase());
+      return;
     }
+    window.setTimeout(() => setTour({ steps: TOURS[sec], isNews: false, section: sec }), 700);
   };
 
   // Tocco su punti e linee della mappa (come Mapy): uno solo si apre subito, più di uno mostra la lista
@@ -4441,7 +4469,7 @@ ${trkptsXml}
     showToast(message);
   };
   const undoTrackEdit = (id: string) => {
-    const prevVersion = trackUndoRef.current[id]?.pop();
+    const prevVersion = trackUndoRef.current[id]?.pop() ?? tracks.find(t => t.id === id)?.beforeRepair;
     if (!prevVersion) return;
     setTracks(prev => prev.map(t => (t.id === id ? prevVersion : t)));
     setGpxTrailAnalysis(prev => { const { [id]: _drop, ...rest } = prev; return rest; });
@@ -4465,10 +4493,16 @@ ${trkptsXml}
       tracks={tracks}
       hoveredIndex={pairTrackIndex == null ? hoveredTrackIndex : null}
       speeds={{ horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 }}
-      canUndo={!!trackUndoRef.current[currentStatsTrack.id]?.length}
+      canUndo={!!trackUndoRef.current[currentStatsTrack.id]?.length || !!currentStatsTrack.beforeRepair}
+      mapRef={mapRef}
+      pair={pairTrackIndex != null && hoveredTrackIndex != null ? [hoveredTrackIndex, pairTrackIndex] : null}
       onReplace={replaceTrack}
       onUndo={() => undoTrackEdit(currentStatsTrack.id)}
-      onModeChange={setTrackEditActive}
+      onModeChange={mode => {
+        setTrackEditActive(mode);
+        // L'anteprima si guarda sulla mappa: scheda bassa e traccia intera in vista
+        if (mode === 'repair') { setIsTrackPanelExpanded(false); centerOnTrack(currentStatsTrack, true); }
+      }}
       exitKey={trackEditExitKey}
       onEditInPlanner={() => editTrackInPlanner(currentStatsTrack)}
     />
@@ -5185,8 +5219,10 @@ ${trkptsXml}
 
       <DrawRouteBar {...{ drawPlace, addDrawPlace, clearDrawPlace: () => setDrawPlace(null), addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
 
-      {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew(true)} />}
-      {tour && <AppTour steps={tour.steps} isNews={tour.isNews} onClose={() => setTour(null)} />}
+      {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew('all')}
+        onShowGuide={newsTourSteps(whatsNew.map(r => r.version)).length ? () => closeWhatsNew('guide') : undefined} />}
+      {tour && <AppTour steps={tour.steps} isNews={tour.isNews} more={newsTour.length > 0}
+        onClose={completed => { setTour(null); if (completed) showNextNews(newsTour); else setNewsTour([]); }} />}
 
       {tapChoices && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>

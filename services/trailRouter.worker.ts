@@ -1,14 +1,17 @@
 // Worker del calcolo dei percorsi senza rete: tiene in memoria la rete dei sentieri e risponde
 // alle richieste di percorso senza bloccare la mappa.
 import { findRoute, parseTrailGraph, snapToTrail, type RouteResult, type TrailGraph, type TrailProfile } from './trailGraph';
+import { matchTrack, type MatchResult } from './trackMatch';
 
 export type TrailRouterRequest =
   | { id: number; type: 'load'; url?: string; buffer?: ArrayBuffer; gzip: boolean }
-  | { id: number; type: 'route'; points: [number, number][]; profile: TrailProfile };
+  | { id: number; type: 'route'; points: [number, number][]; profile: TrailProfile }
+  | { id: number; type: 'match'; points: [number, number][] };
 
 export type TrailRouterResponse =
   | { id: number; ok: true; type: 'load'; nodes: number; edges: number; ms: number }
   | { id: number; ok: true; type: 'route'; legs: (RouteResult | null)[]; snapped: ([number, number] | null)[]; ms: number }
+  | { id: number; ok: true; type: 'match'; result: MatchResult | null; ms: number }
   | { id: number; ok: false; error: string };
 
 let graph: TrailGraph | null = null;
@@ -31,6 +34,11 @@ self.onmessage = async (ev: MessageEvent<TrailRouterRequest>) => {
       return;
     }
     if (!graph) throw new Error('Rete dei sentieri non caricata');
+    if (req.type === 'match') {
+      const res: TrailRouterResponse = { id: req.id, ok: true, type: 'match', result: matchTrack(graph, req.points), ms: performance.now() - t0 };
+      (self as any).postMessage(res);
+      return;
+    }
     const snaps = req.points.map(([la, lo]) => snapToTrail(graph!, la, lo));
     const legs: (RouteResult | null)[] = [];
     for (let i = 1; i < snaps.length; i++) {

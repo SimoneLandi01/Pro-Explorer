@@ -154,6 +154,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Accende due punti sul profilo, da trascinare: sotto leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
     { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
       text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
+    { id: 'track.repair', since: '1.9.8', target: 'track-repair', title: 'Ripara',
+      text: 'Riporta sui sentieri una traccia registrata male dal GPS. Prima la vedi in verde sulla mappa, poi decidi. Dove non c\'è un sentiero la linea resta com\'è. Con due punti a confronto ripara solo quel tratto. Funziona anche senza rete.' },
     { id: 'track.edit', since: '1.2.8', target: 'track-edit', title: 'Modifica la traccia',
       text: 'Inverti cambia il senso. Taglia: tocca il profilo nel punto giusto e scegli se tenere l\'inizio o la fine. Unisci mette in coda un\'altra traccia caricata. Annulla torna indietro di una modifica.' },
     { id: 'track.points', since: '1.2.8', target: 'track-edit', title: 'Modifica i punti',
@@ -234,6 +236,12 @@ export const pendingTourSteps = (section: TourSection = 'main'): { steps: TourSt
   return { steps: fresh.filter(s => s.id !== 'welcome' && s.id !== 'end'), isNews: true };
 };
 
+/** Passi che spiegano le novità di queste versioni, menu per menu (richiesta del 28/12/2026). */
+export const newsTourSteps = (versions: string[]): { section: TourSection; steps: TourStep[] }[] =>
+  (Object.keys(TOURS) as TourSection[])
+    .map(section => ({ section, steps: TOURS[section].filter(s => versions.includes(s.since) && s.id !== 'welcome' && s.id !== 'end') }))
+    .filter(x => x.steps.length);
+
 /** Dimentica i passi visti di un menu: la sua guida riparte alla prossima apertura. */
 export const forgetTourSection = (section: TourSection) => {
   const ids = new Set(TOURS[section].map(s => s.id));
@@ -250,7 +258,10 @@ interface Props {
   steps: TourStep[];
   /** true se sono solo le novità di un aggiornamento */
   isNews: boolean;
-  onClose: () => void;
+  /** Dopo questi passi ne arrivano altri, in un altro menu */
+  more?: boolean;
+  /** completed: false se si è premuto «Salta» */
+  onClose: (completed: boolean) => void;
 }
 
 const visibleRect = (el: Element) => {
@@ -287,7 +298,7 @@ const findElement = (target?: string): HTMLElement | null => {
   return null;
 };
 
-export default function AppTour({ steps, isNews, onClose }: Props) {
+export default function AppTour({ steps, isNews, more = false, onClose }: Props) {
   const [i, setI] = useState(0);
   const [rect, setRect] = useState<DOMRect | null>(null);
   const step = steps[i];
@@ -312,13 +323,13 @@ export default function AppTour({ steps, isNews, onClose }: Props) {
     return () => { window.removeEventListener('resize', measure); window.clearInterval(t); };
   }, [measure]);
 
-  const finish = () => {
+  const finish = (completed: boolean) => {
     saveSeen(steps.map(s => s.id));
-    onClose();
+    onClose(completed);
   };
   if (!step) return null;
 
-  const last = i === steps.length - 1;
+  const lastHere = i === steps.length - 1, last = lastHere && !more;
   const pad = 6;
   const vh = window.innerHeight;
   // Scheda sul lato opposto dello schermo: lascia vedere l'elemento e quello che gli sta sotto o sopra
@@ -354,7 +365,7 @@ export default function AppTour({ steps, isNews, onClose }: Props) {
         <p className="mt-1 text-[13px] leading-snug text-zinc-300">{step.text}</p>
         <div className="mt-3 flex items-center gap-2">
           {!last && (
-            <button type="button" onClick={finish} className="mr-auto px-2 py-1.5 text-xs font-semibold text-zinc-400 active:text-zinc-200">
+            <button type="button" onClick={() => finish(false)} className="mr-auto px-2 py-1.5 text-xs font-semibold text-zinc-400 active:text-zinc-200">
               Salta
             </button>
           )}
@@ -365,7 +376,7 @@ export default function AppTour({ steps, isNews, onClose }: Props) {
           )}
           <button
             type="button"
-            onClick={() => (last ? finish() : setI(i + 1))}
+            onClick={() => (lastHere ? finish(true) : setI(i + 1))}
             className="rounded-lg bg-orange-600 px-4 py-1.5 text-xs font-bold text-white active:bg-orange-500"
           >
             {last ? 'Fine' : 'Avanti'}

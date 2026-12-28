@@ -162,6 +162,7 @@ export const OVERLAY = {
   gpx: 'ov-gpx',
   tour: 'ov-tour',
   target: 'ov-target',
+  repair: 'ov-repair',
   huts: 'ov-huts',
   highlight: 'ov-highlight',
 } as const;
@@ -241,6 +242,16 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   add({
     id: 'ov-tour-draft', type: 'line', source: OVERLAY.tour, filter: ['==', ['get', 'kind'], 'draft'],
     paint: { 'line-color': '#10b981', 'line-width': 2.5, 'line-opacity': 0.45, 'line-dasharray': [1.6, 3.2] },
+  });
+  // Anteprima di «Ripara»: stessi colori del percorso del pianificatore (intera sui sentieri, tratteggiata fuori)
+  add({ id: 'ov-repair-casing', type: 'line', source: OVERLAY.repair, layout: round, paint: { 'line-color': '#052e16', 'line-width': 7.5, 'line-opacity': 0.85 } });
+  add({
+    id: 'ov-repair-line', type: 'line', source: OVERLAY.repair, layout: round, filter: ['get', 'onTrail'],
+    paint: { 'line-color': '#10b981', 'line-width': 4.5, 'line-opacity': 0.98 },
+  });
+  add({
+    id: 'ov-repair-dash', type: 'line', source: OVERLAY.repair, layout: { 'line-join': 'round' }, filter: ['!', ['get', 'onTrail']],
+    paint: { 'line-color': '#10b981', 'line-width': 4.5, 'line-opacity': 0.98, 'line-dasharray': [1.8, 1.3] },
   });
   add({
     id: 'ov-target-line', type: 'line', source: OVERLAY.target, layout: { 'line-cap': 'round' },

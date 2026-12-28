@@ -42,12 +42,18 @@ describe('un tipo, un simbolo', () => {
     expect(label('aerialway', 'station', 'Funivia Prova')).toBe('Stazione impianto');
     expect(label('tourism', 'alpine_hut', 'Rifugio Prova')).toBe('Rifugio');
   });
-  it('area picnic e punto panoramico: tavolo e binocolo ovunque (difetto 119)', () => {
-    for (const [type, kind] of [['Area Picnic', 'picnic'], ['Punto Panoramico', 'viewpoint']]) {
+  it('area picnic, punto panoramico e acqua: lo stesso simbolo ovunque (difetti 119 e 128)', () => {
+    for (const [type, kind] of [['Area Picnic', 'picnic'], ['Punto Panoramico', 'viewpoint'], ['Fontana', 'app-fountain']]) {
       const paths = poiGlyph(kind).paths, poi = { id: 'osm-4', name: 'Prova', type, coordinates: { lat: 46.4, lng: 11.8 }, altitude: 0 } as any;
       expect(poiGlyph(listKind(poi)).paths, 'ricerca').toBe(paths);
       expect(createCustomIcon(poi, true, false).html, 'goccia').toContain(paths);
       expect(createCustomIcon(poi, false, false).html, 'segnaposto').toContain(paths);
+    }
+  });
+  it('nessun segnaposto ha il simbolo pieno: l\'acqua lo aveva (difetto 128)', () => {
+    for (const type of ['Fontana', 'Rifugio', 'Bivacco', 'Area Picnic', 'Punto Panoramico']) for (const drop of [false, true]) {
+      const html = createCustomIcon({ id: 'osm-5', name: 'Prova', type, coordinates: { lat: 46.4, lng: 11.8 }, altitude: 0 } as any, false, false, drop).html as string;
+      expect(html.match(/<g [^>]*>/g)!.filter(t => !/fill="none"/.test(t)), type).toEqual([]);
     }
   });
   it('la goccia segue il tipo, non una parola del nome', () => {

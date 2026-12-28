@@ -46,7 +46,7 @@ export function VersionHistory() {
   );
 }
 
-export default function WhatsNew({ releases, onClose, onShowAll }: { releases: Release[]; onClose: () => void; onShowAll: () => void }) {
+export default function WhatsNew({ releases, onClose, onShowAll, onShowGuide }: { releases: Release[]; onClose: () => void; onShowAll: () => void; onShowGuide?: () => void }) {
   return (
     <div className="fixed inset-0 z-[8900] flex items-end bg-black/60 sm:items-center sm:justify-center" role="dialog" aria-modal="true" aria-label="Novità">
       <div className="flex max-h-[80dvh] w-full flex-col rounded-t-2xl border border-zinc-800 bg-zinc-900 px-4 pt-3 pb-[calc(env(safe-area-inset-bottom)+16px)] shadow-2xl sm:max-w-md sm:rounded-2xl">
@@ -56,8 +56,9 @@ export default function WhatsNew({ releases, onClose, onShowAll }: { releases: R
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"><Releases list={releases} /></div>
         <div className="grid grid-cols-2 gap-2 pt-3">
+          {onShowGuide && <button type="button" onClick={onShowGuide} className="col-span-2 min-h-11 cursor-pointer rounded-xl bg-orange-600 text-xs font-bold text-white active:bg-orange-700">Fammi vedere come funziona</button>}
           <button type="button" onClick={onShowAll} className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 active:bg-zinc-700">Tutte le versioni</button>
-          <button type="button" onClick={onClose} className="min-h-11 cursor-pointer rounded-xl bg-orange-600 text-xs font-bold text-white active:bg-orange-700">Ho capito</button>
+          <button type="button" onClick={onClose} className={`min-h-11 cursor-pointer rounded-xl text-xs font-bold ${onShowGuide ? 'border border-zinc-700 bg-zinc-800 text-zinc-100 active:bg-zinc-700' : 'bg-orange-600 text-white active:bg-orange-700'}`}>Ho capito</button>
         </div>
       </div>
     </div>

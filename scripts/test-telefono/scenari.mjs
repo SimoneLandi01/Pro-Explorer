@@ -99,7 +99,7 @@ const S = {
     const toggle = async () => { await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600); };
     await p.until(`document.querySelector('[aria-label="Chiudi traccia"]')?.getBoundingClientRect().top<innerHeight`, 5000, 'scheda della traccia');
     let b = await edit(); ok(!b.length, `scheda a metà con i pulsanti ${b}`);
-    await toggle(); b = await edit(); ok(b.includes('Inverti') && b.includes('Taglia') && b.length === 5, `scheda intera senza pulsanti: ${b}`);
+    await toggle(); b = await edit(); ok(b.includes('Inverti') && b.includes('Taglia') && b.length === 6, `scheda intera senza pulsanti: ${b}`);
     await toggle(); b = await edit(); ok(!b.length, 'richiusa a metà restano i pulsanti');
     await p.reload(); ok((await p.js(getTracks)).some(t => t.name === 'valida'), 'persa dopo il riavvio');
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
@@ -168,6 +168,43 @@ const S = {
     await p.js(setTracks([])); await p.reload(); ok(!(await onMap()).length, 'tolta la traccia restano i punti sulla mappa');
     ok(!p.errors.length, p.errors[0]);
     return `scheda al ${Math.round(s.parte * 100)}%, confronto con due dita e coi pulsanti, ${km.length} punti sul profilo e ${m.length} sulla mappa senza rete`;
+  },
+  /** Richiesta 37: sentiero vero del Passo Pordoi, sporcato come da un GPS (7 m), riportato al suo posto senza rete */
+  async ripara(p) {
+    const VERO = [[46.48742,11.81296],[46.48693,11.81294],[46.48636,11.81354],[46.48602,11.81379],[46.48575,11.81413],[46.48559,11.81416],[46.48521,11.81383],[46.48439,11.81355],[46.48381,11.81347],[46.48346,11.81362],[46.48320,11.81362],[46.48248,11.81323],[46.48137,11.81280],[46.48066,11.81209],[46.47957,11.81333],[46.47941,11.81381],[46.47909,11.81400],[46.47854,11.81396],[46.47833,11.81413],[46.47802,11.81438],[46.47756,11.81487],[46.47757,11.81493],[46.47757,11.81530],[46.47734,11.81602],[46.47735,11.81621],[46.47803,11.81761],[46.47826,11.81760],[46.47837,11.81744],[46.47840,11.81649],[46.47845,11.81639],[46.47851,11.81632],[46.47871,11.81620],[46.47912,11.81617],[46.47941,11.81594],[46.47986,11.81578],[46.48005,11.81551],[46.48011,11.81560],[46.48010,11.81592],[46.48025,11.81582],[46.48031,11.81603],[46.48043,11.81593],[46.48054,11.81614],[46.48066,11.81606],[46.48077,11.81583],[46.48082,11.81589],[46.48078,11.81608],[46.48083,11.81615],[46.48097,11.81604],[46.48120,11.81624],[46.48168,11.81613]];
+    const M = 111195, COS = Math.cos(46.48 * Math.PI / 180), sporca = [];
+    for (let i = 1, n = 0; i < VERO.length; i++) {
+      const [a, b] = [VERO[i - 1], VERO[i]], s = Math.max(1, Math.round(Math.hypot(b[0] - a[0], (b[1] - a[1]) * COS) * M / 12));
+      for (let k = 0; k < s; k++, n++) sporca.push([a[0] + (b[0] - a[0]) * k / s + 7 * Math.sin(n / 3) / M, a[1] + (b[1] - a[1]) * k / s + 7 * Math.cos(n / 4.3) / M / COS, 2239 - n]);
+    }
+    const lontano = line => { // distanza dal sentiero vero, il punto peggiore
+      return Math.max(...line.map(q => Math.min(...VERO.slice(1).map((b, i) => { const a = VERO[i], dx = (b[1] - a[1]) * COS, dy = b[0] - a[0], l = dx * dx + dy * dy, f = l ? Math.max(0, Math.min(1, ((q[1] - a[1]) * COS * dx + (q[0] - a[0]) * dy) / l)) : 0; return Math.hypot((q[1] - a[1]) * COS - dx * f, q[0] - a[0] - dy * f) * M; }))));
+    };
+    const linea = () => p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1'))).value.find(t=>t.name==='storta').latlngs`));
+    const testa = `document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement`, intera = async () => { await p.js(`${testa}.click()`); await sleep(700); };
+    const pronta = async () => { const ms = await p.until(`document.querySelector('[data-track-repair="ready"]')`, 20000, 'anteprima della riparazione'); await sleep(800); return ms; }; // la scheda si abbassa in 0,3 s
+    await p.reload(SENZA_RETE);
+    await load(p, 'storta.gpx', `()=>'<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>'+${JSON.stringify(sporca)}.map(q=>'<trkpt lat="'+q[0].toFixed(7)+'" lon="'+q[1].toFixed(7)+'"><ele>'+q[2]+'</ele></trkpt>').join('')+'</trkseg></trk></gpx>'`);
+    await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+    const prima = await linea(); ok(lontano(prima) > 5, 'traccia di prova già giusta: la prova non vale');
+    // Anteprima: scheda bassa, linea verde sulla mappa, traccia ancora uguale; Indietro lascia tutto com'era
+    await intera(); await p.tap('Ripara'); const ms = await pronta();
+    const vista = () => p.js(`const c=document.querySelector('[data-track-repair]').closest('.fixed'),r=c.getBoundingClientRect(),b=[...document.querySelectorAll('[data-track-repair] button')].map(e=>e.getBoundingClientRect());return{parte:r.height/innerHeight,dentro:b.length===2&&b.every(x=>x.bottom<=innerHeight&&x.height>=44),testo:c.innerText.replace(/\\s+/g,' '),verde:__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length}`);
+    await p.until(`__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length`, 5000, 'linea verde sulla mappa');
+    const v = await vista(); ok(v.parte < 0.36 && v.dentro, `anteprima fuori posto: ${JSON.stringify(v)}`); ok(/Verde: \d,\d km sui sentieri/.test(v.testo), `testo: ${v.testo}`);
+    ok(JSON.stringify(await linea()) === JSON.stringify(prima), 'traccia cambiata prima della conferma');
+    back(); await sleep(700); ok(!await p.js(`return document.querySelector('[data-track-repair]')`) && !await p.js(`return __mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length`), 'Indietro non chiude l\'anteprima');
+    // Conferma: sul sentiero, resta dopo il riavvio, e «Annulla» rimette l'originale anche allora
+    await intera(); await p.tap('Ripara'); await pronta(); await p.tap('Usa quella verde'); await sleep(1500);
+    const dopo = await linea(), max = lontano(dopo); ok(max < 3, `riparata ma lontana ${max.toFixed(1)} m dal sentiero vero`);
+    await p.reload(SENZA_RETE); await p.tap('[data-tour="trails"]'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await sleep(1000);
+    await intera(); await p.tap('Annulla'); await sleep(1500); ok(JSON.stringify(await linea()) === JSON.stringify(prima), 'dopo il riavvio «Annulla» non rimette l\'originale');
+    // Solo tra due punti: l'inizio e la fine non si toccano
+    await p.tap('Confronta due punti'); await sleep(400); await p.tap('Ripara'); await pronta(); await p.tap('Usa quella verde'); await sleep(1500);
+    const pezzo = await linea(), uguali = (a, b, n) => JSON.stringify(a.slice(0, n)) === JSON.stringify(b.slice(0, n));
+    ok(uguali(pezzo, prima, 20) && uguali([...pezzo].reverse(), [...prima].reverse(), 20) && JSON.stringify(pezzo) !== JSON.stringify(prima), 'il tratto scelto non è rispettato');
+    await p.js(setTracks([])); await p.reload(); ok(!p.errors.length, p.errors[0]);
+    return `da ${lontano(prima).toFixed(0)} a ${max.toFixed(1)} m dal sentiero vero, anteprima in ${ms} ms senza rete, Annulla anche dopo il riavvio, solo un tratto`;
   },
   /** Difetti 120 e 123: quote con rumore di 2 m non gonfiano la salita, anche in una traccia già salvata; filtro senza tendina */
   async dislivello(p) {
@@ -743,6 +780,13 @@ const S = {
     back(); await p.until(`!document.querySelector('${D}')`, 3000, 'Indietro chiude le novità');
     await p.reload(); await sleep(3500); ok(!(await shown()).length, 'le novità tornano alla seconda apertura');
     await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità per chi viene da una versione vecchia'); ok((await shown()).length === 3, 'attese le ultime 3');
+    // «Fammi vedere come funziona»: apre la scheda GPX e spiega solo i passi nuovi; senza tracce li mostra al centro
+    const passo = () => p.js(`const g=document.querySelector('[data-app-tour]');return g&&g.innerText`), chiedi = async () => { await p.tap('Fammi vedere come funziona'); await p.until(`document.querySelector('[data-app-tour]')`, 4000, 'guida delle novità'); await sleep(500); return passo(); };
+    const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1) && /due punti|Ripara/.test(g1), `guida: ${g1}`);
+    for (let i = 0; i < 9 && await passo(); i++) { await p.tap(/Fine/.test(await passo()) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), 'la guida delle novità non finisce');
+    await load(p, 'novita.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await start(log[1].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità'); await chiedi();
+    const luce = await p.js(`const r=document.querySelector('[data-tour="track-repair"]')?.getBoundingClientRect(),q=document.querySelector('[data-app-tour] .ring-2')?.getBoundingClientRect();return r&&q&&Math.abs(r.x-q.x-6)<3&&Math.abs(r.y-q.y-6)<3`); ok(luce, '«Ripara» non è aperto ed evidenziato');
+    await p.tap('Fine'); await sleep(400); await p.js(setTracks([])); await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità');
     await p.tap('Tutte le versioni'); await sleep(700);
     const page = () => p.js('return document.querySelectorAll("[data-release]").length'); const few = await page(); ok(few > 3 && few < log.length, `${few} versioni in Informazioni`);
     await p.js("[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Mostra le versioni')).scrollIntoView({block:'center'})"); await sleep(300); await p.tap('Mostra le versioni precedenti'); await sleep(400); ok(await page() === log.length, 'elenco incompleto');
@@ -880,7 +924,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'scheda-traccia': 60, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { 'scheda-traccia': 60, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

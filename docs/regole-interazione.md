@@ -19,7 +19,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
 4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, Centro Mappe, profilo), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
    **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
-   **Taglia/unisci traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
+   **Taglia, unisci o ripara traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
    Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.
 5. **Ricerca aperta**: la barra in alto è sempre visibile.
 
@@ -46,7 +46,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 |---|---|---|
 | Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito), alti 48; meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
 | Punto scelto | sulla mappa diventa una goccia grande col suo simbolo, per ogni tipo (rifugi, panchine, cartelli, bagni, parcheggi, cime…), acceso o no nei Filtri; l'icona piccola sotto sparisce (il nome resta) e torna chiudendo la scheda. Il cerchietto resta solo per un punto vuoto | `services/mapIcons.ts` |
-| Novità | dopo un aggiornamento si aprono da sole una volta, prima della guida e mai sopra SOS; X, «Ho capito» o Indietro le chiudono. Elenco completo in Impostazioni, Informazioni | `components/WhatsNew.tsx`, `services/changelog.json` |
+| Novità | dopo un aggiornamento si aprono da sole una volta, prima della guida e mai sopra SOS; X, «Ho capito» o Indietro le chiudono. «Fammi vedere come funziona» apre i menu cambiati e mostra i soli passi nuovi della guida. Elenco completo in Impostazioni, Informazioni | `components/WhatsNew.tsx`, `services/changelog.json` |
 | Gruppi di punti | un pallino nero per ogni tipo, col numero e il bordo del colore del tipo; stesso colore dell'icona nei Filtri. Il tocco ingrandisce | `services/mapIcons.ts` (`POI_COLORS`) |
 | X per chiudere, maniglia, titoli, caselle | un solo disegno: X da 44, titolo come «Mappe», mai tutto maiuscolo | `components/PanelUi.tsx` |
 | Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |

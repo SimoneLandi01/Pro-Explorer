@@ -1,9 +1,10 @@
 // Modifica delle tracce GPX caricate: invertire, tagliare, unire, trasformare in tappe del pianificatore.
 // Ogni operazione restituisce una traccia nuova (la vecchia resta per «Annulla").
-import { LoadedTrack, TrackPoint } from './trackTypes.ts';
+import type { LoadedTrack, TrackPoint } from './trackTypes.ts';
 import { getDistance } from '../utils/geo.ts';
 import { ascentSeconds, climbAlong } from '../utils/climb.ts';
 import type { TourWaypoint } from './osmService.ts';
+import type { MatchResult } from './trackMatch.ts';
 
 /** Punto a piena risoluzione: posizione dalla traccia, quota (e ora) ricavate dai punti del profilo. */
 export interface FullPoint {
@@ -132,16 +133,27 @@ export function buildTrack(
   };
 }
 
-/** Indice in `latlngs` più vicino al punto `points[i]` del profilo. */
+/** Indice in `latlngs` del punto `points[i]` del profilo. Conta la strada fatta, non la posizione: in un'andata e ritorno
+ *  sulla stessa via ogni posto si passa due volte (difetto 127). */
 export function fullIndexOfPoint(t: LoadedTrack, pointIndex: number): number {
   const p = t.points[pointIndex];
   if (!p) return 0;
-  let best = 0, bestD = Infinity;
-  t.latlngs.forEach(([la, ln], i) => {
-    const d = (la - p.lat) ** 2 + (ln - p.lng) ** 2;
-    if (d < bestD) { bestD = d; best = i; }
-  });
+  const dists = distsOf(t.latlngs.map(([lat, lng]) => ({ lat, lng })));
+  const total = t.points[t.points.length - 1].dist, k = total > 0 ? dists[dists.length - 1] / total : 1;
+  let best = 0;
+  dists.forEach((d, i) => { if (Math.abs(d - p.dist * k) < Math.abs(dists[best] - p.dist * k)) best = i; });
   return best;
+}
+
+/** Traccia riparata dal calcolo sui sentieri, tutta o solo da `from` ad `to` (indici in `latlngs`). Quote e ore restano
+ *  quelle della traccia: mescolarle con quelle del rilievo creerebbe gradini falsi. */
+export function repairedPoints(t: LoadedTrack, m: MatchResult, from = 0, to = t.latlngs.length - 1): FullPoint[] {
+  const full = fullPoints(t);
+  const middle = m.points.map(p => {
+    const i = Math.min(from + Math.floor(p.src), to), a = full[i], b = full[Math.min(i + 1, to)], f = from + p.src - i;
+    return { lat: p.lat, lng: p.lng, ele: a.ele + (b.ele - a.ele) * f, time: a.time && b.time ? a.time + (b.time - a.time) * f : undefined };
+  });
+  return [...full.slice(0, from), ...middle, ...full.slice(to + 1)];
 }
 
 /** Percorso al contrario (le ore non valgono più: il tempo torna stimato). */

@@ -4,6 +4,7 @@
 import { readTrailGraphFile } from './offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from './trailRouter.worker';
 import type { RouteResult, TrailProfile } from './trailGraph';
+import type { MatchResult } from './trackMatch';
 
 type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
 
@@ -62,4 +63,12 @@ export async function routeOnTrailGraph(points: [number, number][], profile: Tra
   if (points.length < 2 || !(await ensureTrailRouter())) return null;
   const r = await call({ type: 'route', points, profile });
   return r.ok && r.type === 'route' ? { legs: r.legs, snapped: r.snapped } : null;
+}
+
+/** Traccia riportata sui sentieri (services/trackMatch.ts). 'no-network': la rete dei sentieri non è scaricata. */
+export async function matchOnTrailGraph(points: [number, number][]): Promise<MatchResult | null | 'no-network'> {
+  if (!(await ensureTrailRouter())) return 'no-network';
+  const r = await call({ type: 'match', points });
+  if (!r.ok) throw new Error((r as { error: string }).error);
+  return r.type === 'match' ? r.result : null;
 }

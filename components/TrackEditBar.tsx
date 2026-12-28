@@ -1,9 +1,13 @@
-// Modifica della traccia GPX scelta: inverti, taglia nel punto del profilo, unisci a un'altra, modifica i punti nel pianificatore.
+// Modifica della traccia GPX scelta: ripara sui sentieri, inverti, taglia nel punto del profilo, unisci a un'altra, modifica i
+// punti nel pianificatore.
 import React, { useEffect, useState } from 'react';
-import { ArrowLeftRight, Scissors, Link2, PenLine, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, Scissors, Link2, PenLine, Undo2, Footprints } from 'lucide-react';
+import TrackRepair from './TrackRepair.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
-import { buildTrack, cutPoints, joinedPoints, reversedPoints } from '../services/trackEdit.ts';
+import { buildTrack, cutPoints, fullIndexOfPoint, joinedPoints, reversedPoints } from '../services/trackEdit.ts';
 import { fmtNum } from '../utils/poiText.ts';
+
+export type TrackEditMode = null | 'cut' | 'join' | 'repair';
 
 export interface TrackEditBarProps {
   track: LoadedTrack;
@@ -14,20 +18,24 @@ export interface TrackEditBarProps {
   onReplace: (t: LoadedTrack, message: string) => void;
   onUndo: () => void;
   onEditInPlanner: () => void;
-  /** Taglia o unisci in corso: App nasconde gli altri pulsanti (A4.4) */
-  onModeChange?: (active: boolean) => void;
+  /** Taglia, unisci o ripara in corso: App nasconde gli altri pulsanti (A4.4) */
+  onModeChange?: (mode: TrackEditMode) => void;
+  mapRef: { current: any };
+  /** I due punti a confronto sul profilo, se ci sono: «Ripara» vale solo per quel tratto */
+  pair: [number, number] | null;
   /** Cambia valore per far uscire dal lavoro in corso (taglia/unisci) */
   exitKey?: number;
 }
 
-export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canUndo, onReplace, onUndo, onEditInPlanner, onModeChange, exitKey }: TrackEditBarProps) {
-  const [mode, setMode] = useState<null | 'cut' | 'join'>(null);
+export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canUndo, onReplace, onUndo, onEditInPlanner, onModeChange, exitKey, mapRef, pair }: TrackEditBarProps) {
+  const [mode, setMode] = useState<TrackEditMode>(null);
+  const [repairRange, setRepairRange] = useState<[number, number] | null>(null);
   const [cutIndex, setCutIndex] = useState<number | null>(null);
   // Il punto del taglio è l'ultimo toccato sul profilo
   useEffect(() => { if (mode === 'cut' && hoveredIndex != null) setCutIndex(hoveredIndex); }, [mode, hoveredIndex]);
   useEffect(() => { setMode(null); setCutIndex(null); }, [track.id]);
-  useEffect(() => { onModeChange?.(mode !== null); }, [mode]);
-  useEffect(() => () => onModeChange?.(false), []);
+  useEffect(() => { onModeChange?.(mode); }, [mode]);
+  useEffect(() => () => onModeChange?.(null), []);
   useEffect(() => { if (exitKey) { setMode(null); setCutIndex(null); } }, [exitKey]);
 
   const others = tracks.filter(t => t.id !== track.id);
@@ -45,9 +53,19 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
     setCutIndex(null);
   };
 
+  const startRepair = () => {
+    const ends = pair ? pair.map(i => fullIndexOfPoint(track, i)).sort((a, b) => a - b) : null;
+    setRepairRange(ends && ends[1] > ends[0] ? [ends[0], ends[1]] : null);
+    setMode('repair');
+  };
+  if (mode === 'repair') return <TrackRepair {...{ track, range: repairRange, speeds, mapRef, onReplace }} onClose={() => setMode(null)} />;
+
   return (
     <div data-tour="track-edit" className="space-y-1.5">
       <div className="flex gap-1.5">
+        <button type="button" data-tour="track-repair" className={`${btn} ${idle}`} onClick={startRepair}>
+          <Footprints size={15} /> Ripara
+        </button>
         <button type="button" className={`${btn} ${idle}`}
           onClick={() => { setMode(null); onReplace(buildTrack(track, reversedPoints(track), speeds), 'Traccia invertita'); }}>
           <ArrowLeftRight size={15} /> Inverti

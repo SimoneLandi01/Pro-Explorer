@@ -53,6 +53,8 @@ export interface LoadedTrack {
   eles?: number[];
   /** Ora (ms) di ogni punto di `latlngs`, se il GPX le ha */
   times?: (number | undefined)[];
+  /** Com'era prima di «Ripara»: «Annulla» la rimette anche dopo aver chiuso l'app */
+  beforeRepair?: LoadedTrack;
 }
 
 // --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---

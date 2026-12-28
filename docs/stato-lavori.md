@@ -7,8 +7,8 @@ Aggiornato: 27 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 Elenco completo, una riga per richiesta, con schermate descritte e controlli che aspettano il proprietario: `docs/richieste-27-12-2026.md` (da aggiornare a ogni richiesta fatta). Approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
 
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
-2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. **Prossimo: punto 3, `docs/gruppo-3-menu-profilo.md`.**
-   - **2 bis, da confermare:** aggiungere punti al GPX, ricavare più dati dal file, riparare la traccia sui sentieri (`docs/gruppo-2bis-gpx-punti-e-dati.md`).
+2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
+   - **2 bis, in corso:** fatta la riparazione sui sentieri; **prossimo: aggiungere punti al GPX (34), poi più dati dal file (35)** (`docs/gruppo-2bis-gpx-punti-e-dati.md`). Dopo, punto 3.
 3. **Menu e profilo:**
    - sulla mappa il pulsante profilo diventa la scelta dello sport (preset); Impostazioni va nella pagina lista, a sinistra dei filtri. Il pallino degli aggiornamenti va anche sul pulsante della lista, altrimenti dalla mappa non si vede;
    - sezioni di Impostazioni: profilo personale (con gli sport praticati: per ora trekking, sci e snowboard), I miei percorsi (anche dal menu percorsi), meteo, preset sport, notifiche, più quelle di oggi;
@@ -25,8 +25,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.7** (27/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.7.
-- **Prossimo lavoro: gruppo 3 del piano, menu e profilo.** Scheda pronta in `docs/gruppo-3-menu-profilo.md`: partire da lì.
+- **Versione pubblicata: web 1.9.8** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.8.
+- **Prossimo lavoro: richieste 34 e 35** in `docs/gruppo-2bis-gpx-punti-e-dati.md`; poi il gruppo 3, menu e profilo (`docs/gruppo-3-menu-profilo.md`).
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili) e rete dei sentieri: `mappe-2026-12-24`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».

@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.8", "date": "2026-12-28", "changes": [
+    ["nuovo", "«Ripara» nella scheda GPX: riporta sui sentieri una traccia registrata male dal GPS, tutta o solo tra due punti, anche senza rete."],
+    ["nuovo", "Dopo un aggiornamento «Fammi vedere come funziona» apre i menu cambiati e spiega le novità."],
+    ["migliorato", "Fontane e sorgenti hanno sulla mappa la stessa icona a linee dei Filtri."],
+    ["corretto", "In un percorso di andata e ritorno «Taglia» poteva tagliare nel punto sbagliato."]
+  ] },
   { "version": "1.9.7", "date": "2026-12-27", "changes": [
     ["nuovo", "Scheda della traccia GPX più bassa, un terzo di schermo: nome, distanza, salita, tempo, quota massima e minima e il profilo. Trascinala in su per tutto il resto."],
     ["nuovo", "Confronta due punti del profilo: appoggia due dita e leggi distanza, salita, discesa, tempo e pendenza media tra loro."],

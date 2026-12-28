@@ -1,6 +1,6 @@
-# Gruppo 2 bis: punti dentro il GPX e più dati dal file (idee, codice non iniziato)
+# Gruppo 2 bis: riparazione (fatta), punti dentro il GPX e più dati dal file (da fare)
 
-Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026. Proposte da confermare con lui prima di scrivere codice.
+Richieste 34, 35 e 37 del proprietario, notte tra il 27 e il 28/12/2026. Confermate da lui il 28/12/2026 («parti dai GPX»): fatta la 37, prossima la 34, poi la 35.
 
 ## 34. Aggiungere punti al GPX
 
@@ -29,15 +29,21 @@ Letti il 27/12/2026 i 21 file veri del telefono (19 Outdooractive, 2 Komoot):
 
 Dal file quindi: descrizione, tipo, link. Il resto si calcola da posizione e quote con dati già nell'app: tratto più ripido (dove e quanto lungo), salita più lunga, chilometri per fascia di quota, distanza tra un punto d'acqua o d'appoggio e il successivo, copertura del telefono lungo il percorso, anello o andata e ritorno, ora di arrivo rispetto al tramonto.
 
-## 37. Riparare il GPX seguendo i sentieri
+## 37. Riparare il GPX seguendo i sentieri: fatto con la 1.9.8 (28/12/2026)
 
-Richiesta: spesso un GPX registrato dal GPS non combacia coi sentieri; poterlo agganciare a quelli veri. Proposta:
+Pulsante «Ripara» nella scheda intera. Anteprima sulla mappa: traccia originale più linea verde, intera sui sentieri e tratteggiata dove resta com'era; poi «Usa quella verde» o «Tieni l'originale». Con due punti a confronto ripara solo quel tratto. «Annulla» rimette l'originale anche dopo aver chiuso l'app (`LoadedTrack.beforeRepair`). Senza rete.
 
-- Pulsante «Segui i sentieri» accanto a Inverti, Taglia, Unisci, Punti. Prima un'anteprima: originale e riparata insieme, metri cambiati, poi conferma. «Annulla» sempre; l'originale non si perde.
-- Si aggancia solo dove il sentiero è vicino e va nella stessa direzione. Dove non c'è (neve, scialpinismo, tracce fuori sentiero, sentieri mancanti in OSM) la linea resta com'è, segnata con un altro colore: **mai portare qualcuno su un sentiero che non ha fatto.**
-- Un tratto alla volta, scelto coi due punti a confronto, oltre a tutta la traccia.
-- Insieme: togliere i salti del GPS e i grovigli delle soste; quote rifatte dal rilievo (`fetchAltitudes`) dove la linea si sposta; orari conservati in proporzione.
+- **Calcolo:** `services/trackMatch.ts`, nel worker della rete dei sentieri. Sceglie la sequenza intera di sentieri più probabile (modello di Markov nascosto, Viterbi) tra «su questo sentiero» e «fuori sentiero». Un sentiero oltre circa 25-30 m non cattura la traccia: **mai portare qualcuno su un sentiero che non ha fatto.**
+- **Quote e orari** restano quelli della traccia, riportati sui punti nuovi: mescolarli col rilievo creerebbe gradini falsi.
+- **Come Komoot** (due scelte: originale o adattata, tratteggio dove il sentiero manca), ma Komoot può spostare partenza e arrivo o deviare tratti; qui fuori dai sentieri la linea non si tocca.
 
-**Già pronto nell'app, senza rete:** rete dei sentieri con `snapToTrail` e `findRoute` (`services/trailGraph.ts`), modifica e «Annulla» (`services/trackEdit.ts`). **Manca** l'aggancio dell'intera traccia: agganciare ogni punto al sentiero più vicino sbaglia ai bivi, sui tornanti e tra sentieri paralleli; serve scegliere la sequenza di tratti più probabile (map matching, modello di Markov nascosto). Idea già prevista in `docs/piano-planner.md` («rifai sui sentieri»).
+Misure del 28/12/2026:
 
-**Prima di scrivere codice, misurare** sulle 21 tracce vere quanto distano dai sentieri: molte sono di Outdooractive, forse già disegnate sui sentieri; per la prova servono registrazioni GPS vere, per esempio dal Garmin. Si parte dalla lettura delle posizioni, senza scrivere nei documenti nomi o luoghi.
+| Prova | Risultato |
+|---|---|
+| 21 tracce di `Download/GPX`, distanza dal sentiero | di solito 1-9 m; una per il 44% lontana dai sentieri |
+| Percorsi noti sporcati con errore GPS di 4 / 8 / 14 m, parte sbagliata | 0,6% / 1-2% / 8% (punto per punto: 2% / 8% / 22%) |
+| 63 tracce vere riparate | nessun pezzo perso (al massimo 53 m dalla linea originale), quota massima uguale entro 2,3 m |
+| Tempo | 5-50 ms per traccia; sul telefono circa 3 s la prima volta, per caricare la rete |
+
+**Limiti:** con errori GPS forti (14 m e oltre) può sbagliare un bivio: per questo c'è l'anteprima. I salti isolati del GPS lontano da ogni sentiero restano, tratteggiati (2 in 63 tracce): senza orari non si distinguono da una cima raggiunta fuori sentiero.
