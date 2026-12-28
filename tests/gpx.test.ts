@@ -44,7 +44,7 @@ const read = (text: string, name = 'giro.gpx') => {
     FileReader: class { onload: any; readAsText(f: any) { this.onload({ target: { result: f.text } }); } },
     console: { error: nop },
     ...Object.fromEntries(['setFocusedTrackId', 'setFilterByTrack', 'setIsTrackPanelOpen', 'setIsTrackPanelExpanded',
-      'setIsTrailsMenuOpen', 'setIsSidebarOpen', 'setIsDetailPanelOpen', 'centerOnTrack'].map(k => [k, nop])),
+      'setIsTrailsMenuOpen', 'setIsSettingsOpen', 'setIsSidebarOpen', 'setIsDetailPanelOpen', 'centerOnTrack'].map(k => [k, nop])),
   };
   const fn = new Function(...Object.keys(env), `${code}\nreturn handleGpxUpload;`)(...Object.values(env));
   fn({ target: { files: [{ name, text }], value: 'x' } });

@@ -18,6 +18,11 @@ export type PendingUpdate = { kind: 'web'; version: string; id: string } | { kin
 const pendingState = (p: PendingUpdate | null): State =>
   !p ? { kind: 'idle' } : p.kind === 'web' ? p : { kind: 'apk', versionName: p.version, url: p.url };
 
+/** Pallino «aggiornamento pronto», sull'angolo di un pulsante della barra in alto */
+export function UpdateDot() {
+  return <span data-update-dot className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-orange-500 border-2 border-zinc-900"><span className="sr-only">Aggiornamento pronto</span></span>;
+}
+
 export default function UpdateChecker({ pending }: { pending: PendingUpdate | null }) {
   const [st, setSt] = useState<State>(() => pendingState(pending));
   // Trovato mentre la pagina è già aperta: si mostra, senza coprire un controllo in corso

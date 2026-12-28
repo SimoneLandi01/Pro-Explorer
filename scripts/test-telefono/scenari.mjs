@@ -338,10 +338,47 @@ const S = {
       await p.reload(); await p.until(banner, 9000, 'avviso di aggiornamento'); ok(!await p.js(`return ${dot}`), 'pallino prima della X');
       await p.tap('[aria-label="Più tardi"]'); await sleep(400); ok(!await p.js(`return ${banner}`) && await p.js(`return ${dot}`), 'dopo la X: avviso ancora lì o niente pallino');
       await p.reload(); await p.until(dot, 9000, 'pallino dopo la riapertura'); ok(!await p.js(`return ${banner}`), 'l\'avviso torna dopo la X');
-      await p.tap('[data-tour="profile"]'); await sleep(500); await p.tap('Informazioni'); await sleep(500);
+      // Dalla mappa il pallino si vede sul pulsante della Lista, e nella Lista su quello delle Impostazioni
+      ok(await p.js(`return !!document.querySelector('[data-tour="list"] [data-update-dot]')`), 'niente pallino sul pulsante della Lista');
+      await p.tap('[data-tour="list"]'); await sleep(700); ok(await p.js(`return !!document.querySelector('[data-tour="settings"] [data-update-dot]')`), 'nella Lista niente pallino sulle Impostazioni');
+      await p.tap('[data-tour="settings"]'); await sleep(500); await p.tap('Informazioni'); await sleep(500);
       ok(await p.js('return /Versione 99\\.0\\.0 scaricata/.test(document.body.innerText)'), 'in Informazioni manca');
     } finally { await p.js(`localStorage.removeItem('proexplorer_test_update');localStorage.removeItem('proexplorer_update_later_v1')`); }
     return 'X, pallino anche dopo la riapertura, aggiornamento in Informazioni';
+  },
+  /** Richieste 1, 2 e 5 del 27/12/2026: Impostazioni dalla Lista e «I miei percorsi» */
+  async impostazioni(p) {
+    const page = `!!document.querySelector('[title="Torna alle Impostazioni"]')`, index = `/Sicurezza e SOS 112/.test(document.body.innerText)`;
+    const list = `!!document.querySelector('[data-tour="settings"]')`, row = (name, title) => p.js(`const r=[...document.querySelectorAll('[data-track-list] > div')].find(e=>e.innerText.includes('${name}'));r.querySelector('[title*="${title}"]').click()`);
+    const mine = async () => { await p.tap('[data-tour="settings"]'); await sleep(500); await p.tap('I miei percorsi'); await p.until(page, 4000, 'pagina dei percorsi'); };
+    // Tutta la traccia nell'inquadratura e non lontanissima, con la mappa grande come lo schermo
+    const framed = `(()=>{const m=window.__mlMap,b=m.getBounds();return m.getContainer().clientHeight>400&&m.getCanvas().clientHeight>400&&b.contains([11.7706,46.4769])&&m.getZoom()>9&&!m.isMoving()})()`;
+    for (const n of ['uno', 'due']) { await load(p, `${n}.gpx`, gpx(400)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, `traccia ${n}`); }
+    await p.tap('[aria-label="Chiudi traccia"]'); await sleep(900); await go(p, [12.6, 46.2], 12);
+    await p.tap('[data-tour="list"]'); await p.until(list, 4000, 'pulsante Impostazioni nella Lista');
+    ok(await p.js(`const x=k=>document.querySelector('[data-tour="'+k+'"]')?.getBoundingClientRect().x;return x('settings')<x('filters')&&x('profile')===undefined`), 'Impostazioni non è a sinistra dei Filtri');
+    await mine(); const txt = await p.text(); for (const t of ['uno', 'due', ' km · ']) ok(txt.includes(t), `in «I miei percorsi» manca ${t}`);
+    await row('uno', 'Nascondi'); await sleep(300); ok(await p.js(`return !!document.querySelector('[data-track-list] [title^="Mostra"]')`), 'traccia non nascosta');
+    back(); await p.until(index, 4000, 'Indietro torna all\'elenco'); back(); await p.until(`!(${index})&&${list}`, 4000, 'Indietro torna alla Lista');
+    await mine(); await row('due', 'Statistiche'); await p.until(`!(${page})&&document.querySelector('[data-track-stats]')&&${framed}`, 6000, 'dalla Lista alla traccia sulla mappa');
+    await p.tap('[aria-label="Chiudi traccia"]'); await sleep(900); await go(p, [12.6, 46.2], 12);
+    // Scheda di «tre» ancora aperta (nella Lista è solo nascosta): toccando un altro percorso deve mostrare quello
+    await load(p, 'tre.gpx', gpx(400)); await p.until(`/tre/.test(document.querySelector('[aria-label="Chiudi traccia"]')?.closest('.fixed').innerText)`, 8000, 'traccia tre'); await sleep(700);
+    await p.tap('[data-tour="list"]'); await p.until(list, 4000, 'Lista'); await mine(); await p.js(`[...document.querySelectorAll('[data-track-list] > div')].find(e=>e.innerText.includes('due')).querySelector('button').click()`);
+    await p.until(`!(${page})&&${framed}`, 6000, 'percorso toccato, sulla mappa'); ok(await p.js(`return [...document.querySelector('[aria-label="Chiudi traccia"]').closest('.fixed').querySelectorAll('button')].find(b=>b.innerText.trim()==='due').className.includes('bg-zinc-800 ')`), 'la scheda mostra il percorso di prima');
+    await p.tap('[aria-label="Chiudi traccia"]'); await sleep(900); await go(p, [12.6, 46.2], 12);
+    // Togliere un percorso non sposta dalla Lista; caricarne uno porta sulla mappa
+    await p.tap('[data-tour="list"]'); await p.until(list, 4000, 'Lista'); await mine(); await row('uno', 'Rimuovi'); await sleep(400);
+    ok(await p.js(`return ${page}&&${list}`), 'tolto un percorso, non si è più nella Lista');
+    await load(p, 'quattro.gpx', gpx(400)); await p.until(`!(${page})&&${framed}`, 8000, 'traccia caricata dalla pagina, sulla mappa');
+    await p.tap('[aria-label="Chiudi traccia"]'); await sleep(900);
+    await p.tap('[data-tour="trails"]'); await sleep(500); await p.tap('I miei percorsi'); await p.until(page, 4000, 'pagina aperta dal menu Percorsi');
+    for (const n of ['due', 'tre', 'quattro']) { await row(n, 'Rimuovi'); await sleep(300); }
+    ok(/Nessuna traccia caricata/.test(await p.text()), 'elenco non vuoto');
+    // La guida di questo menu, chiesta da dentro una sotto-pagina
+    back(); await p.until(index, 4000, 'elenco'); await p.tap("Guida dell'app"); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Impostazioni').click()`); await sleep(1600);
+    ok(await p.js(`return ${index}&&!!document.querySelector('[data-app-tour]')`), 'la guida delle Impostazioni non parte'); await p.tap('Salta'); ok(!p.errors.length, p.errors[0]);
+    return 'pulsante nella Lista, Indietro un passo alla volta, tracce aperte, nascoste, tolte e caricate dalla pagina';
   },
   /** Difetto 104: col telefono pieno la WebView cancella l'archivio; tracce, tappe e punti salvati tornano dalla copia */
   async 'copia-personale'(p) {
@@ -766,7 +803,7 @@ const S = {
   async indietro(p, ctx) {
     // App appena aperta: i ricaricamenti delle altre prove lasciano voci di cronologia che un utente non ha
     p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(400); await launch(); ctx.p = p = await Page.open(); await p.ready(); await sleep(1000);
-    const open = { layers: '/Satellite/.test(t)', trails: '/Le mie tracce/i.test(t)', offline: '/Mappe offline/i.test(t)', profile: '/Dati e backup/i.test(t)' };
+    const open = { layers: '/Satellite/.test(t)', trails: '/I miei percorsi/i.test(t)', offline: '/Mappe offline/i.test(t)', profile: '/Dati e backup/i.test(t)' };
     for (const [k, c] of Object.entries(open)) {
       const is = `(()=>{const t=document.body.innerText;return ${c}})()`;
       await p.tap(`[data-tour="${k}"]`); await p.until(is, 4000, `aperto ${k}`); await sleep(300);
@@ -879,15 +916,17 @@ const S = {
     const passo = () => p.js(`const g=document.querySelector('[data-app-tour]');return g&&g.innerText`), chiedi = async () => { await p.tap('Fammi vedere come funziona'); await p.until(`document.querySelector('[data-app-tour]')`, 4000, 'guida delle novità'); await sleep(500); return passo(); };
     // Da una versione fissa: con le ultime 3 il passo cercato usciva a ogni pubblicazione
     await start(log[log.findIndex(v => v.version === '1.9.11') + 1].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità');
-    const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1) && /Aggiungi al GPX|due punti|Ripara/.test(g1), `guida: ${g1}`);
-    for (let i = 0; i < 9 && await passo(); i++) { await p.tap(/Fine/.test(await passo()) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), 'la guida delle novità non finisce');
+    const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1), `guida: ${g1}`);
+    // Quale passo viene prima cambia a ogni versione: conta che ci siano tutti e che la guida finisca
+    const finisci = async () => { let letti = ''; for (let i = 0, t; i < 20 && (t = await passo()); i++) { letti += t; await p.tap(/Fine/.test(t) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), 'la guida delle novità non finisce'); return letti; };
+    ok(/Aggiungi al GPX/.test(g1 + await finisci()), 'nella guida delle novità manca «Aggiungi al GPX»');
     await load(p, 'novita.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await start(log[log.findIndex(v => v.version === '1.9.8') + 1].version); // «Ripara» è della 1.9.8
     await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità'); await chiedi();
     const inLuce = nome => p.js(`const r=document.querySelector('[data-tour="${nome}"]')?.getBoundingClientRect(),q=document.querySelector('[data-app-tour] .ring-2')?.getBoundingClientRect();return r&&q&&Math.abs(r.x-q.x-6)<3&&Math.abs(r.y-q.y-6)<3`);
     // I passi nuovi in fila, ognuno sul suo pulsante, fino a «Ripara»
-    const visti = []; for (let i = 0; i < 8 && !/^Ripara$/m.test(await passo()); i++) { for (const [t, n] of [['Esporta GPX', 'track-export'], ['Il percorso in breve', 'track-facts']]) if (new RegExp(`^${t}$`, 'm').test(await passo())) { ok(await inLuce(n), `«${t}» non è evidenziato`); visti.push(n); } await p.tap('Avanti'); await sleep(1200); }
+    const visti = []; for (let i = 0; i < 20 && !/^Ripara$/m.test(await passo()); i++) { for (const [t, n] of [['Esporta GPX', 'track-export'], ['Il percorso in breve', 'track-facts']]) if (new RegExp(`^${t}$`, 'm').test(await passo())) { ok(await inLuce(n), `«${t}» non è evidenziato`); visti.push(n); } await p.tap('Avanti'); await sleep(1200); }
     ok(visti.length === 2, `passi nuovi della scheda GPX: ${visti}`); ok(await inLuce('track-repair'), '«Ripara» non è aperto ed evidenziato');
-    await p.tap('Fine'); await sleep(400); await p.js(setTracks([])); await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità');
+    await finisci(); await p.js(setTracks([])); await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità');
     await p.tap('Tutte le versioni'); await sleep(700);
     const page = () => p.js('return document.querySelectorAll("[data-release]").length'); const few = await page(); ok(few > 3 && few < log.length, `${few} versioni in Informazioni`);
     await p.js("[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith('Mostra le versioni')).scrollIntoView({block:'center'})"); await sleep(300); await p.tap('Mostra le versioni precedenti'); await sleep(400); ok(await page() === log.length, 'elenco incompleto');
@@ -1025,7 +1064,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { impostazioni: 60, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

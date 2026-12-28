@@ -30,6 +30,7 @@ const V9 = '1.2.9';
 const V13 = '1.3.0';
 const V14 = '1.4.0';
 const V15 = '1.5.0';
+const V19 = '1.9.15';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -77,8 +78,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     ...MAPS_MAIN,
-    { id: 'profile', since: V9, target: 'profile', title: 'Profilo e impostazioni',
-      text: 'Il tuo profilo (passo, contatto di emergenza), le preferenze della mappa, i backup e la guida.' },
+    { id: 'profile', since: V9, target: 'profile', title: 'Impostazioni',
+      text: 'Il tuo profilo (passo, contatto di emergenza), i tuoi percorsi, le preferenze della mappa, i backup e la guida.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
@@ -99,9 +100,13 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   list: [
     { id: 'list.items', since: V, title: 'Lista dei punti',
       text: 'Ci sono i punti dell\'area inquadrata che passano i filtri. Ogni riga mostra stato, acqua e quota: toccala per la scheda completa.' },
+    { id: 'list.settings', since: V19, target: 'settings', title: 'Impostazioni',
+      text: 'Le Impostazioni sono anche qui, accanto ai Filtri. Il pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
   ],
   layers: MAPS_LAYERS,
   trails: [
+    { id: 'trails.mine', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
+      text: 'Apre la pagina con tutte le tue tracce: distanza, salita e tempo di ognuna, da mostrare, nascondere o togliere.' },
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
       text: 'Apri un file GPX: vedi percorso, distanza, dislivello, tempo stimato e quota massima.' },
     { id: 'trails.near', since: V, target: 'text:Filtra vicino', title: 'Punti lungo il percorso',
@@ -198,6 +203,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   settings: [
     { id: 'settings.profile', since: V9, target: 'text:Il mio profilo', title: 'Il tuo profilo',
       text: 'Contatto di emergenza, passo in piano, in salita e in discesa, peso e zaino: i tempi di percorrenza diventano i tuoi.' },
+    { id: 'settings.tracks', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
+      text: 'Tutte le tracce che hai caricato, in una pagina sola. Si apre anche dal menu Percorsi sulla mappa.' },
     { id: 'settings.home-map', since: V15, target: 'text:Il mio profilo', title: 'Casa',
       text: 'Metti la casa nel punto preciso sulla mappa: appare un\'icona, e nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',

@@ -17,7 +17,7 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
 2. **Si apre una scheda** (pressione lunga): anche la colonna a destra resta visibile.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
-4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, Centro Mappe, profilo), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
+4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, Centro Mappe, omino), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
    **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
    **Taglia, unisci o ripara traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
    Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.
@@ -52,6 +52,8 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Salita e discesa | salita arancione, discesa azzurra (rosso solo per pericolo) | – |
 | Tempo | «27 min», «3 h», «3 h 14 min» | `fmtDuration` in `utils/poiText.ts` |
 | Numeri | virgola; se il dato manca «–», mai 0 | `fmtNum`, `fmtMax` in `utils/poiText.ts` |
+| Elenco dei percorsi | lo stesso nel menu Percorsi e in Impostazioni › I miei percorsi: tocco sul nome = sulla mappa, poi mostra/nascondi, statistiche, rimuovi | `components/TrackList.tsx` |
+| Aggiornamento pronto | pallino arancione su omino, pulsante della Lista e Impostazioni | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
 | Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |
 

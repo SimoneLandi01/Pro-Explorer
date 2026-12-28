@@ -4,11 +4,11 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 
 | N. | Richiesta | Gruppo | Stato |
 |---|---|---|---|
-| 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | da fare |
-| 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | da fare |
+| 1 | Sulla mappa il pulsante profilo serve per i preset sport; Impostazioni nella pagina lista, a sinistra dei filtri | 3 | Impostazioni nella Lista: fatto (1.9.15); omino per gli sport: da fare |
+| 2 | Impostazioni a sezioni: profilo personale, i miei percorsi, meteo, preset sport, notifiche, più quelle che ci sono già | 3 | gruppi e «I miei percorsi»: fatto (1.9.15); meteo, preset e notifiche arrivano con le loro funzioni |
 | 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | fatto (1.9.7) |
 | 4 | Gestione mappe offline con scelta del tipo di mappa da scaricare (per ora una sola zona) | 3 | da fare |
-| 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | da fare |
+| 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | fatto (1.9.15) |
 | 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | da fare |
 | 7 | Profilo personale: aggiungere informazioni utili all'app; il peso non funzionava, tastiera solo numeri | 1 e 3 | peso fatto (1.9.6), altre informazioni da fare |
 | 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | da fare |

@@ -75,6 +75,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 64 | Prestazioni | L'app usa circa 500–570 MB di memoria durante l'uso della mappa; l'obiettivo in `piano-qualita.md` è sotto 400 MB. Non cresce col tempo (10 minuti, 398 spostamenti) | `node scripts/test-telefono/misure.mjs 10`. Causa da cercare | media | 2026-12-22 |
 |   |      |              |                 |          |      |
 | 133 | Centro Mappe Offline | Per la mappa Montagna la data dei dati può essere «1 gen 1970»: nel file `osmosisreplicationtime` è vuoto (1970) e l'app lo mostra così com'è | Centro Mappe, riga della mappa Montagna; si legge in `services/offlineVectorStore.ts` | bassa | 2026-12-28 |
+| 140 | Percorsi | «Rimuovi» toglie una traccia subito, senza conferma e senza «Annulla»: un tocco sbagliato e va ricaricata dal file (le riparazioni e i punti aggiunti si perdono) | Menu Percorsi o «I miei percorsi», cestino; codice in `removeTrack`, `App.tsx` | media | 2026-12-28 |
 
 ## Risolti
 

@@ -9,9 +9,9 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
 2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
    - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
-3. **Menu e profilo**, **prossimo: richieste 1, 2 e 5** (`docs/gruppo-3-menu-profilo.md`):
-   - sulla mappa il pulsante profilo diventa la scelta dello sport (preset); Impostazioni va nella pagina lista, a sinistra dei filtri. Il pallino degli aggiornamenti va anche sul pulsante della lista, altrimenti dalla mappa non si vede;
-   - sezioni di Impostazioni: profilo personale (con gli sport praticati: per ora trekking, sci e snowboard), I miei percorsi (anche dal menu percorsi), meteo, preset sport, notifiche, più quelle di oggi;
+3. **Menu e profilo**, **prossimo: preset sport, richiesta 14** (`docs/gruppo-3-menu-profilo.md`). Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi», pallino sul pulsante della Lista. Resta:
+   - sulla mappa l'omino diventa la scelta dello sport, con «Impostazioni» in fondo al menu. Uno sport cambia mappa, livelli, filtri **e passo** (deciso il 28/12/2026);
+   - Impostazioni: sport praticati nel profilo (per ora trekking, sci e snowboard); voci meteo, preset sport e notifiche insieme alle loro funzioni;
    - preset configurabili (mappe e altro), di partenza «Explorer»; si parte dalla «Modalità Scialpinismo»;
    - gestione mappe offline con scelta del tipo (una sola zona), legenda delle icone, pulsanti «info» per le funzioni complesse, funzioni solo online in grigio senza rete, meteo con posizioni preferite;
    - insieme: schermate deboli (`docs/analisi-grafica.md`, punto 5).
@@ -25,8 +25,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.14** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.14.
-- **Prossimo lavoro: richieste 1, 2 e 5** in `docs/gruppo-3-menu-profilo.md` (menu e profilo, primo passo); poi le altre della stessa scheda.
+- **Versione pubblicata: web 1.9.15** (28/12/2026), APK 1.1.7 (versionCode 9). Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.15.
+- **Prossimo lavoro: preset sport, richiesta 14** in `docs/gruppo-3-menu-profilo.md` (punto 2); poi le altre della stessa scheda.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -122,7 +122,7 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | File | A cosa serve |
 |---|---|
 | `App.tsx` | Stato e logica dell'app, mappa (circa 5400 righe) |
-| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `TrackRepair` («Ripara»), `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
+| `components/*.tsx` (pannelli) | Pannelli estratti da App.tsx il 20/12/2026: `SettingsPage`, `OfflineManager`, `CustomAreaPicker`, `WeatherPanel`, `PoiDetailPanel`, `TrackPanel`, `TrackRepair` («Ripara»), `TrackList` (elenco dei percorsi), `SideMenu` (filtri), `SearchOverlay`, `TourPlannerPanel`, `DrawRouteBar`, `InspectedPointCard`, `TargetLockCard`, `WeatherMapStrip`. Ricevono da App lo stato e le funzioni che usano (`<Nome {...{ a, b }} />`), senza logica propria |
 | `services/appShared.ts` | Costanti e tipi usati da App e dai pannelli (indirizzi delle mappe, dimensioni, `MapPointInfo`, `TapChoice`) |
 | `services/mainMap.ts` | Mappa principale: stile, icone HTML (`ProMarker`), livelli per tracce, planner e valanghe, radar, zoom |
 | `services/mapContent.ts` | Elenco «Cosa mostrare»: voci, livelli accesi da ogni voce, scelte salvate |

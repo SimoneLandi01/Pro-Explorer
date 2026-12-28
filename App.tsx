@@ -93,16 +93,13 @@ import {
   Edit3,
   Unlock,
   Coins,
-  FileUp,
   Footprints,
-  Trash2,
   Route,
   Activity,
   ArrowUpRight,
   ArrowDownRight,
   Maximize2,
   Minimize2,
-  BarChart3,
   Play,
   Pause,
   Flag,
@@ -112,9 +109,7 @@ import {
   CloudLightning,
   CloudFog,
   Clock,
-  ThermometerSun,
-  Eye, 
-  EyeOff,
+  ThermometerSun, 
   Gauge, 
   Umbrella, 
   Calendar,
@@ -204,14 +199,15 @@ import {
 } from './services/offlineVectorStore.ts';
 import type { PMTiles } from 'pmtiles';
 
-import type { PendingUpdate } from './components/UpdateChecker.tsx';
+import { UpdateDot, type PendingUpdate } from './components/UpdateChecker.tsx';
 import SettingsPage, { SettingsSubPage } from './components/SettingsPage.tsx';
+import TrackList from './components/TrackList.tsx';
 import OfflineManager from './components/OfflineManager.tsx';
 import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
-import { CloseButton, PANEL_TITLE, SECTION_TITLE, Tile } from './components/PanelUi.tsx';
+import { CloseButton, PANEL_TITLE, Tile } from './components/PanelUi.tsx';
 import TrackEditBar, { type TrackEditMode } from './components/TrackEditBar.tsx';
 import { KindIcon } from './components/KindIcon.tsx';
 import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withEles, withSummits } from './services/trackEdit.ts';
@@ -2192,7 +2188,7 @@ export default function App() {
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
     weather: isWeatherPanelOpen,
-    settings: isSettingsOpen,
+    settings: isSettingsOpen && !settingsPage, // i suoi passi indicano le voci dell'elenco
   };
   const sectionKey = (Object.keys(sectionOpen) as TourSection[]).filter(k => sectionOpen[k]).join(',');
   useEffect(() => {
@@ -2223,7 +2219,7 @@ export default function App() {
       case 'offline': setIsOfflineManagerOpen(true); return true;
       case 'list': return true;
       case 'weather': handleOpenWeatherPanel(); return true;
-      case 'settings': setIsSettingsOpen(true); return true;
+      case 'settings': setSettingsPage(null); setIsSettingsOpen(true); return true;
       case 'track':
         if (!tracks.length) return false;
         setViewMode('map'); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(true); return true;
@@ -2917,14 +2913,20 @@ export default function App() {
   // DO NOT MODIFY WITHOUT PERMISSION
   // File rovinati (22/12/2026, col permesso del proprietario): se l'XML si interrompe si scarta l'ultimo punto, che può essere a metà;
   // i punti senza posizione si saltano; una quota mancante o non numerica prende quella del punto prima. L'utente viene avvisato.
-  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const isTruncated = xmlDoc.getElementsByTagName("parsererror").length > 0; const allPts = Array.from(xmlDoc.getElementsByTagName("trkpt")); if (isTruncated) allPts.pop(); const trkpts = allPts.filter(p => { const la = parseFloat(p.getAttribute("lat") || ""), lo = parseFloat(p.getAttribute("lon") || ""); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la !== 0 || lo !== 0); }); const skippedPts = allPts.length - trkpts.length; let badEles = 0; const rawEles = trkpts.map(p => { const txt = p.getElementsByTagName("ele")[0]?.textContent?.trim(); if (!txt) return undefined; const v = parseFloat(txt.replace(',', '.')); if (Number.isFinite(v)) return v; badEles++; return undefined; }); let lastEle = rawEles.find(v => v !== undefined) ?? 0; const fixedEles = rawEles.map(v => (lastEle = v ?? lastEle)); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const ele = fixedEles[i]; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs: number | undefined = undefined; if (timeNode) { const ts = new Date(timeNode.textContent || "").getTime(); if (Number.isFinite(ts)) { hasTime = true; timeTs = ts; } } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && Number.isFinite(parseFloat(hrNode.textContent || ""))) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && Number.isFinite(parseFloat(tempNode.textContent || ""))) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const fileWpts = readWaypoints(xmlDoc); const summits = waypointSummits(points, fileWpts); if (summits.length) { const fixed = applySummits(points, summits); points.splice(0, points.length, ...fixed.points); maxEle = fixed.max; maxEleIdx = fixed.maxIndex; } const waypoints = fileWpts.slice(0, MAX_WAYPOINTS); const ptEles = points.map(p => p.ele), ptDists = points.map(p => p.dist); const climb = climbAlong(ptEles, ptDists); gain = climb.up; loss = climb.down; if (hasTime) ascentTimeSeconds = ascentSeconds(ptEles, ptDists, points.map(p => p.time)); const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false, eles: points.map(p => p.ele), times: hasTime ? points.map(p => p.time) : undefined, waypoints: waypoints.length ? waypoints : undefined, info: readGpxInfo(xmlDoc) }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); if (isTruncated) showToast(`File GPX incompleto o danneggiato: caricati solo i primi ${points.length} punti.`); else if (skippedPts || badEles) showToast(`File GPX in parte danneggiato: ${[skippedPts && `punti senza posizione saltati: ${skippedPts}`, badEles && `quote sbagliate corrette: ${badEles}`].filter(Boolean).join(", ")}.`); else if (fileWpts.length > MAX_WAYPOINTS) showToast(`Il file ha ${fileWpts.length} punti: caricati i primi ${MAX_WAYPOINTS}.`); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
+  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const isTruncated = xmlDoc.getElementsByTagName("parsererror").length > 0; const allPts = Array.from(xmlDoc.getElementsByTagName("trkpt")); if (isTruncated) allPts.pop(); const trkpts = allPts.filter(p => { const la = parseFloat(p.getAttribute("lat") || ""), lo = parseFloat(p.getAttribute("lon") || ""); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la !== 0 || lo !== 0); }); const skippedPts = allPts.length - trkpts.length; let badEles = 0; const rawEles = trkpts.map(p => { const txt = p.getElementsByTagName("ele")[0]?.textContent?.trim(); if (!txt) return undefined; const v = parseFloat(txt.replace(',', '.')); if (Number.isFinite(v)) return v; badEles++; return undefined; }); let lastEle = rawEles.find(v => v !== undefined) ?? 0; const fixedEles = rawEles.map(v => (lastEle = v ?? lastEle)); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const ele = fixedEles[i]; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs: number | undefined = undefined; if (timeNode) { const ts = new Date(timeNode.textContent || "").getTime(); if (Number.isFinite(ts)) { hasTime = true; timeTs = ts; } } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && Number.isFinite(parseFloat(hrNode.textContent || ""))) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && Number.isFinite(parseFloat(tempNode.textContent || ""))) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const fileWpts = readWaypoints(xmlDoc); const summits = waypointSummits(points, fileWpts); if (summits.length) { const fixed = applySummits(points, summits); points.splice(0, points.length, ...fixed.points); maxEle = fixed.max; maxEleIdx = fixed.maxIndex; } const waypoints = fileWpts.slice(0, MAX_WAYPOINTS); const ptEles = points.map(p => p.ele), ptDists = points.map(p => p.dist); const climb = climbAlong(ptEles, ptDists); gain = climb.up; loss = climb.down; if (hasTime) ascentTimeSeconds = ascentSeconds(ptEles, ptDists, points.map(p => p.time)); const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false, eles: points.map(p => p.ele), times: hasTime ? points.map(p => p.time) : undefined, waypoints: waypoints.length ? waypoints : undefined, info: readGpxInfo(xmlDoc) }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSettingsOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); if (isTruncated) showToast(`File GPX incompleto o danneggiato: caricati solo i primi ${points.length} punti.`); else if (skippedPts || badEles) showToast(`File GPX in parte danneggiato: ${[skippedPts && `punti senza posizione saltati: ${skippedPts}`, badEles && `quote sbagliate corrette: ${badEles}`].filter(Boolean).join(", ")}.`); else if (fileWpts.length > MAX_WAYPOINTS) showToast(`Il file ha ${fileWpts.length} punti: caricati i primi ${MAX_WAYPOINTS}.`); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
   const removeTrack = (id: string) => { setTracks(prev => { const newTracks = prev.filter(t => t.id !== id); if (newTracks.length === 0) setFilterByTrack(false); return newTracks.map((t, idx) => ({...t, color: TRACK_COLORS[idx % TRACK_COLORS.length]})); }); if (focusedTrackId === id) setFocusedTrackId(null); setHoveredTrackIndex(null); };
   const toggleTrackVisibility = (id: string) => {
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, hidden: !t.hidden } : t)));
   };
-  const centerOnTrack = (track: LoadedTrack, withOffset = false) => {
+  const centerOnTrack = (track: LoadedTrack, withOffset = false, retry = true) => {
     const map = mapRef.current;
     if (!map || track.latlngs.length === 0) return;
+    // Dalla Lista la mappa è nascosta e senza misure: prima la si mostra, poi si inquadra
+    if (!map.getContainer().clientHeight && retry) {
+      setViewMode('map');
+      requestAnimationFrame(() => requestAnimationFrame(() => { map.resize(); centerOnTrack(track, withOffset, false); }));
+      return;
+    }
     const lats = track.latlngs.map(p => p[0]);
     const lngs = track.latlngs.map(p => p[1]);
     const vh = map.getContainer().clientHeight || window.innerHeight;
@@ -2932,6 +2934,19 @@ export default function App() {
       [[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]],
       { padding: { top: 50, left: 50, right: 50, bottom: 50 + (withOffset ? Math.round(Math.max(vh / 3, Math.min(264, vh * 0.4))) : 0) } }
     );
+  };
+  // Elenco dei percorsi (menu Percorsi e Impostazioni › I miei percorsi)
+  const showTrack = (track: LoadedTrack) => {
+    setIsSettingsOpen(false);
+    if (track.hidden) toggleTrackVisibility(track.id);
+    // Con una scheda già aperta (nella Lista è solo nascosta) deve mostrare questo percorso, non quello di prima
+    if (isTrackPanelOpen) setFocusedTrackId(track.id);
+    centerOnTrack(track, isTrackPanelOpen);
+  };
+  const openTrackStats = (track: LoadedTrack) => {
+    setIsSettingsOpen(false); setIsTrailsMenuOpen(false);
+    setFocusedTrackId(track.id); setIsTrackPanelOpen(true); clearInspectedLocation();
+    centerOnTrack(track, true);
   };
   // Lista a blocchi: si disegnano 60 schede, le altre arrivano scorrendo (con migliaia di punti
   // disegnarle tutte insieme bloccava il passaggio alla lista)
@@ -4431,7 +4446,8 @@ export default function App() {
   // Pannello traccia chiuso: finisce anche il taglia/unisci (i pulsanti non restano nascosti)
   useEffect(() => { if (!isTrackPanelOpen) setTrackEditExitKey(k => k + 1); }, [isTrackPanelOpen]);
   // Aprire una traccia porta sulla mappa: nella Lista la sua scheda non si vede (difetto 132)
-  useEffect(() => { if (isTrackPanelOpen) setViewMode('map'); }, [isTrackPanelOpen, focusedTrackId]);
+  // Togliere un percorso da «I miei percorsi» invece non sposta dalla Lista
+  useEffect(() => { if (isTrackPanelOpen && !isSettingsOpen) setViewMode('map'); }, [isTrackPanelOpen, focusedTrackId]);
   // Dal 23/12/2026 il tocco sulla mappa non nasconde più nulla. Mentre si disegna restano ricerca, mappe, 3D, SOS e posizione.
   const hideTop = !showSuggestions && (pickingHome || trackEditActive);
   // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
@@ -4652,7 +4668,7 @@ export default function App() {
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
            <div data-map-work={mapWork || undefined} className={`relative z-[2900] has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
-             <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} </button>
+             <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} {pendingUpdate && viewMode === 'map' && <UpdateDot />} </button>
              <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
                <form onSubmit={handleGlobalSearch} className="w-full relative">
                  <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none"/>
@@ -4727,10 +4743,17 @@ export default function App() {
                        </span>
                      )}
                    </button>
-                   <button data-tour="profile" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Profilo e impostazioni">
-                     <UserIcon size={18}/>
-                     {pendingUpdate && <span data-update-dot className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-orange-500 border-2 border-zinc-900"><span className="sr-only">Aggiornamento pronto</span></span>}
-                   </button>
+                   {viewMode === 'list' ? (
+                     <button data-tour="settings" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
+                       <Settings size={18}/>
+                       {pendingUpdate && <UpdateDot />}
+                     </button>
+                   ) : (
+                     <button data-tour="profile" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
+                       <UserIcon size={18}/>
+                       {pendingUpdate && <UpdateDot />}
+                     </button>
+                   )}
                    <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
                      <Filter size={17}/>
                      {activeCount > 0 && (
@@ -4988,35 +5011,10 @@ export default function App() {
                         </span>
                       </button>
                     </div>
-                    <h3 className={`${SECTION_TITLE} mb-2`}>Le mie tracce</h3>
-                    {tracks.length === 0 ? (
-                        <div className="text-center p-4 border border-dashed border-zinc-700 rounded-xl bg-zinc-800/30"> <p className="text-xs text-zinc-400 mb-3">Nessuna traccia caricata.</p> <button onClick={() => fileInputRef.current?.click()} className="w-full py-2 bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"> <FileUp size={14}/> Carica GPX </button> </div>
-                    ) : (
-                        <div className="space-y-2">
-                           {tracks.map((track) => (
-                               <div key={track.id} className={`flex items-center justify-between p-2.5 bg-zinc-800 rounded-lg border gap-2 transition-opacity ${track.hidden ? 'border-zinc-800 opacity-60' : 'border-zinc-700'}`}> 
-                                  <button onClick={() => { if (track.hidden) toggleTrackVisibility(track.id); centerOnTrack(track); }} className="flex-1 min-w-0 text-left flex items-center gap-2 group cursor-pointer hover:bg-zinc-700/50 rounded p-1 -ml-1 transition-colors"> 
-                                    <div className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: track.color }} />
-                                    <div className="overflow-x-auto hide-scrollbar whitespace-nowrap mask-linear-fade w-full">
-                                       <span className={`text-xs font-bold transition-colors ${track.hidden ? 'line-through text-zinc-500' : 'text-zinc-200 group-hover:text-white'}`}>{track.name}</span>
-                                    </div>
-                                  </button> 
-                                  <div className="flex items-center gap-0.5">
-                                      <button
-                                        onClick={() => toggleTrackVisibility(track.id)}
-                                        className={`p-1.5 hover:bg-zinc-700 rounded transition-colors shrink-0 cursor-pointer ${track.hidden ? 'text-zinc-500 hover:text-zinc-300' : 'text-emerald-400 hover:text-emerald-300'}`}
-                                        title={track.hidden ? 'Mostra traccia sulla mappa' : 'Nascondi traccia dalla mappa'}
-                                      >
-                                        {track.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
-                                      </button>
-                                      <button onClick={() => { setFocusedTrackId(track.id); setIsTrackPanelOpen(true); setIsTrailsMenuOpen(false); clearInspectedLocation(); centerOnTrack(track, true); }} className="p-1.5 hover:bg-zinc-700 rounded text-zinc-400 hover:text-white transition-colors shrink-0 cursor-pointer" title="Statistiche"> <BarChart3 size={16}/> </button>
-                                      <button onClick={() => removeTrack(track.id)} className="p-1.5 hover:bg-zinc-700 rounded text-zinc-400 hover:text-red-400 transition-colors shrink-0 cursor-pointer" title="Rimuovi"> <Trash2 size={16}/> </button> 
-                                  </div>
-                               </div>
-                           ))}
-                           <button onClick={() => fileInputRef.current?.click()} className="w-full py-2 border border-zinc-700 hover:bg-zinc-800 text-zinc-300 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"> <Plus size={12}/> Aggiungi traccia GPX ({tracks.length} {tracks.length === 1 ? 'caricata' : 'caricate'}) </button>
-                        </div>
-                    )}
+                    <button type="button" onClick={() => { setIsTrailsMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('tracks'); }} className="mb-1 flex min-h-11 w-full items-center justify-between text-left text-sm font-bold text-zinc-200 cursor-pointer">
+                      I miei percorsi <ChevronRight size={18} className="shrink-0 text-zinc-500" />
+                    </button>
+                    <TrackList tracks={tracks} onShow={showTrack} onStats={openTrackStats} onToggle={toggleTrackVisibility} onRemove={removeTrack} onLoad={() => fileInputRef.current?.click()} />
                     {tracks.length > 0 && (
                       <div data-near-track className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
                         <Tile wide label="Filtra vicino al percorso" on={filterByTrack} onToggle={() => setFilterByTrack(!filterByTrack)} />
@@ -5287,7 +5285,7 @@ export default function App() {
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo }} />
+      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }} />
 
       {/* Toast Notification Banner */}
       {toastMessage && (

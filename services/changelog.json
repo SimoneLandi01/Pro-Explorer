@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.15", "date": "2026-12-28", "changes": [
+    ["nuovo", "«I miei percorsi»: una pagina con tutte le tue tracce, con distanza, salita e tempo. Si apre dalle Impostazioni o dal menu Percorsi."],
+    ["migliorato", "Impostazioni: il pulsante è anche nella Lista, a sinistra dei Filtri, e le voci sono divise in gruppi."],
+    ["migliorato", "Il pallino dell'aggiornamento pronto si vede anche sul pulsante della Lista."]
+  ] },
   { "version": "1.9.14", "date": "2026-12-28", "changes": [
     ["corretto", "Tracce di Komoot: salita e quota massima erano troppo basse, perché il file taglia le cime. Ora l'app rimette quello che manca, anche nelle tracce già salvate."],
     ["corretto", "Se il percorso passa sulla cima, la quota massima è quella ufficiale."],

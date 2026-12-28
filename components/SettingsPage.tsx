@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import SafeRange from './SafeRange.tsx';
@@ -9,6 +9,9 @@ import HomePicker from './HomePicker.tsx';
 import type { HomePlace } from '../services/homePlace.ts';
 import { fmtMax, fmtNum } from '../utils/poiText.ts';
 import NumberField from './NumberField.tsx';
+import { SECTION_TITLE } from './PanelUi.tsx';
+import TrackList from './TrackList.tsx';
+import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
 import { VersionHistory } from './WhatsNew.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
@@ -17,14 +20,17 @@ import { getLoadedBundlePois } from '../services/poiBundle.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
-export type SettingsSubPage = 'profile' | 'sos' | 'map' | 'data' | 'guide' | 'info';
-const SUB_PAGES: { id: SettingsSubPage; label: string; hint: string; Icon: any; color: string }[] = [
-  { id: 'profile', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
-  { id: 'sos', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
-  { id: 'map', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
-  { id: 'data', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
-  { id: 'guide', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
-  { id: 'info', label: 'Informazioni', hint: 'Versione, aggiornamenti e novità', Icon: Info, color: 'text-zinc-400' },
+export type SettingsSubPage = 'profile' | 'tracks' | 'sos' | 'map' | 'data' | 'guide' | 'info';
+type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
+const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
+const SUB_PAGES: { id: SettingsSubPage; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
+  { id: 'profile', group: 'Tu', label: 'Il mio profilo', hint: 'Contatto di emergenza, casa, operatore, passo, peso', Icon: User, color: 'text-orange-400' },
+  { id: 'tracks', group: 'Tu', label: 'I miei percorsi', hint: 'Le tracce GPX che hai caricato', Icon: Footprints, color: 'text-orange-400' },
+  { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
+  { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
+  { id: 'guide', group: 'App', label: "Guida dell'app", hint: 'Rivedi la guida, tutta o di un solo menu', Icon: BookOpen, color: 'text-emerald-400' },
+  { id: 'info', group: 'App', label: 'Informazioni', hint: 'Versione, aggiornamenti e novità', Icon: Info, color: 'text-zinc-400' },
 ];
 
 export interface SettingsPageProps {
@@ -51,7 +57,14 @@ export interface SettingsPageProps {
   setViewMode: any;
   showToast: (msg: string) => void;
   sosResolvedAltitude: any;
-  tracks: any;
+  tracks: LoadedTrack[];
+  /** Aperte dalla Lista: chiudendole si torna lì */
+  fromList: boolean;
+  showTrack: (track: LoadedTrack) => void;
+  openTrackStats: (track: LoadedTrack) => void;
+  toggleTrackVisibility: (id: string) => void;
+  removeTrack: (id: string) => void;
+  loadGpx: () => void;
   /** Aggiornamento pronto ma rimandato con la X: pallino sulla voce Informazioni */
   pendingUpdate: PendingUpdate | null;
   updateUserSettings: any;
@@ -68,7 +81,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo } = props;
+  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList } = props;
   return (
     <>
       {isSettingsOpen && (() => {
@@ -129,6 +142,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
         const totalWeightKg = (userSettings.bodyWeightKg || 75) + (userSettings.backpackWeightKg || 8);
         const approxKcalPerHourAscent = Math.round(totalWeightKg * 6.2);
+        const backLabel = fromList ? 'Torna alla Lista' : 'Torna alla Mappa';
         const currentPage = SUB_PAGES.find(sp => sp.id === settingsPage) || null;
 
         return (
@@ -140,7 +154,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   type="button"
                   onClick={() => (settingsPage ? setSettingsPage(null) : setIsSettingsOpen(false))}
                   className="p-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 transition-colors cursor-pointer shrink-0"
-                  title={settingsPage ? 'Torna alle Impostazioni' : 'Torna alla Mappa'}
+                  title={settingsPage ? 'Torna alle Impostazioni' : backLabel}
                 >
                   <ChevronLeft size={20} />
                 </button>
@@ -149,7 +163,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 </div>
                 <div className="min-w-0">
                   <h2 className="text-base sm:text-lg font-bold text-white leading-tight truncate">
-                    {currentPage ? currentPage.label : 'Profilo e impostazioni'}
+                    {currentPage ? currentPage.label : 'Impostazioni'}
                   </h2>
                   <p className="text-xs text-zinc-400 truncate">
                     {currentPage ? currentPage.hint : `Pro Explorer ${__WEB_VERSION__}`}
@@ -163,7 +177,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 className="hidden sm:flex px-3.5 py-2 rounded-xl bg-zinc-900 hover:bg-zinc-800 text-zinc-200 hover:text-white border border-zinc-800 text-xs font-bold items-center gap-1.5 transition-colors cursor-pointer shrink-0"
               >
                 <MapIcon size={14} className="text-orange-400" />
-                <span>Torna alla Mappa</span>
+                <span>{backLabel}</span>
               </button>
             </div>
 
@@ -171,27 +185,35 @@ export default function SettingsPage(props: SettingsPageProps) {
             <div className="flex-1 overflow-y-auto p-4 sm:p-6">
               <div className="max-w-2xl mx-auto flex flex-col gap-5 pb-12">
                 {/* Elenco delle sotto-pagine (come il menu Mappe) */}
-                {!settingsPage && (
-                  <nav className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800 shadow-xl">
-                    {SUB_PAGES.map(sp => (
-                      <button
-                        key={sp.id}
-                        type="button"
-                        onClick={() => setSettingsPage(sp.id)}
-                        className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-zinc-800 cursor-pointer"
-                      >
-                        <sp.Icon size={20} className={`${sp.color} shrink-0`} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block text-sm font-bold text-white">{sp.label}</span>
-                          <span className={`block text-[11px] truncate ${sp.id === 'info' && pendingUpdate ? 'text-emerald-400' : 'text-zinc-400'}`}>
-                            {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : sp.hint}
+                {!settingsPage && GROUPS.map(group => (
+                  <section key={group}>
+                    <h3 className={`${SECTION_TITLE} mb-1.5 px-1`}>{group}</h3>
+                    <nav className="bg-zinc-900 border border-zinc-800 rounded-2xl overflow-hidden divide-y divide-zinc-800 shadow-xl">
+                      {SUB_PAGES.filter(sp => sp.group === group).map(sp => (
+                        <button
+                          key={sp.id}
+                          type="button"
+                          onClick={() => setSettingsPage(sp.id)}
+                          className="w-full flex items-center gap-3 px-4 py-3.5 text-left active:bg-zinc-800 cursor-pointer"
+                        >
+                          <sp.Icon size={20} className={`${sp.color} shrink-0`} />
+                          <span className="min-w-0 flex-1">
+                            <span className="block text-sm font-bold text-white">{sp.label}</span>
+                            <span className={`block text-[11px] truncate ${sp.id === 'info' && pendingUpdate ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                              {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : sp.hint}
+                            </span>
                           </span>
-                        </span>
-                        {sp.id === 'info' && pendingUpdate && <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />}
-                        <ChevronRight size={18} className="text-zinc-500 shrink-0" />
-                      </button>
-                    ))}
-                  </nav>
+                          {sp.id === 'info' && pendingUpdate && <span className="w-2.5 h-2.5 rounded-full bg-orange-500 shrink-0" aria-hidden="true" />}
+                          <ChevronRight size={18} className="text-zinc-500 shrink-0" />
+                        </button>
+                      ))}
+                    </nav>
+                  </section>
+                ))}
+
+                {/* Lo stesso elenco del menu Percorsi, con più spazio (richiesta 5 del 27/12/2026) */}
+                {settingsPage === 'tracks' && (
+                  <TrackList roomy tracks={tracks} onShow={props.showTrack} onStats={props.openTrackStats} onToggle={props.toggleTrackVisibility} onRemove={props.removeTrack} onLoad={props.loadGpx} />
                 )}
 
                 {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
