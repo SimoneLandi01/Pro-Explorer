@@ -1,6 +1,7 @@
 // Punti dentro il GPX di una traccia: aggiungere, togliere, riconoscere. La linea non cambia mai (richiesta 34).
 import type { POI } from '../types.ts';
 import { getDistance } from '../utils/geo.ts';
+import { fixFoodLabel } from '../utils/placeKind.ts';
 import type { CardPoint } from '../utils/mapPoint.ts';
 import { makeWaypoint, MAX_WAYPOINTS, typeOfKind, webPage } from './gpxFile.ts';
 import type { LoadedTrack } from './trackTypes.ts';
@@ -43,7 +44,7 @@ export function cleanGpxExtras(t: LoadedTrack): LoadedTrack {
   if (!t.waypoints && !t.info) return t;
   const text = (v: unknown) => (typeof v === 'string' && v ? v : undefined);
   const good = Array.isArray(t.waypoints) ? t.waypoints.filter(w => w && text(w.id) && typeof w.name === 'string'
-    && Number.isFinite(w.coordinates?.lat) && Number.isFinite(w.coordinates?.lng)).slice(0, MAX_WAYPOINTS) : [];
+    && Number.isFinite(w.coordinates?.lat) && Number.isFinite(w.coordinates?.lng)).slice(0, MAX_WAYPOINTS).map(fixFoodLabel) : [];
   const info = { desc: text(t.info?.desc), type: text(t.info?.type), link: webPage(text(t.info?.link)) };
   return { ...t, waypoints: good.length ? good : undefined, info: info.desc || info.type || info.link ? info : undefined };
 }

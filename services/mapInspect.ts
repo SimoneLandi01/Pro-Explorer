@@ -5,6 +5,7 @@ import type * as maplibregl from 'maplibre-gl';
 import { BASE_POI_LAYERS, HUT_LAYERS } from './mainMap.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { MAP_POI_LABELS } from './mapPoiLabels.ts';
+import { foodKind } from '../utils/placeKind.ts';
 
 /** Sorgente della mappa Montagna nello stile (vedi maplibreStyle.ts). */
 const SRC = 'outdoor';
@@ -117,7 +118,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
       };
     }
     if (layer === 'pois') {
-      const kind = str(p.kind);
+      const kind = foodKind(str(p.kind), name);
       const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
       const facts = contactFacts(p);
       if (kind === 'lift' && p.lift) facts.unshift({ label: 'Impianto', value: LIFT_LABELS[str(p.lift)] || str(p.lift) });

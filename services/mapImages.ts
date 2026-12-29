@@ -22,7 +22,7 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   'poi-food': { icon: Soup, color: '#c0392b' },
   'poi-shelter': { icon: Umbrella, color: '#795548' },
   'poi-info': { icon: Info, color: '#2f5fb3' },
-  // Come Mapy (21/12/2026): ristorante, caffè e bar distinti ('food' resta per le mappe vecchie)
+  // Come Mapy (21/12/2026): ristorante, caffè e bar distinti ('food', il ristoro, è per le malghe: foodKind in utils/placeKind.ts)
   'poi-restaurant': { icon: UtensilsCrossed, color: '#c0392b' },
   'poi-cafe': { icon: Coffee, color: '#c0392b' },
   'poi-bar': { icon: Wine, color: '#c0392b' },

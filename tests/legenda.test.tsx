@@ -26,7 +26,7 @@ describe('legenda', () => {
     expect(drawn.length).toBeGreaterThan(20);
     for (const m of MAPS) {
       const kinds = items(m).flatMap(i => (i.sample.type === 'icon' ? [i.sample.kind] : []));
-      expect(drawn.filter(k => k !== 'food' && !kinds.includes(k)), m).toEqual([]);
+      expect(drawn.filter(k => !kinds.includes(k)), m).toEqual([]);
       expect(kinds).toEqual(expect.arrayContaining(['rifugio', 'bivacco']));
     }
   });

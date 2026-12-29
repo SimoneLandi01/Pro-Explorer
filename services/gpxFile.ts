@@ -3,7 +3,7 @@
 import { POIType, SignalStrength, type POI } from '../types.ts';
 import { escapeHtml } from '../utils/html.ts';
 import { getDistance } from '../utils/geo.ts';
-import { KIND_OF_LABEL, placeKind } from '../utils/placeKind.ts';
+import { fixFoodLabel, KIND_OF_LABEL, placeKind } from '../utils/placeKind.ts';
 import { equipmentText } from '../utils/pointInfo.ts';
 import { MAP_POI_LABELS } from './mapPoiLabels.ts';
 import { summitReached, type SummitUpdate } from './summitCalibration.ts';
@@ -65,7 +65,7 @@ const labelOfKind = (kind: { type: POIType; mapKind?: string }): string =>
     : MAP_POI_LABELS[kind.mapKind] ?? Object.keys(KIND_OF_LABEL).find(l => KIND_OF_LABEL[l] === kind.mapKind) ?? 'Punto del GPX';
 
 /** Punto da tenere in un GPX, con gli stessi campi dei punti dell'app: stessa goccia e stessa scheda. */
-export const makeWaypoint = (p: { lat: number; lng: number; name: string; altitude?: number | null; label?: string; type?: POIType; mapKind?: string; description?: string }): POI => ({
+export const makeWaypoint = (p: { lat: number; lng: number; name: string; altitude?: number | null; label?: string; type?: POIType; mapKind?: string; description?: string }): POI => fixFoodLabel({
   id: `wpt-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}`,
   name: p.name, type: p.type ?? POIType.VIEWPOINT, mapKind: p.mapKind, categoryLabel: p.label || undefined,
   coordinates: { lat: p.lat, lng: p.lng }, altitude: p.altitude || 0,

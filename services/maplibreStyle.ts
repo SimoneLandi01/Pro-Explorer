@@ -3,6 +3,13 @@
 // protocollo dem-local://), entrambe lette dai file salvati nel telefono: vedi maplibreProtocols.ts.
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
 
+/** Tipo di un punto per l'icona: le malghe segnate «caffè» o «bar» sono un ristoro. Stessa regola di foodKind (utils/placeKind.ts). */
+const POI_NAME = ['coalesce', ['get', 'name'], ''];
+export const poiKind = ['case',
+  ['all', ['in', ['get', 'kind'], ['literal', ['cafe', 'bar']]],
+    ['any', ['==', ['slice', POI_NAME, 0, 6], 'Malga '], ['==', ['slice', POI_NAME, 0, 7], 'Casera '], ['==', ['slice', POI_NAME, -3], 'Alm'], ['in', 'eralm', POI_NAME]]],
+  'food', ['get', 'kind']] as unknown as ExpressionSpecification;
+
 const REG = ['Noto Sans Regular'];
 const MED = ['Noto Sans Medium'];
 const ITA = ['Noto Sans Italic'];
@@ -349,7 +356,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           kind('bus', 'picnic', 'parking', 'food', 'info', 'restaurant', 'cafe', 'bar', 'hotel', 'church', 'cross', 'tower'),
           ['any', ['!=', ['get', 'kind'], 'hotel'], ['!', ['in', 'rifug', ['downcase', ['coalesce', ['get', 'name'], '']]]]],
         ],
-        layout: { 'icon-image': ['concat', 'poi-', ['get', 'kind']], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
+        layout: { 'icon-image': ['concat', 'poi-', poiKind], 'icon-size': lin([[15, 0.65], [17, 0.9]]), 'icon-padding': 1 },
         paint: { 'icon-opacity': UNLESS_PICKED },
       },
 

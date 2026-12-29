@@ -26,6 +26,8 @@ const openSettings = async p => {
 const openOffline = async p => { await openSettings(p); await p.tap('Mappe offline'); await sleep(600); };
 const load = (p, name, make) => p.file(`input[accept="${GPX}"]`, name, make);
 const go = (p, [lng, lat], zoom = 13) => p.js(`__mlMap.jumpTo({center:[${lng},${lat}],zoom:${zoom},pitch:0,bearing:0})`);
+/** Conta in window.__vib le vibrazioni accettate dal telefono */
+const watchVibration = p => p.js(`if(!window.__vib){window.__vib=0;const v=navigator.vibrate.bind(navigator);navigator.vibrate=x=>{const r=v(x);if(r)window.__vib++;return r}}`);
 const drawn = p => p.js('return __mlMap.queryRenderedFeatures().length');
 const press = async (p, x, y) => { await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const opfs = body => `const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); ${body}`;
@@ -840,7 +842,63 @@ const S = {
     ok(!p.errors.length, p.errors[0]);
     return `isoipsa più alta/quota: ${out.join(', ')}; cartelli al Pisciadù ${w} e ${s} m`;
   },
+  /** Richiesta 36: un colpetto scegliendo un punto, con un interruttore. Difetto 168: una malga non è un «Caffè» */
+  async vibrazione(p) {
+    const card = 'document.querySelector("[data-point-card]")', MALGA = [11.89954, 46.59718];
+    // Conta le chiamate accettate; che il telefono vibri davvero lo dice Android (appops)
+    const watch = () => watchVibration(p), count = () => p.js('return window.__vib');
+    const real = () => { const t = /time=\+(?:(\d+)d)?(?:(\d+)h)?(?:(\d+)m(?!s))?(?:(\d+)s)?/.exec(adb('shell', 'cmd', 'appops', 'get', PKG, 'VIBRATE')); return t ? (+t[1] || 0) * 86400 + (+t[2] || 0) * 3600 + (+t[3] || 0) * 60 + (+t[4] || 0) : Infinity; }; // secondi dall'ultima
+    const hold = async () => {
+      await go(p, MALGA, 17.5); await p.until('__mlMap.areTilesLoaded()&&__mlMap.queryRenderedFeatures({layers:["poi-minor"]}).some(f=>f.properties.name==="Malga Paraciora")', 12000, 'malga disegnata'); await sleep(700);
+      await press(p, ...await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(),q=__mlMap.project(${JSON.stringify(MALGA)});return [q.x+r.x,q.y+r.y]`));
+      await p.until(card, 5000, 'scheda della malga'); await sleep(500);
+    };
+    const shut = async () => { await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'scheda chiusa'); await sleep(500); };
+    const SW = '[role="switch"][aria-label="Vibrazione sui punti"]';
+    const flip = async on => {
+      await p.tap('[data-tour="list"]'); await sleep(600); await p.tap('[data-tour="settings"]'); await sleep(600);
+      await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Mappa predefinita, coordinate')).click()`); await p.until(`document.querySelector('${SW}')`, 4000, 'interruttore');
+      if (await p.js(`return document.querySelector('${SW}').getAttribute('aria-checked')==='true'`) !== on) await p.js(`document.querySelector('${SW}').click()`);
+      await sleep(400); ok(await p.js(`return document.querySelector('${SW}').getAttribute('aria-checked')`) === String(on), 'interruttore fermo');
+      await p.tap('[title="Torna alle Impostazioni"]'); await sleep(400); back(); await sleep(700); await p.tap('[data-tour="list"]'); await sleep(900);
+    };
+    // Da pagina appena aperta: la prima pressione è quella che il telefono rifiutava (difetto 169)
+    const fresh = async () => { await p.reload(); await p.until('window.__mlMap?.loaded()', 30000, 'mappa dopo il riavvio'); await sleep(1500); await watch(); };
+    await fresh(); p.errors.length = 0;
+    await hold(); const text = await p.js(`return ${card}.innerText`), kind = await p.js('return document.querySelector("[data-selected-poi]")?.dataset.kind');
+    ok(/Ristoro/.test(text) && !/Caffè/.test(text) && kind === 'food', `la malga è «${text.split('\n')[1]}», simbolo ${kind}`);
+    ok(await count() === 1, `pressione prolungata: ${await count()} vibrazioni`); ok(real() < 6, `Android non ha fatto vibrare il telefono: ultima volta ${real()} s fa`); await shut();
+    try {
+      await flip(false); await hold(); ok(await count() === 1 && real() > 5, 'vibra anche da spenta'); await shut();
+      await fresh();
+      await hold(); ok(await count() === 0, 'spenta, ma dopo il riavvio vibra di nuovo'); await shut();
+    } finally { await flip(true); }
+    await hold(); ok(await count() === 1, 'riaccesa, non vibra'); await shut();
+    ok(!p.errors.length, p.errors[0]);
+    return `la malga è un «Ristoro»; un colpetto alla scelta, zitta da spenta anche dopo il riavvio; vibrazione vera, confermata da Android`;
+  },
   /** Difetto 90: panchine, cartelli, parcheggi, bagni... scelti sulla mappa diventano una goccia grande, tolta con la scheda */
+  /** Richiesta 36: un segnaposto toccato vibra; disegnando un percorso o scegliendo la casa no, perché non si apre nessuna scheda */
+  async 'vibrazione-segnaposto'(p) {
+    const card = 'document.querySelector("[data-point-card]")', count = () => p.js('return window.__vib');
+    const PINS = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>e.querySelector("svg")&&!/\\d/.test(e.innerText)&&!e.closest("[data-home-marker]")&&!e.querySelector("[data-home-marker]"))';
+    await p.js(`const k='mountpro_startup_filters_v1';localStorage.setItem(k,JSON.stringify({...JSON.parse(localStorage.getItem(k)||'{}'),selectedTypes:['Rifugio'],homeMaxKm:0}))`);
+    await p.reload(); await p.until('window.__mlMap?.loaded()', 30000, 'mappa'); await go(p, [11.812, 46.488], 13.5); await p.until(`${PINS}.length`, 8000, 'segnaposto di un rifugio');
+    await p.js(`const r=${PINS}[0].getBoundingClientRect(),m=__mlMap.getContainer().getBoundingClientRect();__mlMap.jumpTo({center:__mlMap.unproject([r.x+r.width/2-m.x,r.y+r.height/2-m.y]),zoom:15})`); await sleep(1500);
+    const tapPin = async () => { const at = await p.js(`return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-innerWidth/2,a[1]-innerHeight/2)-Math.hypot(b[0]-innerWidth/2,b[1]-innerHeight/2))[0]`); ok(at, 'nessun segnaposto'); await p.tapXY(...at); await sleep(900); };
+    await watchVibration(p); await tapPin(); ok(await p.js(`return !!${card}`), 'scheda del rifugio non aperta'); ok(await count() === 1, `segnaposto toccato: ${await count()} vibrazioni`);
+    await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await sleep(600);
+    // Un rifugio scelto e poi chiuso: il suo segnaposto è lo stesso di prima e deve vibrare ancora
+    await tapPin(); ok(await count() === 2, `ritoccato: ${await count()} vibrazioni`); await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await sleep(600);
+    const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`));
+    const had = await p.js(db(`return (await q(st('readonly').get('tour_waypoints_v1')))?.value||[]`));
+    try {
+      await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
+      const n = await wps(); await tapPin(); await p.tap('[data-tour="draw-done"]'); await sleep(700);
+      ok(await wps() === n + 1, 'il rifugio toccato non è diventato una tappa'); ok(await count() === 2, 'vibra anche disegnando');
+    } finally { await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:${JSON.stringify(had)},updatedAt:Date.now()}))`)); }
+    return 'un colpetto a ogni segnaposto toccato, anche ritoccato; disegnando mette la tappa e tace';
+  },
   async goccia(p) {
     const card = 'document.querySelector("[data-point-card]")', done = [];
     await go(p, CANAZEI, 16.3); await sleep(2500); p.errors.length = 0;
@@ -890,7 +948,9 @@ const S = {
     await p.reload(); await go(p, at, 15.6); await sleep(3000); // stato messo dall'app, non dalla prova
     const o = await closeAndCount();
     ok(o.n > 0, 'la mappa non si è ridisegnata'); ok(o.max < 15, `chiusa la scheda appare l'ombrello (${o.max} pixel marroni)`);
-    ok(await p.js(`return __mlMap.queryRenderedFeatures({layers:['ov-huts']}).some(f=>/Bontadini/.test(f.properties.name))`), 'manca l\'icona del bivacco');
+    // Con «Bivacco» acceso nei Filtri l'icona è il segnaposto dei Filtri, altrimenti quella della mappa
+    const [x, y] = await spot(), pin = `[...document.querySelectorAll('.maplibregl-marker')].some(e=>{const r=(e.querySelector('svg')??e).getBoundingClientRect();return r.width>0&&Math.hypot(r.x+r.width/2-${x},r.y+r.height/2-${y})<25})`;
+    ok(await p.js(`return __mlMap.queryRenderedFeatures({layers:['ov-huts']}).some(f=>/Bontadini/.test(f.properties.name))||${pin}`), 'manca l\'icona del bivacco');
     return `scheda chiusa senza lampo (${o.max} pixel dell'ombrello, senza correzione ${without.max}), icona del bivacco al suo posto`;
   },
   /** Difetto 91: con più filtri accesi ogni gruppo ha un pallino nero per tipo, col bordo del suo colore */
@@ -1413,7 +1473,8 @@ const S = {
     // Scheda aperta: niente pulsanti della mappa che spuntano dai bordi (25/12/2026)
     await p.tap('[aria-label="Chiudi mappe"]'); await sleep(900);
     const cam = await p.js(`const r=__mlMap.getCanvas().getBoundingClientRect();return __mlMap.queryRenderedFeatures({layers:["ov-webcam-icone"]}).filter(f=>!f.properties.cluster&&!f.properties.point_count).map(f=>{const q=__mlMap.project(f.geometry.coordinates);return [q.x+r.x,q.y+r.y]}).find(([x,y])=>x>30&&x<innerWidth-90&&y>150&&y<innerHeight-150&&document.elementFromPoint(x,y)?.closest('.maplibregl-map'))`);
-    ok(cam, 'nessuna webcam da toccare'); await p.tapXY(...cam); await p.until('document.querySelector("[data-webcam-card]")', 5000, 'scheda webcam'); await sleep(600);
+    ok(cam, 'nessuna webcam da toccare'); await watchVibration(p); const shaken = await p.js('return window.__vib'); await p.tapXY(...cam); await p.until('document.querySelector("[data-webcam-card]")', 5000, 'scheda webcam'); await sleep(600);
+    ok(await p.js('return window.__vib') === shaken + 1, 'aprendo la webcam non vibra una volta sola');
     // I pulsanti restano (richiesta del proprietario): la scheda, un po' più larga, copre del tutto quelli dietro
     const out = await p.js(`const c=document.querySelector('[data-webcam-card]').getBoundingClientRect();const all=[document.querySelector('[data-map-side]'),document.querySelector('[data-map-left]')].flatMap(e=>[...e.querySelectorAll('button,[data-tour],canvas,svg')]).filter(e=>getComputedStyle(e).visibility!=='hidden').map(e=>[e.getAttribute('aria-label')||e.title||e.tagName,e.getBoundingClientRect()]).filter(([,r])=>r.width>0);
       return {n:all.length, fuori:all.filter(([,r])=>r.bottom>c.top+1&&(r.left<c.left||r.right>c.right||r.bottom>c.bottom)).map(([n])=>n)}`);
@@ -1471,7 +1532,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, 'posti-meteo': 70, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { info: 90, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

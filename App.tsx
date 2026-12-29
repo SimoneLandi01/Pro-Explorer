@@ -213,6 +213,7 @@ import TrackList from './components/TrackList.tsx';
 import OfflineManager from './components/OfflineManager.tsx';
 import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
+import { setPointVibration, vibrateOnPoint } from './services/vibration.ts';
 import { loadPlaces, parsePlaces, savePlaces, type WeatherTarget } from './services/weatherPlaces.ts';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
@@ -251,7 +252,7 @@ import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
 import { useOnline } from './hooks/useOnline.ts';
-import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
+import { fixFoodLabel, KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
@@ -426,7 +427,7 @@ export default function App() {
       const raw = localStorage.getItem('mountpro_recent_searches_v1');
       if (!raw) return [];
       const parsed = JSON.parse(raw);
-      return Array.isArray(parsed) ? parsed.slice(0, 12) : [];
+      return Array.isArray(parsed) ? parsed.filter(p => p?.id && p.coordinates).slice(0, 12).map(fixFoodLabel) : [];
     } catch {
       return [];
     }
@@ -535,7 +536,7 @@ export default function App() {
           if (existing) {
             if (p.userNote) baseMap.set(p.id, { ...existing, userNote: p.userNote });
           } else {
-            baseMap.set(p.id, p);
+            baseMap.set(p.id, fixFoodLabel(p));
           }
         });
         
@@ -2240,6 +2241,7 @@ export default function App() {
       appendTapStop({ id: newTapId(), name: poi.name || poi.type, lat, lng, altitude: poi.altitude > 0 ? poi.altitude : null }, poi.coordinates);
       return;
     }
+    vibrateOnPoint();
     clearInspectedLocation();
     setSelectedPoi(poi);
     setIsDetailPanelOpen(false);
@@ -3347,6 +3349,7 @@ export default function App() {
     clearInspectedLocation();
   };
 
+  useEffect(() => { setPointVibration(userSettings.vibrateOnPoint); }, [userSettings.vibrateOnPoint]);
   useEffect(() => { document.documentElement.classList.toggle('alto-contrasto', userSettings.highContrast); }, [userSettings.highContrast]);
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
@@ -3472,9 +3475,7 @@ export default function App() {
               const ll = map.unproject([clientX - rect.left, clientY - rect.top]);
               isLongPressTriggeredRef.current = true;
               lastLongPressAt = Date.now();
-              if (navigator.vibrate) {
-                try { navigator.vibrate(40); } catch (err) {}
-              }
+              vibrateOnPoint();
               inspectAt([clientX - rect.left, clientY - rect.top], ll.lat, ll.lng);
               cancelLongPress();
             }, 500);
@@ -3516,9 +3517,7 @@ export default function App() {
             if (Date.now() - lastLongPressAt < 1500 || Date.now() - lastRotateEnd < 400) return;
             isLongPressTriggeredRef.current = true;
             lastLongPressAt = Date.now();
-            if (navigator.vibrate) {
-              try { navigator.vibrate(40); } catch (err) {}
-            }
+            vibrateOnPoint();
             inspectAt([e.point.x, e.point.y], e.lngLat.lat, e.lngLat.lng);
           });
 
@@ -4626,7 +4625,7 @@ export default function App() {
   // Webcam (solo in prova): la scheda prende il posto delle altre in basso, un gruppo avvicina solo la mappa
   tapWebcamRef.current = pt => {
     const hit = trackEditActive ? null : webcamTapRef.current(pt);
-    if (hit === 'scheda') { clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); setIsTrackPanelOpen(false); }
+    if (hit === 'scheda') { vibrateOnPoint(); clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); setIsTrackPanelOpen(false); }
     return !!hit;
   };
   useEffect(() => {

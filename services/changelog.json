@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.26", "date": "2026-12-29", "changes": [
+    ["nuovo", "Vibrazione sui punti: un colpetto quando scegli un punto sulla mappa. Si spegne in Impostazioni, Mappa."],
+    ["corretto", "Malghe: alcune erano chiamate «Caffè» o «Bar», come in OpenStreetMap. Ora sono «Ristoro», con la ciotola, sulla mappa e nella ricerca."]
+  ] },
   { "version": "1.9.25", "date": "2026-12-29", "changes": [
     ["nuovo", "Meteo: il tuo elenco di posti, separato dai preferiti. Cerca un paese, una cima o un passo, oppure premi «Aggiungi» sul meteo aperto."],
     ["nuovo", "In alto vedi subito la temperatura di adesso di ogni posto. Le previsioni restano salvate anche per quando non c'è rete."],

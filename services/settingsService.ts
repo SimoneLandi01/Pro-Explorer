@@ -36,6 +36,8 @@ export interface UserAppSettings {
   coordinateFormat: 'dd' | 'dms';
   /** Testi più chiari e bordi più netti, per il sole forte. */
   highContrast: boolean;
+  /** Vibrazione breve quando si sceglie un punto sulla mappa (services/vibration.ts). */
+  vibrateOnPoint: boolean;
 }
 
 export interface SavedStartupMapState {
@@ -146,6 +148,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   coordFormat: 'dd',
   coordinateFormat: 'dd',
   highContrast: false,
+  vibrateOnPoint: true,
 };
 
 export const loadUserSettings = (): UserAppSettings => {

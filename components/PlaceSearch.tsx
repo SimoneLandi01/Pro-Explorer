@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { searchNames, type NameHit } from '../services/nameIndex';
 import { NAME_KIND_INFO } from '../services/osmService';
+import { foodKind } from '../utils/placeKind';
 
 /** «Passo montano · 2214 m · Canazei»: tanti luoghi hanno lo stesso nome */
 export const hitDetail = (h: NameHit): string =>
-  [NAME_KIND_INFO[h.kind]?.[1], h.ele > 0 && `${h.ele} m`, h.locality !== h.name && h.locality].filter(Boolean).join(' · ');
+  [NAME_KIND_INFO[foodKind(h.kind, h.name)]?.[1], h.ele > 0 && `${h.ele} m`, h.locality !== h.name && h.locality].filter(Boolean).join(' · ');
 
 /** Cerca un luogo solo nell'elenco dentro l'app: funziona senza rete e quello che si scrive non va su internet. */
 export default function PlaceSearch({ label, empty, center, onPick, autoFocus }: {

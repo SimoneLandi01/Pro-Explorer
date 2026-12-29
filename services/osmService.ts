@@ -5,6 +5,7 @@ import { ASPECT_NAMES } from './aspectService.ts';
 import type { AspectCode } from '../utils/aspect.ts';
 import { isOnline } from './network.ts';
 import { getDistance } from '../utils/geo.ts';
+import { foodKind } from '../utils/placeKind.ts';
 import { NameHit, nameParts, namesInBox, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
@@ -415,6 +416,7 @@ export const classifyOsmSearchFeature = (
     ['hotel', 'guest_house', 'hostel', 'motel', 'apartment'].includes(tourism) ? 'Albergo'
     : tourism === 'camp_site' || tourism === 'caravan_site' ? 'Campeggio'
     : amenity === 'restaurant' || amenity === 'fast_food' ? 'Ristorante'
+    : amenity && foodKind(amenity === 'pub' || amenity === 'biergarten' ? 'bar' : amenity, rawName) === 'food' ? 'Ristoro' // malga (difetto 168)
     : amenity === 'cafe' ? 'Caffè'
     : amenity === 'bar' || amenity === 'pub' || amenity === 'biergarten' ? 'Bar'
     : amenity === 'place_of_worship' || building === 'church' || building === 'chapel' ? 'Chiesa'
@@ -808,13 +810,14 @@ export const NAME_KIND_INFO: Record<string, [POIType, string, NonNullable<POI['o
   hotel: [POIType.VIEWPOINT, 'Albergo', 'place'],
   restaurant: [POIType.VIEWPOINT, 'Ristorante', 'place'],
   cafe: [POIType.VIEWPOINT, 'Caffè', 'place'],
+  food: [POIType.VIEWPOINT, 'Ristoro', 'place'],
   bar: [POIType.VIEWPOINT, 'Bar', 'place'],
   info: [POIType.VIEWPOINT, 'Ufficio turistico', 'place'],
   takeoff: [POIType.VIEWPOINT, 'Decollo parapendio', 'place'],
 };
 
 export const nameHitToPoi = (hit: NameHit): POI => {
-  const [type, categoryLabel, osmSubkind] = NAME_KIND_INFO[hit.kind] || [POIType.VIEWPOINT, 'Luogo', 'place'];
+  const [type, categoryLabel, osmSubkind] = NAME_KIND_INFO[foodKind(hit.kind, hit.name)] || [POIType.VIEWPOINT, 'Luogo', 'place'];
   return {
     id: `nam-${hit.kind}-${hit.lat.toFixed(4)}-${hit.lng.toFixed(4)}`,
     name: hit.name,

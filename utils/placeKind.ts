@@ -12,8 +12,18 @@ export const KIND_OF_LABEL: Record<string, string> = {
   'Stazione impianto': 'lift', 'Impianto di risalita': 'aerialway', 'Stazione': 'train', 'Fermata': 'bus',
   'Via ferrata': 'ferrata', 'Arrampicata': 'climbing', 'Sentiero': 'path', 'Strada': 'road',
   'Grotta': 'cave', 'Campeggio': 'camp', 'Parcheggio': 'parking', 'Pensilina o ricovero': 'shelter',
-  'Croce': 'cross', 'Chiesa': 'church', 'Albergo': 'hotel', 'Ristorante': 'restaurant', 'Caffè': 'cafe', 'Bar': 'bar',
+  'Croce': 'cross', 'Chiesa': 'church', 'Albergo': 'hotel', 'Ristorante': 'restaurant', 'Caffè': 'cafe', 'Bar': 'bar', 'Ristoro': 'food',
   'Ufficio turistico': 'info', 'Decollo parapendio': 'takeoff', 'Riserva naturale': 'reserve',
+};
+/** In OpenStreetMap molte malghe dove si beve qualcosa sono segnate «caffè» o «bar», come in città (difetto 168).
+ *  Il nome dice che cosa sono: per noi sono un «Ristoro». I ristoranti restano tali. Stessa regola in poiKind (services/maplibreStyle.ts). */
+const DAIRY_NAME = /^(Malga|Casera) |Alm$|eralm/;
+export const foodKind = (kind: string, name: string): string => ((kind === 'cafe' || kind === 'bar') && DAIRY_NAME.test(name) ? 'food' : kind);
+/** I punti salvati prima della 1.9.26 (archivio, ricerche recenti, GPX) hanno in memoria l'etichetta vecchia, anche all'inizio della descrizione. */
+export const fixFoodLabel = (poi: POI): POI => {
+  const kind = poi.mapKind ?? KIND_OF_LABEL[poi.categoryLabel ?? ''];
+  if (!kind || foodKind(kind, poi.name) === kind) return poi;
+  return { ...poi, categoryLabel: 'Ristoro', description: poi.description?.replace(/^(Caffè|Bar)(?= •|$)/, 'Ristoro'), ...(poi.mapKind && { mapKind: 'food' }) };
 };
 /** Questi sono proprio i tipi dei Filtri: tengono la loro icona */
 export const FILTER_LABELS = ['Rifugio', 'Bivacco', 'Ricovero', 'Fontana / Sorgente', 'Area picnic', 'Punto panoramico'];

@@ -30,7 +30,7 @@ const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label:
   { id: 'tracks', group: 'Tu', label: 'I miei percorsi', hint: 'Le tracce GPX che hai caricato', Icon: Footprints, color: 'text-orange-400' },
   { id: 'sport', group: 'Tu', label: 'Preset sport', hint: 'Mappa, livelli, punti e passo di ogni sport', Icon: MountainSnow, color: 'text-orange-400' },
   { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
-  { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
   { id: 'guide', group: 'App', label: "Guida dell'app", hint: 'Rivedi la guida e la legenda della mappa', Icon: BookOpen, color: 'text-emerald-400' },
@@ -745,6 +745,24 @@ export default function SettingsPage(props: SettingsPageProps) {
                       </div>
                       <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.highContrast ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
                         <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.highContrast ? 'left-5' : 'left-0.5'}`} />
+                      </div>
+                    </button>
+
+                    {/* Vibrazione alla scelta di un punto (richiesta 36): una scelta sola per tutta l'app, services/vibration.ts */}
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={userSettings.vibrateOnPoint}
+                      aria-label="Vibrazione sui punti"
+                      onClick={() => updateUserSettings({ vibrateOnPoint: !userSettings.vibrateOnPoint })}
+                      className="w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3 text-left cursor-pointer"
+                    >
+                      <div>
+                        <div className="text-xs font-bold text-white">Vibrazione sui punti</div>
+                        <div className="text-[11px] text-zinc-400">Un colpetto quando scegli un punto sulla mappa</div>
+                      </div>
+                      <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.vibrateOnPoint ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
+                        <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.vibrateOnPoint ? 'left-5' : 'left-0.5'}`} />
                       </div>
                     </button>
 

@@ -167,9 +167,9 @@ function build(theme: MapTheme) {
       id: 'punti', title: 'Punti e rifugi',
       defs: [
         icon('rifugio', 'Rifugio'), icon('bivacco', 'Bivacco'),
-        // «food» c'è solo nelle mappe vecchie; il lago sta con le acque
-        ...Object.entries(MAP_POI_LABELS).filter(([k]) => k !== 'food' && k !== 'lake')
-          .map(([k, label]) => (k === 'water' ? icon(k, label, 'Non sempre è segnato se si può bere') : icon(k, label))),
+        // il lago sta con le acque
+        ...Object.entries(MAP_POI_LABELS).filter(([k]) => k !== 'lake')
+          .map(([k, label]) => (k === 'water' ? icon(k, label, 'Non sempre è segnato se si può bere') : k === 'food' ? icon(k, label, 'Malghe con caffè o bar') : icon(k, label))),
       ],
     },
     {

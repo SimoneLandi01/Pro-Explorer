@@ -1,6 +1,6 @@
 # Gruppo 3: menu e profilo
 
-Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Punto 4 fatto (1.9.24 e 1.9.25). Prossimo: la vibrazione (36), punto 5.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
+Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31, 36 e 44 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Punto 4 fatto (1.9.24 e 1.9.25). Punto 5 fatto (1.9.26). Prossimo: le schermate deboli (44), punto 6.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
 
 ## Ordine
 
@@ -48,8 +48,8 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
    - **13, com'è fatto:** elenco in `services/weatherPlaces.ts` (`mountpro_weather_places_v1`, al massimo 20; entro 150 m è lo stesso posto), striscia in alto nel pannello Meteo (`components/WeatherPlaces.tsx`), ricerca dentro l'app in `components/PlaceSearch.tsx` (la stessa di «Casa»). Aprendo il pannello `refreshPlacesWeather` scarica in una richiesta sola le previsioni più vecchie di mezz'ora; quelle dei posti non si buttano mai per far spazio ad altri punti. Oltre un'ora la striscia scrive l'età. L'elenco entra nel backup completo (`weatherPlaces`); un file vecchio non lo tocca.
    - **13, per le notifiche (gruppo 5):** aggiungere un campo al posto (`WeatherPlace`) e l'interruttore sotto il nome, accanto a «Togli». `parsePlaces` tiene solo i campi che conosce: va aggiornata insieme.
    - **Prove della 13:** `tests/postiMeteo.test.tsx`, scenario `posti-meteo` (rete vera).
-5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
-6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.
+5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app. **Fatto con la 1.9.26:** `services/vibration.ts` è l'unico posto che fa vibrare il telefono (lo controlla un test); interruttore «Vibrazione sui punti» in Impostazioni › Mappa (`vibrateOnPoint`, accesa di base come prima). Vibra tenendo premuto sulla mappa (sempre, come prima) e quando un tocco apre la scheda di un segnaposto (`openPoiCard`) o di una webcam. Un tocco che mette una tappa, sceglie la casa o apre un gruppo non fa vibrare. Due richieste entro 0,3 s contano una. Se la pressione prolungata è il primo gesto dopo l'avvio, il colpetto arriva alzando il dito (difetto 169): con l'APK nuovo (gruppo 5) valutare la vibrazione nativa. Prove: `tests/malgheVibrazione.test.ts`, scenari `vibrazione`, `vibrazione-segnaposto` e `webcam`.
+6. **Schermate deboli** (44): elenco e proposte in `docs/analisi-grafica.md`, punto 5. È del 23/12/2026: prima riguardare ogni schermata sul telefono, perché alcune cose sono già cambiate (il Meteo dice il posto dalla 1.9.25), e scrivere qui che cosa resta. Una schermata per versione; la prima è la scheda completa del punto (`components/PoiDetailPanel.tsx`), la più confusa.
 
 ## Dove si lavora
 
