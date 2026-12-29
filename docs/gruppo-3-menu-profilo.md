@@ -40,7 +40,12 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
      - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
    - **«Info» (8): fatto con la 1.9.22.** Com'è fatto e testi: `docs/info-funzioni.md`.
-4. **Prossimo lavoro. Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).
+4. **Prossimo lavoro. Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13). Una alla volta, prima la 24. Punti di partenza trovati il 29/12/2026 (niente ancora progettato né scritto):
+   - **24, elenco da cui partire:** tabella «Online (solo con rete)» in `docs/offline-online.md`. Va ricontrollata nel codice: quasi tutto ha già una riserva (ultimo meteo, ultimo bollettino, neve e satellite salvati), quindi si spegne solo quello che senza rete non mostra niente.
+   - **24, stato della rete:** `isOnline()` in `services/network.ts` tiene conto anche di «Forza modalità offline»; in `App.tsx` c'è lo stato `isOffline`. Il menu Mappe (`components/MapsSheet.tsx`) non lo riceve ancora. Riquadri e gruppi stanno in `Tile` e `MenuGroup`: un solo modo di mostrarli spenti, con il motivo scritto, uguale in tutta l'app. La «i» deve restare premibile.
+   - **24, da chiedere al proprietario:** in grigio con il motivo (consigliato: si capisce che la funzione esiste) o nascoste.
+   - **13:** pannello in `components/WeatherPanel.tsx`, meteo al centro della mappa in `updateCenterWeather` (`App.tsx`) salvato in `mountpro_center_weather_v1` (un posto solo). I preferiti esistono già (`mountpro_favorites`, la stella della scheda) e la casa in `mountpro_home_v1`: capire con il proprietario se le posizioni del meteo sono i preferiti di sempre o un elenco a parte (consigliato: gli stessi, per non avere due significati). Per ogni posto vale l'avviso di età di `SavedWeatherNote`.
+   - **Prove:** scenari `offline-forzato` (rete vera), `rete-assente`, `meteo-scaduto`, `info`, `legenda`, più uno nuovo per ogni richiesta.
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
 6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.
 

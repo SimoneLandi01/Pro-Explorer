@@ -25,7 +25,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 - **Versione pubblicata: web 1.9.23** (29/12/2026), APK 1.1.7 (versionCode 9). Novità: avviso quando «Escursionismo» non evita le ferrate. Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.23. Un blocco di 20 s in `ricerca` e `filtri`, visto una volta il 28/12, non ha causa nota: se torna, la prova dice quale istruzione non risponde.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richieste 24 e 13** in `docs/gruppo-3-menu-profilo.md`, punto 4 (funzioni solo online in grigio senza rete, meteo con posizioni preferite). Aperto il difetto 157 (grado CAI/SAC).
+- **Prossimo lavoro: richieste 24 e 13** in `docs/gruppo-3-menu-profilo.md`, punto 4 (funzioni solo online in grigio senza rete, meteo con posizioni preferite). Aperto il difetto 157 (grado CAI/SAC). Del 162 il caso «la mappa Montagna non unisce tutte le tappe» è provato solo con il test automatico, non sul telefono.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -66,7 +66,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Regole da rispettare sempre
 
-- Non scrivere mai il PIN o le password del telefono: chiedere al proprietario di sbloccarlo.
+- Non scrivere mai il PIN o le password del telefono: chiedere al proprietario di sbloccarlo. Se gli scenari si fermano subito su `topResumedActivity`, il telefono è bloccato.
 - Non descrivere la posizione del proprietario da schermate o log: niente coordinate né nomi di luoghi visti sulla mappa del telefono o nelle altre app.
   - Canazei e Pordoi si possono usare: è l'area scelta per le prove.
 - Non citare nomi di cartelle, app personali o contatti visti sul telefono.
