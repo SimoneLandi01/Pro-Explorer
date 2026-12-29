@@ -313,7 +313,7 @@ export default function MapsSheet(p: Props) {
   const age = snowInfo ? snowAge(snowInfo.stima) : 0;
   const snowRow = (on: boolean, set: (v: boolean) => void) => (
     <React.Fragment key="snow">
-      <Tile wide label="Neve stimata" note={snowNote} on={on} onToggle={() => set(!on)} />
+      <Tile wide info="snow" label="Neve stimata" note={snowNote} on={on} onToggle={() => set(!on)} />
       {on && (
         <div className="col-span-2 px-1 pb-1">
           <label className="flex items-center gap-3 text-[11px] text-zinc-400">
@@ -420,12 +420,12 @@ export default function MapsSheet(p: Props) {
 
         <h3 data-tour="maps-all" className="pb-2 pt-4 text-xs text-zinc-400">Per tutte le mappe</h3>
         <div className={GRID}>
-        <Tile label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
+        <Tile info="slopes" label="Pendenze oltre 30°" on={p.showSlopeAngles} onToggle={() => { if (!p.showSlopeAngles) p.setShowAspect(false); p.setShowSlopeAngles(!p.showSlopeAngles); }} />
         {p.showSlopeAngles && <ColorLegend items={SLOPE_LEGEND} />}
-        <Tile label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
+        <Tile info="aspect" label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
         {p.showAspect && <ColorLegend items={ASPECT_LEGEND} />}
         <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
-        <Tile wide label="Copertura del telefono" note={prefs.coverage ? 'Stima dalle antenne vere, con montagne e boschi in mezzo. Non è una misura' : 'Dove prende la tua rete. Anche senza rete'} on={prefs.coverage} onToggle={() => patch({ coverage: !prefs.coverage })} />
+        <Tile wide info="signal" label="Copertura del telefono" note={prefs.coverage ? 'Stima dalle antenne vere, con montagne e boschi in mezzo. Non è una misura' : 'Dove prende la tua rete. Anche senza rete'} on={prefs.coverage} onToggle={() => patch({ coverage: !prefs.coverage })} />
         {prefs.coverage && (
           <>
             <div role="radiogroup" aria-label="Rete" className="col-span-2 grid grid-cols-4 gap-1.5">

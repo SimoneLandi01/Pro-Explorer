@@ -54,6 +54,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Numeri | virgola; se il dato manca «–», mai 0 | `fmtNum`, `fmtMax` in `utils/poiText.ts` |
 | Elenco dei percorsi | lo stesso nel menu Percorsi e in Impostazioni › I miei percorsi: tocco sul nome = sulla mappa, poi mostra/nascondi, statistiche, rimuovi | `components/TrackList.tsx` |
 | Legenda | simboli della mappa col loro bordo bianco (`mapIconSvg`), linee e colori letti dallo stile vero della mappa; mai disegni o colori riscritti. Un simbolo o una linea nuova sulla mappa riceve la sua voce: `tests/legenda.test.tsx` fallisce se manca | `services/mapLegend.ts`, `components/LegendPage.tsx` |
+| Pulsante «i» | spiega una funzione poco comune: «i» grigia a destra del nome, tocco da 44, apre dal basso una scheda con A cosa serve, Da dove viene, Cosa non dice. Non cambia mai la voce accanto; X, tocco fuori o Indietro tornano a quello che c'era sotto. Gli avvisi di sicurezza restano sulla schermata, non dentro la «i» | `InfoButton` in `components/PanelUi.tsx`, `services/infoTexts.ts` |
 | Aggiornamento pronto | un pallino arancione solo: sulla mappa sul pulsante della Lista, nella Lista sull'ingranaggio delle Impostazioni. Mai sull'omino (28/12/2026) | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
 | Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |

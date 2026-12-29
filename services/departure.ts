@@ -6,6 +6,8 @@ import { walkSeconds } from './trackEdit.ts';
  *  parte l'ultimo giorno e arriva dopo mezzanotte. */
 export const DEPARTURE_DAYS = 14;
 export const FORECAST_DAYS = 16;
+/** Una previsione già scaricata si rifà dopo due ore, quando si riapre la traccia con la rete. */
+const FORECAST_MAX_AGE_MS = 2 * 60 * 60 * 1000;
 /** Oltre, la previsione è solo indicativa e l'app lo dice. */
 const RELIABLE_DAYS = 7;
 
@@ -23,6 +25,9 @@ export const pickedDay = (value: string, now: Date): string | null => {
   return value < min ? min : value > max ? max : value;
 };
 export const isFarDay = (day: string, now: Date) => day >= isoDay(plusDays(now, RELIABLE_DAYS));
+
+/** Senza ora di scarico (salvata fino alla 1.9.21) non si sa quanto è vecchia: si rifà. */
+export const forecastIsOld = (savedAt: number | undefined, now: number) => !savedAt || now - savedAt > FORECAST_MAX_AGE_MS || savedAt > now;
 
 /** «sab 2 gen» */
 export const shortDay = (day: string) => new Date(`${day}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short', day: 'numeric', month: 'short' });

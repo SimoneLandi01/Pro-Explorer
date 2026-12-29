@@ -11,7 +11,7 @@ import NumberField from './NumberField.tsx';
 import PaceSliders from './PaceSliders.tsx';
 import SportPage from './SportPage.tsx';
 import { PRACTICED, sportName, type PracticedId, type SportId, type SportState, type SportStore } from '../services/sportPresets.ts';
-import { GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import TrackList from './TrackList.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
@@ -19,7 +19,6 @@ import { VersionHistory } from './WhatsNew.tsx';
 import { getDistance, computeBearing } from '../utils/geo.ts';
 import { savedTypeBytes } from './OfflineTypes.tsx';
 import { dbService } from '../services/dbService.ts';
-import { getLoadedBundlePois } from '../services/poiBundle.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
@@ -43,8 +42,6 @@ export interface SettingsPageProps {
   setSettingsPage: (p: SettingsSubPage | null) => void;
   confirmClearDb: any;
   setConfirmClearDb: any;
-  overpassCellCacheRef: any;
-  setAllPois: any;
   exportPoisToGpx: (mode: 'saved' | 'filtered' | 'single') => void;
   allPois: any;
   applyPacePreset: any;
@@ -98,7 +95,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList } = props;
+  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList } = props;
   return (
     <>
       {isSettingsOpen && (() => {
@@ -439,8 +436,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <User size={20} />
                     </div>
                     <div>
-                      <h3 className="text-sm sm:text-base font-bold text-white">
+                      <h3 className="flex items-center text-sm sm:text-base font-bold text-white">
                         Profilo Passo CAI & Parametri Fisici
+                        <InfoButton id="pace" className="-my-3" />
                       </h3>
                       <p className="text-xs text-zinc-400">
                         Calibra i tempi di percorrenza (Formula Munter/CAI) per tracce GPX, bussola e percorsi pianificati
@@ -564,6 +562,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   </div>
 
                   {/* Toggle Modalità Offline Forzata */}
+                  <div className="flex items-center">
                   <button
                     type="button"
                     onClick={() => {
@@ -602,6 +601,8 @@ export default function SettingsPage(props: SettingsPageProps) {
                       />
                     </div>
                   </button>
+                  <InfoButton id="forceOffline" className="-mr-3" />
+                  </div>
 
                   {/* Riepilogo Dati Salvati nel Dispositivo */}
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-center">
@@ -656,6 +657,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <span className="flex items-center gap-2"><Heart size={14} className="text-red-400" /> Esporta Preferiti, Waypoint & Note (Garmin / Suunto)</span>
                     <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>
                   </button>
+                  <div className="flex items-center">
                   <button
                     type="button"
                     onClick={async () => {
@@ -666,10 +668,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                       }
                       setConfirmClearDb(false);
                       try { await dbService.clearAll(); } catch (e) { console.warn('Database non svuotato:', e); showToast('Non tutto è stato cancellato: riprova'); return; }
-                      overpassCellCacheRef.current = {};
                       persistOverpassCellCache({});
-                      setAllPois([...getLoadedBundlePois()]);
-                      showToast('Database locale svuotato e ripristinato');
+                      // L'app ha ancora in memoria tracce e percorso, e alla prima modifica li riscriverebbe: si riparte da capo
+                      window.location.reload();
                     }}
                     className={`w-full py-2.5 border rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer ${
                       confirmClearDb
@@ -677,8 +678,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                         : 'bg-red-900/20 hover:bg-red-900/40 border-red-800/60 text-red-400'
                     }`}
                   >
-                    <Trash2 size={14} /> {confirmClearDb ? 'Tocca di nuovo per confermare svuotamento' : 'Svuota Database Locale'}
+                    <Trash2 size={14} /> {confirmClearDb ? 'Tocca di nuovo: svuota e riavvia l\'app' : 'Svuota Database Locale'}
                   </button>
+                  <InfoButton id="clearData" className="-mr-3" />
+                  </div>
                 </section>)}
 
                 {/* 4. PREFERENZE AVVIO MAPPA, FILTRI & FORMATO COORDINATE */}

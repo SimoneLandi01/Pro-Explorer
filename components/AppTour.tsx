@@ -35,6 +35,7 @@ const V20 = '1.9.16';
 const V21 = '1.9.17';
 const V22 = '1.9.18';
 const V23 = '1.9.19';
+const V24 = '1.9.22';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -53,6 +54,8 @@ const MAPS_LAYERS: TourStep[] = [
     text: 'Sulle due mappe con la neve trovi salite e discese, colorate per difficoltà. Linea piena: salita. Tratteggiata: solo discesa. Tieni premuto su una linea per dislivello, quote e lunghezza.' },
   { id: 'maps.all', since: V13, target: 'maps-all', title: 'Per tutte le mappe',
     text: 'Pendenze oltre 30°, esposizione dei versanti, radar della pioggia e bollettino valanghe restano accesi anche se cambi mappa.' },
+  { id: 'maps.info', since: V24, target: 'maps-all', title: 'Pulsante «i»',
+    text: 'Accanto alle funzioni meno comuni, qui e nel resto dell\'app: dice a cosa servono, da dove vengono i dati e cosa non dicono. Toccarlo non accende né spegne nulla.' },
   { id: 'maps.webcam', since: V13, target: 'text:Webcam', title: 'Webcam',
     text: 'Accendile e tocca una macchina fotografica sulla mappa. Verde piena: la foto si apre qui. Bianca: si apre il sito della webcam. Serve la rete.' },
   { id: 'maps.coverage', since: V14, target: 'text:Copertura del telefono', title: 'Copertura del telefono',

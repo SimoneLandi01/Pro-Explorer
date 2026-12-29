@@ -1,7 +1,7 @@
 // «Il percorso in breve»: quello che il file racconta (descrizione, attività, pagina) e quello che si ricava da posizione,
 // quote e dati dell'app. Solo a scheda GPX intera (richiesta 35).
 import React, { useEffect, useMemo, useState } from 'react';
-import { ExternalLink, Info } from 'lucide-react';
+import { ExternalLink, Route } from 'lucide-react';
 import { POIType, type POI } from '../types.ts';
 import { activityName } from '../services/gpxFile.ts';
 import { ownCandidate, placesAlong } from '../services/profilePlaces.ts';
@@ -97,7 +97,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
 
   return (
     <div data-track-facts data-tour="track-facts" className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">
-      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5"><Info size={13} className="text-orange-500" /> Il percorso in breve</span>
+      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5"><Route size={13} className="text-orange-500" /> Il percorso in breve</span>
       {desc && (
         <div className="text-xs leading-relaxed text-zinc-200">
           <p className={`whitespace-pre-line break-words ${longText && !open ? 'line-clamp-3' : ''}`}>{desc}</p>

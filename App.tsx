@@ -2,7 +2,7 @@
 // This file contains the core logic for Map, List, GPX, Weather, and UI.
 // Modifications should be minimal to preserve established functionality.
 
-import React, { useState, useMemo, useEffect, useRef, useCallback, startTransition } from 'react';
+import React, { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
@@ -188,6 +188,8 @@ import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { cleanDescription, fmtMax } from './utils/poiText.ts';
 import WhatsNew from './components/WhatsNew.tsx';
+import InfoSheet from './components/InfoSheet.tsx';
+import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isUpdateLater, updateLater } from './services/appUpdater.ts';
 import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
@@ -220,7 +222,8 @@ import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withE
 import { boxAround, correctedEles } from './services/trackElevation.ts';
 import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
-import { FORECAST_DAYS, forecastHour, hourMin, isoDay, tripSeconds } from './services/departure.ts';
+import { FORECAST_DAYS, forecastHour, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
+import { legVia } from './utils/legShape.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
@@ -2651,7 +2654,7 @@ export default function App() {
         // Tratti in linea retta tratteggiati, quelli sui sentieri continui
         for (let i = 0; i < br.length - 1; i++) {
           const part = computedTourRoute.latlngs.slice(br[i], br[i + 1] + 1);
-          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight && !tourWaypoints[i + 1]?.via?.length }));
+          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight && !legVia(tourWaypoints[i], tourWaypoints[i + 1]).length }));
         }
       } else {
         lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
@@ -4188,7 +4191,8 @@ export default function App() {
       existing &&
       existing.departureDate === gpxWeatherDepartureDate &&
       existing.departureTime === gpxWeatherDepartureTime &&
-      existing.tripSeconds === trackTripSec
+      existing.tripSeconds === trackTripSec &&
+      !forecastIsOld(existing.savedAt, Date.now())
     ) {
       return;
     }
@@ -4333,6 +4337,7 @@ export default function App() {
             departureDate: gpxWeatherDepartureDate,
             departureTime: gpxWeatherDepartureTime,
             tripSeconds: trackTripSec,
+            savedAt: Date.now(),
             checkpoints,
             alerts,
           },
@@ -4350,7 +4355,8 @@ export default function App() {
       cancelled = true;
       setIsLoadingGpxWeather(false); // tornando a una partenza già calcolata restava «Calcolo meteo…»
     };
-  }, [currentStatsTrack?.id, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec]);
+    // isTrackPanelOpen: riaprendo la traccia una previsione vecchia si rifà
+  }, [currentStatsTrack?.id, isTrackPanelOpen, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec]);
 
   // --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI AUTOMATICA SENTIERO, FONDO, DIFFICOLTÀ SAC & QUOTA CIMA OSM ---
   const elesTriedRef = useRef(new Set<string>());
@@ -4613,8 +4619,10 @@ export default function App() {
     if (menuOpenRef.current && !menuOpen) lastMenuClosedAtRef.current = Date.now();
     menuOpenRef.current = menuOpen;
   }, [menuOpen]);
+  const infoOpen = useSyncExternalStore(subscribeInfo, currentInfo);
   const anyOverlayOpen =
     !!tour ||
+    !!infoOpen ||
     !!whatsNew ||
     isSosOpen ||
     isSettingsOpen ||
@@ -4642,6 +4650,8 @@ export default function App() {
   closeTopOverlayRef.current = () => {
     // Guida aperta: Indietro chiude solo la guida, come «Salta» (problema 33)
     if (tour) { saveSeenTourSteps(tour.steps.map(s => s.id)); setTour(null); return true; }
+    // Scheda di un pulsante «i»: Indietro torna a quello che c'era sotto
+    if (infoOpen) { closeInfo(); return true; }
     if (isSosOpen) { setIsSosOpen(false); return true; }
     if (whatsNew) { closeWhatsNew(); return true; }
     if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }
@@ -5238,6 +5248,7 @@ export default function App() {
 
       {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew('all')}
         onShowGuide={newsTourSteps(whatsNew.map(r => r.version)).length ? () => closeWhatsNew('guide') : undefined} />}
+      <InfoSheet />
       {tour && <AppTour steps={tour.steps} isNews={tour.isNews} more={newsTour.length > 0}
         onClose={completed => { setTour(null); if (completed) showNextNews(newsTour); else setNewsTour([]); }} />}
 
@@ -5415,7 +5426,7 @@ export default function App() {
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, overpassCellCacheRef, setAllPois, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
+      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
         sport={sport}
         chooseSport={chooseSport}
         currentSportState={currentSportState}

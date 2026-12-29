@@ -91,6 +91,8 @@ export interface GpxWeatherWatchData {
   departureTime: string;
   /** Durata usata per gli orari di passaggio: se la traccia o l'andatura cambia si rifà */
   tripSeconds?: number;
+  /** Quando è stata scaricata (ms) */
+  savedAt?: number;
   checkpoints: GpxWeatherCheckpoint[];
   alerts: { level: 'danger' | 'warn' | 'ok'; message: string }[];
 }

@@ -12,6 +12,7 @@ import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
 import { fireplaceFromTags, yesNoTag } from '../utils/pointInfo.ts';
+import { legVia } from '../utils/legShape.ts';
 
 // Nominatim for text search (Standard OSM Search)
 const NOMINATIM_API_URL = 'https://nominatim.openstreetmap.org/search';
@@ -2859,12 +2860,7 @@ export const computeHikingTourRoute = async (
   const isStraight = (i: number) => !!effectiveWaypoints[i + 1]?.straight;
   const anyStraight = Array.from({ length: legCount }, (_, i) => isStraight(i)).some(Boolean);
   const straightLeg = (a: TourWaypoint, b: TourWaypoint): RouteResult => {
-    // Punti intermedi (da GPX) usati solo se partono e arrivano ancora vicino alle due tappe:
-    // se una tappa è stata spostata o tolta il tratto torna una linea retta
-    const via = b.via && b.via.length > 0 &&
-      distKmFast(a.lat, a.lng, b.via[0][0], b.via[0][1]) < 0.1 &&
-      distKmFast(b.lat, b.lng, b.via[b.via.length - 1][0], b.via[b.via.length - 1][1]) < 0.1 ? b.via : [];
-    const path: [number, number][] = [[a.lat, a.lng], ...via, [b.lat, b.lng]];
+    const path: [number, number][] = [[a.lat, a.lng], ...legVia(a, b), [b.lat, b.lng]];
     const coords: [number, number][] = [[a.lat, a.lng]];
     let lengthM = 0;
     for (let s = 1; s < path.length; s++) {

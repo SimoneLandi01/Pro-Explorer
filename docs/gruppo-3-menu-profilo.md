@@ -39,9 +39,8 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
      - **Nomi e numeri dei sentieri non ci sono** (ricordato dal proprietario il 28/12/2026): sulla mappa mancano ancora. Aggiungere la riga nella sezione `sentieri` quando si fa il gruppo 4 del piano.
      - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
-   - **Resta da fare: «info» (8), prossimo lavoro.** Da dove partire:
-     - *«Info»:* elenco **approvato il 28/12/2026** in `docs/info-funzioni.md` (16 funzioni); ora un solo pulsante uguale ovunque (non esiste ancora).
-4. **Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).
+   - **«Info» (8): fatto con la 1.9.22.** Com'è fatto e testi: `docs/info-funzioni.md`.
+4. **Prossimo lavoro. Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
 6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.
 

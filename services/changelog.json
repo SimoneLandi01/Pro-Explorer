@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.22", "date": "2026-12-29", "changes": [
+    ["nuovo", "Pulsante «i» accanto a 16 funzioni, come pendenze, neve stimata, valanghe e VAM: dice a cosa servono, da dove vengono i dati e cosa non dicono."],
+    ["migliorato", "Scheda della traccia: i pulsanti Ripara, Inverti, Taglia, Unisci, Punti e Annulla sono su due righe e più larghi."],
+    ["corretto", "Meteo sul percorso: si aggiorna quando riapri la traccia dopo due ore, e dice quando è stato scaricato. Prima poteva restare vecchio di giorni."],
+    ["corretto", "«Svuota database locale» cancella davvero le tracce: l'app si riavvia da sola. Prima potevano tornare."],
+    ["corretto", "Valanghe: se il bollettino non indica i versanti critici, il cerchietto è tutto arancione. Prima era grigio, come se non ce ne fossero."],
+    ["corretto", "Modifica dei punti di una traccia: i tratti in linea retta sono tratteggiati anche dopo aver spostato una tappa."]
+  ] },
   { "version": "1.9.21", "date": "2026-12-29", "changes": [
     ["corretto", "Filtro «Esposizione del versante»: ora trova i punti a nord, sud, est e ovest. Prima, scegliendo un versante, sparivano tutti."],
     ["corretto", "Filtro dell'acqua: cerca davvero le fonti potabili entro 300 metri in linea d'aria. Prima guardava solo il dato del rifugio."],

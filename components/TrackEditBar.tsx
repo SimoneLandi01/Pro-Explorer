@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import { ArrowLeftRight, Scissors, Link2, PenLine, Undo2, Footprints } from 'lucide-react';
 import TrackRepair from './TrackRepair.tsx';
+import { INFO_CORNER, InfoButton } from './PanelUi.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { buildTrack, cutPoints, fullIndexOfPoint, joinedPoints, reversedPoints } from '../services/trackEdit.ts';
 import { mergeWaypoints } from '../services/trackWaypoints.ts';
@@ -43,6 +44,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
   const btn = 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border text-[10px] font-bold';
   const idle = 'bg-zinc-900 border-zinc-700 text-zinc-300 active:bg-zinc-800';
   const on = 'bg-orange-500/15 border-orange-500/60 text-orange-300';
+  const cell = 'relative flex flex-1';
   const cutKm = cutIndex != null ? track.points[cutIndex]?.dist : undefined;
 
   const cut = (keep: 'start' | 'end') => {
@@ -63,10 +65,15 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
 
   return (
     <div data-tour="track-edit" className="space-y-1.5">
-      <div className="flex gap-1.5">
-        <button type="button" data-tour="track-repair" className={`${btn} ${idle}`} onClick={startRepair}>
-          <Footprints size={15} /> Ripara
-        </button>
+      {/* Due righe da tre: solo così accanto a «Ripara» e «Punti» c'è posto per la «i». Mentre si taglia o si unisce una riga
+          sola senza «i»: a scheda ridotta il profilo da toccare deve restare in vista */}
+      <div className={mode ? 'flex gap-1.5' : 'grid grid-cols-3 gap-1.5'}>
+        <div className={cell}>
+          <button type="button" data-tour="track-repair" className={`${btn} ${idle}`} onClick={startRepair}>
+            <Footprints size={15} /> Ripara
+          </button>
+          {!mode && <InfoButton id="repair" className={INFO_CORNER} />}
+        </div>
         <button type="button" className={`${btn} ${idle}`}
           onClick={() => { setMode(null); onReplace(buildTrack(track, reversedPoints(track), speeds), 'Traccia invertita'); }}>
           <ArrowLeftRight size={15} /> Inverti
@@ -78,9 +85,12 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
           onClick={() => setMode(m => (m === 'join' ? null : 'join'))}>
           <Link2 size={15} /> Unisci
         </button>
-        <button type="button" className={`${btn} ${idle}`} onClick={onEditInPlanner}>
-          <PenLine size={15} /> Punti
-        </button>
+        <div className={cell}>
+          <button type="button" className={`${btn} ${idle}`} onClick={onEditInPlanner}>
+            <PenLine size={15} /> Punti
+          </button>
+          {!mode && <InfoButton id="editPoints" className={INFO_CORNER} />}
+        </div>
         <button type="button" className={`${btn} ${idle} disabled:opacity-40`} disabled={!canUndo} onClick={onUndo}>
           <Undo2 size={15} /> Annulla
         </button>

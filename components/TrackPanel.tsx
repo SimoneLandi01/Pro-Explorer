@@ -4,7 +4,7 @@ import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
-import { CloseButton, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { CloseButton, GRID, InfoButton, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
@@ -19,6 +19,7 @@ import { steepestStretch } from '../services/trackFacts.ts';
 import type { NetworkId } from '../services/signalModel.ts';
 import DepartureFields from './DepartureFields.tsx';
 import { shortDay } from '../services/departure.ts';
+import { savedAtLabel } from './SavedWeatherNote.tsx';
 import type { TrackEditMode } from './TrackEditBar.tsx';
 
 export interface TrackPanelProps {
@@ -274,7 +275,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                             <span className="text-sm font-bold text-orange-400">{steepest ? `${Math.abs(Math.round(steepest.max))}%` : '–'}</span>
                         </div>
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
-                            <span className="text-xs text-zinc-500 font-bold">VAM</span>
+                            <span className="flex items-center text-xs text-zinc-500 font-bold">VAM<InfoButton id="trackNumbers" className="-my-3.5 -mr-4" /></span>
                             <span className="text-sm font-bold text-white">{measuredVam(currentStatsTrack.stats) ? <>{measuredVam(currentStatsTrack.stats)}<span className="text-[10px] font-normal text-zinc-500">m/h</span></> : '–'}</span>
                         </div>
                          <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
@@ -355,6 +356,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                    <div className="flex items-center justify-between gap-2 flex-wrap">
                      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                        <Footprints size={13} className="text-orange-500" /> Analisi Fondo, Sentiero & Difficoltà SAC
+                       <InfoButton id="grade" className="-my-3 -ml-2" />
                      </span>
 
                      <div className="flex items-center gap-1.5">
@@ -603,6 +605,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                      <div className="flex items-center justify-between gap-2 flex-wrap">
                        <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                          <CloudSun size={13} className="text-orange-500" /> GPX Weather Watch (Meteo sul Tracciato)
+                         <InfoButton id="trackWeather" className="-my-3 -ml-2" />
                        </span>
                        {watch && (
                          <span className="text-[10px] font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
@@ -616,6 +619,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                      {!isLoadingGpxWeather && watch && !watchIsForDeparture && (
                        <p data-weather-saved className="text-xs text-amber-300">Previsione salvata, per la partenza di {shortDay(watch.departureDate)} alle {watch.departureTime}.</p>
                      )}
+                     {!isLoadingGpxWeather && watch && <p data-weather-age className="text-[11px] text-zinc-400">{watch.savedAt ? `Previsione scaricata ${savedAtLabel(watch.savedAt)}` : 'Previsione salvata: non si sa di quando è'}</p>}
 
                      {isLoadingGpxWeather ? (
                        <div className="flex items-center gap-2 text-xs text-zinc-400 py-2">

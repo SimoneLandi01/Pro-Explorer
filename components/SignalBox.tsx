@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { signalAt, type SignalResult } from '../services/signalData';
 import { NETWORKS, type NetworkId, type SignalLevel } from '../services/signalModel';
 import { signalReason, signalSummary } from '../utils/signalText';
+import { InfoButton } from './PanelUi.tsx';
 
 const BARS: Record<SignalLevel, { n: number; color: string; label: string }> = {
   buono: { n: 3, color: 'bg-emerald-400', label: 'Buono' },
@@ -52,7 +53,7 @@ export default function SignalBox({ lat, lng, operator }: Props) {
   return (
     <div data-signal className="rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-2.5 text-zinc-300">
       <div className="mb-1.5 flex justify-between text-[11px] font-bold text-zinc-400">
-        <span>Segnale del telefono</span><span className="font-normal">stima</span>
+        <span className="flex items-center">Segnale del telefono<InfoButton id="signal" className="-my-3.5" /></span><span className="font-normal">stima</span>
       </div>
       {!result && <div className="text-xs text-zinc-400">Calcolo montagne e bosco in mezzo…</div>}
       {result === 'errore' && <div className="text-xs">Calcolo non riuscito. Riapri il punto per riprovare.</div>}

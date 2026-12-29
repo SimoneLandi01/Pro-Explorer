@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { Navigation } from 'lucide-react';
 import { fetchAltitudeForCoordinate } from '../services/osmService.ts';
-import { CloseButton } from './PanelUi.tsx';
+import { CloseButton, InfoButton } from './PanelUi.tsx';
 import { toMapZoom, getAppZoom } from '../services/mainMap.ts';
 import { computeCaiWalkingEstimate } from '../utils/geo.ts';
 import { fmtNum } from '../utils/poiText.ts';
@@ -106,6 +106,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                     </div>
                   </div>
                 </button>
+                <InfoButton id="target" className="-my-1 -mr-3" />
                 <CloseButton label="Togli destinazione" className="-my-1 -mr-2" onClick={() => {
                   setTargetLock(null);
                   showToast('Destinazione tolta');

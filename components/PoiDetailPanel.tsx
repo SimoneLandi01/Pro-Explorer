@@ -12,6 +12,7 @@ import { placeKind } from '../utils/placeKind.ts';
 import type { NetworkId } from '../services/signalModel';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
+import { InfoButton } from './PanelUi.tsx';
 
 export interface PoiDetailPanelProps {
   mobileOperator: NetworkId | '';
@@ -224,6 +225,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                             >
                                 <Compass size={14}/> {targetLock?.id === selectedPoi.id ? 'Bussola puntata (tocca per togliere)' : 'Punta con la bussola'}
                             </button>
+                            <InfoButton id="target" className="-my-2 -ml-2" />
                             <button
                                 onClick={() => exportPoisToGpx('single', selectedPoi)}
                                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"

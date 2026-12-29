@@ -1,6 +1,6 @@
 # Pulsanti «info»: elenco delle funzioni da spiegare (richiesta 8)
 
-**Stato: le 16 consigliate sono approvate dal proprietario (28/12/2026), le 4 facoltative restano fuori. I pulsanti sono ancora da costruire. I difetti 152–156, trovati preparando l'elenco, sono corretti con la 1.9.21.**
+**Stato: fatto con la 1.9.22 (29/12/2026).** Le 16 consigliate sono state approvate dal proprietario il 28/12/2026, il disegno il 29/12/2026 con la «i». Le 4 facoltative restano fuori.
 
 ## Regola usata per scegliere
 
@@ -14,8 +14,8 @@
 | # | Dove | Funzione | Cosa spiega |
 |---|---|---|---|
 | 1 | Mappe | Pendenze oltre 30° | I colori sono fasce di pendenza: sotto 30° niente colore. Calcolate dal rilievo: salti e canalini stretti possono mancare. Un punto senza colore può stare sotto un pendio ripido |
-| 2 | Mappe | Esposizione dei versanti | Verso dove guarda il pendio: nord tiene neve e ghiaccio, sud scalda prima. Accenderla spegne le pendenze |
-| 3 | Mappe | Neve stimata | Unisce foto dal satellite, meteo e inverni passati. Dice solo se c'è neve, non quanta. Meno sicura nel bosco e subito dopo una nevicata |
+| 2 | Mappe | Esposizione dei versanti | Verso dove guarda il pendio: nord tiene neve e ghiaccio, est riceve presto il sole, sud scalda di più. Accenderla spegne le pendenze |
+| 3 | Mappe | Neve stimata | Meteo da metà settembre corretto con le foto dal satellite (niente storico degli inverni). Dice solo se c'è neve, non quanta. Meno sicura nel bosco e subito dopo una nevicata |
 | 4 | Mappe e scheda del punto | Copertura e segnale del telefono | Stima da antenne vere, montagne e boschi in mezzo. Non sa di guasti, 4G o 5G. Non è una misura |
 | 5 | Scheda del punto | Valanghe | Il cerchietto mostra i versanti critici. Il riquadro confronta pendenza, quota e versante del punto con il bollettino. Verde non vuol dire sicuro |
 | 6 | Traccia GPX | Fondo e difficoltà CAI / SAC | Cosa vogliono dire T, E, EE, EEA e T1–T4+. Dove la mappa non ha il dato, l'app lo ricava da pendenza e quota |
@@ -23,12 +23,12 @@
 | 8 | Traccia GPX | Ripara | Riporta la linea sui sentieri; dove non ce ne sono resta com'è. Prima si vede in verde, poi si decide |
 | 9 | Traccia GPX | Modifica i punti | La traccia diventa una serie di tappe da spostare; tra le tappe la linea resta l'originale |
 | 10 | Traccia GPX | Meteo sul percorso | Tre punti: partenza, quota massima, arrivo, ognuno all'ora prevista di passaggio. Il resto del percorso non è controllato |
-| 11 | Disegna percorso | Sentiero o linea retta, escursionismo o alpinismo | Linea retta non guarda il terreno. Escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa, alpinismo no |
+| 11 | Disegna percorso | Sentiero o linea retta, escursionismo o alpinismo | Linea retta non guarda il terreno. Escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa, alpinismo no; vale solo con la mappa Montagna scaricata (162) |
 | 12 | Scheda del punto | Punta | Direzione e distanza in linea d'aria. Il tempo aggiunge un quarto di strada: non segue un sentiero vero |
-| 13 | Il mio profilo | Passo | Come nascono i tempi: strada e dislivello insieme, senza soste. Dove valgono, e che il disegno del percorso usa invece la sua andatura |
+| 13 | Il mio profilo | Passo | Come nascono i tempi: strada e dislivello insieme, senza soste. Dove valgono, e che il disegno del percorso usa invece la sua (lenta, normale, veloce) |
 | 14 | Filtri | Dotazioni | I dati vengono da OpenStreetMap e spesso mancano: con «Nascondi privati» e «Nascondi a pagamento» chi non ha il dato resta, con tetto, stufa e posti letto no. L'acqua è cercata entro 300 m in linea d'aria |
 | 15 | Dati e backup | Forza modalità offline | Blocca tutta la rete dell'app: si usano solo i dati salvati. Cosa smette di aggiornarsi e quando conviene |
-| 16 | Dati e backup | Svuota database locale | Cancella anche tracce, punti salvati, note e percorso in corso. Fare prima un backup |
+| 16 | Dati e backup | Svuota database locale | Cancella tracce, punti creati, luoghi cercati e percorso in corso; restano mappe scaricate, impostazioni e note (provato il 29/12/2026). Fare prima un backup |
 
 ## Facoltative (4), fuori per decisione del 28/12/2026
 
@@ -43,8 +43,13 @@
 
 SOS (deve restare immediato), webcam, radar, scialpinismo, mappe offline e qualità del satellite, distanza da casa, operatore, bottoni della scheda: la spiegazione c'è già. Simboli e colori della mappa: c'è la legenda.
 
-## Da dove partire
+## Com'è fatto
 
-- Per la 6 tenere conto del difetto 157: la pendenza può alzare il grado anche dove lo dice la mappa.
-- Un solo pulsante uguale ovunque, preso dallo stile già in uso, e un solo elenco di testi. Il disegno va fatto vedere al proprietario.
-- Prima di scrivere il testo definitivo ricontrollare ogni frase nel codice; per la 16 provare in «Pro Explorer Test» cosa resta davvero.
+- **Icona:** «i» nel cerchio, scelta dal proprietario. Vuol dire solo «spiegazione» o «Dettagli» (scheda del punto): «Il percorso in breve» aveva la stessa icona senza essere un pulsante, ora ha quella del percorso.
+- **Pulsante:** `InfoButton` in `components/PanelUi.tsx`, grigio, senza bordo, tocco da 44. Riquadri e gruppi lo ricevono con `info="..."` (`Tile`, `MenuGroup`): sta sopra o accanto, mai dentro un altro pulsante, e non accende né spegne la voce.
+- **Scheda:** `components/InfoSheet.tsx`, una sola per tutta l'app, aspetto di «Novità». Si chiude con X, tocco fuori o Indietro; quello che c'era sotto resta com'era.
+- **Testi:** `services/infoTexts.ts`, sempre «A cosa serve», «Da dove viene», «Cosa non dice», una o due frasi l'uno. Se cambia una di queste funzioni si rilegge anche il suo testo. Chi corregge il difetto 157 cambia la voce `grade`.
+- **Dove sta la «i» quando la funzione è in più posti:** segnale nel menu Mappe e nella scheda del punto; passo nel profilo e nel preset dello sport; «Punta» nella scheda completa e nella barra della destinazione, dove si legge il tempo (nella scheda in basso i quattro pulsanti non lasciano spazio). VAM, pendenza massima e velocità hanno una «i» sola, accanto a VAM.
+- **Traccia:** Ripara, Inverti, Taglia, Unisci, Punti e Annulla stanno su due righe da tre, altrimenti la «i» non ci entrava.
+- **Rilettura del 29/12/2026:** ogni frase confrontata col codice; 13 testi corretti e trovati i difetti 158–162. Un testo nuovo o cambiato va controllato allo stesso modo.
+- **Prove:** `tests/info.test.tsx` (16 testi, tre parti, ogni testo ha il suo pulsante, numeri uguali al codice) e scenario `info` (tutte e 16 toccate davvero sul telefono).

@@ -11,7 +11,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | fatto (1.9.15) |
 | 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | da fare |
 | 7 | Profilo personale: aggiungere informazioni utili all'app; il peso non funzionava, tastiera solo numeri | 1 e 3 | peso fatto (1.9.6), altre informazioni da fare |
-| 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | da fare |
+| 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | fatto con la 1.9.22 |
 | 9 | Scheda GPX ridotta, 1/3 di schermo: nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo | 2 | fatto (1.9.7) |
 | 10 | Doppio cursore nel profilo, con la differenza tra i due | 2 | fatto (1.9.7) |
 | 11 | Tastiera: togliere il nero che appare per un attimo | 1 | con la 1.9.5 va molto meglio (proprietario) |

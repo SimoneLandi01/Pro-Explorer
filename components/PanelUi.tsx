@@ -1,7 +1,8 @@
 // Pezzi uguali per tutti i pannelli, menu e schede (docs/regole-interazione.md, «Aspetto uguale»).
 // Modello: il menu Mappe. Chi serve una X, una maniglia, un titolo o una scelta li prende da qui.
 import React from 'react';
-import { Check, X } from 'lucide-react';
+import { Check, Info, X } from 'lucide-react';
+import { INFO_TEXTS, openInfo, type InfoId } from '../services/infoTexts.ts';
 
 /** Titolo di pannelli, menu e schede: come «Mappe». */
 export const PANEL_TITLE = 'text-base font-bold text-zinc-100';
@@ -22,15 +23,28 @@ export function CloseButton({ onClick, label, title, className = '' }: { onClick
   );
 }
 
+/** Pulsante «i» accanto al nome di una funzione: apre la sua spiegazione (InfoSheet) e non fa altro.
+ *  Il tocco resta da 44: nelle righe basse si usano margini negativi, dentro un riquadro INFO_CORNER. */
+export function InfoButton({ id, className = '' }: { id: InfoId; className?: string }) {
+  return (
+    <button type="button" data-info={id} aria-label={`Spiegazione: ${INFO_TEXTS[id].title}`} aria-haspopup="dialog" onClick={e => { e.stopPropagation(); openInfo(id); }} className={`${ICON_BUTTON} ${className}`}>
+      <Info size={17} />
+    </button>
+  );
+}
+/** «i» sul lato destro di un riquadro che è già un pulsante: gli sta sopra, perché un pulsante non può contenerne un altro. */
+export const INFO_CORNER = 'absolute right-0 top-1/2 -translate-y-1/2';
+
 /** Maniglia: solo dove il pannello si trascina davvero. */
 export function SheetHandle({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
 }
 
-/** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe. */
-export function Tile({ label, note, icon, on, onToggle, wide }: { key?: React.Key; label: string; note?: string; icon?: React.ReactNode; on: boolean; onToggle: () => void; wide?: boolean }) {
-  return (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${wide ? 'col-span-2' : ''} ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300'}`}>
+/** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.
+ *  info: pulsante «i» a destra, che non accende né spegne la voce. */
+export function Tile({ label, note, icon, on, onToggle, wide, info }: { key?: React.Key; label: string; note?: string; icon?: React.ReactNode; on: boolean; onToggle: () => void; wide?: boolean; info?: InfoId }) {
+  const tile = (
+    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300'}`}>
       <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? 'border-orange-500 bg-orange-600 text-white' : 'border-zinc-500'}`}>
         {on && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
@@ -41,6 +55,7 @@ export function Tile({ label, note, icon, on, onToggle, wide }: { key?: React.Ke
       </span>
     </button>
   );
+  return info ? <div className={`relative ${wide ? 'col-span-2' : ''}`}>{tile}<InfoButton id={info} className={INFO_CORNER} /></div> : tile;
 }
 
 /** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */

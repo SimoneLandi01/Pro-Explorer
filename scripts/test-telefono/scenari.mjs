@@ -28,6 +28,9 @@ const drawn = p => p.js('return __mlMap.queryRenderedFeatures().length');
 const press = async (p, x, y) => { await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const opfs = body => `const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); ${body}`;
 
+/** Le funzioni con il pulsante «i», lette dall'elenco dei testi */
+const ALL_INFO = [...fs.readFileSync(new URL('../../services/infoTexts.ts', import.meta.url), 'utf8').matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
+
 const S = {
   async avvio(p, ctx) {
     const t = [];
@@ -255,6 +258,12 @@ const S = {
     await imposta('Data', iso(giorno(13))); ok(await gradi() === 1308, `ultimo giorno: ${await gradi()}`); ok(/solo indicativa/.test(await p.text()), 'manca l\'avviso oltre 7 giorni');
     // Andata e ritorno veloce: non resta «Calcolo meteo…»; servizio guasto: lo dice e non inventa gradi
     await p.js('window.__guasto=true'); await imposta('Ora', '09:00'); await p.until(`document.querySelector('[data-weather-error]')`, 6000, 'avviso di meteo mancante'); ok(await p.js(`return /alle 08:10/.test(document.querySelector('[data-weather-saved]')?.innerText)`), 'la previsione vecchia non dice di quando è');
+    // Difetto 158: con la stessa partenza una previsione vecchia si rifà riaprendo la traccia, una fresca no
+    await p.js(`window.__guasto=false`); await imposta('Ora', '08:10'); await gradi(); ok(/scaricata/.test(await p.js(`return document.querySelector('[data-weather-age]')?.innerText`)), 'non dice quando è stata scaricata');
+    await p.js(`window.__scarichi=0;const f=window.fetch;window.fetch=(u,o)=>{if(/freezing_level_height/.test(String(u?.url??u)))window.__scarichi++;return f.call(window,u,o)}`);
+    const riapri = async () => { await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(600); await p.tap('[data-tour="trails"]'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await p.until(`document.querySelector('[aria-label="Chiudi traccia"]').getBoundingClientRect().top<innerHeight-100`, 5000, 'traccia riaperta'); await sleep(900); return p.js('return __scarichi'); };
+    ok(await riapri() === 0, 'previsione fresca scaricata di nuovo');
+    await p.js('const o=Date.now;Date.now=()=>o()+3*3600e3'); ok(await riapri() > 0, 'previsione di tre ore prima mai aggiornata');
     ok(!p.errors.length, p.errors[0]);
     return 'calendario e orologio di Android, ora giusta della previsione fino al quattordicesimo giorno, avviso se manca';
   },
@@ -1069,6 +1078,79 @@ const S = {
     ok(!p.errors.length, p.errors[0]); await p.reload(); await scegli('Neve'); ok(!(await visScialp()) && await vis('path-t2-3'), 'scelte dimenticate dopo il riavvio');
     return `senza rete ${piste} piste a Canazei (dopo ${attesa} ms), ${fondo} tratti di fondo a Lavazè, ${sci} di scialpinismo e ${ciaspole} di ciaspole al Picco di Vallandro, ${lontano} piste da lontano; 14 cambi di mappa, colori identici; scelte ricordate`;
   },
+  /** Difetto 159: dopo «Svuota database locale» le tracce restavano in memoria e alla prima modifica tornavano nell'archivio */
+  async svuota(p) {
+    const DB = `const apri=n=>new Promise((s,e)=>{const r=indexedDB.open(n);r.onupgradeneeded=()=>['pois','offline_state'].forEach(k=>r.result.createObjectStore(k));r.onsuccess=()=>s(r.result);r.onerror=()=>e(r.error)});const q=r=>new Promise((s,e)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>e(r.error)});const vero=await apri('MountProDB');`;
+    // Copia dell'archivio di prova dentro il telefono, rimessa alla fine anche se la prova fallisce
+    const copia = (da, a) => p.js(`${DB}const copia=await apri('prova-copia');for(const k of ['pois','offline_state']){const v=await q(${da}.transaction(k).objectStore(k).getAll());const t=${a}.transaction(k,'readwrite'),o=t.objectStore(k);o.clear();v.forEach(x=>o.keyPath?o.put(x):o.put(x,x.id??x.key));await new Promise((s,e)=>{t.oncomplete=s;t.onerror=()=>e(t.error)})}copia.close()`);
+    const nomi = async () => ((await p.js(getTracks)) || []).map(t => t.name);
+    await copia('vero', 'copia');
+    try {
+      await load(p, 'vecchia.gpx', gpx(200)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia vecchia'); await sleep(800); ok((await nomi()).join() === 'vecchia', 'traccia non salvata');
+      await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(500);
+      await openSettings(p); await p.tap('Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/Svuota Database/.test(b.innerText)).click();window.__prima=true`); await sleep(400);
+      ok((await nomi()).join() === 'vecchia', 'svuotato al primo tocco');
+      await p.js(`setTimeout(()=>[...document.querySelectorAll('button')].find(b=>/Tocca di nuovo/.test(b.innerText)).click(),50)`); await sleep(2500);
+      ok(!await p.js('return !!window.__prima'), 'app non riavviata'); await p.ready(); await sleep(800); ok(!(await nomi()).length, 'tracce ancora in archivio');
+      await load(p, 'nuova.gpx', gpx(150)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia nuova'); await sleep(800);
+      ok((await nomi()).join() === 'nuova', `tornate dopo lo svuotamento: ${await nomi()}`);
+    } finally { await copia('copia', 'vero'); await p.js(`await new Promise(s=>{const r=indexedDB.deleteDatabase('prova-copia');r.onsuccess=r.onerror=r.onblocked=s})`); await p.reload(); }
+    return 'conferma in due tocchi, l\'app riparte, le tracce cancellate non tornano';
+  },
+  /** Pulsanti «i» (docs/info-funzioni.md): tutti e 16 al loro posto; aprono solo la spiegazione e chiudendola sotto è tutto come prima */
+  async info(p) {
+    const sheet = `document.querySelector('[data-info-sheet]')`, seen = new Set(); let n = 0;
+    /** Tocca la «i» con un dito vero e chiude a turno con X, tocco fuori e Indietro; `sotto` deve restare uguale */
+    const check = async (id, sotto) => {
+      const B = `[...document.querySelectorAll('[data-info="${id}"]')].find(e=>e.getBoundingClientRect().width)`;
+      await p.until(B, 8000, `pulsante ${id}`); await p.js(`${B}.scrollIntoView({block:'center'})`); await sleep(250);
+      const b = await p.js(`const e=${B},r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{w:r.width,h:r.height,x,y,mio:e.contains(document.elementFromPoint(x,y)),dentro:r.left>=0&&r.right<=innerWidth}`);
+      ok(b.w >= 44 && b.h >= 44 && b.mio && b.dentro, `${id}: pulsante piccolo, coperto o tagliato ${JSON.stringify(b)}`);
+      const prima = await p.js(`return ${sotto}`); ok(prima, `${id}: manca quello che sta sotto`);
+      await p.tapXY(b.x, b.y); await p.until(sheet, 3000, `spiegazione ${id}`); await sleep(150);
+      const t = await p.js(`const e=${sheet},c=e.firstElementChild,r=c.getBoundingClientRect();return{id:e.dataset.infoSheet,testo:e.innerText,su:e.contains(document.elementFromPoint(r.x+r.width/2,r.y+20)),alto:r.top,basso:r.bottom<=innerHeight+1,largo:c.scrollWidth>c.clientWidth+1}`);
+      ok(t.id === id && ['A cosa serve', 'Da dove viene', 'Cosa non dice'].every(h => t.testo.includes(h)) && t.su && t.basso && !t.largo, `${id}: scheda sbagliata ${JSON.stringify(t)}`);
+      const come = ['X', 'fuori', 'Indietro'][n++ % 3];
+      if (come === 'X') await p.tap('[aria-label="Chiudi spiegazione"]'); else if (come === 'fuori') await p.tapXY(180, Math.max(30, t.alto / 2)); else back();
+      await p.until(`!${sheet}`, 3000, `${id}: chiusa con ${come}`); await sleep(400);
+      ok(await p.js(`return ${sotto}`) === prima, `${id}: chiudendo con ${come} è cambiato quello che sta sotto`); seen.add(id);
+    };
+    const maps = `[...document.querySelectorAll('[data-maps-sheet] [role=switch]')].map(e=>e.getAttribute('aria-label')+e.getAttribute('aria-checked')).join()`;
+    // La mappa scelta resta salvata: si rimette, altrimenti gli scenari dopo partono dalla Neve
+    const MAPPA = ['mountpro_startup_map_v1', 'mountpro_prova_mappe_v2'], prime = await p.js(`return ${JSON.stringify(MAPPA)}.map(k=>localStorage.getItem(k))`);
+    try {
+    await p.reload(); p.errors.length = 0;
+    await p.tap('[data-tour="layers"]'); await sleep(500); await p.tap('[aria-label="Mappa Neve"]'); await sleep(500);
+    for (const id of ['snow', 'slopes', 'aspect', 'signal']) await check(id, maps);
+    back(); await sleep(600);
+    await p.tap('[data-tour="filters"]'); await sleep(500);
+    await check('equipment', `[...document.querySelectorAll('section [aria-expanded]')].map(e=>e.innerText+e.getAttribute('aria-expanded')).join()`);
+    back(); await sleep(600);
+    // Traccia corta a Canazei: numeri, fondo, meteo, modifica
+    await load(p, 'info.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700);
+    const traccia = `String(!!document.querySelector('[data-tour="track-edit"]'))+!!document.querySelector('[data-track-repair]')`;
+    for (const id of ['trackNumbers', 'repair', 'editPoints', 'grade', 'trackWeather']) await check(id, traccia);
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(600);
+    await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
+    await check('drawModes', `document.querySelector('[data-tour="draw-mode"]')?.innerText`);
+    // Punto qualsiasi, tenendo premuto: valanghe; poi la scheda completa di un luogo dalla Lista: Punta.
+    // Senza la traccia di prima, che prenderebbe il tocco
+    await p.js(setTracks([])); await p.reload();
+    await go(p, CANAZEI, 14); await sleep(600); await press(p, 180, 400); await p.until(`document.querySelector('[data-point-card]')`, 5000, 'scheda del punto'); await sleep(500);
+    if (!await p.js(`return !!document.querySelector('[data-info="avalanche"]')`)) { await p.js(`document.querySelector('[data-point-card] .lucide-chevron-up').closest('button').click()`); await sleep(500); }
+    await check('avalanche', `String(!!document.querySelector('[data-point-card]'))`);
+    await p.js(`document.querySelector('[data-point-card] [aria-label^="Chiudi"]').click()`); await sleep(500);
+    await p.tap('[data-tour="list"]'); await sleep(800); await p.js(`document.querySelector('[id^="poi-card-"]').click()`); await sleep(900);
+    await check('target', `/Punta con la bussola/.test(document.body.innerText)+''`); await p.reload();
+    await openSettings(p); await p.tap('Il mio profilo'); await sleep(500); await check('pace', `document.querySelectorAll('input[type=range]').length`);
+    await p.reload(); await openSettings(p); await p.tap('Dati e backup'); await sleep(500);
+    for (const id of ['forceOffline', 'clearData']) await check(id, `(localStorage.getItem('mountpro_user_settings_v1')||'-')+/Tocca di nuovo/.test(document.body.innerText)`);
+    const manca = ALL_INFO.filter(id => !seen.has(id)); ok(!manca.length, `mai trovati: ${manca}`);
+    ok(!p.errors.length, `errori: ${p.errors.slice(0, 2)}`);
+    return `${seen.size} spiegazioni aperte e chiuse con X, tocco fuori e Indietro`;
+    } finally { await p.js(`${JSON.stringify(MAPPA)}.forEach((k,i)=>{const v=${JSON.stringify(prime)}[i];v===null?localStorage.removeItem(k):localStorage.setItem(k,v)})`); }
+  },
   /** Legenda: dalla mappa accesa a tutte, anche senza rete; Indietro torna al menu Mappe o alle Impostazioni */
   async legenda(p) {
     const start = await p.js(`return localStorage.getItem('mountpro_startup_map_v1')`), scelte = await p.js(`return localStorage.getItem('mountpro_prova_mappe_v2')`);
@@ -1264,7 +1346,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { info: 90, svuota: 60, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

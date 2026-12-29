@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import DepartureFields from '../components/DepartureFields';
-import { departureRange, forecastHour, isFarDay, pickedDay, tripSeconds } from '../services/departure';
+import { departureRange, forecastHour, forecastIsOld, isFarDay, pickedDay, tripSeconds } from '../services/departure';
 
 const now = new Date(2026, 11, 28, 14, 20);
 const hours = (day: string, n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(`${day}T00:00:00`); d.setHours(i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:00`; });
@@ -32,5 +32,16 @@ describe('data e ora di partenza', () => {
     const s = { totalDistance: 8, elevationGain: 700, totalTimeSeconds: 3600 } as any, speeds = { horizKmh: 4, ascentMh: 350 };
     expect(tripSeconds({ ...s, isEstimatedTime: false }, speeds)).toBe(4 * 3600);
     expect(tripSeconds({ ...s, isEstimatedTime: true, totalTimeSeconds: 9000 }, speeds)).toBe(9000); // stima del pianificatore
+  });
+});
+
+describe('previsione già scaricata (difetto 158)', () => {
+  const ora = 1_000_000_000_000, ore = (n: number) => ora - n * 3600e3;
+  it('vale due ore, poi si rifà', () => {
+    expect([ore(0), ore(1.9), ore(2.1), ore(100)].map(t => forecastIsOld(t, ora))).toEqual([false, false, true, true]);
+  });
+  it('senza ora di scarico, o scaricata «nel futuro», si rifà', () => {
+    expect(forecastIsOld(undefined, ora)).toBe(true);
+    expect(forecastIsOld(ora + 1, ora)).toBe(true);
   });
 });

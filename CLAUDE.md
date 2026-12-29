@@ -30,13 +30,13 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Provare sul telefono **senza pubblicare**: `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`) accanto all'app vera. Si pubblica solo a lavoro finito e provato lì.
 - APK nuovo (solo se cambia `android/`): `bash scripts/apk.sh --prova` per gli scenari, `bash scripts/apk.sh` per `release/ProExplorer.apk`.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
-  - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni`; rete e modalità offline: `offline-forzato` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
+  - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni svuota`; rete e modalità offline: `offline-forzato` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
   - GPX e tracce: `scheda-traccia punti-gpx partenza ripara dislivello gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
   - Mappe e livelli: `legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
   - Scheda di un punto, segnale: `scheda quota goccia ricovero gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto`
-  - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`
+  - Disegno percorso: `disegno pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`; pulsanti «i»: `info`
   - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
 - Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), documenti aggiornati e riletti (`npm run documenti`: se non tornano, la pubblicazione si ferma), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
 

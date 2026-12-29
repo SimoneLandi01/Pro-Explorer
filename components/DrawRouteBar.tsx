@@ -4,6 +4,7 @@ import * as maplibregl from 'maplibre-gl';
 import RouteProfile from './RouteProfile';
 import { pointsAt } from '../services/mapInspect.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import { INFO_CORNER, InfoButton } from './PanelUi.tsx';
 
 export interface DrawRouteBarProps {
   addTapWaypointRef: any;
@@ -103,17 +104,20 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
             >
               <Crosshair size={17} /> Tappa al mirino
             </button>
+            <div className="relative flex w-[42%] shrink-0">
             <button
               type="button"
               data-tour="draw-mode"
               onClick={() => setDrawStraight(v => !v)}
-              className={`shrink-0 w-[42%] flex flex-col items-center justify-center rounded-xl border py-1 text-[11px] font-black leading-tight ${
+              className={`flex-1 flex flex-col items-center justify-center rounded-xl border py-1 text-[11px] font-black leading-tight ${
                 drawStraight ? 'border-amber-500/70 bg-amber-950/50 text-amber-200' : 'border-zinc-700 bg-zinc-800/90 text-zinc-100'
               }`}
             >
               <span className="text-[9px] font-semibold text-zinc-400">Prossimi tratti</span>
               {drawStraight ? 'Linea retta' : 'Sui sentieri'}
             </button>
+            <InfoButton id="drawModes" className={INFO_CORNER} />
+            </div>
             </div>
             <div className="mt-1.5 grid grid-cols-3 gap-1.5">
               <button type="button" data-tour="draw-undo" className={btn} onClick={undoTourEdit} disabled={!tourHistoryLen}><Undo2 size={15} />Annulla</button>

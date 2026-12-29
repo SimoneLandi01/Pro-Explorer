@@ -2,6 +2,8 @@
 // Chiuso di base; lo stato aperto/chiuso resta ricordato finché l'app è aperta.
 import React, { useState } from 'react';
 import { ChevronRight } from 'lucide-react';
+import type { InfoId } from '../services/infoTexts.ts';
+import { InfoButton } from './PanelUi.tsx';
 
 const openGroups = new Set<string>();
 
@@ -13,10 +15,12 @@ interface MenuGroupProps {
   /** Testo piccolo a destra del titolo (es. quanti strati accesi) */
   badge?: React.ReactNode;
   defaultOpen?: boolean;
+  /** Pulsante «i» accanto al titolo */
+  info?: InfoId;
   children: React.ReactNode;
 }
 
-export default function MenuGroup({ id, title, icon, badge, defaultOpen = false, children }: MenuGroupProps) {
+export default function MenuGroup({ id, title, icon, badge, defaultOpen = false, info, children }: MenuGroupProps) {
   const [open, setOpen] = useState(() => openGroups.has(id) || defaultOpen);
   const toggle = () => {
     setOpen(o => {
@@ -24,19 +28,25 @@ export default function MenuGroup({ id, title, icon, badge, defaultOpen = false,
       return !o;
     });
   };
+  const end = <>{badge}<ChevronRight size={18} className={`text-zinc-400 transition-transform ${open ? 'rotate-90' : ''}`} /></>;
   return (
     <section className="border-t border-zinc-800/80 pt-1.5 mt-1.5">
-      <button
-        type="button"
-        onClick={toggle}
-        aria-expanded={open}
-        className="w-full min-h-11 flex items-center gap-1.5 text-left cursor-pointer"
-      >
-        {icon}
-        <span className="flex-1 text-sm font-semibold text-zinc-200">{title}</span>
-        {badge}
-        <ChevronRight size={18} className={`text-zinc-400 transition-transform ${open ? 'rotate-90' : ''}`} />
-      </button>
+      <div className="flex items-center">
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          className={`${info ? '' : 'flex-1'} min-h-11 flex items-center gap-1.5 text-left cursor-pointer`}
+        >
+          {icon}
+          <span className="flex-1 text-sm font-semibold text-zinc-200">{title}</span>
+          {!info && end}
+          {info && badge && <span className="sr-only">{badge}</span>}
+        </button>
+        {info && <InfoButton id={info} />}
+        {/* Con la «i» in mezzo il resto della riga apre e chiude come il titolo */}
+        {info && <button type="button" tabIndex={-1} aria-hidden="true" onClick={toggle} className="flex min-h-11 flex-1 cursor-pointer items-center justify-end gap-1.5">{end}</button>}
+      </div>
       {open && <div className="pt-1 pb-1 space-y-2">{children}</div>}
     </section>
   );

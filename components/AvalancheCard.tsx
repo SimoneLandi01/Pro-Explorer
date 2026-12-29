@@ -20,10 +20,12 @@ import {
   periodLabel,
 } from '../services/avalancheService.ts';
 import { TerrainSample, sampleTerrainAt } from '../services/contourLayer.ts';
+import { InfoButton } from './PanelUi.tsx';
 
 const SECTORS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
-/** Rosa delle esposizioni: settori critici pieni, il versante del punto con il bordo bianco. */
+/** Rosa delle esposizioni: settori critici pieni, il versante del punto con il bordo bianco.
+ *  Senza versanti nel bollettino valgono tutti, come nel controllo del pendio. */
 export const AspectRose: React.FC<{ aspects: string[]; highlight?: string | null; size?: number }> = ({ aspects, highlight, size = 38 }) => {
   const r = size / 2;
   const wedge = (i: number) => {
@@ -38,7 +40,7 @@ export const AspectRose: React.FC<{ aspects: string[]; highlight?: string | null
         <path
           key={s}
           d={wedge(i)}
-          fill={aspects.includes(s) ? '#f97316' : '#3f3f46'}
+          fill={!aspects.length || aspects.includes(s) ? '#f97316' : '#3f3f46'}
           stroke={highlight === s ? '#ffffff' : '#18181b'}
           strokeWidth={highlight === s ? 1.8 : 0.8}
         />
@@ -106,6 +108,7 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
         <span className="text-xs font-bold text-zinc-300 truncate">
           Valanghe{shown ? ` · ${shown.regionName}` : ''}
         </span>
+        <InfoButton id="avalanche" className="-my-3 -ml-2" />
       </div>
       <button
         type="button"

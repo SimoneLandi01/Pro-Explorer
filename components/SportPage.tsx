@@ -8,7 +8,7 @@ import { CUSTOM_NAME, CUSTOM_NAME_MAX, mapOf, sportName, withMap, type SportId, 
 import { FilterGroups, PlaceTypes } from './FilterGroups.tsx';
 import MenuGroup from './MenuGroup.tsx';
 import PaceSliders from './PaceSliders.tsx';
-import { Choice, GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import { Choice, GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import SportChoice, { SPORT_ICONS } from './SportChoice.tsx';
 
 const CARD = 'bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl';
@@ -91,7 +91,7 @@ export default function SportPage({ sport, choose, state: s, edit, reset, rename
           <MenuGroup id="sport.filters" title="Altri filtri">
             <FilterGroups id="sport.filters" f={s.filters} set={setFilters} home={home} openProfile={openProfile} />
           </MenuGroup>
-          <h4 className={`${SECTION_TITLE} pt-1`}>Passo, per i tempi stimati</h4>
+          <h4 className={`${SECTION_TITLE} flex items-center pt-1`}>Passo, per i tempi stimati<InfoButton id="pace" className="-my-3" /></h4>
           <PaceSliders pace={s.pace} onChange={v => edit(x => ({ ...x, pace: { ...x.pace, ...v, pacePreset: 'custom' } }))} />
           <button type="button" onClick={reset} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-200 active:bg-zinc-700 cursor-pointer">
             <RotateCcw size={14} /> {id === 'custom' ? 'Riparti dalle scelte di Explorer' : 'Rimetti i valori di partenza'}
