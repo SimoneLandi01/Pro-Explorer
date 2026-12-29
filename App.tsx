@@ -4,7 +4,7 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
-import { reverseWaypointLegs, fetchOsmPois, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
+import { reverseWaypointLegs, fetchOsmPois, dropFarNamesakes, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
 import { enrichPoiWithOsmAndMeta, matchesSearchCategory, normalizeSearchText, searchLocalPois, warmLocalSearch } from './services/localSearch.ts';
 import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
@@ -213,6 +213,7 @@ import TrackList from './components/TrackList.tsx';
 import OfflineManager from './components/OfflineManager.tsx';
 import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
+import { loadPlaces, parsePlaces, savePlaces, type WeatherTarget } from './services/weatherPlaces.ts';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, Tile } from './components/PanelUi.tsx';
@@ -328,6 +329,9 @@ export default function App() {
   const [isWeatherPanelOpen, setIsWeatherPanelOpen] = useState(false);
   const [areaWeatherInfo, setAreaWeatherInfo] = useState<GeoAnalysis | null>(null);
   const [isLoadingAreaWeather, setIsLoadingAreaWeather] = useState(false);
+  const [weatherTarget, setWeatherTarget] = useState<WeatherTarget | null>(null);
+  const [weatherSearching, setWeatherSearching] = useState(false);
+  const weatherRequestRef = useRef(0);
   // Remove unused Ref for weather panel since we are full screen now
   const weatherPanelRef = useRef<HTMLDivElement>(null); 
 
@@ -1622,6 +1626,7 @@ export default function App() {
       userSettings,
       sport: { ...sport, saved: { ...sport.saved, [sport.current]: captureSport() } },
       favorites: Array.from(favorites),
+      weatherPlaces: loadPlaces(),
       userNotes: userNotesMap,
       customWaypoints,
       gpxTracks: tracks,
@@ -1700,6 +1705,12 @@ export default function App() {
             setFavorites(favSet);
             localStorage.setItem('mountpro_favorites', JSON.stringify(parsed.favorites));
           }
+          let placesLost = false;
+          if (Array.isArray(parsed.weatherPlaces)) {
+            // Un elenco pieno di voci illeggibili non deve cancellare quello che c'è
+            const places = parsePlaces(parsed.weatherPlaces);
+            placesLost = places.length || !parsed.weatherPlaces.length ? !savePlaces(places) : true;
+          }
           if (parsed.userNotes && typeof parsed.userNotes === 'object') {
             localStorage.setItem('mountpro_notes_backup', JSON.stringify(parsed.userNotes));
           }
@@ -1738,7 +1749,7 @@ export default function App() {
             restoreFiltersRef.current(parsed.filtersStartup);
           }
           restoreSportRef.current(parsed.sport);
-          showToast('Backup JSON ripristinato con successo!');
+          showToast(placesLost ? 'Backup ripristinato, tranne i posti del meteo: elenco illeggibile o memoria piena.' : 'Backup JSON ripristinato con successo!');
         } catch (err) {
           console.error('Backup JSON import error:', err);
           showToast('Errore nella lettura del file di backup JSON.');
@@ -2014,14 +2025,8 @@ export default function App() {
 
     const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}|${isOffline ? 'offline' : 'online'}`;
       const showRemote = (remoteResults: POI[]) => {
-        // Se ci sono già risultati vicini, scarta gli omonimi lontanissimi (es. «pord» → luoghi in Polonia)
-        const hasNearby = initialList.length > 0 || remoteResults.some(p =>
-          getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) < 280
-        );
-        const filteredRemote = remoteResults.filter(p =>
-          matchesSearchCategory(p, searchCategoryFilter) &&
-          (!hasNearby || getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng) < 400)
-        );
+        const filteredRemote = dropFarNamesakes(remoteResults, initialList, refOrigin)
+          .filter(p => matchesSearchCategory(p, searchCategoryFilter));
         const mergedList: POI[] = [...initialList];
         const refreshedLocal = new Set<number>();
         filteredRemote.forEach(p => {
@@ -3202,17 +3207,35 @@ export default function App() {
   const isNightAtCenter = () => { const c = mapRef.current?.getCenter(); return !!c && isNightAt(c.lat, c.lng, new Date()); };
   const updateCenterWeather = async () => { if (!mapRef.current || isOfflineRef.current) return; if (weatherAbortController.current) { weatherAbortController.current.abort(); } const controller = new AbortController(); weatherAbortController.current = controller; const center = mapRef.current.getCenter(); try { const res = await fetch( `https://api.open-meteo.com/v1/forecast?latitude=${center.lat.toFixed(4)}&longitude=${center.lng.toFixed(4)}&current=temperature_2m,relative_humidity_2m,weather_code`, { signal: controller.signal } ); if (!res.ok) { return; } const data = await res.json(); if (data.current) { const cw = { temp: data.current.temperature_2m, code: data.current.weather_code, humidity: data.current.relative_humidity_2m }; setCenterWeather(cw); try { localStorage.setItem('mountpro_center_weather_v1', JSON.stringify(cw)); } catch {} } } catch (e: any) { if (e.name === 'AbortError') return; } finally { if (weatherAbortController.current === controller) { weatherAbortController.current = null; } } };
   
-  const handleOpenWeatherPanel = async (overrideCoords?: { lat: number; lng: number }) => { 
-    setIsWeatherPanelOpen(true); 
-    const targetCoords = overrideCoords || (mapRef.current ? mapRef.current.getCenter() : { lat: 46.2, lng: 11.4 }); 
-    setIsLoadingAreaWeather(true); 
-    try { 
-      const data = await analyzeLocationPhysics(targetCoords.lat, targetCoords.lng); 
-      setAreaWeatherInfo(data); 
-    } finally { 
-      setIsLoadingAreaWeather(false); 
-    } 
+  const loadPanelWeather = async ({ lat, lng }: { lat: number; lng: number }) => {
+    // Passando in fretta da un posto all'altro vale solo l'ultimo: una risposta lenta non deve finire sotto un altro nome
+    const request = ++weatherRequestRef.current;
+    const data = await analyzeLocationPhysics(lat, lng).catch(() => null);
+    if (request !== weatherRequestRef.current) return;
+    setAreaWeatherInfo(data);
+    setIsLoadingAreaWeather(false);
   };
+  const handleOpenWeatherPanel = async (place?: WeatherTarget) => {
+    const { lat, lng } = place ?? mapRef.current?.getCenter() ?? { lat: 46.2, lng: 11.4 };
+    setIsWeatherPanelOpen(true);
+    setWeatherSearching(false);
+    setWeatherTarget({ lat, lng, name: place?.name, unnamed: place?.unnamed, onMap: !place });
+    setAreaWeatherInfo(null); // mai il meteo del punto di prima sotto il nome nuovo
+    setIsLoadingAreaWeather(true);
+    await loadPanelWeather({ lat, lng });
+  };
+  // Pannello rimasto aperto: tornando all'app, quando torna la rete e ogni mezz'ora si rifà la previsione.
+  // Senza, il meteo del mattino resterebbe lì come se fosse quello di adesso (difetto 166)
+  const reloadWeatherRef = useRef(() => {});
+  reloadWeatherRef.current = () => { if (weatherTarget && document.visibilityState === 'visible') loadPanelWeather(weatherTarget); };
+  useEffect(() => {
+    if (!isWeatherPanelOpen) return;
+    const reload = () => reloadWeatherRef.current();
+    document.addEventListener('visibilitychange', reload);
+    window.addEventListener('online', reload);
+    const timer = setInterval(reload, 30 * 60_000);
+    return () => { document.removeEventListener('visibilitychange', reload); window.removeEventListener('online', reload); clearInterval(timer); };
+  }, [isWeatherPanelOpen]);
 
   const handleSelectMapPoint = useCallback((lat: number, lng: number, info?: MapPointInfo) => {
     setSelectedPoi(null);
@@ -4656,6 +4679,7 @@ export default function App() {
       return true;
     }
     if (showSuggestions) { setShowSuggestions(false); return true; }
+    if (isWeatherPanelOpen && weatherSearching) { setWeatherSearching(false); return true; }
     if (isWeatherPanelOpen) { setIsWeatherPanelOpen(false); return true; }
     if (isDetailOverlayOpen) {
       // Come la freccia della scheda: torna al punto precedente, se c'è
@@ -5364,7 +5388,7 @@ export default function App() {
 
       {/* --- [LOCKED FEATURE] WEATHER PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <WeatherPanel {...{ areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen }} />
+      <WeatherPanel {...{ areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching }} />
 
 
       {/* --- [MODULAR FEATURE 5] MIRINO INTERATTIVO SELEZIONE RIQUADRO AREA PERSONALIZZATA (STILE OSMAND / KOMOOT) --- */}

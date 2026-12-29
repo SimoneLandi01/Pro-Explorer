@@ -17,7 +17,7 @@ node misure.mjs                     # fluidità della mappa
 node misure.mjs 10                  # fluidità e memoria dopo 10 minuti d'uso
 ```
 
-Scenari: `avvio`, `quota`, `rilievo`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gpx-enorme`, `mappa-offline`, `mappa-incompleta`, `rete-assente`, `senza-rete`, `offline-forzato` (serve la rete vera), `meteo-scaduto`, `gps`, `chiusura-forzata`, `indietro`, `tocchi-veloci`, `annulla-download`, `centro-mappe`, `radar`, `invernale`. Ogni riga dice PASSATO o FALLITO col motivo; ogni scenario ha un tempo massimo. **Non fermare un giro a metà:** tracce e scelte dell'app di prova si rimettono com'erano solo alla fine.
+Scenari: `avvio`, `quota`, `rilievo`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gpx-enorme`, `mappa-offline`, `mappa-incompleta`, `rete-assente`, `senza-rete`, `offline-forzato` e `posti-meteo` (serve la rete vera), `meteo-scaduto`, `gps`, `chiusura-forzata`, `indietro`, `tocchi-veloci`, `annulla-download`, `centro-mappe`, `radar`, `invernale`. Ogni riga dice PASSATO o FALLITO col motivo; ogni scenario ha un tempo massimo. **Non fermare un giro a metà:** tracce e scelte dell'app di prova si rimettono com'erano solo alla fine.
 
 - Lavorano solo sull'app di prova. Alla fine rimettono impostazioni e tracce com'erano; se si interrompono a metà, questo non succede.
 - La rete assente è simulata nella pagina: nessuna modalità aereo.
@@ -69,3 +69,5 @@ bash mappe.sh ../../maps-build/out/<cartella>/montagna-nordest.pmtiles
 ```
 
 Il file deve chiamarsi `montagna-nordest.pmtiles`. Poi riavviare l'app di prova. Se compare l'avviso «Mappa aggiornata disponibile», toccare «Più tardi». I vecchi metodi (`setfile.mjs` e `run-as` sull'app vera) non funzionano più.
+
+**Telefono lento (29/12/2026):** in risparmio energetico (`adb shell settings get global low_power` = 1, scelta del proprietario: non toccarla) o sopra i 38 °C (`dumpsys battery`) l'avvio passa da 3 a 5 secondi e `ricerca`, `pulsanti` e `novita` possono fallire per tempo. Prima di cercare un difetto: lasciarlo raffreddare e ripetere, oppure provare la versione precedente nelle stesse condizioni.

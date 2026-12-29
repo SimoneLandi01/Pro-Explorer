@@ -4,6 +4,8 @@ import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
 import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
 import { fmtNum } from '../utils/poiText.ts';
 import SiteLink from './SiteLink.tsx';
+import WeatherPlaces from './WeatherPlaces.tsx';
+import type { WeatherTarget } from '../services/weatherPlaces.ts';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 
 export interface WeatherPanelProps {
@@ -12,10 +14,18 @@ export interface WeatherPanelProps {
   isWeatherPanelOpen: any;
   mapRef: any;
   setIsWeatherPanelOpen: any;
+  /** Il punto di cui si vede il meteo */
+  weatherTarget: WeatherTarget | null;
+  handleOpenWeatherPanel: (place?: WeatherTarget) => void;
+  /** Si sta cercando un posto da aggiungere */
+  weatherSearching: boolean;
+  setWeatherSearching: (on: boolean) => void;
 }
 
 export default function WeatherPanel(props: WeatherPanelProps) {
-  const { areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen } = props;
+  const { areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching } = props;
+  const mapCenter = () => mapRef.current?.getCenter() ?? { lat: 46.2, lng: 11.4 };
+  const { lat, lng } = weatherTarget ?? mapCenter();
   return (
     <>
       {isWeatherPanelOpen && (
@@ -26,8 +36,10 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                 <CloseButton label="Chiudi meteo" onClick={() => setIsWeatherPanelOpen(false)} className="-my-2 -mr-2" />
             </div>
             
-            {/* Content */}
-            <div className="flex-1 overflow-y-auto p-6 pb-20">
+            <WeatherPlaces target={weatherTarget} onOpen={handleOpenWeatherPanel} mapCenter={mapCenter} shown={areaWeatherInfo} searching={weatherSearching} setSearching={setWeatherSearching} />
+
+            {/* Content: durante la ricerca di un posto lascia lo spazio ai risultati, con la tastiera aperta ce n'è poco */}
+            <div className={`${weatherSearching ? 'hidden' : ''} flex-1 overflow-y-auto p-6 pb-20`}>
                 {isLoadingAreaWeather ? (
                     <div className="flex flex-col items-center justify-center h-full gap-4 text-zinc-500">
                         <Loader2 size={48} className="animate-spin text-blue-500"/>
@@ -114,7 +126,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                 </div>
                                 <div className="flex items-end justify-between">
                                     <div>
-                                        <div className="text-xl font-bold text-white">AQI {areaWeatherInfo.aqi}</div>
+                                        <div className="text-xl font-bold text-white">AQI {areaWeatherInfo.aqi ?? '–'}</div>
                                         <div className="text-xs text-zinc-500 mt-1">UV Index: <span className={areaWeatherInfo.weather.uvIndex > 6 ? "text-orange-400" : "text-zinc-300"}>{fmtNum(areaWeatherInfo.weather.uvIndex)}</span></div>
                                     </div>
                                 </div>
@@ -151,7 +163,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                 <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2,2 km / ECMWF) & Radar RainViewer, pioggia prevista Météo-France AROME</p>
                             </div>
                             <SiteLink 
-                                href={`https://www.meteoblue.com/it/tempo/settimana/${(mapRef.current ? mapRef.current.getCenter().lat : 46.2).toFixed(4)}N${(mapRef.current ? mapRef.current.getCenter().lng : 11.4).toFixed(4)}E`}
+                                href={`https://www.meteoblue.com/it/tempo/settimana/${lat.toFixed(4)}N${lng.toFixed(4)}E`}
                                 className="w-full py-2.5 px-3 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 hover:border-blue-400 text-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
                             >
                                 <Globe size={14} className="text-blue-400"/>

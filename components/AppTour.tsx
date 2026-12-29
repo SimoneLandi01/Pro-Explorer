@@ -36,6 +36,7 @@ const V21 = '1.9.17';
 const V22 = '1.9.18';
 const V23 = '1.9.19';
 const V24 = '1.9.22';
+const V25 = '1.9.25';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -163,9 +164,11 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   weather: [
     { id: 'weather.hourly', since: V, target: 'text:Previsione Oraria', title: 'Ora per ora',
-      text: 'Temperatura, vento e raffiche, neve, visibilità e zero termico per l\'area al centro della mappa.' },
+      text: 'Temperatura, vento e raffiche, neve, visibilità e zero termico del punto che hai aperto.' },
+    { id: 'weather.places', since: V25, target: 'weather-places', title: 'I tuoi posti',
+      text: 'Il tuo elenco di posti del meteo, separato dai preferiti: con «Cerca posto» o «Aggiungi» ne metti uno, un tocco apre la sua previsione. Resta salvata anche per quando non c\'è rete.' },
     { id: 'weather.more', since: V, target: 'text:Apri Meteogramma', title: 'Meteogramma',
-      text: 'Per un secondo parere apri il meteogramma Meteoblue della stessa area.' },
+      text: 'Per un secondo parere apri il meteogramma Meteoblue dello stesso punto.' },
   ],
   track: [
     { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',

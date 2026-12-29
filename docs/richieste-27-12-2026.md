@@ -16,7 +16,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 10 | Doppio cursore nel profilo, con la differenza tra i due | 2 | fatto (1.9.7) |
 | 11 | Tastiera: togliere il nero che appare per un attimo | 1 | con la 1.9.5 va molto meglio (proprietario) |
 | 12 | Aggiornamenti non automatici: con la X un pallino in Impostazioni, mai da soli in montagna | 1 | fatto (1.9.6) |
-| 13 | Meteo con posizioni preferite | 3 | da fare |
+| 13 | Meteo con posizioni preferite | 3 | fatto (1.9.25): elenco a parte dai preferiti; notifiche per ogni posto nel gruppo 5 |
 | 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | fatto: Explorer e Scialpinismo (1.9.16); sport praticati nel profilo, più un preset personale con nome a scelta (1.9.17) |
 | 15 | «Cerca vicino al percorso» senza tendina | 1 | fatto (1.9.6) |
 | 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); rifatto col Garmin (1.9.13, richiesta 42) |

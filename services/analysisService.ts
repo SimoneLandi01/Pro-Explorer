@@ -5,6 +5,7 @@ import { aspectCross, aspectOf } from '../utils/aspect.ts';
 import { ASPECT_NAMES } from './aspectService.ts';
 import { isOnline } from './network.ts';
 import { fetchAltitudes } from './osmService.ts';
+import { loadPlaces } from './weatherPlaces.ts';
 
 // Config
 const WEATHER_API = 'https://api.open-meteo.com/v1/forecast';
@@ -13,7 +14,7 @@ const AIR_QUALITY_API = 'https://air-quality-api.open-meteo.com/v1/air-quality';
 export interface GeoAnalysis {
   exposure: string;
   terrainType: string; // Cresta, Valle, Versante
-  aqi: number; // European AQI (0-100+)
+  aqi: number | null; // European AQI (0-100+); null: non disponibile, da non confondere con aria perfetta
   weather: {
     temp: number;
     apparentTemp: number;
@@ -57,7 +58,7 @@ const SAME_PLACE_KM = 0.15;    // forma del terreno e segnale valgono solo per l
 type Physics = Pick<GeoAnalysis, 'exposure' | 'terrainType'>;
 interface SavedPoint {
   ts: number;
-  aqi: number;
+  aqi: number | null;
   physics: Physics | null;
   forecast: { hourly: any; daily: any };
 }
@@ -70,18 +71,24 @@ const readSaved = (): Record<string, SavedPoint> => {
   }
 };
 
-const savePoint = (lat: number, lng: number, point: SavedPoint) => {
+const pointKey = (p: { lat: number; lng: number }) => `${p.lat.toFixed(3)},${p.lng.toFixed(3)}`;
+
+/** false: memoria piena, valgono ancora i punti di prima */
+const savePoints = (points: Record<string, SavedPoint>): boolean => {
   try {
     localStorage.removeItem(OLD_CACHE_KEY);
-    const map = readSaved();
-    map[`${lat.toFixed(3)},${lng.toFixed(3)}`] = point;
+    const map = { ...readSaved(), ...points };
+    // I posti scelti per il meteo non si buttano mai per far spazio ai punti toccati sulla mappa
+    const keep = new Set(loadPlaces().map(pointKey));
     Object.keys(map)
+      .filter(k => !keep.has(k))
       .sort((a, b) => map[b].ts - map[a].ts)
       .slice(MAX_SAVED_POINTS)
       .forEach(k => delete map[k]);
     localStorage.setItem(CACHE_KEY, JSON.stringify(map));
+    return true;
   } catch {
-    /* memoria piena: il meteo resta solo in questa sessione */
+    return false;
   }
 };
 
@@ -104,6 +111,8 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
   const day = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
   const i = h?.time?.indexOf(`${day}T${pad(now.getHours())}:00`) ?? -1;
   if (i < 0 || h.temperature_2m?.[i] == null) return null;
+  // Risposta incompleta del servizio: meglio nessuna previsione che una rotta
+  if (![h.weather_code, h.precipitation_probability, h.wind_speed_10m].every(Array.isArray)) return null;
   const d = Math.max(0, daily?.time?.indexOf(day) ?? 0);
   const at = (key: string): number => h[key]?.[i] ?? 0;
 
@@ -167,6 +176,11 @@ const HOURLY_FIELDS = [
   'cloud_cover', 'dew_point_2m', 'snow_depth', 'snowfall', 'freezing_level_height',
 ].join(',');
 
+// Un punto, oppure più punti separati da virgole: in quel caso la risposta è un elenco nello stesso ordine
+const forecastUrl = (lat: number | string, lng: number | string) =>
+  `${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`;
+const airUrl = (lat: number | string, lng: number | string) => `${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`;
+
 // Al massimo 8 secondi: con poco segnale si passa ai dati salvati invece di restare in attesa
 const getJson = async (url: string): Promise<any> => {
   const controller = new AbortController();
@@ -212,8 +226,8 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
   const [ele, forecast, air] = await Promise.all([
     // Al massimo 8 secondi: un rilievo lento non deve nascondere il meteo già arrivato
     Promise.race([fetchAltitudes(cross), new Promise<null[]>(done => setTimeout(() => done(cross.map(() => null)), 8000))]),
-    ask(`${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`),
-    ask(`${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`),
+    ask(forecastUrl(lat, lng)),
+    ask(airUrl(lat, lng)),
   ]);
 
   const now = new Date();
@@ -225,8 +239,8 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
 
   const live = forecast?.hourly ? weatherFromForecast(forecast, now, lat, lng) : null;
   if (live) {
-    const aqi = air?.current?.european_aqi || 0;
-    savePoint(lat, lng, { ts: now.getTime(), aqi, physics, forecast: { hourly: forecast.hourly, daily: forecast.daily } });
+    const aqi = air?.current?.european_aqi ?? near.find(x => x.km <= SAME_PLACE_KM)?.point.aqi ?? null;
+    savePoints({ [pointKey({ lat, lng })]: { ts: now.getTime(), aqi, physics, forecast: { hourly: forecast.hourly, daily: forecast.daily } } });
     return { ...(physics ?? UNKNOWN_PHYSICS), aqi, weather: live };
   }
 
@@ -240,5 +254,55 @@ export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<
       weather: { ...saved, savedAt: point.ts, savedKm: km > 1 ? Math.round(km) : undefined },
     };
   }
-  return { ...(physics ?? UNKNOWN_PHYSICS), aqi: 0, weather: null, expiredWeatherAt: near[0]?.point.ts };
+  return { ...(physics ?? UNKNOWN_PHYSICS), aqi: null, weather: null, expiredWeatherAt: near[0]?.point.ts };
+};
+
+// --- POSTI DEL METEO (services/weatherPlaces.ts) ---
+type LatLng = { lat: number; lng: number };
+/** Una previsione scaricata da meno di mezz'ora è ancora buona: riaprire il pannello non la riscarica */
+const FRESH_MS = 30 * 60_000;
+
+/** Il meteo di adesso di ogni posto, dalla sua previsione salvata. null se non c'è o non copre più quest'ora. */
+export const savedWeatherFor = (places: LatLng[]): (NonNullable<GeoAnalysis['weather']> & { savedAt: number } | null)[] => {
+  const saved = places.length ? readSaved() : {}, now = new Date();
+  return places.map(p => {
+    const point = saved[pointKey(p)];
+    const weather = point && weatherFromForecast(point.forecast, now, p.lat, p.lng);
+    return weather ? { ...weather, savedAt: point.ts } : null;
+  });
+};
+
+/** full: arrivate, ma il telefono non ha spazio per tenerle senza rete */
+export type PlacesRefresh = 'saved' | 'full' | 'none';
+let refreshing: { places: string; done: Promise<PlacesRefresh> } | null = null;
+
+/** Riscarica in una richiesta sola le previsioni vecchie. Chi la chiede mentre è già in corso aspetta quella. */
+export const refreshPlacesWeather = async (places: LatLng[]): Promise<PlacesRefresh> => {
+  if (!places.length || !isOnline()) return 'none';
+  const saved = readSaved();
+  const stale = places.filter(p => !(Math.abs(Date.now() - saved[pointKey(p)]?.ts) < FRESH_MS));
+  if (!stale.length) return 'none';
+  const key = stale.map(pointKey).join(' ');
+  if (refreshing?.places !== key) {
+    const mine = { places: key, done: downloadPlaces(stale).finally(() => { if (refreshing === mine) refreshing = null; }) };
+    refreshing = mine;
+  }
+  return refreshing!.done;
+};
+
+const downloadPlaces = async (places: LatLng[]): Promise<PlacesRefresh> => {
+  const lats = places.map(p => p.lat).join(','), lngs = places.map(p => p.lng).join(',');
+  const [forecasts, airs] = (await Promise.all([forecastUrl(lats, lngs), airUrl(lats, lngs)].map(url => getJson(url).catch(() => null))))
+    .map(answer => (Array.isArray(answer) ? answer : [answer]));
+  // Riletti ora: durante l'attesa il meteo aperto può aver salvato lo stesso punto
+  const saved = readSaved(), now = new Date();
+  const fresh: Record<string, SavedPoint> = {};
+  places.forEach((p, i) => {
+    const forecast = { hourly: forecasts[i]?.hourly, daily: forecasts[i]?.daily };
+    if (!weatherFromForecast(forecast, now, p.lat, p.lng)) return; // incompleta: resta la previsione di prima
+    const old = saved[pointKey(p)];
+    fresh[pointKey(p)] = { ts: now.getTime(), aqi: airs[i]?.current?.european_aqi ?? old?.aqi ?? null, physics: old?.physics ?? null, forecast };
+  });
+  if (!Object.keys(fresh).length) return 'none';
+  return savePoints(fresh) ? 'saved' : 'full';
 };

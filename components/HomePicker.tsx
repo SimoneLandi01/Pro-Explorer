@@ -1,7 +1,6 @@
-import { useEffect, useState } from 'react';
-import { Home, MapPin, Search } from 'lucide-react';
-import { searchNames, type NameHit } from '../services/nameIndex';
+import { Home, MapPin } from 'lucide-react';
 import type { HomePlace } from '../services/homePlace';
+import PlaceSearch from './PlaceSearch.tsx';
 
 /**
  * «Casa» nel profilo. Il paese si cerca solo nell'elenco dentro l'app: niente di quello che si scrive qui va in rete.
@@ -14,18 +13,6 @@ export default function HomePicker({ home, setHome, mapCenter, pickOnMap }: {
   /** Apre la mappa per mettere la casa nel punto preciso, partendo dal paese scelto */
   pickOnMap: (start: { lat: number; lng: number } | null) => void;
 }) {
-  const [text, setText] = useState('');
-  const [hits, setHits] = useState<NameHit[] | null>(null);
-
-  useEffect(() => {
-    if (text.trim().length < 2) { setHits(null); return; }
-    let alive = true;
-    const t = setTimeout(() => {
-      searchNames(text, mapCenter(), 5).then(r => alive && setHits(r)).catch(() => alive && setHits([]));
-    }, 200);
-    return () => { alive = false; clearTimeout(t); };
-  }, [text]);
-
   const button = 'flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200';
   return (
     <div data-home>
@@ -41,16 +28,7 @@ export default function HomePicker({ home, setHome, mapCenter, pickOnMap }: {
         </>
       ) : (
         <>
-          <label className="flex min-h-[44px] items-center gap-2 rounded-xl border border-zinc-700 bg-zinc-900 px-3">
-            <Search size={16} className="shrink-0 text-zinc-400" aria-hidden />
-            <input value={text} onChange={e => setText(e.target.value)} placeholder="Parti dal tuo paese" aria-label="Parti dal tuo paese" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-zinc-500" />
-          </label>
-          {hits?.map(h => (
-            <button key={`${h.name}-${h.lat}-${h.lng}`} type="button" data-home-hit onClick={() => pickOnMap(h)} className="mt-1 block min-h-[44px] w-full rounded-xl border border-zinc-800 px-3 text-left text-sm text-white">
-              {h.name}{h.locality && h.locality !== h.name && <span className="text-xs text-zinc-400"> · {h.locality}</span>}
-            </button>
-          ))}
-          {hits?.length === 0 && <p className="mt-1 px-1 text-xs text-zinc-400">Nessun paese trovato in Trentino, Alto Adige e Veneto.</p>}
+          <PlaceSearch label="Parti dal tuo paese" empty="Nessun paese trovato in Trentino, Alto Adige e Veneto." center={mapCenter} onPick={pickOnMap} />
           <button type="button" onClick={() => pickOnMap(null)} className={`${button} mt-2 w-full`}><MapPin size={15} /> Scegli sulla mappa</button>
         </>
       )}

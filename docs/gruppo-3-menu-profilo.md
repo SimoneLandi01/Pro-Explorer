@@ -1,6 +1,6 @@
 # Gruppo 3: menu e profilo
 
-Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Del punto 4 fatta la 24 (1.9.24); prossimo: il meteo con posizioni preferite (13).** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
+Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Punto 4 fatto (1.9.24 e 1.9.25). Prossimo: la vibrazione (36), punto 5.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
 
 ## Ordine
 
@@ -40,45 +40,14 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
      - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
    - **«Info» (8): fatto con la 1.9.22.** Com'è fatto e testi: `docs/info-funzioni.md`.
-4. **Senza rete** in grigio (24): **fatto con la 1.9.24**. **Prossimo lavoro: meteo con posizioni preferite** (13), niente ancora progettato né scritto.
+4. **Senza rete** in grigio (24): **fatto con la 1.9.24**. **Meteo con posizioni preferite** (13): **fatto con la 1.9.25**.
    - **24, deciso dal proprietario (29/12/2026):** in grigio con il motivo scritto («Serve la rete»), non nascoste. Vale anche per i pulsanti che aprono siti esterni.
    - **24, com'è fatto:** `useOnline()` in `hooks/useOnline.ts` (conta anche «Forza modalità offline»), usato anche per `isOffline` di `App.tsx`; `off` di `Tile`; `components/SiteLink.tsx` per ogni link a un sito. Grigi: radar, webcam, «Neve satellite», bollettino mai scaricato, neve e foto dal satellite se sul telefono non ce n'è nessun pezzo (`isOnPhone` in `services/snowData.ts`). Il pulsante del meteo resta sulla mappa («solo salvato»); il meteo sul percorso resta nella scheda della traccia.
    - **24, lasciato com'è di proposito:** in Impostazioni › Preset sport le stesse voci restano premibili, perché lì si scelgono preferenze che valgono anche dopo; la mappa Satellite senza foto salvata mostra sotto la mappa Montagna; «Cerca aggiornamenti» dice già che serve la rete.
-   - **13:** pannello in `components/WeatherPanel.tsx`, meteo al centro della mappa in `updateCenterWeather` (`App.tsx`) salvato in `mountpro_center_weather_v1` (un posto solo). I preferiti esistono già (`mountpro_favorites`, la stella della scheda) e la casa in `mountpro_home_v1`: capire con il proprietario se le posizioni del meteo sono i preferiti di sempre o un elenco a parte (consigliato: gli stessi, per non avere due significati). Per ogni posto vale l'avviso di età di `SavedWeatherNote`.
-   - **Prove per la 13:** scenari `senza-rete`, `offline-forzato` (rete vera), `rete-assente`, `meteo-scaduto`, `info`, più uno nuovo.
-5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
-6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.
-
-## Dove si lavora
-
-| Parte | Dove |
-|---|---|
-| Pulsanti in alto | `App.tsx`: `data-tour="list"`, `data-tour="profile"` (mappa, menu dello sport), `data-tour="settings"` (Lista), pallino `UpdateDot` in `components/UpdateChecker.tsx` |
-| Impostazioni e sotto-pagine | `components/SettingsPage.tsx`, stato `settingsPage` (profile, tracks, sport, sos, map, data, guide, info); Indietro in `closeTopOverlayRef` (`App.tsx`) |
-| Dati salvati di profilo, mappa e filtri | `services/settingsService.ts` (`UserAppSettings`, `SavedStartupMapState`, `SavedStartupFiltersState`): un preset sport può riusare questi due stati |
-| Cosa mostra la mappa | `services/mapContent.ts`, `components/MapsSheet.tsx` |
-| Mappe offline | `components/OfflineManager.tsx`, `services/appShared.ts` |
-| Simboli per la legenda | `poiGlyph` e `GLYPH_KINDS` in `services/mapImages.ts`, `components/KindIcon.tsx` |
-| Solo online o anche offline | elenco in `docs/offline-online.md` |
-
-## Deciso dal proprietario (28/12/2026)
-
-- **Uno sport cambia tutto, anche il passo:** mappa, livelli, filtri dei punti e velocità in piano, salita e discesa. Quindi i tempi stimati della stessa traccia cambiano da uno sport all'altro. «Explorer» lascia tutto com'è; tornando a Explorer si ritrovano le scelte di prima.
-- **Impostazioni:** pulsante nella pagina lista, a sinistra dei filtri; la riga «Impostazioni» nel menu dell'omino è stata tolta con la 1.9.18 (richiesta del 28/12/2026: niente doppioni).
-- **Due versioni separate:** prima Impostazioni divise, «I miei percorsi» e pulsante nella lista, con l'omino della mappa che per ora apre ancora le Impostazioni; nella versione dopo l'omino diventa la scelta dello sport.
-
-## Attenzione
-
-- Chi aggiorna ha già impostazioni e filtri salvati: il preset «Explorer» deve lasciare tutto com'è.
-- SOS resta raggiungibile dalla mappa con un tocco.
-- Guida: i passi `profile` e `settings.*` puntano a pulsanti che si spostano; `tests/guida.test.ts` lo controlla.
-- Negli scenari le Impostazioni si aprono con `openSettings(p)`, che passa dalla Lista (chiuse le Impostazioni si resta nella Lista), le mappe offline con `openOffline(p)`.
-- La guida delle Impostazioni parte solo sull'elenco: aprendola da una sotto-pagina prima va chiamato `setSettingsPage(null)`.
-- Nelle prove a mano in «Pro Explorer Test» ci sono tracce del proprietario: leggerle e rimetterle, come fa `scenari.mjs`, mai toglierle dall'elenco.
-- Prove: `npm run verifica`, poi `sport sport-profilo sport-backup impostazioni peso aggiornamento guida novita filtri invernale centro-mappe pulsanti tocchi-veloci avvio mappa-offline indietro`.
-
-   - **13:** pannello in `components/WeatherPanel.tsx`, meteo al centro della mappa in `updateCenterWeather` (`App.tsx`) salvato in `mountpro_center_weather_v1` (un posto solo). I preferiti esistono già (`mountpro_favorites`, la stella della scheda) e la casa in `mountpro_home_v1`: capire con il proprietario se le posizioni del meteo sono i preferiti di sempre o un elenco a parte (consigliato: gli stessi, per non avere due significati). Per ogni posto vale l'avviso di età di `SavedWeatherNote`.
-   - **Prove per la 13:** scenari `senza-rete`, `offline-forzato` (rete vera), `rete-assente`, `meteo-scaduto`, `info`, più uno nuovo.
+   - **13, deciso dal proprietario (29/12/2026):** elenco separato dai preferiti (`mountpro_favorites`), come una vera app meteo, perché più avanti per ogni posto si sceglierà se ricevere le notifiche di aggiornamento del meteo (gruppo 5, serve l'APK nuovo). Fino ad allora nessun interruttore che non fa niente.
+   - **13, com'è fatto:** elenco in `services/weatherPlaces.ts` (`mountpro_weather_places_v1`, al massimo 20; entro 150 m è lo stesso posto), striscia in alto nel pannello Meteo (`components/WeatherPlaces.tsx`), ricerca dentro l'app in `components/PlaceSearch.tsx` (la stessa di «Casa»). Aprendo il pannello `refreshPlacesWeather` scarica in una richiesta sola le previsioni più vecchie di mezz'ora; quelle dei posti non si buttano mai per far spazio ad altri punti. Oltre un'ora la striscia scrive l'età. L'elenco entra nel backup completo (`weatherPlaces`); un file vecchio non lo tocca.
+   - **13, per le notifiche (gruppo 5):** aggiungere un campo al posto (`WeatherPlace`) e l'interruttore sotto il nome, accanto a «Togli». `parsePlaces` tiene solo i campi che conosce: va aggiornata insieme.
+   - **Prove della 13:** `tests/postiMeteo.test.tsx`, scenario `posti-meteo` (rete vera).
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
 6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.
 

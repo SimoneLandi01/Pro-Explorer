@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.25", "date": "2026-12-29", "changes": [
+    ["nuovo", "Meteo: il tuo elenco di posti, separato dai preferiti. Cerca un paese, una cima o un passo, oppure premi «Aggiungi» sul meteo aperto."],
+    ["nuovo", "In alto vedi subito la temperatura di adesso di ogni posto. Le previsioni restano salvate anche per quando non c'è rete."],
+    ["corretto", "Meteo di un punto: il pulsante di Meteoblue apriva il centro della mappa. Ora apre proprio quel punto."],
+    ["corretto", "Meteo lasciato aperto: tornando all'app la previsione si aggiorna da sola. Prima quella di ore prima sembrava di adesso."],
+    ["corretto", "Ricerca: con la mappa lontana dalle montagne, per esempio su Roma, passi e cime potevano sparire dai risultati. Ora ci sono sempre."]
+  ] },
   { "version": "1.9.24", "date": "2026-12-29", "changes": [
     ["nuovo", "Senza rete ciò che non può funzionare è grigio, con scritto «Serve la rete»: radar, webcam, Neve satellite e i pulsanti che aprono un sito."],
     ["migliorato", "Senza rete il pulsante del meteo resta sulla mappa e apre l'ultima previsione salvata, con la sua data. Prima spariva."],

@@ -608,7 +608,8 @@ const S = {
     }
   },
   async 'rete-assente'(p) {
-    await p.reload(SENZA_RETE); p.errors.length = 0;
+    // Con la mappa a centinaia di km (qui in Francia) i luoghi dell'elenco dentro l'app devono uscire lo stesso (difetto 165)
+    await p.reload(SENZA_RETE); p.errors.length = 0; await go(p, [2.4, 46.5], 9); await sleep(800);
     await p.tap('[data-tour="search"]'); await sleep(500); await p.send('Input.insertText', { text: 'pordoi' });
     const ms = await p.until('/Passo Pordoi/i.test(document.body.innerText)', 6000, 'ricerca senza rete');
     ok(!p.errors.length, p.errors[0]);
@@ -682,7 +683,7 @@ const S = {
       await p.until(`${TILES}.length&&${TILES}.every(s=>s==='errored')`, 8000, 'riquadri bloccati');
       await toggle(); await p.until(`${TILES}.length&&${TILES}.every(s=>s==='loaded')`, 12000, 'riquadri richiesti di nuovo a rete tornata');
       ok(await p.js('return __subito') === true, 'la prima richiesta a rete tornata è fallita');
-    } finally { if (await p.js("return JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}').forceOfflineMode===true")) await toggle(); await p.reload(); }
+    } finally { if (await p.js("return JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}').forceOfflineMode===true")) await toggle(); await go(p, CANAZEI, 12); await sleep(1500); await p.reload(); }
     const off = await tryAll(); ok(Object.values(off).every(v => v === true), `spento non torna la rete: ${JSON.stringify(off)}`);
     return 'pagina, POST, immagini, worker e Android fermi, anche dopo il riavvio; spento, la rete torna subito e i riquadri mancati si ricaricano';
   },
@@ -927,8 +928,8 @@ const S = {
       if (!await p.js('return /Scegli prima dove abiti/.test(document.body.innerText)')) await p.tap('Distanza da casa');
       await p.tap('Scegli prima dove abiti'); await p.until('document.querySelector("[data-home] input")', 5000, 'casella Casa nel profilo');
       await p.js('const i=document.querySelector("[data-home] input"); i.scrollIntoView({block:"center"}); i.focus()'); await p.send('Input.insertText', { text: 'canazei' });
-      await p.until('/Canazei/.test(document.querySelector("[data-home-hit]")?.innerText||"")', 8000, 'Canazei trovata senza rete');
-      await p.js('document.querySelector("[data-home-hit]").click()'); await p.until('document.querySelector("[data-home-bar]")', 4000, 'scelta sulla mappa'); await sleep(2200);
+      await p.until('/Canazei/.test(document.querySelector("[data-home] [data-place-hit]")?.innerText||"")', 8000, 'Canazei trovata senza rete');
+      await p.js('document.querySelector("[data-home] [data-place-hit]").click()'); await p.until('document.querySelector("[data-home-bar]")', 4000, 'scelta sulla mappa'); await sleep(2200);
       ok(await p.js('return __mlMap.getZoom()') >= 15.5, 'mappa troppo lontana per scegliere una casa');
       // Il tocco porta il mirino sul punto toccato
       const want = await p.js('const r=__mlMap.getContainer().getBoundingClientRect(); const l=__mlMap.unproject([110-r.x,250-r.y]); return [l.lat,l.lng]');
@@ -978,6 +979,63 @@ const S = {
     } finally {
       await p.js(saved === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(saved)})`);
     }
+  },
+  /** Richiesta 13: elenco dei posti del meteo, separato dai preferiti. Serve la rete vera per la prima parte. */
+  async 'posti-meteo'(p) {
+    const KEY = 'mountpro_weather_places_v1', FAV = 'mountpro_favorites';
+    const [saved, favorites] = await p.js(`return ['${KEY}','${FAV}'].map(k=>localStorage.getItem(k))`);
+    const chips = () => p.js('return [...document.querySelectorAll("[data-weather-place]")].map(b=>b.innerText.replace(/\\s+/g," ").trim())');
+    const name = () => p.js('return document.querySelector("[data-weather-name]")?.innerText');
+    const add = async (text, want) => {
+      await p.tap('Cerca posto'); await p.until('document.querySelector("[data-weather-places] input")', 3000, 'casella di ricerca');
+      await p.js('document.querySelector("[data-weather-places] input").focus()'); await p.send('Input.insertText', { text });
+      await p.until(`${want}.test(document.querySelector("[data-weather-places] [data-place-hit]")?.innerText||"")`, 8000, `${text} trovato`);
+      await p.js('document.querySelector("[data-weather-places] [data-place-hit]").click()');
+      await p.until(`${want}.test(document.querySelector("[data-weather-name]")?.innerText||"")&&/Percepita/.test(document.body.innerText)`, 15000, `meteo di ${text}`);
+    };
+    try {
+      await p.js(`localStorage.removeItem('${KEY}')`); await p.reload(); p.errors.length = 0; await go(p, [11.0, 45.9], 12); await sleep(2500);
+      await p.tap('[data-tour="weather-chip"]'); await p.until('/Percepita/.test(document.body.innerText)', 15000, 'meteo al centro della mappa');
+      ok(await name() === 'Centro della mappa', `titolo: ${await name()}`); ok(!(await chips()).length, 'posti già presenti');
+      // Un punto senza nome prende quello del paese vicino
+      await p.tap('Aggiungi'); await p.until('document.querySelector("[data-weather-place]")', 8000, 'centro della mappa aggiunto');
+      ok(/^Vicino a ./.test(await name()), `nome del punto: ${await name()}`); await p.tap('Togli'); await sleep(300); ok(!(await chips()).length, 'punto non tolto');
+      await add('canazei', '/^Canazei/'); await add('passo pordoi', '/Pordoi/');
+      await p.until('[...document.querySelectorAll("[data-weather-place]")].length===2&&[...document.querySelectorAll("[data-weather-place]")].every(b=>/-?\\d+°/.test(b.innerText))', 10000, 'temperatura di tutti e due');
+      const link = await p.js('return [...document.querySelectorAll("a")].find(a=>/meteoblue/.test(a.href))?.href');
+      ok(/settimana\/46\.4\d+N11\.8\d+E/.test(link), 'Meteoblue non apre il Pordoi');
+      ok(await p.js(`return localStorage.getItem('${FAV}')`) === favorites, 'i preferiti sono cambiati');
+      const [w, edge] = await p.js('const r=[...document.querySelectorAll("[data-weather-places] button")].map(b=>b.getBoundingClientRect()); return [Math.min(...r.map(x=>x.height)), document.documentElement.scrollWidth-innerWidth]');
+      ok(w >= 44, `pulsante alto ${w} px`); ok(edge <= 0, 'il pannello esce dallo schermo');
+      // Due tocchi veloci: vale l'ultimo posto, col suo meteo
+      await p.js('const b=document.querySelectorAll("[data-weather-place]"); b[1].click(); b[0].click()');
+      await p.until('/^Canazei/.test(document.querySelector("[data-weather-name]").innerText)&&/Percepita/.test(document.body.innerText)', 15000, 'meteo di Canazei');
+      const online = await chips(), big = await p.js('return document.querySelector("h3.text-6xl").innerText'); ok(online[0].includes(big), `striscia «${online[0]}», previsione ${big}`);
+      // Con la ricerca aperta un tocco su un posto la chiude; Indietro chiude prima la ricerca, poi il pannello (rilettura della 13)
+      const box = () => p.js('return !!document.querySelector("[data-weather-places] input")');
+      await p.tap('Cerca posto'); await sleep(300); await p.js('document.activeElement?.blur(); document.querySelectorAll("[data-weather-place]")[1].click()');
+      await p.until('/Pordoi/.test(document.querySelector("[data-weather-name]")?.innerText||"")&&/Percepita/.test(document.body.innerText)', 15000, 'previsione toccando un posto con la ricerca aperta'); ok(!await box(), 'la ricerca resta aperta');
+      await p.tap('Cerca posto'); await sleep(500); await p.js('document.activeElement?.blur()'); await sleep(900);
+      for (let i = 0; i < 2 && await box(); i++) { back(); await sleep(700); } // il primo Indietro può chiudere la tastiera
+      ok(!await box() && await p.js('return !!document.querySelector("[data-weather-places]")'), 'Indietro non chiude prima la ricerca');
+      // Difetto 166: pannello rimasto aperto. Tornando all'app senza rete la previsione dice di essere salvata; quando la rete torna si rifà da sola
+      const NOTE = '/Previsione salvata, non in diretta/.test(document.body.innerText)'; ok(!await p.js(`return ${NOTE}`), 'avviso con la rete presente');
+      await fintaRete(p, false); await p.js('document.dispatchEvent(new Event("visibilitychange"))'); await p.until(NOTE, 6000, 'avviso tornando all\'app senza rete');
+      await fintaRete(p, true); await p.until(`!${NOTE}&&/Percepita/.test(document.body.innerText)`, 15000, 'previsione rifatta al ritorno della rete'); ok(/Pordoi/.test(await name()), 'cambiato posto');
+      // Riavvio senza rete: elenco e previsioni ci sono ancora, con l'avviso
+      await p.reload(SENZA_RETE); await sleep(800); await p.tap('[data-tour="weather-chip"]'); await sleep(1500);
+      const offline = await chips(); ok(offline.length === 2 && offline.every(t => /-?\d+°/.test(t)), `senza rete: ${offline}`);
+      await p.js('document.querySelectorAll("[data-weather-place]")[1].click()'); await p.until('/Pordoi/.test(document.querySelector("[data-weather-name]").innerText)&&/Previsione salvata, non in diretta/.test(document.body.innerText)', 6000, 'previsione salvata del Pordoi');
+      await p.tap('Togli'); await sleep(400); ok((await chips()).length === 1, 'posto non tolto');
+      await p.tap('Aggiungi'); await sleep(400); ok((await chips()).length === 2, 'posto non rimesso');
+      adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(700); ok(!await p.js('return !!document.querySelector("[data-weather-places]")'), 'Indietro non chiude il meteo');
+      // Backup: un file vecchio lascia l'elenco, uno nuovo lo rimette
+      const give = async data => { await p.file('input[accept*="json"]', 'backup.json', `()=>${JSON.stringify(JSON.stringify(data))}`); await sleep(1200); return JSON.parse(await p.js(`return localStorage.getItem('${KEY}')`)); };
+      ok((await give({ app: 'Pro Explorer' })).length === 2, 'il backup vecchio ha svuotato l\'elenco');
+      ok((await give({ weatherPlaces: [{ name: 'Canazei', lat: 46.4769, lng: 11.7706 }, { name: 'rotto' }] })).length === 1, 'backup nuovo non letto');
+      ok((await give({ weatherPlaces: [{ name: 'Canazei', lat: '46.4', lng: '11.7' }] })).length === 1, 'un elenco illeggibile ha cancellato i posti');
+      ok(!p.errors.length, p.errors[0]); return `con rete ${online.join(', ')}; senza rete ${offline.join(', ')}`;
+    } finally { await p.js(`${JSON.stringify([[KEY, saved]])}.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload(); }
   },
   async 'meteo-scaduto'(p) {
     const old = Date.now() - 6 * 864e5, day = new Date(old).toISOString().slice(0, 10);
@@ -1267,7 +1325,7 @@ const S = {
     await start(log[log.findIndex(v => v.version === '1.9.11') + 1].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità');
     const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1), `guida: ${g1}`);
     // Quale passo viene prima cambia a ogni versione: conta che ci siano tutti e che la guida finisca
-    const finisci = async () => { let letti = ''; for (let i = 0, t; i < 20 && (t = await passo()); i++) { letti += t; await p.tap(/Fine/.test(t) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), 'la guida delle novità non finisce'); return letti; };
+    const finisci = async () => { let letti = ''; for (let i = 0, t; i < 30 && (t = await passo()); i++) { letti += t; await p.tap(/Fine/.test(t) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), `la guida delle novità non finisce, ferma su: ${(await passo())?.split('\n').slice(0, 2).join(' ')}`); return letti; };
     ok(/Aggiungi al GPX/.test(g1 + await finisci()), 'nella guida delle novità manca «Aggiungi al GPX»');
     await load(p, 'novita.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await start(log[log.findIndex(v => v.version === '1.9.8') + 1].version); // «Ripara» è della 1.9.8
     await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità'); await chiedi();
@@ -1413,7 +1471,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { info: 90, 'posti-meteo': 70, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

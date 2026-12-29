@@ -4,6 +4,7 @@ import { POI, POIType, SignalStrength } from '../types.ts';
 import { ASPECT_NAMES } from './aspectService.ts';
 import type { AspectCode } from '../utils/aspect.ts';
 import { isOnline } from './network.ts';
+import { getDistance } from '../utils/geo.ts';
 import { NameHit, nameParts, namesInBox, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
@@ -833,6 +834,16 @@ export const nameHitToPoi = (hit: NameHit): POI => {
 };
 
 // --- RICERCA PER NOME: elenco offline nell'app, poi Photon e Nominatim come aggiunta (indirizzi, fuori zona) ---
+/**
+ * Se c'è qualcosa di vicino, toglie gli omonimi lontanissimi trovati in rete (es. «pord» → luoghi in Polonia).
+ * I luoghi dell'elenco dentro l'app restano sempre: chi guarda la mappa da Roma cerca comunque il Pordoi (difetto 165).
+ */
+export const dropFarNamesakes = (found: POI[], local: POI[], origin: { lat: number; lng: number }): POI[] => {
+  const km = (p: POI) => getDistance(origin.lat, origin.lng, p.coordinates.lat, p.coordinates.lng);
+  if (![...local, ...found].some(p => km(p) < 280)) return found;
+  return found.filter(p => p.id.startsWith('nam-') || km(p) < 400);
+};
+
 export const searchOsmPoisByName = async (
   searchTerm: string,
   fastMode: boolean = false,
@@ -1154,13 +1165,7 @@ export const searchOsmPoisByName = async (
       }
     }
 
-    // Se esistono risultati nell'arco alpino (< 280 km), rimuovi omonimi esteri lontanissimi (es. Tolva in Spagna a 975 km)
-    const hasRegionalMatches = deduplicated.some(
-      p => distFromRefKm(p.coordinates.lat, p.coordinates.lng) < 280
-    );
-    const filteredByDistance = hasRegionalMatches
-      ? deduplicated.filter(p => distFromRefKm(p.coordinates.lat, p.coordinates.lng) < 400)
-      : deduplicated;
+    const filteredByDistance = dropFarNamesakes(deduplicated, [], refCenter);
 
     // Ordina per rilevanza OsmAnd (vicinanza + importanza escursionistica: Picco/Bivacco/Rifugio/Ruscello/Riserva/Valle/Ricovero prima delle singole strade)
     const SETTLEMENTS = ['Città', 'Paese', 'Frazione', 'Comune', 'Località', 'Quartiere'];

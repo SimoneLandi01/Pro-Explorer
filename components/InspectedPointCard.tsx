@@ -12,6 +12,7 @@ import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
 import SiteLink from './SiteLink.tsx';
+import type { WeatherTarget } from '../services/weatherPlaces.ts';
 
 export interface InspectedPointCardProps {
   /** Punto da mostrare; null: scheda chiusa. */
@@ -31,7 +32,7 @@ export interface InspectedPointCardProps {
   avalancheError: any;
   avalancheLoading: any;
   avalancheSet: any;
-  handleOpenWeatherPanel: (overrideCoords?: { lat: number; lng: number; }) => Promise<void>;
+  handleOpenWeatherPanel: (place?: WeatherTarget) => Promise<void>;
   handleSaveWaypointFromPoint: () => Promise<void>;
   inspectedSwipeRef: any;
   isInspectedExpanded: any;
@@ -64,6 +65,8 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
   const { gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
   if (!point) return null;
   const { lat, lng, weather } = point;
+  // Senza nome il titolo è solo il tipo: «Cima», oppure «Passo» per «Passo o forcella»
+  const openWeather = () => handleOpenWeatherPanel({ lat, lng, name: point.title, unnamed: !point.kindLabel || point.kindLabel.startsWith(point.title || ' ') });
   const altText = point.isLoadingAltitude ? '...' : point.altitude !== null ? `${point.altitude} m` : 'Quota non nota';
   const routeId = poi ? poi.id : `map-pt-${lat.toFixed(4)}-${lng.toFixed(4)}`;
   const inRoute = isInRoute(routeId);
@@ -110,7 +113,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
           {weather && (
             <button
               type="button"
-              onClick={() => handleOpenWeatherPanel({ lat, lng })}
+              onClick={() => openWeather()}
               className="-my-2 max-w-full truncate py-2 text-sky-300 underline decoration-sky-500/40 underline-offset-2 cursor-pointer"
               title="Apri meteo completo del punto"
             >
@@ -170,7 +173,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
             {/* Meteo del punto: si tocca per aprire il meteo completo */}
             <button
               type="button"
-              onClick={() => handleOpenWeatherPanel({ lat, lng })}
+              onClick={() => openWeather()}
               className="bg-zinc-800/60 border border-zinc-700/50 rounded-xl p-2 flex items-center gap-2 text-left active:bg-zinc-700 cursor-pointer"
               title="Apri meteo completo del punto"
             >

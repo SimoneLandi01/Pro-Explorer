@@ -77,6 +77,8 @@ export interface MountProFullBackupPayload {
   filtersStartup?: SavedStartupFiltersState;
   /** Dalla 1.9.16: sport acceso e scelte di ognuno (services/sportPresets.ts). Nei file vecchi non c'è. */
   sport?: unknown;
+  /** Dalla 1.9.25: posti del meteo (services/weatherPlaces.ts). Nei file vecchi non c'è. */
+  weatherPlaces?: unknown;
 }
 
 const SETTINGS_STORAGE_KEY = 'mountpro_user_settings_v1';

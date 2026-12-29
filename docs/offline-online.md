@@ -24,7 +24,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 
 | Cosa | Servizio | Se manca la rete |
 |---|---|---|
-| Meteo e previsioni, qualità dell'aria | Open-Meteo | ultima previsione scaricata, con data e avviso (1.2.34) |
+| Meteo e previsioni, qualità dell'aria | Open-Meteo | ultima previsione scaricata, con data e avviso (1.2.34), anche per ogni posto dell'elenco (1.9.25) |
 | Radar pioggia, ultime 2 ore | RainViewer | voce grigia, «Serve la rete» |
 | Pioggia prevista, circa 5 ore avanti | release `pioggia` (AROME di Météo-France, via Open-Meteo; `docs/radar-previsione.md`) | resta il radar misurato, la barra dice «Previsione non disponibile» |
 | Bollettini valanghe | static.avalanche.report (raccolta EAWS) | ultimo bollettino scaricato; se scaduto, avviso rosso e zone grigie (1.2.34) |
@@ -58,7 +58,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 
 Regola: un dato vecchio non deve mai sembrare attuale.
 
-- **Meteo** (`services/analysisService.ts`): si salva la previsione oraria di 3 giorni degli ultimi 40 punti guardati. Senza rete si mostra il valore previsto per l'ora attuale, con l'avviso «Previsione salvata, non in diretta» e la data. Vale per lo stesso punto o entro 5 km (la distanza è scritta). Se la previsione non copre più l'ora attuale non si mostra: solo la data in cui era stata scaricata.
+- **Meteo** (`services/analysisService.ts`): si salva la previsione oraria di 3 giorni degli ultimi 40 punti guardati, più tutti i posti dell'elenco del Meteo (1.9.25), che non si buttano mai. Senza rete si mostra il valore previsto per l'ora attuale, con l'avviso «Previsione salvata, non in diretta» e la data. Vale per lo stesso punto o entro 5 km (la distanza è scritta). Se la previsione non copre più l'ora attuale non si mostra: solo la data in cui era stata scaricata.
 - Prima il meteo salvato compariva senza data, come se fosse in diretta, e un guasto della qualità dell'aria faceva sparire anche il meteo. Ogni richiesta ora aspetta al massimo 8 secondi.
 - **Valanghe** (`services/avalancheService.ts`): i bollettini si riscaricano all'apertura, quando torna la rete e al rientro nell'app, se hanno più di 3 ore. Se una regione non risponde resta il suo bollettino precedente.
 - **Bollettino scaduto:** avviso rosso, grado in grigio, nessun giudizio sul pendio, zone grigie sulla mappa. Prima la mappa restava colorata e il giudizio poteva restare verde.

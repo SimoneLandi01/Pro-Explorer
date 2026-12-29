@@ -38,6 +38,12 @@ export const normalizeName = (text: string): string =>
 export const nameParts = (normalized: string): string[] =>
   normalized.split(/\s+[-/]\s+|\//).map(p => p.trim()).filter(Boolean);
 
+/** Di un nome in più lingue la parte che si stava cercando («passo pordoi» → «Passo Pordoi»); se non è una sola, il nome intero. */
+export const searchedPart = (name: string, term: string): string => {
+  const query = normalizeName(term), parts = nameParts(name);
+  return parts.find(p => normalizeName(p) === query) ?? parts.find(p => normalizeName(p).startsWith(query)) ?? parts.find(p => normalizeName(p).includes(query)) ?? name;
+};
+
 const STOP_WORDS = new Set(['di', 'de', 'del', 'della', 'dei', 'delle', 'd', 'da']);
 
 export const loadNameIndex = (): Promise<NameIndex | null> => {

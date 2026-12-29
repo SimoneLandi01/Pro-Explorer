@@ -1,11 +1,16 @@
 import { WifiOff } from 'lucide-react';
 
+/** «5 ore fa» */
+export const agoText = (ts: number): string => {
+  const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
+  const hours = Math.round(min / 60);
+  return min < 60 ? `${min} min fa` : hours === 1 ? '1 ora fa' : min < 2880 ? `${hours} ore fa` : `${Math.round(min / 1440)} giorni fa`;
+};
+
 /** «lun 21 dic, 18:40 (5 ore fa)» */
 export const savedAtLabel = (ts: number): string => {
   const when = new Date(ts).toLocaleString('it-IT', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-  const min = Math.max(0, Math.round((Date.now() - ts) / 60000));
-  const ago = min < 60 ? `${min} min fa` : min < 2880 ? `${Math.round(min / 60)} ore fa` : `${Math.round(min / 1440)} giorni fa`;
-  return `${when} (${ago})`;
+  return `${when} (${agoText(ts)})`;
 };
 
 /** Avviso sopra un meteo salvato: chi guarda deve capire subito che non è in diretta. */
