@@ -2150,6 +2150,9 @@ export interface ComputedTourRoute {
   routingSource: RoutingSource;
   /** Tratti rimasti in linea retta (tappa lontana dai sentieri o rete dei sentieri non scaricata) */
   gapLegs?: number;
+  /** Percorso preso da un servizio in rete, che non conosce la scelta «Escursionismo»: perché non si è usata la rete dei
+   *  sentieri nel telefono. 'no-map' = non scaricata; 'no-link' = non collega tutte le tappe */
+  profileIgnored?: 'no-map' | 'no-link';
   /** Con la rete dei sentieri: tipo, grado SAC, fondo e numero del sentiero lungo il percorso (km dalla partenza) */
   segments?: { fromKm: number; toKm: number; attr: number; ref: string }[];
   /** Indice in latlngs di ogni tappa (anche il rientro dell'anello): per disegnare i tratti uno per uno */
@@ -3247,6 +3250,7 @@ export const computeHikingTourRoute = async (
     legs,
     routingSource,
     gapLegs,
+    profileIgnored: routingSource === 'brouter_hiking' || routingSource === 'osm_foot' ? (graphLegs ? 'no-link' : 'no-map') : undefined,
     segments: segments.length ? segments : undefined,
     legBreaks: waypointVertexIndices,
     profileUnknown: profileUnknown || undefined,

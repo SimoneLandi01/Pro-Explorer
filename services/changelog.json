@@ -1,4 +1,7 @@
 [
+  { "version": "1.9.23", "date": "2026-12-29", "changes": [
+    ["corretto", "Disegna percorso: se «Escursionismo» non può evitare ferrate e tratti difficili, la barra lo dice e spiega perché. Prima non avvisava."]
+  ] },
   { "version": "1.9.22", "date": "2026-12-29", "changes": [
     ["nuovo", "Pulsante «i» accanto a 16 funzioni, come pendenze, neve stimata, valanghe e VAM: dice a cosa servono, da dove vengono i dati e cosa non dicono."],
     ["migliorato", "Scheda della traccia: i pulsanti Ripara, Inverti, Taglia, Unisci, Punti e Annulla sono su due righe e più larghi."],

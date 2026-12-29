@@ -23,7 +23,7 @@
 | 8 | Traccia GPX | Ripara | Riporta la linea sui sentieri; dove non ce ne sono resta com'è. Prima si vede in verde, poi si decide |
 | 9 | Traccia GPX | Modifica i punti | La traccia diventa una serie di tappe da spostare; tra le tappe la linea resta l'originale |
 | 10 | Traccia GPX | Meteo sul percorso | Tre punti: partenza, quota massima, arrivo, ognuno all'ora prevista di passaggio. Il resto del percorso non è controllato |
-| 11 | Disegna percorso | Sentiero o linea retta, escursionismo o alpinismo | Linea retta non guarda il terreno. Escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa, alpinismo no; vale solo con la mappa Montagna scaricata (162) |
+| 11 | Disegna percorso | Sentiero o linea retta, escursionismo o alpinismo | Linea retta non guarda il terreno. Escursionismo evita ferrate e tratti T5–T6 se c'è un'alternativa, alpinismo no; vale solo con la mappa Montagna scaricata, altrimenti la barra di disegno avvisa (dalla 1.9.23) |
 | 12 | Scheda del punto | Punta | Direzione e distanza in linea d'aria. Il tempo aggiunge un quarto di strada: non segue un sentiero vero |
 | 13 | Il mio profilo | Passo | Come nascono i tempi: strada e dislivello insieme, senza soste. Dove valgono, e che il disegno del percorso usa invece la sua (lenta, normale, veloce) |
 | 14 | Filtri | Dotazioni | I dati vengono da OpenStreetMap e spesso mancano: con «Nascondi privati» e «Nascondi a pagamento» chi non ha il dato resta, con tetto, stufa e posti letto no. L'acqua è cercata entro 300 m in linea d'aria |

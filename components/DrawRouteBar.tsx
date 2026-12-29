@@ -79,6 +79,13 @@ export default function DrawRouteBar(props: DrawRouteBarProps) {
                   : `${gaps === 1 ? 'Un tratto è' : `${gaps} tratti sono`} in linea retta: avvicina la tappa a un sentiero.`}
               </div>
             )}
+            {tourProfile === 'hike' && computedTourRoute?.profileIgnored && !isComputingTour && (
+              <div data-profile-ignored className="mt-1 text-[11px] leading-snug text-amber-300">
+                {computedTourRoute.profileIgnored === 'no-map'
+                  ? 'Qui «Escursionismo» non evita ferrate e tratti difficili: scarica la mappa Montagna da Impostazioni › Mappe offline.'
+                  : 'Qui «Escursionismo» non evita ferrate e tratti difficili: la mappa Montagna non ha sentieri che uniscono tutte le tappe.'}
+              </div>
+            )}
             {st && computedTourRoute && computedTourRoute.points.length >= 2 && !isComputingTour && (
               <div data-tour="draw-profile-chart" className="mt-2">
                 <RouteProfile

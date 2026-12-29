@@ -109,6 +109,29 @@ const S = {
     await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
     return `2 tappe, percorso in ${ms} ms, tappe salvate`;
   },
+  /** Difetto 162: senza la rete dei sentieri nel telefono il percorso viene da un servizio in rete, che ignora «Escursionismo» */
+  async 'disegno-avviso'(p) {
+    const F = 'sentieri-nordest.bin.gz', avviso = () => p.js(`return document.querySelector('[data-profile-ignored]')?.innerText||''`);
+    // Servizi in rete finti: una linea spezzata tra le tappe chieste
+    const FINTI = `const f0=window.fetch.bind(window);window.fetch=(u,o)=>{const s=String(u?.url??u),m=s.match(/lonlats=([^&]+)/);if(!/brouter\\.de|routed-foot/.test(s))return f0(u,o);if(!m)return Promise.resolve(new Response('{}',{status:503}));const t=decodeURIComponent(m[1]).split('|').map(x=>x.split(',').map(Number)),a=t[0],b=t[t.length-1];return Promise.resolve(new Response(JSON.stringify({features:[{geometry:{coordinates:Array.from({length:30},(_,i)=>[a[0]+(b[0]-a[0])*i/29,a[1]+(b[1]-a[1])*i/29,1500])}}]})))}`;
+    const disegna = async () => {
+      await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
+      await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800); await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
+      await p.until('/\\d+ (min|h)\\b/.test(document.querySelector("[data-tour=draw-bar]").innerText)&&!document.querySelector("[data-tour=draw-bar] .animate-spin")', 15000, 'percorso calcolato'); await sleep(300);
+    };
+    const via = async () => { await p.tap('[data-tour="draw-done"]'); await sleep(500); await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); };
+    const altro = async nome => { await p.tap('[data-tour="draw-profile"]'); await p.until(`document.querySelector('[data-tour="draw-profile"]').innerText.includes('${nome}')&&!document.querySelector("[data-tour=draw-bar] .animate-spin")`, 15000, nome); await sleep(500); };
+    await p.reload(FINTI); await disegna(); ok(!await avviso(), `avviso anche con la mappa Montagna: ${await avviso()}`); await via();
+    await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
+    try {
+      await p.reload(FINTI); await disegna();
+      ok(/non evita ferrate.*scarica la mappa Montagna/.test(await avviso()), `senza mappa Montagna nessun avviso: ${await avviso()}`);
+      ok(await p.js(`const r=document.querySelector('[data-tour="draw-bar"]').getBoundingClientRect();return r.top>innerHeight*.35&&r.bottom<=innerHeight`), 'la barra copre troppa mappa');
+      await altro('Alpinismo'); ok(!await avviso(), 'avviso anche con «Alpinismo»'); await altro('Escursionismo'); ok(await avviso(), 'avviso non tornato');
+      await via();
+    } finally { await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`)); await p.reload(); }
+    return 'avviso solo con «Escursionismo» e senza la mappa Montagna';
+  },
   async 'gpx-valido'(p) {
     await load(p, 'valida.gpx', gpx(3000)); await p.until('/valida/i.test(document.body.innerText)', 8000, 'traccia in elenco'); await sleep(600);
     const [t] = (await p.js(getTracks)).filter(t => t.name === 'valida');
@@ -1346,7 +1369,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, svuota: 60, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { info: 90, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 70, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
