@@ -40,7 +40,7 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31 e 36 di `docs/richieste-27-12-2026.md
      - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
    - **Resta da fare: «info» (8), prossimo lavoro.** Da dove partire:
-     - *«Info»:* prima l'elenco delle funzioni poco comuni da spiegare, da approvare; poi un solo pulsante uguale ovunque (non esiste ancora).
+     - *«Info»:* elenco **approvato il 28/12/2026** in `docs/info-funzioni.md` (16 funzioni); ora un solo pulsante uguale ovunque (non esiste ancora).
 4. **Senza rete** funzioni solo online in grigio (24), **meteo con posizioni preferite** (13).
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app.  Oggi: due `navigator.vibrate(40)` in `App.tsx`.
 6. Schermate deboli: `docs/analisi-grafica.md`, punto 5.

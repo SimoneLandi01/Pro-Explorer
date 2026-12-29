@@ -38,6 +38,8 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 
 **Overpass:** tolto dalla ricerca (decisione del proprietario, 21/12/2026). Resta solo per i punti fuori dall'archivio e per l'analisi delle tracce, sempre come aggiunta e mai indispensabile (vedi `docs/piano-qualita.md`, sezione Overpass).
 
+**«Forza modalità offline»** (Impostazioni › Dati e backup, difetto 156): blocca tutta la rete dell'app. Regola per il codice nuovo: `isOnline()` di `services/network.ts`, mai `navigator.onLine`; `nativeGet` al posto di `CapacitorHttp.get`; `assertNetworkAllowed()` prima dei download di Android. Fetch, immagini, tessere e worker li ferma `public/sw.js`. Una prova fallisce se un altro file fa da sé.
+
 ## Piano approvato (21/12/2026): ricerca offline
 
 1. **Elenco dei nomi nell'app** (`scripts/build-names.mjs`, nuovo): legge la mappa Montagna già generata (`maps-build/out/laghi/montagna-nordest.pmtiles`, zoom 14) con le librerie già presenti (`pmtiles`, `@mapbox/vector-tile`, `pbf`). Prende i nomi dei livelli `peaks` (cime, passi), `places` (paesi, frazioni, località), `pois` (laghi, stazioni, rifugi, sorgenti…), `waterway` (torrenti), valli. Per ogni nome: nome, tipo, lat, lng, quota. Toglie i doppioni (stesso nome e tipo entro 1 km). Risultato atteso 3–5 MB in `public/data/nomi-nordest.json`, caricato solo alla prima ricerca (come `services/poiBundle.ts`). In alternativa c'è `osm-pbf-parser-node` per leggere direttamente `maps-build/data/nord-est-latest.osm.pbf`.

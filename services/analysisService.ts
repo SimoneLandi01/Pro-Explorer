@@ -1,6 +1,9 @@
 
 import { POI, Exposure, HourlyForecast } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
+import { aspectCross, aspectOf } from '../utils/aspect.ts';
+import { ASPECT_NAMES } from './aspectService.ts';
+import { isOnline } from './network.ts';
 import { fetchAltitudes } from './osmService.ts';
 
 // Config
@@ -177,17 +180,10 @@ const getJson = async (url: string): Promise<any> => {
   }
 };
 
-// Esposizione e forma del terreno da 5 quote: centro, nord, sud, est, ovest (a circa 110 m)
+// Esposizione e forma del terreno dalle 5 quote di aspectCross
 const physicsFromElevations = (eles: number[]): Physics => {
   const [c, n, s, e, w] = eles;
-  let exposure = Exposure.VARIOUS;
-  let maxDrop = -Infinity;
-  // Il versante guarda verso il lato più basso
-  if (c - n > maxDrop) { maxDrop = c - n; exposure = Exposure.NORTH; }
-  if (c - s > maxDrop) { maxDrop = c - s; exposure = Exposure.SOUTH; }
-  if (c - e > maxDrop) { maxDrop = c - e; exposure = Exposure.EAST; }
-  if (c - w > maxDrop) { maxDrop = c - w; exposure = Exposure.WEST; }
-  if (Math.abs(n - s) < 5 && Math.abs(e - w) < 5) exposure = Exposure.VARIOUS;
+  const { code, drop: maxDrop } = aspectOf(eles);
 
   let terrainType = 'Versante';
   const diff = c - (n + s + e + w) / 4;
@@ -198,7 +194,7 @@ const physicsFromElevations = (eles: number[]): Physics => {
   } else if (maxDrop > 15) {
     terrainType = 'Versante Aperto';
   }
-  return { exposure, terrainType };
+  return { exposure: ASPECT_NAMES[code], terrainType };
 };
 
 const UNKNOWN_PHYSICS: Physics = {
@@ -208,9 +204,8 @@ const UNKNOWN_PHYSICS: Physics = {
 
 /** Meteo, qualità dell'aria e forma del terreno di un punto. Quello che non arriva dalla rete viene dai dati salvati. */
 export const analyzeLocationPhysics = async (lat: number, lng: number): Promise<GeoAnalysis> => {
-  const o = 0.001;
-  const cross = [[0, 0], [o, 0], [-o, 0], [0, o], [0, -o]].map(([a, b]) => ({ lat: lat + a, lng: lng + b }));
-  const online = typeof navigator === 'undefined' || navigator.onLine;
+  const cross = aspectCross(lat, lng);
+  const online = isOnline();
   const ask = (url: string): Promise<any> => (online ? getJson(url).catch(() => null) : Promise.resolve(null));
 
   // Ogni servizio per conto suo: se manca la qualità dell'aria, il meteo si vede lo stesso

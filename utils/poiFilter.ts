@@ -7,14 +7,17 @@ export interface PoiFilter {
   minAltitude: number;
   maxAltitude: number;
   exposures: Exposure[];
-  water: boolean;
+  /** Versanti calcolati nel telefono, per i punti che non ce l'hanno (services/aspectService.ts) */
+  aspects?: ReadonlyMap<string, Exposure>;
+  /** Acqua potabile lì o vicino (utils/nearWater.ts); null = filtro spento */
+  water: ((p: POI) => boolean) | null;
   roof: boolean;
   /** 0 = qualsiasi */
   minCapacity: number;
   fireplace: boolean;
-  /** solo gratuiti */
+  /** nasconde quelli a pagamento; senza dato restano */
   fee: boolean;
-  /** solo ad accesso libero */
+  /** nasconde quelli ad accesso chiuso; senza dato restano */
   open: boolean;
 }
 
@@ -25,12 +28,13 @@ export const matchesPoiFilter = (p: POI, f: PoiFilter, favorite = false): boolea
   // Cime, paesi, alberghi cercati: in memoria hanno il tipo «Punto Panoramico», ma non lo sono (difetto 112)
   if (!favorite && !p.userNote && placeKind(p)) return false;
   if (!(p.altitude >= f.minAltitude && p.altitude <= f.maxAltitude)) return false;
-  if (f.exposures.length > 0 && !f.exposures.includes(p.exposure)) return false;
-  if (f.water && !p.hasWater) return false;
+  const aspect = p.aspect ?? f.aspects?.get(p.id);
+  if (f.exposures.length > 0 && !(aspect && f.exposures.includes(aspect))) return false;
+  if (f.water && !f.water(p)) return false;
   if (f.roof && !p.hasRoof) return false;
   if (f.minCapacity !== 0 && !(p.capacity !== undefined && p.capacity >= f.minCapacity)) return false;
   if (f.fireplace && !p.hasFireplace) return false;
   if (f.fee && p.fee) return false;
-  if (f.open && !(p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || !p.access)) return false;
+  if (f.open && !(p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || p.access === 'unknown' || !p.access)) return false;
   return true;
 };

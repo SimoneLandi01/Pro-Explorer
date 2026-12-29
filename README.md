@@ -37,7 +37,8 @@ Così si ottiene l'app di prova «Pro Explorer Test» (`it.mountpro.explorer.tes
 L'app include l'archivio `public/data/poi-nordest.json` con rifugi, bivacchi, ricoveri, fontane,
 sorgenti, aree picnic e punti panoramici di Trentino, Alto Adige e Veneto (© OpenStreetMap
 contributors, licenza ODbL). Dentro questa zona i punti sono disponibili subito e senza rete;
-fuori zona l'app li chiede ai server Overpass.
+fuori zona l'app li chiede ai server Overpass. Ogni punto ha anche il versante (`esp`), calcolato dal
+rilievo: `node scripts/build-poi-data.mjs --versante` lo rifà senza riscaricare i punti.
 
 Per aggiornare i dati (ad esempio a inizio stagione), poi ricompilare l'APK:
 

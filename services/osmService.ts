@@ -1,6 +1,9 @@
 
 import { climbAlong, climbBetween } from '../utils/climb.ts';
-import { POI, POIType, Exposure, SignalStrength } from '../types.ts';
+import { POI, POIType, SignalStrength } from '../types.ts';
+import { ASPECT_NAMES } from './aspectService.ts';
+import type { AspectCode } from '../utils/aspect.ts';
+import { isOnline } from './network.ts';
 import { NameHit, nameParts, namesInBox, normalizeName, searchNames } from './nameIndex.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
@@ -199,7 +202,7 @@ export const fetchAltitudes = async (points: { lat: number; lng: number }[], dem
   const out = await elevationsFromDem(points, demZoom).catch(() => points.map(() => null as number | null));
   points.forEach((p, i) => { out[i] ??= knownAltitude(p.lat, p.lng); });
   const missing = out.flatMap((e, i) => (e === null ? [i] : []));
-  if (typeof navigator !== 'undefined' && !navigator.onLine) return out;
+  if (!isOnline()) return out;
   // Al massimo 160 punti, presi lungo tutto l'elenco: i primi 160 lasciavano piatto il resto di un percorso lungo
   const wanted = missing.length <= 160 ? missing : Array.from({ length: 160 }, (_, i) => missing[Math.round((i * (missing.length - 1)) / 159)]);
   for (let k = 0; k < wanted.length; k += 80) {
@@ -295,9 +298,10 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
           type: type,
           altitude: osmAltitude, 
           coordinates: { lat: lat, lng: lng },
-          exposure: Exposure.VARIOUS,
+          aspect: ASPECT_NAMES[el.esp as AspectCode], // solo nell'archivio della zona
           signal: SignalStrength.NONE,
           hasWater: hasWater,
+          drinkable: el.tags.amenity === 'drinking_water' ? el.tags.drinking_water !== 'no' : yesNoTag(el.tags.drinking_water) === true,
           hasRoof: hasRoof,
           hasElectricity: el.tags.electricity === 'yes',
           hasFireplace: fireplaceFromTags(el.tags),
@@ -815,7 +819,6 @@ export const nameHitToPoi = (hit: NameHit): POI => {
     type,
     altitude: hit.ele, // dal file (OSM o rilievo): niente stime dai punti vicini
     coordinates: { lat: hit.lat, lng: hit.lng },
-    exposure: Exposure.VARIOUS,
     signal: SignalStrength.NONE,
     hasWater: type === POIType.FOUNTAIN || undefined,
     hasRoof: osmSubkind === 'shelter',
@@ -855,7 +858,6 @@ export const searchOsmPoisByName = async (
         type: POIType.VIEWPOINT,
         altitude: estEle,
         coordinates: { lat, lng },
-        exposure: Exposure.VARIOUS,
         signal: SignalStrength.NONE,
         hasRoof: false,
         hasElectricity: false,
@@ -953,7 +955,6 @@ export const searchOsmPoisByName = async (
             type: poiType,
             altitude,
             coordinates: { lat, lng },
-            exposure: Exposure.VARIOUS,
             signal: SignalStrength.NONE,
             hasWater: poiType === POIType.FOUNTAIN || osmSubkind === 'stream' || undefined,
             hasRoof:
@@ -1057,7 +1058,6 @@ export const searchOsmPoisByName = async (
             type: poiType,
             altitude,
             coordinates: { lat, lng },
-            exposure: Exposure.VARIOUS,
             signal: SignalStrength.NONE,
             hasWater,
             hasRoof:
@@ -1415,6 +1415,8 @@ export interface GpxTrailAnalysisResult {
   summitName?: string;
   calibratedPointUpdates: { index: number; newEle: number }[];
   osmMatchedSegmentsPct?: number;
+  /** Parte del percorso in cui il grado è quello scritto nella mappa; il resto è ricavato da pendenza e quota */
+  gradeFromMapPct?: number;
 }
 
 const fetchTrailOverpassData = (
@@ -1571,7 +1573,7 @@ export const analyzeGpxTrailAndPeaks = async (
       out body geom qt 4000;
     `;
 
-    let data = (typeof navigator !== 'undefined' && !navigator.onLine) ? null : await fetchTrailOverpassData(query);
+    let data = !isOnline() ? null : await fetchTrailOverpassData(query);
 
     // Se siamo offline o i server Overpass non rispondono, usa gli elementi OSM salvati nella cache persistente dell'area
     if (!data || !Array.isArray(data.elements) || data.elements.length === 0) {
@@ -1777,6 +1779,7 @@ export const analyzeGpxTrailAndPeaks = async (
   let t2Km = 0;
   let t3Km = 0;
   let t4PlusKm = 0;
+  let gradeFromMapKm = 0;
 
   let hasViaFerrataOrAssisted = false;
   let osmMatchedCount = 0;
@@ -1952,18 +1955,21 @@ export const analyzeGpxTrailAndPeaks = async (
     }
 
     // --- 3. Classificazione Difficoltà SAC / CAI ---
+    let grade: 1 | 2 | 3 | 4;
     if (
       hw === 'via_ferrata' ||
       sac.includes('alpine_hiking') ||
       absGrade >= 28 ||
       (avgEle >= 2250 && absGrade >= 22)
     ) {
+      grade = 4;
       t4PlusKm += segDist;
     } else if (
       sac === 'demanding_mountain_hiking' ||
       absGrade >= 17 ||
       (wayCategory === 'alpine' && (avgEle >= 1850 || relEle >= 0.75))
     ) {
+      grade = 3;
       t3Km += segDist;
     } else if (
       sac === 'mountain_hiking' ||
@@ -1971,10 +1977,14 @@ export const analyzeGpxTrailAndPeaks = async (
       wayCategory === 'hiking' ||
       absGrade >= 8.5
     ) {
+      grade = 2;
       t2Km += segDist;
     } else {
+      grade = 1;
       t1Km += segDist;
     }
+    const mapGrade = hw === 'via_ferrata' || sac.includes('alpine_hiking') ? 4 : { hiking: 1, mountain_hiking: 2, demanding_mountain_hiking: 3 }[sac];
+    if (grade === mapGrade) gradeFromMapKm += segDist;
   }
 
   const totalWayKm = alpinePathKm + hikingPathKm + forestTrackKm + pavedRoadKm || 1;
@@ -2072,6 +2082,7 @@ export const analyzeGpxTrailAndPeaks = async (
     maxElevationSource,
     summitName,
     calibratedPointUpdates,
+    gradeFromMapPct: Math.round((gradeFromMapKm / totalSacKm) * 100),
     osmMatchedSegmentsPct: validSegCount > 0 ? Math.round((osmMatchedCount / validSegCount) * 100) : 0,
   };
 };
@@ -2378,7 +2389,7 @@ const buildAndRouteOsmTrailGraph = async (
   try {
     // 1. Verifica se la rete sentieristica dell'area è già in cache (in-memory o IndexedDB offline)
     const now = Date.now();
-    const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+    const isOfflineNow = !isOnline();
     let elements: any[] = [];
     const cached = trailNetworkCache.find(
       c =>
@@ -2940,7 +2951,7 @@ export const computeHikingTourRoute = async (
     }
   };
 
-  const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+  const isOfflineNow = !isOnline();
   // Con tratti in linea retta i router in rete non servono: non saprebbero rispettarli
   const [brouterShortest, osrmFoot, brouterTrekking] = isOfflineNow || graphComplete || anyStraight
     ? [null, null, null]
@@ -3219,8 +3230,6 @@ export const computeHikingTourRoute = async (
   const totalMinutes = legs.reduce((acc, l) => acc + l.durationMinutes, 0);
   const totalTimeSeconds = Math.max(300, totalMinutes * 60);
   const avgSpeedKmh = totalTimeSeconds > 0 ? totalDist / (totalTimeSeconds / 3600) : 3.5;
-  const ascentTimeHours = gain > 0 ? gain / 400 : 0;
-  const vam = ascentTimeHours > 0.15 ? Math.round(gain / ascentTimeHours) : undefined;
 
   return {
     latlngs,
@@ -3238,7 +3247,6 @@ export const computeHikingTourRoute = async (
       isEstimatedTime: true,
       // Senza rilievo salita e discesa vengono dai tratti della rete dei sentieri: servono le quote solo per le linee rette
       elevationUnknown: (profileUnknown && !(graphComplete && graphLegs!.length === legs.length && !legs.some((_, i) => isStraight(i)))) || undefined,
-      vam,
     },
     legs,
     routingSource,

@@ -1,7 +1,8 @@
 // Pioggia e neve previste per le prossime ore, dopo il radar misurato (docs/radar-previsione.md).
 // Le prepara scripts/pioggia (GitHub Actions), via Open-Meteo: prima AROME France HD di Météo-France (1 km, 6 ore), poi
 // ICON-D2-RUC del servizio tedesco DWD (2 km, 27 ore), che copre anche i buchi quando il giro su GitHub parte tardi.
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeGet } from './network.ts';
 import type { RadarFrame } from './trackTypes';
 
 const URL_FILE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/pioggia/pioggia.json';
@@ -112,7 +113,7 @@ export async function fetchRain(): Promise<RainFile | null> {
   try {
     const url = `${URL_FILE}?t=${Date.now()}`; // il parametro evita copie vecchie
     const r = Capacitor.isNativePlatform()
-      ? await CapacitorHttp.get({ url, connectTimeout: 10000, readTimeout: 15000 })
+      ? await nativeGet({ url, connectTimeout: 10000, readTimeout: 15000 })
       : await fetch(url).then(async x => ({ status: x.status, data: await x.json() }));
     if (r.status !== 200) return saved;
     file = typeof r.data === 'string' ? JSON.parse(r.data) : r.data;

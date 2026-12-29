@@ -46,6 +46,8 @@ export interface PoiDetailPanelProps {
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
   const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
+  const aspect = selectedPoi?.aspect ?? geoAnalysis?.exposure;
   return (
     <>
       <div ref={detailPanelRef} className={`fixed inset-0 z-[6000] bg-zinc-950 transition-transform duration-300 ease-in-out flex flex-col ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
@@ -101,7 +103,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                         <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
                             <span className={`font-bold px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT && !placeKind(selectedPoi) ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
                             <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude} m s.l.m.` : 'Rilevamento altitudine...'}</span>
-                            {selectedPoi.exposure && selectedPoi.exposure !== Exposure.VARIOUS && <span>Esposizione {selectedPoi.exposure}</span>}
+                            {aspect && aspect !== Exposure.VARIOUS && <span>Esposizione {aspect}</span>}
                             {/* HEADER SNOW/ICE BADGE */}
                             {geoAnalysis?.weather && (geoAnalysis.weather.snowDepth > 0 || (selectedPoi.altitude > geoAnalysis.weather.freezingLevel && geoAnalysis.weather.temp < 2)) && (
                                 <span className={`flex items-center gap-1 font-bold tracking-wide px-2 py-1 rounded border animate-pulse ${geoAnalysis.weather.snowDepth > 0 ? 'bg-blue-500/20 text-blue-200 border-blue-500/30' : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/30'}`}>
@@ -342,7 +344,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                     <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
                                         <div className="text-xs text-zinc-500 font-bold mb-2">Morfologia</div>
                                         <div className="text-lg font-bold text-white leading-tight">{geoAnalysis.terrainType}</div>
-                                        <div className="text-xs text-zinc-500 leading-tight mt-1">Esposizione: {geoAnalysis.exposure}</div>
+                                        <div className="text-xs text-zinc-500 leading-tight mt-1">Esposizione: {aspect}</div>
                                     </div>
                                 </div>
 

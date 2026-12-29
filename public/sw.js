@@ -63,6 +63,39 @@ function createFallbackTileResponse(urlStr) {
   });
 }
 
+// Modalità offline forzata (difetto 156): da qui passano tutte le richieste della pagina, dei worker e delle immagini.
+// La scelta arriva da services/network.ts e resta scritta, perché Android può fermare e riaprire questo file.
+const STATE_CACHE_NAME = 'mountpro-stato-v1';
+const FORCED_KEY = '/offline-forzato';
+let forcedOffline = null; // null = non ancora riletta
+
+async function isForcedOffline() {
+  if (forcedOffline === null) {
+    const saved = await caches.open(STATE_CACHE_NAME).then((c) => c.match(FORCED_KEY)).catch(() => undefined);
+    if (forcedOffline === null) forcedOffline = Boolean(saved);
+  }
+  return forcedOffline;
+}
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type !== 'offline-forzato') return;
+  forcedOffline = Boolean(event.data.on);
+  event.ports?.[0]?.postMessage('fatto'); // chi ha spento il blocco aspetta questo prima di usare la rete
+  event.waitUntil(
+    caches.open(STATE_CACHE_NAME)
+      .then((c) => (event.data.on ? c.put(FORCED_KEY, new Response('1')) : c.delete(FORCED_KEY)))
+      .catch(() => {})
+  );
+});
+
+const isExternal = (request) => new URL(request.url).origin !== self.location.origin;
+
+/** La rete, se è permessa. I file dell'app non sono rete: passano sempre. */
+async function fromNetwork(request) {
+  if (isExternal(request) && (await isForcedOffline())) throw new TypeError('Modalità offline forzata');
+  return fetch(request);
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
     caches.open(APP_CACHE_NAME).then(async (cache) => {
@@ -72,7 +105,7 @@ self.addEventListener('install', (event) => {
           const req = isCrossOrigin
             ? new Request(asset, { mode: 'no-cors' })
             : new Request(asset, { cache: 'reload' });
-          const res = await fetch(req);
+          const res = await fromNetwork(req);
           if (res && (res.status === 200 || res.type === 'opaque')) {
             await cache.put(asset, res);
           }
@@ -86,7 +119,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME, 'mountpro-neve-v1']);
+  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME, STATE_CACHE_NAME, 'mountpro-neve-v1']);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(
@@ -107,7 +140,11 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET') return;
+  // Richieste che qui non si toccano: solo se la rete è libera (o non si sa ancora) si lasciano andare
+  const leaveAlone = () => {
+    if (isExternal(event.request) && forcedOffline !== false) event.respondWith(fromNetwork(event.request));
+  };
+  if (event.request.method !== 'GET') { leaveAlone(); return; }
   const url = new URL(event.request.url);
   // File del telefono (pezzi delle mappe appena scaricate): mai in memoria, sarebbero copie che non si cancellano più (difetto 101)
   if (url.pathname.startsWith('/_capacitor_file_/')) return;
@@ -142,7 +179,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
 
         try {
-          const networkResponse = await fetch(event.request);
+          const networkResponse = await fromNetwork(event.request);
           if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
             const toStore = networkResponse.clone();
             event.waitUntil(
@@ -174,6 +211,7 @@ self.addEventListener('fetch', (event) => {
     url.hostname.includes('brouter') ||
     url.hostname.includes('routing.openstreetmap.de')
   ) {
+    leaveAlone();
     return;
   }
 
@@ -186,7 +224,7 @@ self.addEventListener('fetch', (event) => {
           (await cache.match(event.request)) ||
           (await cache.match('/index.html')) ||
           (await cache.match('/'));
-        const network = fetch(event.request).then((networkResponse) => {
+        const network = fromNetwork(event.request).then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
             const clone = networkResponse.clone();
             event.waitUntil(cache.put(event.request, clone).catch(() => {}));
@@ -225,7 +263,7 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(APP_CACHE_NAME);
         const cached = (await cache.match(event.request)) || (await cache.match(event.request.url));
         if (cached && !(cached.type === 'opaque' && event.request.mode === 'cors')) return cached;
-        const networkResponse = await fetch(event.request);
+        const networkResponse = await fromNetwork(event.request);
         if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
           event.waitUntil(cache.put(event.request, networkResponse.clone()).catch(() => {}));
         }
@@ -241,7 +279,7 @@ self.addEventListener('fetch', (event) => {
       (async () => {
         const cache = await caches.open(APP_CACHE_NAME);
         const cached = (await cache.match(event.request)) || (await cache.match(event.request.url));
-        const network = fetch(event.request).then((networkResponse) => {
+        const network = fromNetwork(event.request).then((networkResponse) => {
           if (networkResponse && (networkResponse.status === 200 || networkResponse.type === 'opaque')) {
             return cache.put(event.request, networkResponse.clone()).then(() => networkResponse);
           }
@@ -261,7 +299,7 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     caches.open(APP_CACHE_NAME).then(async (cache) => {
       try {
-        const networkResponse = await fetch(event.request);
+        const networkResponse = await fromNetwork(event.request);
         if (
           networkResponse &&
           (networkResponse.status === 200 || networkResponse.type === 'opaque')

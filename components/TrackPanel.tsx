@@ -10,7 +10,8 @@ import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
 import { ProMarker } from '../services/mainMap.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
-import { distsOf, elesUnknown, fullPoints } from '../services/trackEdit.ts';
+import { distsOf, elesUnknown, fullPoints, measuredVam } from '../services/trackEdit.ts';
+import { gradeSourceNote } from '../utils/gradeNote.ts';
 import { climbBetween } from '../utils/climb.ts';
 import type { POI } from '../types.ts';
 import TrackFacts from './TrackFacts.tsx';
@@ -274,7 +275,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                         </div>
                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">VAM</span>
-                            <span className="text-sm font-bold text-white">{currentStatsTrack.stats.vam || '-'}<span className="text-[10px] font-normal text-zinc-500">m/h</span></span>
+                            <span className="text-sm font-bold text-white">{measuredVam(currentStatsTrack.stats) ? <>{measuredVam(currentStatsTrack.stats)}<span className="text-[10px] font-normal text-zinc-500">m/h</span></> : '–'}</span>
                         </div>
                          <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Discesa</span>
@@ -391,7 +392,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                        <span>Analisi cartografica OSM di sentieri, superfici, grado SAC e cime...</span>
                      </div>
                    ) : gpxTrailAnalysis[currentStatsTrack.id] ? (() => {
-                     const analysis = gpxTrailAnalysis[currentStatsTrack.id];
+                     const analysis = gpxTrailAnalysis[currentStatsTrack.id], gradeNote = gradeSourceNote(analysis.gradeFromMapPct);
                      return (
                          <div className="space-y-3">
                            {/* Descrizione sintetica difficoltà + eventuale avviso Via Ferrata / Tratto Attrezzato */}
@@ -412,6 +413,8 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  )}
                                </div>
                              </div>
+
+                             {gradeNote && <p className="px-1 text-[11px] leading-snug text-zinc-400">{gradeNote}</p>}
 
                              {analysis.hasViaFerrataOrAssisted && (
                                <div className="px-2.5 py-1.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-[11px] font-semibold flex items-center gap-2">

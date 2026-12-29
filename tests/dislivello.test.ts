@@ -1,6 +1,6 @@
 // Dislivello: il rumore delle quote non deve gonfiare la salita (segnalato dal proprietario: 1158 m contro circa 700).
 import { describe, expect, it } from 'vitest';
-import { buildTrack, fullPoints, refreshClimb } from '../services/trackEdit';
+import { buildTrack, fullPoints, measuredVam, refreshClimb } from '../services/trackEdit';
 import { climbAlong, climbBetween, climbWithThreshold, smoothAlong } from '../utils/climb';
 import { KM_PER_DEG, track } from './helpers';
 
@@ -76,6 +76,10 @@ describe('dislivello', () => {
     expect(now.stats.totalTimeSeconds!).toBeCloseTo((12 / 4 + now.stats.elevationGain / 300) * 3600, 3);
     expect(refreshClimb(now, speeds)).toBe(now);
     expect(buildTrack(now, fullPoints(now), speeds).stats.elevationGain).toBeCloseTo(now.stats.elevationGain, 6);
+  });
+  it('la VAM si mostra solo se le ore sono registrate, anche per le tracce già salvate (difetto 155)', () => {
+    expect(measuredVam({ vam: 400, isEstimatedTime: true })).toBeUndefined();
+    expect(measuredVam({ vam: 620, isEstimatedTime: false })).toBe(620);
   });
   it('con le ore registrate il tempo vero non cambia', () => {
     const t = track(line, noisy, dists.map((_, i) => 1e12 + i * 10000));

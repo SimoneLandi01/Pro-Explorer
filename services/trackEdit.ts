@@ -67,10 +67,14 @@ export function withPace(tracks: LoadedTrack[], speeds: { horizKmh: number; asce
     // Meno di mezzo minuto: solo arrotondamenti della salita
     if (!(sec > 0) || Math.abs(sec - (t.stats.totalTimeSeconds ?? 0)) < 30) return t;
     changed = true;
-    return { ...t, stats: { ...t.stats, totalTimeSeconds: sec, avgSpeedKmh: t.stats.totalDistance / (sec / 3600), vam: t.stats.vam && Math.round(Math.max(150, speeds.ascentMh)) } };
+    return { ...t, stats: { ...t.stats, totalTimeSeconds: sec, avgSpeedKmh: t.stats.totalDistance / (sec / 3600) } };
   });
   return changed ? next : tracks;
 }
+
+/** Metri di salita all'ora, solo se le ore sono registrate: con un tempo stimato sarebbe l'andatura scelta, non una misura
+ *  (difetto 155). Le tracce salvate fino alla 1.9.20 possono averla anche con il tempo stimato: qui non si mostra. */
+export const measuredVam = (s: Pick<LoadedTrack['stats'], 'vam' | 'isEstimatedTime'>): number | undefined => (s.isEstimatedTime ? undefined : s.vam);
 
 /** Traccia salvata con una versione vecchia: salita, discesa, tempo stimato e VAM rifatti col calcolo di oggi
  *  (fino alla 1.9.5 si sommava anche il rumore delle quote). Se non cambia nulla torna la stessa traccia. */
@@ -86,7 +90,6 @@ export function refreshClimb(t: LoadedTrack, speeds: { horizKmh: number; ascentM
     const km = stats.totalDistance;
     stats.totalTimeSeconds = (km / Math.max(1.5, speeds.horizKmh) + up / Math.max(150, speeds.ascentMh)) * 3600;
     stats.avgSpeedKmh = stats.totalTimeSeconds > 0 ? km / (stats.totalTimeSeconds / 3600) : 0;
-    if (stats.vam) stats.vam = Math.round(Math.max(150, speeds.ascentMh));
   } else if (stats.vam) {
     const sec = ascentSeconds(eles, dists, full.map(p => p.time));
     stats.vam = sec > 600 && up > 50 ? Math.round(up / (sec / 3600)) : undefined;

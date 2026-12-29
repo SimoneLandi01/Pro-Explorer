@@ -1,6 +1,6 @@
 // Leggere e scrivere i file GPX: punti (<wpt>), dati del percorso (descrizione, attività, pagina) ed esportazione.
 // La linea la legge handleGpxUpload in App.tsx.
-import { Exposure, POIType, SignalStrength, type POI } from '../types.ts';
+import { POIType, SignalStrength, type POI } from '../types.ts';
 import { escapeHtml } from '../utils/html.ts';
 import { getDistance } from '../utils/geo.ts';
 import { KIND_OF_LABEL, placeKind } from '../utils/placeKind.ts';
@@ -69,7 +69,7 @@ export const makeWaypoint = (p: { lat: number; lng: number; name: string; altitu
   id: `wpt-${p.lat.toFixed(5)}-${p.lng.toFixed(5)}`,
   name: p.name, type: p.type ?? POIType.VIEWPOINT, mapKind: p.mapKind, categoryLabel: p.label || undefined,
   coordinates: { lat: p.lat, lng: p.lng }, altitude: p.altitude || 0,
-  exposure: Exposure.VARIOUS, signal: SignalStrength.NONE, hasRoof: false, hasElectricity: false,
+  signal: SignalStrength.NONE, hasRoof: false, hasElectricity: false,
   description: p.description ?? '', imageUrl: '',
 });
 

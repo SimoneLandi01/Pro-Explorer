@@ -10,6 +10,7 @@
 import { writeFile, mkdir, readFile, stat } from 'node:fs/promises';
 import { PNG } from 'pngjs';
 import { fineElevation } from './rilievo-fine.mjs';
+import { aspectCross, aspectOf } from '../utils/aspect.ts';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -156,12 +157,25 @@ async function addDemElevation(elements) {
   console.log(`Quota dal rilievo per ${count} punti senza "ele", ${without} fuori dal rilievo`);
 }
 
+/** Verso dove guarda il versante (difetto 152), con la stessa regola della scheda del punto. Quote arrotondate come nell'app */
+async function addAspect(elements) {
+  let without = 0;
+  for (const e of elements) {
+    delete e.esp;
+    const eles = [];
+    for (const p of aspectCross(e.lat, e.lon)) eles.push(await fineElevation(p.lat, p.lng));
+    if (eles.includes(null)) without++;
+    else e.esp = aspectOf(eles.map(Math.round)).code;
+  }
+  console.log(`Versante per ${elements.length - without} punti, ${without} fuori dal rilievo`);
+}
+
 const DEM_SOURCE = 'tag OSM "ele"; altrimenti rilievo dell\'app (Mapterhorn, zoom 14)';
 
-/** --quote: rifà solo le quote stimate, senza riscaricare i punti da OpenStreetMap */
-async function onlyElevation() {
+/** --quote o --versante: rifà solo le quote stimate o solo il versante, senza riscaricare i punti da OpenStreetMap */
+async function onlyTerrain(step) {
   const bundle = JSON.parse(await readFile(OUTPUT, 'utf8'));
-  await addDemElevation(bundle.elements);
+  await step(bundle.elements);
   bundle.meta.elevationSource = DEM_SOURCE;
   bundle.meta.builtAt = new Date().toISOString();
   await writeFile(OUTPUT, JSON.stringify(bundle));
@@ -191,6 +205,7 @@ async function main() {
     if (compact) elements.push(compact);
   }
   await addDemElevation(elements);
+  await addAspect(elements);
 
   const bundle = {
     meta: {
@@ -209,7 +224,7 @@ async function main() {
   console.log(`Scritto ${OUTPUT}: ${elements.length} punti, dati OSM del ${bundle.meta.osmDate}`);
 }
 
-if (process.argv[1]?.endsWith('build-poi-data.mjs')) (process.argv.includes('--quote') ? onlyElevation() : main()).catch((err) => {
+if (process.argv[1]?.endsWith('build-poi-data.mjs')) (process.argv.includes('--quote') ? onlyTerrain(addDemElevation) : process.argv.includes('--versante') ? onlyTerrain(addAspect) : main()).catch((err) => {
   console.error(err.message);
   process.exit(1);
 });

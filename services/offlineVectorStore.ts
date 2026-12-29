@@ -10,6 +10,7 @@
 //  - satellite: foto dal satellite per la mappa Satellite senza rete, 10 m (maps-build/satellite.py)
 //  - detail: foto aerea 1,6 m di Trentino e Alto Adige, sopra quella da 10 m (maps-build/satellite-dettaglio.py)
 
+import { assertNetworkAllowed } from './network.ts';
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
 import { fmtNum } from '../utils/poiText.ts';
@@ -254,6 +255,7 @@ const downloadNative = async (
   const cleanup = () => Filesystem.deleteFile({ directory: Directory.Cache, path: tmpPath }).catch(() => {});
   const fetchPiece = async (from: number, to: number): Promise<Uint8Array> => {
     for (let attempt = 1; ; attempt++) {
+      assertNetworkAllowed(); // fuori dal try: insistere non serve
       try {
         await FileTransfer.downloadFile({ url, path: uri, headers: { Range: `bytes=${from}-${to}` } });
         const res = await fetch(Capacitor.convertFileSrc(uri));

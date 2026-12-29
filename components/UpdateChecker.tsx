@@ -1,5 +1,6 @@
 // Pulsante «Cerca aggiornamenti» (richiesta del proprietario, 21/12/2026):
 // forza il controllo, scarica la parte web nuova e permette di attivarla subito.
+import { isOnline } from '../services/network.ts';
 import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RefreshCw } from 'lucide-react';
@@ -39,7 +40,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
       setSt({ kind: 'msg', text: 'App di prova: gli aggiornamenti sono spenti.' });
       return;
     }
-    if (!navigator.onLine) {
+    if (!isOnline()) {
       setSt({ kind: 'msg', text: 'Serve la connessione a internet.' });
       return;
     }

@@ -3,7 +3,8 @@
 // Le release di GitHub non hanno le intestazioni CORS: si passa dalla rete di Android (CapacitorHttp).
 import * as maplibregl from 'maplibre-gl';
 import { PMTiles, type RangeResponse, type Source } from 'pmtiles';
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { isOnline, nativeGet } from './network.ts';
 import { getDemTile } from './maplibreProtocols.ts';
 
 const RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/neve/';
@@ -44,7 +45,7 @@ export const snowAge = (stima: string, now = Date.now()): number => {
 };
 
 /**
- * In montagna il telefono è spesso agganciato a una cella che non trasmette: navigator.onLine resta true.
+ * In montagna il telefono è spesso agganciato a una cella che non trasmette: isOnline() resta true.
  * Se una lettura fallisce e c'è una stima salvata, per qualche minuto si usa quella.
  */
 let badUntil = 0;
@@ -67,7 +68,7 @@ async function getBytes(file: string, from: number, to: number): Promise<ArrayBu
   const url = RELEASE + file, headers = { Range: `bytes=${from}-${to}` };
   let data: ArrayBuffer, status: number;
   if (Capacitor.isNativePlatform()) {
-    const r = await CapacitorHttp.get({ url, headers, responseType: 'arraybuffer', connectTimeout: 15000, readTimeout: 30000 });
+    const r = await nativeGet({ url, headers, responseType: 'arraybuffer', connectTimeout: 15000, readTimeout: 30000 });
     status = r.status;
     if (status !== 206) throw httpError(status);
     data = typeof r.data === 'string' ? Uint8Array.from(atob(r.data), c => c.charCodeAt(0)).buffer : r.data;
@@ -154,7 +155,7 @@ async function prune(s: Stored) {
 /** Stima da mostrare: l'ultima, oppure quella salvata quando manca la rete. */
 export function currentSnow(): SnowManifest | null {
   const s = read();
-  return (navigator.onLine && Date.now() > badUntil ? s.latest : s.saved) ?? s.latest;
+  return (isOnline() && Date.now() > badUntil ? s.latest : s.saved) ?? s.latest;
 }
 export const savedSnow = () => read().saved;
 /** Ultima stima pubblicata di cui l'app sa, anche se non salvata: è quella che si scarica. */
@@ -162,11 +163,11 @@ export const latestSnow = () => read().latest;
 
 /** Chiede se c'è una stima nuova, al massimo una volta all'ora. */
 export async function refreshSnow(): Promise<SnowManifest | null> {
-  if (navigator.onLine && Date.now() - read().checked > 3600_000) {
+  if (isOnline() && Date.now() - read().checked > 3600_000) {
     try {
       const url = `${RELEASE}neve-oggi.json?t=${Date.now()}`; // il parametro evita copie vecchie
       const m = Capacitor.isNativePlatform()
-        ? await CapacitorHttp.get({ url, connectTimeout: 15000, readTimeout: 20000 }).then(r => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data))
+        ? await nativeGet({ url, connectTimeout: 15000, readTimeout: 20000 }).then(r => (typeof r.data === 'string' ? JSON.parse(r.data) : r.data))
         : await fetch(url).then(r => r.json());
       if (isSnowManifest(m)) {
         const s = { ...read(), latest: m, checked: Date.now() }; // riletto: nel frattempo può essere finito un salvataggio

@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.21", "date": "2026-12-29", "changes": [
+    ["corretto", "Filtro «Esposizione del versante»: ora trova i punti a nord, sud, est e ovest. Prima, scegliendo un versante, sparivano tutti."],
+    ["corretto", "Filtro dell'acqua: cerca davvero le fonti potabili entro 300 metri in linea d'aria. Prima guardava solo il dato del rifugio."],
+    ["migliorato", "Filtri «Nascondi privati» e «Nascondi a pagamento»: il nome dice cosa fanno. I punti di cui non si sa restano visibili."],
+    ["migliorato", "Scheda della traccia: è scritto quando il grado CAI e SAC è una stima e per quanta parte del percorso viene dalla mappa."],
+    ["corretto", "La VAM (metri di salita all'ora) si vede solo se la traccia ha le ore registrate. Prima, nei percorsi disegnati, era sempre 400."],
+    ["corretto", "«Forza modalità offline» ora blocca davvero tutta la rete, anche per quote, neve, webcam e bollettini."]
+  ] },
   { "version": "1.9.20", "date": "2026-12-28", "changes": [
     ["corretto", "Le fontane della mappa si chiamano «Fontana o acqua potabile»: prima l'app diceva sempre «Acqua potabile», anche quando non è sicuro."],
     ["corretto", "Senza la mappa Montagna sul telefono, sceglierla nel menu Mappe apre Mappe offline a schermo intero: prima il menu ne copriva la parte bassa."]

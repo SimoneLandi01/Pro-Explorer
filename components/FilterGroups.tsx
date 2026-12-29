@@ -9,6 +9,7 @@ import { KindIcon } from './KindIcon.tsx';
 import MenuGroup from './MenuGroup.tsx';
 import { Choice, GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import SafeRange from './SafeRange.tsx';
+import { WATER_METERS } from '../utils/nearWater.ts';
 
 type Set = (v: Partial<Filters>) => void;
 const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
@@ -60,11 +61,11 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
 
       <MenuGroup id={`${id}.equip`} title="Dotazioni e posti letto" badge={[f.filterWater, f.filterRoof, f.filterFireplace, f.filterOpen, f.filterFee, minCapacity > 0].some(Boolean) && <span className={BADGE}>attivi</span>}>
         <div className={GRID}>
-          <Tile wide label="Acqua potabile nelle vicinanze" icon={<Droplets size={16} className="shrink-0" />} on={f.filterWater} onToggle={() => set({ filterWater: !f.filterWater })} />
+          <Tile wide label={`Acqua potabile entro ${WATER_METERS} m`} icon={<Droplets size={16} className="shrink-0" />} on={f.filterWater} onToggle={() => set({ filterWater: !f.filterWater })} />
           <Tile label="Con tetto, chiusa" icon={<Home size={16} className="shrink-0" />} on={f.filterRoof} onToggle={() => set({ filterRoof: !f.filterRoof })} />
           <Tile label="Stufa o camino" icon={<Flame size={16} className="shrink-0" />} on={f.filterFireplace} onToggle={() => set({ filterFireplace: !f.filterFireplace })} />
-          <Tile label="Accesso senza chiavi" icon={<Unlock size={16} className="shrink-0" />} on={f.filterOpen} onToggle={() => set({ filterOpen: !f.filterOpen })} />
-          <Tile label="Gratuito" icon={<Coins size={16} className="shrink-0" />} on={f.filterFee} onToggle={() => set({ filterFee: !f.filterFee })} />
+          <Tile label="Nascondi privati" icon={<Unlock size={16} className="shrink-0" />} on={f.filterOpen} onToggle={() => set({ filterOpen: !f.filterOpen })} />
+          <Tile label="Nascondi a pagamento" icon={<Coins size={16} className="shrink-0" />} on={f.filterFee} onToggle={() => set({ filterFee: !f.filterFee })} />
         </div>
         <div className={`${SECTION_TITLE} pt-1`}>Posti letto minimi</div>
         <div role="radiogroup" aria-label="Posti letto minimi" className="grid grid-cols-5 gap-1.5">

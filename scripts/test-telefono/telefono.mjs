@@ -47,7 +47,7 @@ export class Page {
   send(method, params = {}, timeout = 20000) {
     const id = ++this.#id;
     return new Promise((ok, ko) => {
-      const t = setTimeout(() => { this.#wait.delete(id); ko(new Error(`${method}: nessuna risposta in ${timeout / 1000} s (pagina bloccata?)`)); }, timeout);
+      const t = setTimeout(() => { this.#wait.delete(id); ko(new Error(`${method}: nessuna risposta in ${timeout / 1000} s (pagina bloccata?)${params.expression ? `: ${params.expression.slice(12, 110)}` : ''}`)); }, timeout);
       this.#wait.set(id, m => { clearTimeout(t); m.error ? ko(new Error(m.error.message)) : ok(m.result); });
       this.ws.send(JSON.stringify({ id, method, params }));
     });

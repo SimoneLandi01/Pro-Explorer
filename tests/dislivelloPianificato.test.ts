@@ -27,6 +27,7 @@ describe('salita di un percorso disegnato', () => {
   beforeEach(() => { demOk = true; vi.stubGlobal('navigator', { onLine: false }); });
   it('viene dal terreno, tappa per tappa e in tutto', async () => {
     const r = (await computeHikingTourRoute([stop(0), stop(4), stop(8)]))!;
+    expect(r.stats.vam).toBeUndefined(); // difetto 155: era sempre 400, il numero con cui si calcolava il tempo
     let real = 0; for (let m = 5; m <= 8000; m += 5) real += Math.max(0, groundAt(46 + (m / 1000) * KM) - groundAt(46 + ((m - 5) / 1000) * KM));
     expect(real).toBeGreaterThan(420);
     expect(Math.abs(r.stats.elevationGain / real - 1)).toBeLessThan(0.04);

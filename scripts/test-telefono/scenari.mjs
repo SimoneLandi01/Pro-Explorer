@@ -82,9 +82,18 @@ const S = {
     const n = await count(); ok(n > 100, `solo ${n} rifugi; filtri ${n > 100 ? '' : await p.js(`return localStorage.getItem('mountpro_startup_filters_v1')`)}`);
     await p.tap('Applica e mostra'); await sleep(500); await p.reload(); await sleep(800);
     ok(await count() === n, 'il filtro non è rimasto dopo il riavvio');
-    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(400);
+    // Difetti 152 e 153: il versante nascondeva tutto, l'acqua guardava solo il dato del rifugio
+    await p.tap('[data-tour="filters"]'); await sleep(400);
+    const press = async t => { await p.js(`const b=[...document.querySelectorAll('button')].filter(e=>e.offsetParent&&e.innerText.trim().startsWith('${t}')).at(-1);if(!b)throw new Error('manca ${t}');b.scrollIntoView({block:'center'});b.click()`); await sleep(500); };
+    const open = async (title, inside) => { if (!await p.js(`return [...document.querySelectorAll('button')].some(e=>e.offsetParent&&e.innerText.trim().startsWith('${inside}'))`)) await press(title); };
+    await open('Esposizione del versante', 'Nord'); const sides = [];
+    for (const v of ['Nord', 'Sud', 'Est', 'Ovest']) { await press(v); sides.push(await count()); await press(v); }
+    ok(sides.every(x => x > 20) && sides.reduce((a, b) => a + b) <= n, `rifugi per versante: ${sides} su ${n}`);
+    await open('Dotazioni e posti letto', 'Acqua potabile'); await press('Acqua potabile entro 300 m'); const water = await count(); await press('Acqua potabile entro 300 m');
+    ok(water > 60 && water < n && await count() === n, `rifugi con acqua vicina: ${water} su ${n}`);
+    await press('Nessuno');
     ok(await count() === 0, '«Nessuno» lascia dei punti');
-    return `${n} rifugi, scelta ricordata, «Nessuno» = 0`;
+    return `${n} rifugi, scelta ricordata, versanti ${sides}, acqua vicina ${water}, «Nessuno» = 0`;
   },
   async disegno(p) {
     await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
@@ -445,7 +454,7 @@ const S = {
       await openSettings(p); await p.tap('Preset sport'); await sleep(600);
       await p.js(`const i=document.querySelector('[data-sport-config="custom"] input[type=text]');i.scrollIntoView({block:'center'});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Ferrate');i.dispatchEvent(new Event('input',{bubbles:true}))`); await sleep(400);
       ok(await p.js(`return document.querySelector('[data-sport="custom"]').innerText.includes('Ferrate')`), 'il nome nuovo non si vede');
-      await press1('Satellite'); await press1('Webcam'); await press1('Altri filtri'); await press1('Dotazioni e posti letto'); await press1('Acqua potabile nelle vicinanze');
+      await press1('Satellite'); await press1('Webcam'); await press1('Altri filtri'); await press1('Dotazioni e posti letto'); await press1('Acqua potabile entro 300 m');
       const mine = await map(); ok(/^\["satellite"/.test(mine) && JSON.parse(mine)[2] === true && JSON.parse(mine)[4] !== JSON.parse(before)[4], `scelte non applicate: ${mine}`);
       await p.reload(); ok(await map() === mine && (await st()).customName === 'Ferrate', `dopo il riavvio: ${await map()}`);
       await omino(); await p.tap('[data-sport="explorer"]'); await sleep(1500); ok(await map() === before, `Explorer diverso: ${before} ${await map()}`);
@@ -571,6 +580,37 @@ const S = {
     ok(!p.errors.length, p.errors[0]);
     const calls = await p.js('return [...new Set(__bloccate.map(u=>new URL(u).hostname))]');
     return `«pordoi» trovato in ${ms} ms, nessun errore; richieste tentate: ${calls.join(', ') || 'nessuna'}`;
+  },
+  /** Difetto 156: con «Forza modalità offline» non deve partire nessuna richiesta, neanche dopo il riavvio. Serve la rete vera */
+  async 'offline-forzato'(p) {
+    // Ogni strada verso la rete: pagina, POST, immagine, worker. Vero = la risposta è arrivata (192 = l'icona dell'app al posto della foto)
+    const tryAll = () => p.js(`const u='https://api.open-meteo.com/v1/elevation?latitude=46&longitude=11&t='+Date.now(), yes=f=>Promise.race([f.then(v=>v!==false,()=>false),new Promise(s=>setTimeout(()=>s('nessuna risposta'),6000))]);
+      const worker=new Worker(URL.createObjectURL(new Blob(['fetch("'+u+'2").then(()=>postMessage(true),()=>postMessage(false))']))), fromWorker=new Promise(s=>{worker.onmessage=e=>s(e.data)});
+      return {pagina:await yes(fetch(u)),post:await yes(fetch(u+'1',{method:'POST',body:'x',mode:'no-cors'})),worker:await yes(fromWorker),
+        immagine:await yes(new Promise(s=>{const i=new Image();i.onload=()=>s(i.naturalWidth!==192);i.onerror=()=>s(false);i.src='https://github.com/favicon.ico?t='+Date.now()})),
+        app:await yes(fetch('/data/antenne.json').then(r=>{if(!r.ok)throw 1}))}`, 30000);
+    // Le richieste fatte da Android, che la pagina non vede
+    const SPIA = `window.__native=[];const __t=setInterval(()=>{const c=window.Capacitor;if(!c?.nativePromise)return;clearInterval(__t);const f=c.nativePromise.bind(c);c.nativePromise=(a,b,o)=>{if(/Http|FileTransfer/.test(a))__native.push(o?.url||b);return f(a,b,o)}},1);`;
+    const toggle = async () => { await openSettings(p); await p.tap('Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/100% Offline/.test(b.innerText)).click()`); await sleep(800); };
+    const free = await tryAll(); ok(Object.values(free).every(v => v === true), `rete assente sul telefono: ${JSON.stringify(free)}`);
+    await toggle();
+    try {
+      const on = await tryAll(); ok(on.app && !on.pagina && !on.post && !on.worker && !on.immagine, `appena acceso: ${JSON.stringify(on)}`);
+      // Riavvio con la scelta accesa: vale dal primo istante
+      await p.reload(`${SPIA}`); await sleep(6000);
+      const again = await tryAll(), native = await p.js('return __native'); ok(again.app && !again.pagina && !again.post && !again.worker && !again.immagine, `dopo il riavvio: ${JSON.stringify(again)}`);
+      ok(!native.length, `richieste di Android: ${native}`); ok(!p.errors.length, p.errors[0]);
+      // Riquadri online mancati mentre era accesa, e una richiesta nell'istante in cui la rete torna
+      await go(p, [Math.random() * 5, 44 + Math.random() * 4], 12); // zona a caso in Francia: riquadri mai visti dal telefono
+      await p.js(`const m=__mlMap;m.addSource('prova-rete',{type:'raster',tiles:['https://a.tile.openstreetmap.org/{z}/{x}/{y}.png'],tileSize:256,maxzoom:19});m.addLayer({id:'prova-rete',type:'raster',source:'prova-rete'});
+        window.__subito=null;addEventListener('online',()=>{fetch('https://api.open-meteo.com/v1/elevation?latitude=46&longitude=11&t=s'+Date.now()).then(()=>{__subito=true},()=>{__subito=false})},{once:true})`);
+      const TILES = `(()=>{const t=__mlMap.style.tileManagers['prova-rete'];return t.getIds().map(i=>t.getTileByID(i).state)})()`;
+      await p.until(`${TILES}.length&&${TILES}.every(s=>s==='errored')`, 8000, 'riquadri bloccati');
+      await toggle(); await p.until(`${TILES}.length&&${TILES}.every(s=>s==='loaded')`, 12000, 'riquadri richiesti di nuovo a rete tornata');
+      ok(await p.js('return __subito') === true, 'la prima richiesta a rete tornata è fallita');
+    } finally { if (await p.js("return JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}').forceOfflineMode===true")) await toggle(); await p.reload(); }
+    const off = await tryAll(); ok(Object.values(off).every(v => v === true), `spento non torna la rete: ${JSON.stringify(off)}`);
+    return 'pagina, POST, immagini, worker e Android fermi, anche dopo il riavvio; spento, la rete torna subito e i riquadri mancati si ricaricano';
   },
   /** Segnale per operatore senza rete: antenne e boschi dall'app, rilievo dal telefono */
   async segnale(p) {

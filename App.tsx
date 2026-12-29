@@ -170,6 +170,7 @@ import {
   SAVED_PHOTO,
   SAVED_DETAIL,
   savedPhotoTiles,
+  reloadOnlineTiles,
 } from './services/mainMap.ts';
 import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
@@ -241,6 +242,10 @@ import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { withPoi } from './utils/poiList.ts';
 import { matchesPoiFilter } from './utils/poiFilter';
+import { drinkableWaterNear } from './utils/nearWater.ts';
+import { findAspects } from './services/aspectService.ts';
+import { mergeDownloaded } from './utils/poiMerge.ts';
+import { isOnline, setForcedOffline } from './services/network.ts';
 import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
@@ -303,7 +308,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'list' | 'map'>('map'); 
   const [geoAnalysis, setGeoAnalysis] = useState<GeoAnalysis | null>(null); 
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
-  const [isOffline, setIsOffline] = useState(() => !navigator.onLine || loadUserSettings().forceOfflineMode);
+  const [isOffline, setIsOffline] = useState(() => !isOnline());
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<'idle' | 'fetching' | 'saving' | 'done'>('idle');
   const [downloadCount, setDownloadCount] = useState(0);
@@ -1210,7 +1215,7 @@ export default function App() {
     const check = () => {
       if (document.visibilityState === 'hidden') return;
       setAvalancheClock(n => n + 1);
-      if (!navigator.onLine || Date.now() - lastTry < 5 * 60_000 || !bulletinsNeedRefresh(avalancheSetRef.current)) return;
+      if (!isOnline() || Date.now() - lastTry < 5 * 60_000 || !bulletinsNeedRefresh(avalancheSetRef.current)) return;
       lastTry = Date.now();
       refreshAvalanche();
     };
@@ -1397,7 +1402,8 @@ export default function App() {
   useEffect(() => {
     userSettingsRef.current = userSettings;
     saveUserSettings(userSettings);
-    setIsOffline(!navigator.onLine || userSettings.forceOfflineMode);
+    setForcedOffline(userSettings.forceOfflineMode);
+    setIsOffline(!isOnline());
   }, [userSettings]);
 
   useEffect(() => {
@@ -1889,7 +1895,10 @@ export default function App() {
   // Removed click outside for DetailPanel since it's full screen
 
   useEffect(() => {
-    const handleOnline = () => setIsOffline(userSettingsRef.current.forceOfflineMode ? true : false);
+    const handleOnline = () => {
+      setIsOffline(!isOnline());
+      if (isOnline() && mapRef.current) reloadOnlineTiles(mapRef.current);
+    };
     const handleOffline = () => setIsOffline(true);
     window.addEventListener('online', handleOnline);
     window.addEventListener('offline', handleOffline);
@@ -1979,7 +1988,6 @@ export default function App() {
         type: POIType.VIEWPOINT,
         altitude: 0,
         coordinates: { lat: cLat, lng: cLng },
-        exposure: Exposure.VARIOUS,
         signal: SignalStrength.NONE,
         hasRoof: false,
         hasElectricity: false,
@@ -2942,7 +2950,6 @@ export default function App() {
               type: POIType.VIEWPOINT,
               altitude: 0,
               coordinates: { lat: cLat, lng: cLng },
-              exposure: Exposure.VARIOUS,
               signal: SignalStrength.NONE,
               hasRoof: false,
               hasElectricity: false,
@@ -3020,7 +3027,7 @@ export default function App() {
   // DO NOT MODIFY WITHOUT PERMISSION
   // File rovinati (22/12/2026, col permesso del proprietario): se l'XML si interrompe si scarta l'ultimo punto, che può essere a metà;
   // i punti senza posizione si saltano; una quota mancante o non numerica prende quella del punto prima. L'utente viene avvisato.
-  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const isTruncated = xmlDoc.getElementsByTagName("parsererror").length > 0; const allPts = Array.from(xmlDoc.getElementsByTagName("trkpt")); if (isTruncated) allPts.pop(); const trkpts = allPts.filter(p => { const la = parseFloat(p.getAttribute("lat") || ""), lo = parseFloat(p.getAttribute("lon") || ""); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la !== 0 || lo !== 0); }); const skippedPts = allPts.length - trkpts.length; let badEles = 0; const rawEles = trkpts.map(p => { const txt = p.getElementsByTagName("ele")[0]?.textContent?.trim(); if (!txt) return undefined; const v = parseFloat(txt.replace(',', '.')); if (Number.isFinite(v)) return v; badEles++; return undefined; }); let lastEle = rawEles.find(v => v !== undefined) ?? 0; const fixedEles = rawEles.map(v => (lastEle = v ?? lastEle)); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const ele = fixedEles[i]; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs: number | undefined = undefined; if (timeNode) { const ts = new Date(timeNode.textContent || "").getTime(); if (Number.isFinite(ts)) { hasTime = true; timeTs = ts; } } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && Number.isFinite(parseFloat(hrNode.textContent || ""))) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && Number.isFinite(parseFloat(tempNode.textContent || ""))) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const fileWpts = readWaypoints(xmlDoc); const summits = waypointSummits(points, fileWpts); if (summits.length) { const fixed = applySummits(points, summits); points.splice(0, points.length, ...fixed.points); maxEle = fixed.max; maxEleIdx = fixed.maxIndex; } const waypoints = fileWpts.slice(0, MAX_WAYPOINTS); const ptEles = points.map(p => p.ele), ptDists = points.map(p => p.dist); const climb = climbAlong(ptEles, ptDists); gain = climb.up; loss = climb.down; if (hasTime) ascentTimeSeconds = ascentSeconds(ptEles, ptDists, points.map(p => p.time)); const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false, eles: points.map(p => p.ele), times: hasTime ? points.map(p => p.time) : undefined, waypoints: waypoints.length ? waypoints : undefined, info: readGpxInfo(xmlDoc) }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSettingsOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); if (isTruncated) showToast(`File GPX incompleto o danneggiato: caricati solo i primi ${points.length} punti.`); else if (skippedPts || badEles) showToast(`File GPX in parte danneggiato: ${[skippedPts && `punti senza posizione saltati: ${skippedPts}`, badEles && `quote sbagliate corrette: ${badEles}`].filter(Boolean).join(", ")}.`); else if (fileWpts.length > MAX_WAYPOINTS) showToast(`Il file ha ${fileWpts.length} punti: caricati i primi ${MAX_WAYPOINTS}.`); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
+  const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = (e) => { try { const text = e.target?.result as string; const parser = new DOMParser(); const xmlDoc = parser.parseFromString(text, "text/xml"); const isTruncated = xmlDoc.getElementsByTagName("parsererror").length > 0; const allPts = Array.from(xmlDoc.getElementsByTagName("trkpt")); if (isTruncated) allPts.pop(); const trkpts = allPts.filter(p => { const la = parseFloat(p.getAttribute("lat") || ""), lo = parseFloat(p.getAttribute("lon") || ""); return Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la !== 0 || lo !== 0); }); const skippedPts = allPts.length - trkpts.length; let badEles = 0; const rawEles = trkpts.map(p => { const txt = p.getElementsByTagName("ele")[0]?.textContent?.trim(); if (!txt) return undefined; const v = parseFloat(txt.replace(',', '.')); if (Number.isFinite(v)) return v; badEles++; return undefined; }); let lastEle = rawEles.find(v => v !== undefined) ?? 0; const fixedEles = rawEles.map(v => (lastEle = v ?? lastEle)); if (trkpts.length === 0) { showToast("Nessuna traccia valida trovata."); return; } const points: TrackPoint[] = []; const latlngs: [number, number][] = []; let totalDist = 0, gain = 0, loss = 0, minEle = Infinity, maxEle = -Infinity, minEleIdx = 0, maxEleIdx = 0; let maxGrade = 0; let gradeAccumulator = 0; let totalTime = 0; let hasTime = false; let sumHr = 0, maxHr = 0, hrCount = 0; let sumTemp = 0, tempCount = 0; let ascentTimeSeconds = 0; for (let i = 0; i < trkpts.length; i++) { const lat = parseFloat(trkpts[i].getAttribute("lat") || "0"); const lng = parseFloat(trkpts[i].getAttribute("lon") || "0"); const ele = fixedEles[i]; const timeNode = trkpts[i].getElementsByTagName("time")[0]; let timeTs: number | undefined = undefined; if (timeNode) { const ts = new Date(timeNode.textContent || "").getTime(); if (Number.isFinite(ts)) { hasTime = true; timeTs = ts; } } let hr = undefined, temp = undefined, cadence = undefined; const extensions = trkpts[i].getElementsByTagName("extensions")[0]; if (extensions) { const hrNode = extensions.querySelector("hr, heartrate, *[nodeName='gpxtpx:hr'], *[nodeName='gpxtpx:heartrate']"); if (hrNode && Number.isFinite(parseFloat(hrNode.textContent || ""))) { hr = parseFloat(hrNode.textContent); sumHr += hr; if (hr > maxHr) maxHr = hr; hrCount++; } const tempNode = extensions.querySelector("atemp, temp, temperature, *[nodeName='gpxtpx:atemp'], *[nodeName='gpxtpx:temp']"); if (tempNode && Number.isFinite(parseFloat(tempNode.textContent || ""))) { temp = parseFloat(tempNode.textContent); sumTemp += temp; tempCount++; } const cadNode = extensions.querySelector("cad, cadence, *[nodeName='gpxtpx:cad'], *[nodeName='gpxtpx:cadence']"); if (cadNode && cadNode.textContent) { cadence = parseFloat(cadNode.textContent); } } latlngs.push([lat, lng]); let distStep = 0; if (i > 0) { const prev = points[i-1]; distStep = getDistance(prev.lat, prev.lng, lat, lng); totalDist += distStep; const eleDiff = ele - prev.ele; if (distStep > 0.01) { const grade = Math.abs((eleDiff / (distStep * 1000)) * 100); if (grade < 100) { if (grade > maxGrade) maxGrade = grade; gradeAccumulator += grade; } } if (hasTime && timeTs && prev.time) { totalTime += (timeTs - prev.time) / 1000; } } if (ele < minEle) { minEle = ele; minEleIdx = i; } if (ele > maxEle) { maxEle = ele; maxEleIdx = i; } points.push({ lat, lng, ele, dist: totalDist, time: timeTs, hr, temp, cadence }); } const fileWpts = readWaypoints(xmlDoc); const summits = waypointSummits(points, fileWpts); if (summits.length) { const fixed = applySummits(points, summits); points.splice(0, points.length, ...fixed.points); maxEle = fixed.max; maxEleIdx = fixed.maxIndex; } const waypoints = fileWpts.slice(0, MAX_WAYPOINTS); const ptEles = points.map(p => p.ele), ptDists = points.map(p => p.dist); const climb = climbAlong(ptEles, ptDists); gain = climb.up; loss = climb.down; if (hasTime) ascentTimeSeconds = ascentSeconds(ptEles, ptDists, points.map(p => p.time)); const step = Math.ceil(points.length / 400); const simplifiedPoints = points.filter((_, i) => i === 0 || i === points.length - 1 || i === maxEleIdx || i === minEleIdx || i % step === 0); let estimatedTime = 0; let isEstimated = false; const hSpd = Math.max(1.5, userSettingsRef.current.horizSpeedKmh || 4.0); const upSpd = Math.max(150, userSettingsRef.current.ascentSpeedMh || 350.0); if (!hasTime || totalTime === 0) { isEstimated = true; estimatedTime = (totalDist / hSpd) * 3600 + (gain / upSpd) * 3600; totalTime = estimatedTime; ascentTimeSeconds = (gain / upSpd) * 3600; } const avgSpeed = totalTime > 0 ? (totalDist / (totalTime / 3600)) : 0; const avgGrade = points.length > 1 ? gradeAccumulator / points.length : 0; let vam = 0; if (!isEstimated && ascentTimeSeconds > 600 && gain > 50) { vam = (gain / (ascentTimeSeconds / 3600)); } const newTrack: LoadedTrack = { id: crypto.randomUUID(), name: file.name.replace(/\.gpx$/i, ''), latlngs: latlngs, points: simplifiedPoints, stats: { totalDistance: totalDist, elevationGain: gain, elevationLoss: loss, minElevation: minEle === Infinity ? 0 : minEle, maxElevation: maxEle === -Infinity ? 0 : maxEle, totalTimeSeconds: totalTime, avgSpeedKmh: avgSpeed, maxGrade: maxGrade, avgGrade: avgGrade, isEstimatedTime: isEstimated, vam: vam > 0 ? Math.round(vam) : undefined, avgHr: hrCount > 0 ? Math.round(sumHr / hrCount) : undefined, maxHr: maxHr > 0 ? Math.round(maxHr) : undefined, avgTemp: tempCount > 0 ? Math.round(sumTemp / tempCount) : undefined }, color: TRACK_COLORS[tracks.length % TRACK_COLORS.length], hidden: false, eles: points.map(p => p.ele), times: hasTime ? points.map(p => p.time) : undefined, waypoints: waypoints.length ? waypoints : undefined, info: readGpxInfo(xmlDoc) }; setTracks(prev => [...prev, newTrack]); setFocusedTrackId(newTrack.id); setFilterByTrack(true); setIsTrackPanelOpen(true); setIsTrackPanelExpanded(false); setIsTrailsMenuOpen(false); setIsSettingsOpen(false); setIsSidebarOpen(false); setIsDetailPanelOpen(false); centerOnTrack(newTrack, true); if (isTruncated) showToast(`File GPX incompleto o danneggiato: caricati solo i primi ${points.length} punti.`); else if (skippedPts || badEles) showToast(`File GPX in parte danneggiato: ${[skippedPts && `punti senza posizione saltati: ${skippedPts}`, badEles && `quote sbagliate corrette: ${badEles}`].filter(Boolean).join(", ")}.`); else if (fileWpts.length > MAX_WAYPOINTS) showToast(`Il file ha ${fileWpts.length} punti: caricati i primi ${MAX_WAYPOINTS}.`); } catch (err) { console.error("GPX Parse Error", err); showToast("Errore nel caricamento del file GPX."); } }; reader.readAsText(file); event.target.value = ''; };
   const removeTrack = (id: string) => { setTracks(prev => { const newTracks = prev.filter(t => t.id !== id); if (newTracks.length === 0) setFilterByTrack(false); return newTracks.map((t, idx) => ({...t, color: TRACK_COLORS[idx % TRACK_COLORS.length]})); }); if (focusedTrackId === id) setFocusedTrackId(null); setHoveredTrackIndex(null); };
   const toggleTrackVisibility = (id: string) => {
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, hidden: !t.hidden } : t)));
@@ -3095,6 +3102,16 @@ export default function App() {
     });
   }, [filterByTrack, tracks, trackBuffer]);
 
+  const waterNear = useMemo(() => (filterWater ? drinkableWaterNear(allPois) : null), [filterWater, allPois]);
+
+  // Versante dei punti fuori dall'archivio (salvati, cercati, scaricati): dal rilievo, solo quando il filtro serve
+  // (si riprova quando torna la rete o il rilievo salvato è pronto)
+  const [aspects, setAspects] = useState<ReadonlyMap<string, Exposure>>(new Map());
+  useEffect(() => {
+    if (!selectedExposures.length) return;
+    findAspects(allPois).then(all => { if (all) setAspects(all); }).catch(err => console.warn('Versante dei punti:', err));
+  }, [selectedExposures, allPois, isOffline, outdoorInfo]);
+
   const filteredPois = useMemo(() => { 
     return allPois.filter(p => {
       if (searchPinnedPoiId && p.id === searchPinnedPoiId) return true; // punto scelto dalla ricerca
@@ -3108,11 +3125,11 @@ export default function App() {
         if (!isNearAny) return false; 
       } 
       return matchesPoiFilter(p, {
-        types: selectedTypes, minAltitude, maxAltitude, exposures: selectedExposures,
-        water: filterWater, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
+        types: selectedTypes, minAltitude, maxAltitude, exposures: selectedExposures, aspects,
+        water: waterNear, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
       }, favorites.has(p.id));
     }); 
-  }, [home, homeMaxKm, allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  }, [home, homeMaxKm, allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
 
   // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
   // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
@@ -3171,16 +3188,11 @@ export default function App() {
       persistOverpassCellCache(fetchedCells);
 
       if (newPois.length > 0) {
-        const knownIds = new Set(allPoisRef.current.map(p => p.id));
-        const added = newPois.filter(p => !knownIds.has(p.id));
-        if (added.length > 0) {
-          setAllPois(prev => {
-            const ids = new Set(prev.map(p => p.id));
-            const reallyNew = added.filter(p => !ids.has(p.id));
-            return reallyNew.length > 0 ? [...prev, ...reallyNew] : prev;
-          });
-          // Salva solo i POI nuovi (non sovrascrive note/preferiti dei POI già presenti)
-          dbService.savePois(added).catch(err => console.warn('Salvataggio POI fallito:', err));
+        const { changed } = mergeDownloaded(allPoisRef.current, newPois);
+        if (changed.length > 0) {
+          setAllPois(prev => mergeDownloaded(prev, newPois).all);
+          // Salva solo i POI nuovi o completati (non sovrascrive note/preferiti dei POI già presenti)
+          dbService.savePois(changed).catch(err => console.warn('Salvataggio POI fallito:', err));
         }
       }
     } catch (err: any) {
@@ -3300,7 +3312,6 @@ export default function App() {
       type: POIType.VIEWPOINT,
       coordinates: { lat: inspectedLocation.lat, lng: inspectedLocation.lng },
       altitude: inspectedLocation.altitude || 0,
-      exposure: Exposure.SOUTH,
       signal: SignalStrength.NONE,
       capacity: 0,
       hasRoof: false,
@@ -4904,7 +4915,7 @@ export default function App() {
                 ))
              )}
              {filterWater && (
-               <button onClick={() => setFilterWater(false)} className="w-7 h-7 bg-blue-600/95 hover:bg-blue-500 shadow-md rounded-full text-white border border-blue-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Acqua nelle vicinanze (tocca per rimuovere)">
+               <button onClick={() => setFilterWater(false)} className="w-7 h-7 bg-blue-600/95 hover:bg-blue-500 shadow-md rounded-full text-white border border-blue-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Acqua potabile vicina (tocca per rimuovere)">
                  <Droplets size={13}/>
                </button>
              )} 

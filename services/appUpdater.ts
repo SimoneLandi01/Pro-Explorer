@@ -10,7 +10,8 @@
 //
 // Tutto viene dalla release GitHub più recente (scripts/publish-update.mjs la crea):
 // update.json, il pacchetto web cifrato e ProExplorer.apk.
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { assertNetworkAllowed, isOnline, nativeGet } from './network.ts';
 
 const MANIFEST_URL = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/update.json';
 const LAST_CHECK_KEY = 'proexplorer_update_last_check_v2';
@@ -79,7 +80,7 @@ const installedApkBuild = async (): Promise<number> => {
 
 const fetchManifest = async (): Promise<UpdateManifest | null> => {
   // Richiesta nativa: le release GitHub non permettono fetch dal WebView (CORS)
-  const res = await CapacitorHttp.get({
+  const res = await nativeGet({
     url: `${MANIFEST_URL}?t=${Date.now()}`,
     responseType: 'json',
     connectTimeout: 15000,
@@ -106,7 +107,7 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   checked?: boolean;
 }> => {
   const none = { apk: null, webReady: null, checked: false };
-  if (!Capacitor.isNativePlatform() || !navigator.onLine) return none;
+  if (!Capacitor.isNativePlatform() || !isOnline()) return none;
   const last = Number(localStorage.getItem(LAST_CHECK_KEY) || 0);
   if (!opts.force && Date.now() - last < MIN_CHECK_INTERVAL_MS) return none;
   if (await isTestApp()) {
@@ -175,6 +176,7 @@ export const applyWebUpdateNow = async (bundleId: string) => {
 
 /** Scarica il nuovo APK e apre l'installatore di Android. */
 export const downloadAndInstallApk = async (url: string, onProgress?: (fraction: number | null) => void) => {
+  assertNetworkAllowed();
   const [{ FileTransfer }, { Filesystem, Directory }, { FileOpener }] = await Promise.all([
     import('@capacitor/file-transfer'),
     import('@capacitor/filesystem'),

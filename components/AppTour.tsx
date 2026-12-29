@@ -99,7 +99,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'filters.alt', since: V, target: 'text:Quota', title: 'Quota',
       text: 'Tieni solo i punti in una fascia di quota, per esempio i bivacchi sopra i 2500 m.' },
     { id: 'filters.equip', since: V, target: 'text:Dotazioni', title: 'Dotazioni',
-      text: 'Acqua vicina, tetto, stufa, accesso senza chiavi, gratuito, posti letto minimi, esposizione del versante. Utile per scegliere dove dormire.' },
+      text: 'Acqua potabile vicina, tetto, stufa, posti letto minimi, senza quelli privati o a pagamento, esposizione del versante. Utile per scegliere dove dormire.' },
     { id: 'filters.export', since: V, target: 'text:Esporta i punti filtrati', title: 'Esporta sull\'orologio',
       text: 'Salva i punti che passano i filtri in un file GPX da caricare su Garmin o Suunto. I preferiti si esportano da Impostazioni › Dati e backup.' },
   ],

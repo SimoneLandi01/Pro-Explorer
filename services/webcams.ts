@@ -1,6 +1,7 @@
 // Webcam (solo in prova, le accende MapsSheet): elenco aggiornato ogni giorno da scripts/webcam nella release «webcam».
 // Le foto si leggono dal sito di origine solo quando si apre una webcam: niente copie, niente salvataggi.
-import { Capacitor, CapacitorHttp } from '@capacitor/core';
+import { Capacitor } from '@capacitor/core';
+import { nativeGet } from './network.ts';
 
 export interface Webcam {
   id: string; nome: string; la: number; lo: number; quota?: number; credito: string;
@@ -42,7 +43,7 @@ export async function loadWebcams(onList: (list: Webcam[]) => void): Promise<voi
   try {
     const url = `${URL_LIST}?t=${Date.now()}`; // le release passano da una cache
     const data = Capacitor.isNativePlatform()
-      ? (await CapacitorHttp.get({ url, connectTimeout: 15000, readTimeout: 30000 }).then(r => { if (r.status !== 200) throw new Error(`HTTP ${r.status}`); return r.data; }))
+      ? (await nativeGet({ url, connectTimeout: 15000, readTimeout: 30000 }).then(r => { if (r.status !== 200) throw new Error(`HTTP ${r.status}`); return r.data; }))
       : await fetch(url).then(r => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); });
     const list = parseWebcamList(typeof data === 'string' ? JSON.parse(data) : data);
     if (!list) throw new Error('elenco delle webcam non valido');
@@ -61,7 +62,7 @@ export async function loadWebcamPhoto(cam: Webcam): Promise<WebcamPhoto> {
   // Senza un indirizzo sempre diverso Android può ridare la foto di prima
   const url = `${cam.img}${cam.img.includes('?') ? '&' : '?'}t=${Math.floor(Date.now() / 60e3)}`;
   if (!Capacitor.isNativePlatform()) return { src: url, taken: null };
-  const r = await CapacitorHttp.get({ url, responseType: 'blob', connectTimeout: 15000, readTimeout: 30000 });
+  const r = await nativeGet({ url, responseType: 'blob', connectTimeout: 15000, readTimeout: 30000 });
   const header = (name: string) => Object.entries(r.headers ?? {}).find(([k]) => k.toLowerCase() === name)?.[1] ?? '';
   const type = header('content-type').split(';')[0];
   if (r.status !== 200 || typeof r.data !== 'string' || !r.data) throw new Error(`HTTP ${r.status}`);

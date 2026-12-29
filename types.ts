@@ -29,9 +29,12 @@ export interface POI {
   type: POIType;
   altitude: number;
   coordinates: { lat: number; lng: number };
-  exposure: Exposure;
+  /** Verso dove guarda il versante, dal rilievo. undefined: non ancora calcolato (non «quasi piano», che è VARIOUS).
+   *  Il campo `exposure` dei punti salvati fino alla 1.9.20 non conta: era sempre «Vario» o «Sud» */
+  aspect?: Exposure;
   signal: SignalStrength;
   hasWater?: boolean;      // undefined: OSM non lo indica (non vuol dire che manca)
+  drinkable?: boolean;     // acqua potabile qui, detto da OSM: una sorgente senza indicazione non basta
   hasRoof: boolean;
   hasElectricity: boolean;
   hasFireplace?: boolean;  // come hasWater

@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { matchesPoiFilter, type PoiFilter } from '../utils/poiFilter';
+import { drinkableWaterNear } from '../utils/nearWater';
 import { Exposure, POIType, type POI } from '../types';
 
 const poi = (p: Partial<POI> = {}) => ({
-  id: '1', name: 'Bivacco', type: POIType.BIVOUAC, altitude: 2500, exposure: Exposure.SOUTH,
+  id: '1', name: 'Bivacco', type: POIType.BIVOUAC, altitude: 2500, aspect: Exposure.SOUTH,
   hasWater: false, hasRoof: true, hasFireplace: false, ...p,
 }) as POI;
 const all: PoiFilter = {
-  types: [POIType.BIVOUAC], minAltitude: 0, maxAltitude: 5000, exposures: [], water: false, roof: false,
+  types: [POIType.BIVOUAC], minAltitude: 0, maxAltitude: 5000, exposures: [], water: null, roof: false,
   minCapacity: 0, fireplace: false, fee: false, open: false,
 };
 const ok = (p: Partial<POI>, f: Partial<PoiFilter>) => matchesPoiFilter(poi(p), { ...all, ...f });
@@ -35,20 +36,30 @@ describe('filtri dei punti', () => {
     expect(ok({}, { exposures: [Exposure.NORTH, Exposure.SOUTH] })).toBe(true);
   });
   it('dotazioni', () => {
-    expect(ok({}, { water: true })).toBe(false);
-    expect(ok({ hasWater: true }, { water: true })).toBe(true);
     expect(ok({ hasRoof: false }, { roof: true })).toBe(false);
     expect(ok({}, { fireplace: true })).toBe(false);
+  });
+  it('acqua potabile: nel punto o entro 300 m, e una sorgente senza indicazione non basta (difetto 153)', () => {
+    const at = (meters: number, p: Partial<POI>) => poi({ id: String(meters), coordinates: { lat: 46.5 + meters / 111195, lng: 11.77 }, ...p });
+    const hut = at(0, {}), near = (...others: POI[]) => matchesPoiFilter(hut, { ...all, water: drinkableWaterNear([hut, ...others]) });
+    expect(near()).toBe(false);
+    expect(near(at(250, { drinkable: true }))).toBe(true);
+    expect(near(at(-250, { drinkable: true }))).toBe(true);
+    expect(near(at(350, { drinkable: true }))).toBe(false);
+    expect(near(at(100, { type: POIType.FOUNTAIN, hasWater: true }))).toBe(false);
+    expect(matchesPoiFilter(at(0, { drinkable: true }), { ...all, water: drinkableWaterNear([]) })).toBe(true);
   });
   it('posti letto: chi non li dichiara è escluso solo se il filtro è acceso', () => {
     expect(ok({}, { minCapacity: 0 })).toBe(true);
     expect(ok({}, { minCapacity: 4 })).toBe(false);
     expect(ok({ capacity: 4 }, { minCapacity: 4 })).toBe(true);
   });
-  it('gratuito e accesso libero', () => {
+  it('a pagamento e accesso privato si nascondono; senza dato restano (difetto 153)', () => {
     expect(ok({ fee: true }, { fee: true })).toBe(false);
     expect(ok({}, { fee: true })).toBe(true);
     expect(ok({ access: 'private' }, { open: true })).toBe(false);
     expect(ok({ access: 'yes' }, { open: true })).toBe(true);
+    expect(ok({}, { open: true })).toBe(true);
+    expect(ok({ access: 'unknown' }, { open: true })).toBe(true);
   });
 });
