@@ -4,8 +4,9 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
-import { reverseWaypointLegs, fetchOsmPois, dropFarNamesakes, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
+import { reverseWaypointLegs, fetchOsmPois, dropFarNamesakes, sameKindSamePlace, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
+import { kindRank, nearestOfKind, searchKindOf } from './services/searchKinds.ts';
 import { enrichPoiWithOsmAndMeta, matchesSearchCategory, normalizeSearchText, searchLocalPois, warmLocalSearch } from './services/localSearch.ts';
 import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
@@ -2026,6 +2027,7 @@ export default function App() {
     }
 
     const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}|${isOffline ? 'offline' : 'online'}`;
+      const wantedKind = searchKindOf(rawTrimmed);
       const showRemote = (remoteResults: POI[]) => {
         const filteredRemote = dropFarNamesakes(remoteResults, initialList, refOrigin)
           .filter(p => matchesSearchCategory(p, searchCategoryFilter));
@@ -2049,10 +2051,11 @@ export default function App() {
             const sameKind = (ex.osmSubkind || 'place') === (p.osmSubkind || 'place');
             const bothHuts = [ex, p].every(x => ['refuge', 'bivouac', 'shelter'].includes(x.osmSubkind || '')); // stesso ricovero, tipo diverso nelle due fonti
             const km = getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng);
-            // stesso nome vicino, oppure stesso tipo a meno di 150 m (nome in un'altra lingua)
+            // stesso nome vicino, oppure stesso tipo a pochi metri (nome in un'altra lingua)
             const sameName = normalizeSearchText(ex.name) === normalizeSearchText(p.name) && km < 0.35;
-            return (sameName && (sameKind || bothHuts)) || (sameKind &&
-              (km < 0.15 && ['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(p.osmSubkind || '')));
+            if ((sameName && (sameKind || bothHuts)) || sameKindSamePlace(ex, p)) return true;
+            // Parola generica: la «Baita La Zondra» rifugio e ristorante è una riga sola
+            return !!wantedKind && sameName && km < 0.15 && kindRank(wantedKind, ex) <= kindRank(wantedKind, p);
           });
           if (!isDuplicateOfLocal) {
             mergedList.push(p);
@@ -2060,7 +2063,7 @@ export default function App() {
         });
         // Prima chi si chiama così, poi chi ha le parole nel nome, in fondo chi è solo in quel comune
         // (es. «Canazei»: il paese prima delle fontane di Canazei)
-        if (searchSortMode !== 'distance' && searchCategoryFilter !== 'nearby') {
+        if (searchSortMode !== 'distance' && searchCategoryFilter !== 'nearby' && !wantedKind) {
           const q = normalizeName(rawTrimmed);
           const words = q.split(/\s+/);
           const tierOf = (p: POI) => {
@@ -2071,7 +2074,10 @@ export default function App() {
           const tiers = new Map(mergedList.map(p => [p, tierOf(p)] as const));
           mergedList.sort((a, b) => tiers.get(a)! - tiers.get(b)!);
         }
-        setSearchSuggestions(mergedList.slice(0, 22));
+        // Parola generica («rifugio»): i più vicini di quel tipo
+        setSearchSuggestions(wantedKind
+          ? nearestOfKind(wantedKind, mergedList, p => getDistance(refOrigin.lat, refOrigin.lng, p.coordinates.lat, p.coordinates.lng))
+          : mergedList.slice(0, 22));
       };
     latestShowRemoteRef.current = showRemote;
 
@@ -2961,6 +2967,11 @@ export default function App() {
       // Se l'utente ha selezionato con le frecce o se abbiamo già un match esatto in cima ai suggerimenti, aprilo subito
       if (activeSuggestionIndex >= 0 && activeSuggestionIndex < searchSuggestions.length) {
           handleSuggestionClick(searchSuggestions[activeSuggestionIndex]);
+          return;
+      }
+      // Parola generica: l'elenco dei più vicini è già la risposta. Prima «rifugio» apriva una frazione lontana (difetto 185)
+      if (searchSuggestions.length > 0 && searchKindOf(query)) {
+          fullScreenSearchInputRef.current?.blur();
           return;
       }
       if (searchSuggestions.length > 0 && normalizeSearchText(searchSuggestions[0].name) === normalizeSearchText(query)) {

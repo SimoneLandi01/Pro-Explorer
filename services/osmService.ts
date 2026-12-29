@@ -6,7 +6,8 @@ import type { AspectCode } from '../utils/aspect.ts';
 import { isOnline } from './network.ts';
 import { getDistance } from '../utils/geo.ts';
 import { foodKind } from '../utils/placeKind.ts';
-import { NameHit, nameParts, namesInBox, normalizeName, searchNames } from './nameIndex.ts';
+import { NameHit, nameParts, namesInBox, nearestNames, normalizeName, searchNames } from './nameIndex.ts';
+import { nearestOfKind, NO_RANK, RANK_LIMITS, rankOf, searchKindOf } from './searchKinds.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
 import { boxAround, calmGround, summitsOnLine } from './trackElevation.ts';
@@ -839,6 +840,18 @@ export const nameHitToPoi = (hit: NameHit): POI => {
 };
 
 // --- RICERCA PER NOME: elenco offline nell'app, poi Photon e Nominatim come aggiunta (indirizzi, fuori zona) ---
+/** Stesso tipo a pochi metri: è lo stesso punto con il nome in un'altra lingua («Sasso Pordoi» e «Sas de Pordoi»). */
+export const sameKindSamePlace = (a: POI, b: POI): boolean => {
+  const kind = a.osmSubkind || 'place';
+  if (kind !== (b.osmSubkind || 'place') || !['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(kind)) return false;
+  // Due fontane a 50 metri sono due fontane, come in localSearch.ts (difetto 183)
+  if (getDistance(a.coordinates.lat, a.coordinates.lng, b.coordinates.lat, b.coordinates.lng) >= (kind === 'fountain' ? 0.03 : 0.15)) return false;
+  // Due cime dello stesso elenco con quote diverse sono due cime: le torri del Sella (difetto 184)
+  const twoSummits = (kind === 'peak' || kind === 'saddle') && a.id.startsWith('nam-') && b.id.startsWith('nam-') &&
+    a.altitude > 0 && b.altitude > 0 && Math.abs(a.altitude - b.altitude) >= 10;
+  return !twoSummits;
+};
+
 /**
  * Se c'è qualcosa di vicino, toglie gli omonimi lontanissimi trovati in rete (es. «pord» → luoghi in Polonia).
  * I luoghi dell'elenco dentro l'app restano sempre: chi guarda la mappa da Roma cerca comunque il Pordoi (difetto 165).
@@ -889,6 +902,8 @@ export const searchOsmPoisByName = async (
   }
 
   const refCenter = biasCenter || { lat: 46.2, lng: 11.4 };
+  // Parola generica («passo»): contano il tipo e la distanza, non il nome
+  const wantedKind = searchKindOf(cleanedTerm);
 
   // Helper rapido per calcolare la distanza in km dal centro di riferimento
   const distFromRefKm = (lat: number, lng: number) => {
@@ -906,7 +921,10 @@ export const searchOsmPoisByName = async (
   // A) Elenco dei nomi incluso nell'app: subito e anche senza rete
   const fetchOfflineNames = async (): Promise<POI[]> => {
     try {
-      return (await searchNames(cleanedTerm, refCenter)).map(nameHitToPoi);
+      const hits = wantedKind
+        ? await nearestNames((kind, norm) => rankOf(wantedKind, NAME_KIND_INFO[kind]?.[1] || '', norm), NO_RANK, refCenter)
+        : await searchNames(cleanedTerm, refCenter);
+      return hits.map(nameHitToPoi);
     } catch {
       return [];
     }
@@ -1150,11 +1168,7 @@ export const searchOsmPoisByName = async (
         const closeCoords = gap < 0.012; // ~1.2 km
         // Stesso tipo a meno di ~150 m: è lo stesso punto con il nome in un'altra lingua
         // (es. «Sasso Pordoi» e «Sas de Pordoi»). Le strade no: vie diverse possono incrociarsi
-        const sameKindSamePlace =
-          gap < 0.0015 &&
-          ['peak', 'saddle', 'refuge', 'bivouac', 'shelter', 'fountain', 'water'].includes(candSubkind) &&
-          (ex.osmSubkind || 'place') === candSubkind;
-        return (sameNameAndKind && closeCoords) || sameKindSamePlace;
+        return (sameNameAndKind && closeCoords) || sameKindSamePlace(ex, candidate);
       });
 
       if (existingIdx === -1) {
@@ -1171,6 +1185,7 @@ export const searchOsmPoisByName = async (
     }
 
     const filteredByDistance = dropFarNamesakes(deduplicated, [], refCenter);
+    if (wantedKind) return nearestOfKind(wantedKind, filteredByDistance, p => distFromRefKm(p.coordinates.lat, p.coordinates.lng));
 
     // Ordina per rilevanza OsmAnd (vicinanza + importanza escursionistica: Picco/Bivacco/Rifugio/Ruscello/Riserva/Valle/Ricovero prima delle singole strade)
     const SETTLEMENTS = ['Città', 'Paese', 'Frazione', 'Comune', 'Località', 'Quartiere'];
@@ -1247,6 +1262,7 @@ export const searchOsmPoisByName = async (
     let offlineRes: POI[] = [];
     let photonRes: POI[] = [];
     let nominatimRes: POI[] = [];
+    const maxResults = wantedKind ? RANK_LIMITS.reduce((a, b) => a + b) : 20; // nearestOfKind li ha già scelti
     const emitPartial = () => {
       if (!onPartial) return;
       try {
@@ -1254,7 +1270,7 @@ export const searchOsmPoisByName = async (
         const partial = combine(
           [...offlineRes, ...nominatimRes, ...photonRes].map(p => ({ ...p }))
         );
-        onPartial(partial.slice(0, 20));
+        onPartial(partial.slice(0, maxResults));
       } catch {
         /* un risultato parziale sbagliato non deve fermare la ricerca */
       }
@@ -1271,7 +1287,7 @@ export const searchOsmPoisByName = async (
     const filteredByDistance = combine([...offlineRes, ...nominatimRes, ...photonRes]);
     if (filteredByDistance.length === 0) return [];
 
-    if (fastMode) return filteredByDistance.slice(0, 20);
+    if (fastMode) return filteredByDistance.slice(0, maxResults);
 
     return await enrichPoisWithAltitude(filteredByDistance.slice(0, 25));
   } catch (e) {

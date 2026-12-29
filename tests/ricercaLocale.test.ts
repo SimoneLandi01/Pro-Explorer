@@ -37,7 +37,7 @@ describe('ricerca tra i punti dell\'app', () => {
     expect(search(pois, 'zzqqxx')).toEqual([]);
   });
   it('al massimo 14 risultati; per distanza dal più vicino', () => {
-    const hits = search(pois, 'fontana', { sortMode: 'distance' });
+    const hits = search(pois, 'fontan', { sortMode: 'distance' });
     expect(hits.length).toBe(14);
     const d = hits.map(h => km(CANAZEI, h.coordinates));
     expect(d).toEqual([...d].sort((a, b) => a - b));

@@ -3,6 +3,7 @@
 // scrivendo «fo» (migliaia di fontane) la pagina restava ferma per oltre un minuto.
 import { POI, POIType } from '../types';
 import { resolvePoiLocality } from './osmService';
+import { kindRank, RANK_LIMITS, searchKindOf } from './searchKinds';
 
 export type SearchCategory = 'all' | 'bivouac' | 'refuge' | 'water' | 'peaks' | 'nearby';
 export type SearchSortMode = 'relevance' | 'distance';
@@ -106,6 +107,30 @@ export interface LocalSearchOptions {
   limit?: number;
 }
 
+/**
+ * Lo stesso punto salvato più volte (scelto da ricerche diverse) compare una volta sola (difetto 55).
+ * Si confrontano solo gli omonimi dello stesso tipo, e ci si ferma appena la lista è piena.
+ */
+const withoutTwins = (found: { poi: POI; name: string }[], limit: number, distanceBetweenKm: (a: POI, b: POI) => number): POI[] => {
+  const result: POI[] = [];
+  const seen = new Map<string, POI[]>();
+  for (const { poi, name } of found) {
+    if (result.length >= limit) break;
+    const key = `${name}|${poi.osmSubkind || 'place'}`;
+    const same = seen.get(key);
+    if (!same) seen.set(key, [poi]);
+    else {
+      // «Fontana Senza Nome» non è un nome: due fontane a 100 metri sono due fontane
+      const km = name.endsWith(' senza nome') ? 0.03 : 0.35;
+      const duplicate = same.some(prev => distanceBetweenKm(prev, poi) < km);
+      same.push(poi);
+      if (duplicate) continue;
+    }
+    result.push(poi);
+  }
+  return result;
+};
+
 /** Punti dell'app con tutte le parole cercate, dal più pertinente (o dal più vicino), senza doppioni. */
 export const searchLocalPois = (pois: POI[], query: string, opts: LocalSearchOptions & {
   distanceBetweenKm: (a: POI, b: POI) => number;
@@ -114,6 +139,18 @@ export const searchLocalPois = (pois: POI[], query: string, opts: LocalSearchOpt
   const normQuery = normalizeSearchText(query);
   const tokens = normQuery.split(/\s+/).filter(Boolean);
   const found: { poi: POI; name: string; score: number; distKm: number }[] = [];
+
+  // Parola generica: «bivacchi» vale come il tipo Bivacco, dal più vicino (difetto 182)
+  const wantedKind = searchKindOf(query);
+  if (wantedKind) {
+    const byRank: (typeof found)[] = RANK_LIMITS.map(() => []);
+    for (const rawPoi of pois) {
+      if (!matchesSearchCategory(rawPoi, category)) continue;
+      const { poi, name } = entryOf(rawPoi);
+      byRank[kindRank(wantedKind, poi, name)]?.push({ poi, name, score: 0, distKm: distanceKm(poi) });
+    }
+    return byRank.flatMap((list, rank) => withoutTwins(list.sort((a, b) => a.distKm - b.distKm), RANK_LIMITS[rank], distanceBetweenKm));
+  }
 
   for (const rawPoi of pois) {
     if (!matchesSearchCategory(rawPoi, category)) continue;
@@ -135,21 +172,5 @@ export const searchLocalPois = (pois: POI[], query: string, opts: LocalSearchOpt
   const byDistance = sortMode === 'distance' || category === 'nearby';
   found.sort((a, b) => (byDistance ? a.distKm - b.distKm : b.score - a.score));
 
-  // Lo stesso punto salvato più volte (scelto da ricerche diverse) compare una volta sola (difetto 55).
-  // Si confrontano solo gli omonimi dello stesso tipo, e ci si ferma appena la lista è piena.
-  const result: POI[] = [];
-  const seen = new Map<string, POI[]>();
-  for (const { poi, name } of found) {
-    if (result.length >= limit) break;
-    const key = `${name}|${poi.osmSubkind || 'place'}`;
-    const same = seen.get(key);
-    if (!same) seen.set(key, [poi]);
-    else {
-      const duplicate = same.some(prev => distanceBetweenKm(prev, poi) < 0.35);
-      same.push(poi);
-      if (duplicate) continue;
-    }
-    result.push(poi);
-  }
-  return result;
+  return withoutTwins(found, limit, distanceBetweenKm);
 };

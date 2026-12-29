@@ -1149,6 +1149,35 @@ const S = {
       ok(!p.errors.length, p.errors[0]); return `con rete ${online.join(', ')}; senza rete ${offline.join(', ')}`;
     } finally { await p.js(`${JSON.stringify([[KEY, saved]])}.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload(); }
   },
+  /** Difetto 182: una parola generica vale come tipo, i più vicini per primi; un nome vero si cerca come prima */
+  async 'ricerca-tipo'(p) {
+    await p.reload(); p.errors.length = 0; await go(p, CANAZEI, 13); await sleep(600);
+    await p.tap('[data-tour="search"]'); await sleep(700);
+    const type = async q => {
+      const ms = await p.js(`const i=document.activeElement.tagName==='INPUT'?document.activeElement:document.querySelector('input[type=text],input[type=search]'); const t=performance.now(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(q)}); i.dispatchEvent(new Event('input',{bubbles:true})); await new Promise(r=>requestAnimationFrame(()=>setTimeout(r))); return performance.now()-t`);
+      // Anche i servizi online devono aver risposto: sono loro a portare gli omonimi lontani
+      await sleep(600); await p.until(`!/ricerca in corso/.test(document.body.innerText)`, 12000, `risultati di «${q}»`); await sleep(300);
+      const rows = await p.js(`return [...document.querySelectorAll('[data-poi-row]')].filter(e=>!e.closest('[data-poi-list]')).map(e=>({testo:e.innerText.replace(/\\s+/g,' '),icona:e.querySelector('[data-kind-icon]').dataset.kindIcon,km:(t=>parseFloat(t.replace(',','.'))/(/ km/.test(t)?1:1000))(e.querySelector('[data-row-km]').textContent)}))`);
+      return { ms, rows };
+    };
+    const told = [];
+    for (const [q, icon, within] of [['rifugio', 'rifugio', 3], ['bivacchi', 'bivacco', 12], ['fontana', 'app-fountain', 1], ['passo', 'saddle', 7], ['cima', 'peak', 6], ['parcheggio', 'parking', 12], ['malga', null, 12]]) {
+      const { ms, rows } = await type(q), first = rows.slice(0, 8);
+      ok(first.length === 8 && first[0].km <= within, `«${q}»: il primo è ${first[0]?.testo}`);
+      ok(first.every((r, i) => !i || r.km >= first[i - 1].km - 0.051), `«${q}»: non dal più vicino: ${first.map(r => r.km)}`);
+      ok(!icon || first.every(r => r.icona === icon), `«${q}»: tipi sbagliati: ${first.map(r => r.icona)}`); ok(ms < 1500, `«${q}»: ${Math.round(ms)} ms`);
+      told.push(`${q} ${first[0].km} km (${Math.round(ms)} ms)`);
+    }
+    // Lo stesso posto con due tipi (rifugio e ristorante) è una riga sola
+    const huts = (await type('baita')).rows.map(r => `${r.testo.replace(/^[\d.,]+ k?m /, '').split(/ \d+ m /)[0]}|${r.km}`);
+    ok(huts.length > 10 && new Set(huts).size === huts.length, `«baita» ripetute: ${huts.filter((h, i) => huts.indexOf(h) !== i)}`);
+    // Invio lascia l'elenco: prima apriva una frazione lontana chiamata «Rifugio» (difetto 185)
+    await type('rifugio'); await p.js(`document.querySelector('[data-poi-row]') && document.activeElement.form?.requestSubmit()`); await sleep(900);
+    ok(await p.js(`return document.querySelectorAll('[data-poi-row]').length > 8`), 'Invio su «rifugio» chiude l\'elenco');
+    await p.tap('input[type=text],input[type=search]'); await sleep(400);
+    const named = (await type('passo pordoi')).rows; ok(/Pordoi/.test(named[0].testo), `«passo pordoi»: ${named[0].testo}`);
+    ok(!p.errors.length, p.errors[0]); return told.join(', ');
+  },
   /** Richiesta 44, Lista: prima i punti in mappa, poi gli altri, dal più vicino, anche senza tipi scelti; stessa riga e stesse distanze della ricerca; «Vedi nella lista» in cima */
   async lista(p) {
     const ORDER = 'mountpro_list_order_v1', wasOrder = await p.js(`return localStorage.getItem('${ORDER}')`), FILTERS = 'mountpro_startup_filters_v1', saved = await p.js(`return localStorage.getItem('${FILTERS}')`), L = 'document.querySelector("[data-poi-list]")';
@@ -1687,7 +1716,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, lista: 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

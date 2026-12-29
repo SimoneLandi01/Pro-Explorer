@@ -211,3 +211,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 179 | Lista | I punti stavano nell'ordine dell'archivio, non dal più vicino. Prova: `tests/lista.test.tsx`, scenario `lista` | 2026-12-29 |
 | 180 | Lista | Senza nessun tipo scelto nei Filtri era vuota. Ora ci sono tutti i punti e il pulsante dei Filtri, aperto da lì, ne dice lo stesso numero. Prova: scenario `lista` | 2026-12-29 |
 | 181 | Lista, note | Trovato rileggendo, prima di pubblicare: il punto messo in cima da «Vedi nella lista» o dalla ricerca, se fuori dai filtri, restava la copia vecchia. La nota scritta lì sembrava sparita e la seguente la sostituiva. Prova: scenario `lista` | 2026-12-29 |
+| 182 | Ricerca | «rifugio» dava per primi i posti chiamati proprio «Rifugio», a oltre 50 km; lo stesso con passo, cima, malga, parcheggio. I plurali (bivacchi, fontane) non trovavano l'archivio. Provato da Canazei, Merano e Laghi. Prova: `tests/ricercaTipo.test.ts`, scenario `ricerca-tipo` | 2026-12-29 |
+| 183 | Ricerca | Due fontane senza nome a meno di 350 metri contavano come la stessa e ne compariva una sola. Prova: `tests/ricercaTipo.test.ts` | 2026-12-29 |
+| 184 | Ricerca | Due cime o due passi a meno di 150 metri contavano come lo stesso punto: mancava una torre del Sella. Ora restano due se le quote sono diverse. Prova: `tests/ricercaTipo.test.ts` | 2026-12-29 |
+| 185 | Ricerca | Premendo Invio dopo «rifugio» si apriva una frazione chiamata così, a 192 km. Ora resta l'elenco dei più vicini. Prova: scenario `ricerca-tipo` | 2026-12-29 |

@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.30", "date": "2026-12-29", "changes": [
+    ["corretto", "Cercando solo «rifugio» comparivano posti con quel nome a oltre 50 km. Ora ci sono i rifugi più vicini."],
+    ["migliorato", "Vale per tante parole, anche al plurale: bivacco, fontana, cima, passo, lago, malga, ferrata, grotta, parcheggio, ristorante e altre."],
+    ["migliorato", "Queste ricerche funzionano anche senza rete."],
+    ["corretto", "Premendo Invio dopo una di queste parole resta aperto l'elenco dei più vicini."]
+  ] },
   { "version": "1.9.29", "date": "2026-12-29", "changes": [
     ["nuovo", "Lista: prima i punti che stavi guardando sulla mappa, poi gli altri. Dal menu in alto puoi scegliere «Dal più vicino»."],
     ["corretto", "Nella Lista i primi punti non erano i più vicini. Ora ogni riga dice distanza e direzione."],

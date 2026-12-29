@@ -134,6 +134,28 @@ export const searchNames = async (
   });
 };
 
+/**
+ * I luoghi più vicini per ogni grado (0, 1, 2…; da `ranks` in su non c'entrano): per le parole generiche, «passo» o «malga».
+ * Il limite vale per ogni grado: i tanti di uno non tolgono posto agli altri.
+ */
+export const nearestNames = async (
+  rankOf: (kind: string, norm: string) => number,
+  ranks: number,
+  center: { lat: number; lng: number },
+  limit = 60 // più dei risultati mostrati: poi si tolgono i doppioni
+): Promise<NameHit[]> => {
+  const index = await loadNameIndex();
+  if (!index) return [];
+  const norms = (index.norm ??= index.rows.map(r => normalizeName(r[0])));
+  const near: { i: number; km: number }[][] = Array.from({ length: ranks }, () => []);
+  index.rows.forEach((row, i) => near[rankOf(index.kinds[row[1]], norms[i])]?.push({ i, km: kmBetween(center.lat, center.lng, row[2] / 1e5, row[3] / 1e5) }));
+  return near.flatMap(group => group.sort((a, b) => a.km - b.km).slice(0, limit)).map(({ i }) => {
+    const [name, kindIdx, latE5, lngE5, ele] = index.rows[i];
+    const lat = latE5 / 1e5, lng = lngE5 / 1e5;
+    return { name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality: localityOf(index, lat, lng) };
+  });
+};
+
 /** Luoghi di certi tipi dentro un riquadro (es. cime e passi attorno a una traccia). */
 export const namesInBox = async (
   kinds: string[],
