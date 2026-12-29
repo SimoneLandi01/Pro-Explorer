@@ -3,6 +3,7 @@ import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, Sunrise, Sunse
 import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
 import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
 import { fmtNum } from '../utils/poiText.ts';
+import SiteLink from './SiteLink.tsx';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 
 export interface WeatherPanelProps {
@@ -149,15 +150,13 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                                 <span className="text-xs font-bold text-zinc-500">Fonti Previsioni</span>
                                 <p className="text-xs text-zinc-300 font-medium">Open-Meteo (DWD ICON-D2 2,2 km / ECMWF) & Radar RainViewer, pioggia prevista Météo-France AROME</p>
                             </div>
-                            <a 
+                            <SiteLink 
                                 href={`https://www.meteoblue.com/it/tempo/settimana/${(mapRef.current ? mapRef.current.getCenter().lat : 46.2).toFixed(4)}N${(mapRef.current ? mapRef.current.getCenter().lng : 11.4).toFixed(4)}E`}
-                                target="_blank" 
-                                rel="noopener noreferrer"
                                 className="w-full py-2.5 px-3 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 hover:border-blue-400 text-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all cursor-pointer shadow-sm"
                             >
                                 <Globe size={14} className="text-blue-400"/>
                                 <span>Apri Meteogramma Meteoblue per quest'area ↗</span>
-                            </a>
+                            </SiteLink>
                         </div>
                     </div>
                 ) : (

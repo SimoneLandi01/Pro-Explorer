@@ -4,7 +4,7 @@ import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
-import { CloseButton, GRID, InfoButton, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { CloseButton, GRID, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
@@ -600,7 +600,6 @@ export default function TrackPanel(props: TrackPanelProps) {
                    </div>
 
                  {/* --- [MODULAR FEATURE 1] GPX WEATHER WATCH PANEL (CON SELETTORE DATA E ORA DI PARTENZA + CACHE OFFLINE) --- */}
-                 {(!isOffline || Boolean(watch)) && (
                    <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                      <div className="flex items-center justify-between gap-2 flex-wrap">
                        <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
@@ -614,6 +613,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                        )}
                      </div>
 
+                     {isOffline && !watch ? <p className="text-xs text-zinc-400">{NEEDS_NET}: per questo percorso non c'è una previsione salvata.</p> : <>
                      <DepartureFields date={gpxWeatherDepartureDate} time={gpxWeatherDepartureTime} onDate={setGpxWeatherDepartureDate} onTime={setGpxWeatherDepartureTime} />
                      {!isLoadingGpxWeather && gpxWeatherError && <p data-weather-error className="text-xs text-amber-300">{gpxWeatherError}</p>}
                      {!isLoadingGpxWeather && watch && !watchIsForDeparture && (
@@ -686,8 +686,8 @@ export default function TrackPanel(props: TrackPanelProps) {
                          </div>
                        </>
                      ) : null}
+                     </>}
                    </div>
-                 )}
                  </>}
                </>
             )}

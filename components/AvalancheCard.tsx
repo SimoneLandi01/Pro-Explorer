@@ -20,7 +20,9 @@ import {
   periodLabel,
 } from '../services/avalancheService.ts';
 import { TerrainSample, sampleTerrainAt } from '../services/contourLayer.ts';
-import { InfoButton } from './PanelUi.tsx';
+import { InfoButton, NEEDS_NET } from './PanelUi.tsx';
+import { useOnline } from '../hooks/useOnline.ts';
+import SiteLink from './SiteLink.tsx';
 
 const SECTORS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
 
@@ -76,6 +78,7 @@ interface Props {
 }
 
 const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading, error, onRefresh }) => {
+  const offline = !useOnline();
   const [terrain, setTerrain] = useState<TerrainSample | null>(null);
   const [terrainLoading, setTerrainLoading] = useState(true);
   const [showDetails, setShowDetails] = useState(false);
@@ -113,11 +116,12 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
       <button
         type="button"
         onClick={onRefresh}
-        disabled={loading}
-        className="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-zinc-700/60 disabled:opacity-50 cursor-pointer"
+        disabled={loading || offline}
+        className={`flex shrink-0 items-center gap-1 p-1 rounded-md ${offline ? 'text-zinc-500' : 'text-zinc-400 hover:text-white hover:bg-zinc-700/60 disabled:opacity-50 cursor-pointer'}`}
         title="Aggiorna bollettino"
         aria-label="Aggiorna bollettino valanghe"
       >
+        {offline && <span className="text-[10px]">{NEEDS_NET}</span>}
         {loading ? <Loader2 size={13} className="animate-spin" /> : <RefreshCw size={13} />}
       </button>
     </div>
@@ -147,7 +151,9 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
         {header}
         {terrainRow}
         <p className="text-[11px] text-zinc-400 leading-snug">
-          {error
+          {offline && !bulletins
+            ? 'Bollettino mai scaricato su questo telefono: serve la rete. Non vuol dire che il pericolo sia assente.'
+            : error
             ? `Bollettino non disponibile: ${error}`
             : loading
             ? 'Scarico il bollettino...'
@@ -280,9 +286,9 @@ const AvalancheCard: React.FC<Props> = ({ lat, lng, bulletins, regions, loading,
           {bulletins ? ` · scaricato ${fmtTime(bulletins.fetchedAt)}` : ''}
         </div>
         <div>Pendenza ed esposizione sono calcolate dal modello del terreno (~30 m): non sostituiscono la valutazione sul posto.</div>
-        <a href={officialBulletinUrl(shown.regionId)} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-0.5 text-sky-300 font-semibold">
+        <SiteLink href={officialBulletinUrl(shown.regionId)} className="inline-flex items-center gap-0.5 text-sky-300 font-semibold">
           Bollettino ufficiale <ArrowUpRight size={10} />
-        </a>
+        </SiteLink>
       </div>
     </div>
   );

@@ -100,7 +100,7 @@ export const INFO_TEXTS = {
   forceOffline: {
     title: 'Forza modalità offline',
     use: 'Blocca tutta la rete dell\'app. Conviene dove il segnale va e viene: niente attese e meno batteria.',
-    source: 'L\'app usa solo quello che è già sul telefono: mappe scaricate, quote, punti e percorsi.',
+    source: 'L\'app usa solo quello che è già sul telefono: mappe scaricate, quote, punti e percorsi. Le voci che hanno bisogno della rete diventano grigie.',
     limits: 'Bollettino, neve e aggiornamenti restano fermi agli ultimi scaricati e le webcam non si vedono. Il meteo salvato vale solo vicino a dove l\'hai aperto, e dopo due o tre giorni sparisce.',
   },
   clearData: {

@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { GeoJSONSource, Map as MlMap } from 'maplibre-gl';
 import { Camera, ChevronLeft, ChevronRight, ExternalLink, RefreshCw } from 'lucide-react';
 import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
+import SiteLink from './SiteLink.tsx';
+import { useOnline } from '../hooks/useOnline.ts';
 import { loadWebcamPhoto, photoAge, type Webcam, type WebcamPhoto } from '../services/webcams.ts';
 
 const SRC = 'ov-webcam';
@@ -63,6 +65,7 @@ export function webcamsAt(map: MlMap, pt: { x: number; y: number }, cams: Webcam
 }
 
 export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => void }) {
+  const online = useOnline();
   const [at, setAt] = useState(0);
   const [photo, setPhoto] = useState<WebcamPhoto | null>(null);
   const [failed, setFailed] = useState(false);
@@ -96,7 +99,7 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
       {cam.img ? (
         <div ref={box} className="mt-3 flex min-h-40 items-center overflow-x-auto rounded-xl bg-black">
           {/* Toccando la foto si apre il sito: è la condizione di foto-webcam.eu per mostrarla */}
-          {image ? (cam.pagina ? <a href={cam.pagina} target="_blank" rel="noopener noreferrer" className="block w-full">{image}</a> : image)
+          {image ? (cam.pagina && online ? <a href={cam.pagina} target="_blank" rel="noopener noreferrer" className="block w-full">{image}</a> : image)
             : <p className="w-full p-4 text-center text-xs text-zinc-400">{failed ? 'La webcam non risponde. Serve la rete; se c’è, riprova tra poco.' : 'Carico la foto...'}</p>}
         </div>
       ) : <p className="mt-3 text-xs leading-snug text-zinc-300">Questa webcam si guarda solo sul suo sito.</p>}
@@ -111,7 +114,7 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
           </div>
         )}
         {cam.img && <button type="button" aria-label="Aggiorna la foto" onClick={() => setAgain(n => n + 1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800"><RefreshCw className="h-4 w-4" /></button>}
-        {cam.pagina && <a href={cam.pagina} target="_blank" rel="noopener noreferrer" className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800"><ExternalLink className="h-4 w-4" /> Apri il sito</a>}
+        {cam.pagina && <SiteLink href={cam.pagina} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800"><ExternalLink className="h-4 w-4" /> Apri il sito</SiteLink>}
       </div>
     </div>
   );

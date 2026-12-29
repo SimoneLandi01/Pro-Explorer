@@ -216,6 +216,12 @@ export async function saveSnow(onProgress: (part: number) => void, signal: Abort
   changed();
 }
 
+/** C'è almeno un pezzo di questo file sul telefono: salvato, o già visto sulla mappa. */
+export async function isOnPhone(file: string): Promise<boolean> {
+  const cache = await caches.open(CACHE).catch(() => null);
+  return ((await cache?.keys()) ?? []).some(r => r.url.includes(`/${file}?`));
+}
+
 /** Toglie dal telefono la neve salvata, compresi i pezzi già visti sulla mappa. */
 export async function deleteSavedSnow(): Promise<void> {
   const s = read(), file = s.saved?.neve.file;

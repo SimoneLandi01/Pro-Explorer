@@ -27,7 +27,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 21 | Aggiornamenti solo con il Wi-Fi | 5 | da fare |
 | 22 | Chat con gli amici per organizzare i giri | 7 | sconsigliata, proprietario d'accordo: condividere il giro |
 | 23 | Giro con amici: condividere la posizione e vederli sulla mappa | 7 | da fare, serve un server |
-| 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | da fare |
+| 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | fatto (1.9.24): in grigio con «Serve la rete», anche i link ai siti |
 | 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | da fare |
 | 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | da fare |
 | 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | da fare; poi aggiungere la riga nella legenda |

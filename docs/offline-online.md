@@ -25,7 +25,7 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 | Cosa | Servizio | Se manca la rete |
 |---|---|---|
 | Meteo e previsioni, qualità dell'aria | Open-Meteo | ultima previsione scaricata, con data e avviso (1.2.34) |
-| Radar pioggia, ultime 2 ore | RainViewer | strato non disponibile |
+| Radar pioggia, ultime 2 ore | RainViewer | voce grigia, «Serve la rete» |
 | Pioggia prevista, circa 5 ore avanti | release `pioggia` (AROME di Météo-France, via Open-Meteo; `docs/radar-previsione.md`) | resta il radar misurato, la barra dice «Previsione non disponibile» |
 | Bollettini valanghe | static.avalanche.report (raccolta EAWS) | ultimo bollettino scaricato; se scaduto, avviso rosso e zone grigie (1.2.34) |
 | Mappe online alternative (OSM, OpenTopoMap, satellite, Waymarked) | server di tessere | si usano le mappe scaricate: Montagna, Neve, Satellite. «Neve satellite» solo con la rete |
@@ -34,7 +34,8 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 | Analisi del fondo delle tracce GPX | Overpass | analisi saltata, la traccia funziona lo stesso |
 | Percorsi fuori zona | BRouter, routing.openstreetmap.de | solo dentro la zona |
 | Aggiornamenti dell'app e delle mappe | GitHub | si continua con la versione installata |
-| Foto e link (Wikipedia, Google Maps, meteoblue) | siti esterni | non disponibili |
+| Webcam | elenco e foto dai gestori | voce grigia, «Serve la rete» |
+| Link ai siti (Wikipedia, Google Maps, meteoblue, sito del rifugio) | siti esterni | pulsante grigio, «Serve la rete» |
 
 **Overpass:** tolto dalla ricerca (decisione del proprietario, 21/12/2026). Resta solo per i punti fuori dall'archivio e per l'analisi delle tracce, sempre come aggiunta e mai indispensabile (vedi `docs/piano-qualita.md`, sezione Overpass).
 

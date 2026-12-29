@@ -13,6 +13,7 @@ import type { NetworkId } from '../services/signalModel';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { InfoButton } from './PanelUi.tsx';
+import SiteLink from './SiteLink.tsx';
 
 export interface PoiDetailPanelProps {
   mobileOperator: NetworkId | '';
@@ -27,7 +28,6 @@ export interface PoiDetailPanelProps {
   isDetailPanelOpen: any;
   isLoadingAnalysis: any;
   nearestWaterSources: any;
-  openGoogleMapsReview: () => void;
   poiDetailHistory: any;
   saveUserNote: () => Promise<void>;
   selectedPoi: any;
@@ -46,7 +46,7 @@ export interface PoiDetailPanelProps {
 }
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
-  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
   // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
   const aspect = selectedPoi?.aspect ?? geoAnalysis?.exposure;
   return (
@@ -195,9 +195,9 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                     ? `Nel percorso (tappa ${tourWaypoints.findIndex(w => w.id === selectedPoi.id) + 1} · Rimuovi)`
                                     : '+ Aggiungi al percorso'}
                             </button>
-                            <button onClick={openGoogleMapsReview} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer">
+                            <SiteLink href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedPoi.name} ${selectedPoi.coordinates.lat},${selectedPoi.coordinates.lng}`)}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
                                 <Navigation size={14} className="text-orange-500"/> Apri in Google Maps
-                            </button>
+                            </SiteLink>
                             <button
                                 onClick={() => {
                                     setTargetLock(prev => {
@@ -233,14 +233,14 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                 <Download size={14} className="text-emerald-400"/> Scarica Waypoint .GPX
                             </button>
                             {selectedPoi.wikipediaLink && (
-                                <a href={selectedPoi.wikipediaLink} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
+                                <SiteLink href={selectedPoi.wikipediaLink} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
                                     <BookOpen size={14} className="text-blue-400"/> Wikipedia
-                                </a>
+                                </SiteLink>
                             )}
                             {selectedPoi.website && (
-                                <a href={selectedPoi.website} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
+                                <SiteLink href={selectedPoi.website} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
                                     <Globe size={14} className="text-emerald-400"/> Sito Ufficiale
-                                </a>
+                                </SiteLink>
                             )}
                         </div>
                     </div>
@@ -452,15 +452,13 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                                                     Dati Live: Open-Meteo (DWD ICON-D2 2,2 km / ECMWF)
                                                 </span>
                                             </div>
-                                            <a 
+                                            <SiteLink 
                                                 href={`https://www.meteoblue.com/it/tempo/settimana/${selectedPoi.coordinates.lat.toFixed(4)}N${selectedPoi.coordinates.lng.toFixed(4)}E`}
-                                                target="_blank" 
-                                                rel="noopener noreferrer"
                                                 className="w-full py-2.5 px-3 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 hover:border-blue-400 text-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
                                             >
                                                 <Globe size={14} className="text-blue-400"/>
                                                 <span>Confronta con Meteoblue ({selectedPoi.coordinates.lat.toFixed(2)}°, {selectedPoi.coordinates.lng.toFixed(2)}°) ↗</span>
-                                            </a>
+                                            </SiteLink>
                                         </div>
                                     </div>
                                 )}

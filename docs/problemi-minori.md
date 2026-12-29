@@ -82,6 +82,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 
 | # | Dove | Cosa succedeva | Risolto il |
 |---|------|----------------|------------|
+| 163 | Scheda valanghe | Senza rete e con il bollettino mai scaricato diceva «Nessun bollettino per questa zona», come se non esistesse; e «Aggiorna bollettino» girava a vuoto senza dire perché. Ora dice che serve la rete. Prova: `tests/senzaRete.test.tsx` | 2026-12-29 |
 | 125 | Punti | Una cima o un passo messo tra i preferiti, o con una nota, senza averlo cercato mancava da elenco ed esportazione fino al riavvio. Prova: `tests/profiloTraccia.test.tsx` (nota ritrovata, preferito in elenco) | 2026-12-27 |
 | 126 | Punti | Con la scheda GPX aperta, ritoccare il punto già scelto non faceva niente: ora chiude la scheda GPX e apre la sua. Prova: scenario `scheda-traccia` | 2026-12-27 |
 | 127 | GPX | In un'andata e ritorno sulla stessa via «Taglia» prendeva il primo passaggio invece del punto scelto al ritorno. Prova: `tests/ripara.test.ts` | 2026-12-28 |

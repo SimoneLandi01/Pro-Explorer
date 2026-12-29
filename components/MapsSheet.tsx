@@ -7,9 +7,11 @@ import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { Check, Shapes, Snowflake } from 'lucide-react';
-import { Choice, CloseButton, ColorLegend, GRID, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { Choice, CloseButton, ColorLegend, GRID, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import SiteLink from './SiteLink.tsx';
+import { useOnline } from '../hooks/useOnline.ts';
 import { loadMapsPrefs, MAP_CONTENT_ITEMS, MAP_NAMES, mapIdOf, saveMapsPrefs, WINTER_CONTENT_ITEMS, type MapContent, type MapId, type MapsPrefs, type WinterContent } from '../services/mapContent.ts';
-import { currentSnow, freshSnow, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
+import { currentSnow, freshSnow, isOnPhone, onSnowChange, refreshSnow, registerSnowProtocol, savedSnow, saveSnow, snowAge, type SnowManifest } from '../services/snowData.ts';
 import { checkSnowProblem, SNOW_ACTIONS_PAGE, snowProblemText, takeSnowToast, type SnowProblem } from '../services/snowStatus.ts';
 import { loadWebcams, type Webcam } from '../services/webcams.ts';
 import { byContourLevel, CONTOUR_SNOWY } from '../services/mainMap.ts';
@@ -109,6 +111,7 @@ const THUMBS: Record<MapId, { name: string; img: string }> = {
   nevesat: { name: MAP_NAMES.nevesat, img: thumbNevesat },
 };
 
+const SEEN_ONLY = 'Senza rete si vede solo dove l\'hai già guardata';
 const openActions = () => { window.open(SNOW_ACTIONS_PAGE, '_blank', 'noopener'); };
 
 interface Props {
@@ -157,6 +160,7 @@ interface Props {
 export default function MapsSheet(p: Props) {
   const { mapRef, isMapReady, styleEpoch, mapStyle, setMapStyle, open, setOpen, outdoorArchive, onView, skiTour, setSkiTour } = p;
   const [prefs, setPrefs] = useState<MapsPrefs>(loadMapsPrefs);
+  const offline = !useOnline();
   // Sport cambiato: App.tsx ha già scritto le scelte nuove
   useEffect(() => { if (p.prefsEpoch) setPrefs(loadMapsPrefs()); }, [p.prefsEpoch]);
   const patch = (v: Partial<MapsPrefs>) => setPrefs(prev => ({ ...prev, ...v }));
@@ -167,6 +171,14 @@ export default function MapsSheet(p: Props) {
   const [saving, setSaving] = useState<number | null>(null);
   const saveAbort = useRef<AbortController | null>(null);
   const [outOfZone, setOutOfZone] = useState(false);
+  // Senza rete neve e foto si vedono solo dove sono già state guardate: se non ce n'è nessun pezzo la voce è grigia
+  const [onPhone, setOnPhone] = useState({ neve: false, foto: false });
+  useEffect(() => {
+    if (!offline || !open || !snowInfo) return;
+    let alive = true;
+    void Promise.all([isOnPhone(snowInfo.neve.file), isOnPhone(snowInfo.foto.file)]).then(([neve, foto]) => { if (alive) setOnPhone({ neve, foto }); });
+    return () => { alive = false; };
+  }, [offline, open, snowInfo]);
   const [full, setFull] = useState(false);
   const [dragY, setDragY] = useState<number | null>(null);
   const drag = useRef<{ y: number; h: number } | null>(null);
@@ -209,9 +221,9 @@ export default function MapsSheet(p: Props) {
   // Anche fuori dal menu. Con il menu aperto basta la riga sotto «Neve stimata»
   useEffect(() => {
     const f = freshSnow();
-    if (!snowProblem || !f || !isMapReady || open || !takeSnowToast(snowOn)) return;
+    if (offline || !snowProblem || !f || !isMapReady || open || !takeSnowToast(snowOn)) return;
     p.showToast(snowProblemText(snowProblem, snowAge(f.stima)), { label: 'Apri GitHub', run: openActions });
-  }, [snowProblem, snowOn, isMapReady, open]);
+  }, [snowProblem, snowOn, isMapReady, open, offline]);
   const saveOffline = async () => {
     if (saving !== null) { saveAbort.current?.abort(); return; }
     const stop = new AbortController();
@@ -309,11 +321,14 @@ export default function MapsSheet(p: Props) {
     setMapStyle(id === 'montagna' ? 'outdoor' : id === 'neve' ? 'winter' : 'satellite');
   };
 
-  const snowNote = snowInfo ? `Al ${day(snowInfo.stima)} · foto satellite ${span(snowInfo.fotoDa, snowInfo.fotoA)}` : 'Dati non ancora scaricati: serve la rete';
+  const snowSaved = !!snowInfo && saved === snowInfo.neve.file;
+  const snowNote = !snowInfo ? 'Dati non ancora scaricati: serve la rete'
+    : offline && (!snowSaved || photoBase) ? `Al ${day(snowInfo.stima)}. ${SEEN_ONLY}`
+    : `Al ${day(snowInfo.stima)} · foto satellite ${span(snowInfo.fotoDa, snowInfo.fotoA)}`;
   const age = snowInfo ? snowAge(snowInfo.stima) : 0;
   const snowRow = (on: boolean, set: (v: boolean) => void) => (
     <React.Fragment key="snow">
-      <Tile wide info="snow" label="Neve stimata" note={snowNote} on={on} onToggle={() => set(!on)} />
+      <Tile wide info="snow" label="Neve stimata" note={snowNote} off={offline && !(snowInfo && onPhone.neve)} on={on} onToggle={() => set(!on)} />
       {on && (
         <div className="col-span-2 px-1 pb-1">
           <label className="flex items-center gap-3 text-[11px] text-zinc-400">
@@ -322,15 +337,15 @@ export default function MapsSheet(p: Props) {
           </label>
           {age > 2 && <p className="pb-1 text-[11px] font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.{snowProblem && ` ${snowProblemText(snowProblem, age)}`}</p>}
           {age > 2 && snowProblem && (
-            <button type="button" onClick={openActions} className="mb-2 min-h-11 w-full rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
+            <SiteLink href={SNOW_ACTIONS_PAGE} className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
               {snowProblem === 'sospeso' ? 'Apri GitHub per riattivarlo' : 'Apri GitHub per vedere perché'}
-            </button>
+            </SiteLink>
           )}
-          {snowInfo && (saved === snowInfo.neve.file && saving === null
+          {snowInfo && (snowSaved && saving === null
             ? <p className="pb-1 text-[11px] text-emerald-300">Salvata: sulla mappa Neve si vede anche senza rete.</p>
             : (
-              <button type="button" onClick={saveOffline} className="mb-1 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
-                {saving === null ? `Salva la neve per l'uso senza rete (${Math.round(snowInfo.neve.byte / 1e6)} MB)` : `Annulla: scaricato ${Math.round(saving * 100)}%`}
+              <button type="button" disabled={offline && saving === null} onClick={saveOffline} className="mb-1 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold disabled:border-zinc-800 disabled:bg-transparent disabled:text-zinc-500">
+                {offline && saving === null ? `Salva la neve · ${NEEDS_NET}` : saving === null ? `Salva la neve per l'uso senza rete (${Math.round(snowInfo.neve.byte / 1e6)} MB)` : `Annulla: scaricato ${Math.round(saving * 100)}%`}
               </button>
             ))}
           <p className="text-[11px] leading-snug text-amber-200">Stima: può sbagliare, soprattutto nel bosco. Non dice nulla sulle valanghe.</p>
@@ -389,11 +404,12 @@ export default function MapsSheet(p: Props) {
       <div data-tour="maps-four" className="grid shrink-0 grid-cols-4 gap-2 px-4 pb-3">
         {(Object.keys(THUMBS) as MapId[]).map(id => {
           const t = THUMBS[id];
-          const on = id === current;
+          const on = id === current, off = offline && id === 'nevesat';
           return (
-            <button key={id} type="button" aria-label={`Mappa ${t.name}`} aria-pressed={on} onClick={() => choose(id)} className={`text-[11px] leading-tight ${on ? 'font-bold text-white' : 'text-zinc-300'}`}>
-              <img src={t.img} alt="" width={240} height={240} draggable={false} className={`mb-1 block aspect-square h-auto w-full rounded-xl border-[3px] object-cover ${on ? 'border-orange-500' : 'border-zinc-700'}`} />
+            <button key={id} type="button" aria-label={`Mappa ${t.name}`} aria-pressed={on} disabled={off} onClick={() => choose(id)} className={`text-[11px] leading-tight ${off ? 'text-zinc-500' : on ? 'font-bold text-white' : 'text-zinc-300'}`}>
+              <img src={t.img} alt="" width={240} height={240} draggable={false} className={`mb-1 block aspect-square h-auto w-full rounded-xl border-[3px] object-cover ${off ? 'opacity-40 grayscale' : ''} ${on ? 'border-orange-500' : 'border-zinc-700'}`} />
               {t.name}
+              {off && <span className="block text-[10px] font-normal text-zinc-400">{NEEDS_NET}</span>}
             </button>
           );
         })}
@@ -413,7 +429,7 @@ export default function MapsSheet(p: Props) {
         ]}
         {current === 'nevesat' && [
           snowRow(prefs.satSnow, v => patch({ satSnow: v, satPhoto: v ? false : prefs.satPhoto })),
-          snowInfo && <Tile wide key="photo" label="Foto vera dal satellite" note={`Sentinel-2 ${span(snowInfo.foto.da, snowInfo.foto.a)}. Un punto ogni 10 metri: da vicino è sfocata`} on={prefs.satPhoto} onToggle={() => patch({ satPhoto: !prefs.satPhoto, satSnow: prefs.satPhoto })} />,
+          snowInfo && <Tile wide key="photo" label="Foto vera dal satellite" note={`Sentinel-2 ${span(snowInfo.foto.da, snowInfo.foto.a)}. ${offline ? SEEN_ONLY : 'Un punto ogni 10 metri: da vicino è sfocata'}`} off={offline && !onPhone.foto} on={prefs.satPhoto} onToggle={() => patch({ satPhoto: !prefs.satPhoto, satSnow: prefs.satPhoto })} />,
           ...winterRows(prefs.sat, id => patch({ sat: { ...prefs.sat, [id]: !prefs.sat[id] } })),
         ]}
         </div>
@@ -424,7 +440,7 @@ export default function MapsSheet(p: Props) {
         {p.showSlopeAngles && <ColorLegend items={SLOPE_LEGEND} />}
         <Tile info="aspect" label="Esposizione dei versanti" on={p.showAspect} onToggle={() => { if (!p.showAspect) p.setShowSlopeAngles(false); p.setShowAspect(!p.showAspect); }} />
         {p.showAspect && <ColorLegend items={ASPECT_LEGEND} />}
-        <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo. Serve la rete'} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
+        <Tile wide label="Webcam" note={prefs.webcams ? 'Tocca una webcam sulla mappa. Piena: foto qui; bianca: si apre il suo sito' : 'Meteo, neve e terreno dal vivo'} off={offline} on={prefs.webcams} onToggle={() => patch({ webcams: !prefs.webcams })} />
         <Tile wide info="signal" label="Copertura del telefono" note={prefs.coverage ? 'Stima dalle antenne vere, con montagne e boschi in mezzo. Non è una misura' : 'Dove prende la tua rete. Anche senza rete'} on={prefs.coverage} onToggle={() => patch({ coverage: !prefs.coverage })} />
         {prefs.coverage && (
           <>
@@ -436,8 +452,8 @@ export default function MapsSheet(p: Props) {
             <ColorLegend items={COVERAGE_LEGEND} />
           </>
         )}
-        <Tile label="Radar precipitazioni" on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
-        <Tile label="Pericolo valanghe (bollettino)" on={p.showAvalancheLayer} onToggle={() => {
+        <Tile label="Radar precipitazioni" off={offline} on={p.weatherOverlayActive} onToggle={() => { p.setWeatherOverlayActive(!p.weatherOverlayActive); if (!p.weatherOverlayActive) setOpen(false); }} />
+        <Tile label="Pericolo valanghe (bollettino)" off={offline && !p.avalancheSet} on={p.showAvalancheLayer} onToggle={() => {
           p.setShowAvalancheLayer(!p.showAvalancheLayer);
           if (!p.avalancheSet && !p.avalancheLoading) p.refreshAvalanche();
         }} />
@@ -485,7 +501,7 @@ export default function MapsSheet(p: Props) {
       <p className="mt-2 text-[11px] leading-snug text-amber-200">Traccia indicativa, non dice se oggi è sicura: guarda il bollettino valanghe.</p>
       <p className="mt-1 text-[11px] text-zinc-400">
         Fonte: {skiTour.fonte === 'c2c'
-          ? <a href={`https://www.camptocamp.org/routes/${skiTour.id.slice(1)}`} target="_blank" rel="noopener noreferrer" className="underline">Camptocamp, descrizione completa</a>
+          ? <SiteLink href={`https://www.camptocamp.org/routes/${skiTour.id.slice(1)}`} className="underline">Camptocamp, descrizione completa</SiteLink>
           : 'OpenStreetMap'}
       </p>
     </div>

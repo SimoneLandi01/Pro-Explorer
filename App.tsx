@@ -249,6 +249,7 @@ import { drinkableWaterNear } from './utils/nearWater.ts';
 import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
+import { useOnline } from './hooks/useOnline.ts';
 import { KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
@@ -311,7 +312,7 @@ export default function App() {
   const [viewMode, setViewMode] = useState<'list' | 'map'>('map'); 
   const [geoAnalysis, setGeoAnalysis] = useState<GeoAnalysis | null>(null); 
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
-  const [isOffline, setIsOffline] = useState(() => !isOnline());
+  const isOffline = !useOnline();
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadProgress, setDownloadProgress] = useState<'idle' | 'fetching' | 'saving' | 'done'>('idle');
   const [downloadCount, setDownloadCount] = useState(0);
@@ -1406,7 +1407,6 @@ export default function App() {
     userSettingsRef.current = userSettings;
     saveUserSettings(userSettings);
     setForcedOffline(userSettings.forceOfflineMode);
-    setIsOffline(!isOnline());
   }, [userSettings]);
 
   useEffect(() => {
@@ -1898,17 +1898,9 @@ export default function App() {
   // Removed click outside for DetailPanel since it's full screen
 
   useEffect(() => {
-    const handleOnline = () => {
-      setIsOffline(!isOnline());
-      if (isOnline() && mapRef.current) reloadOnlineTiles(mapRef.current);
-    };
-    const handleOffline = () => setIsOffline(true);
+    const handleOnline = () => { if (isOnline() && mapRef.current) reloadOnlineTiles(mapRef.current); };
     window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
+    return () => window.removeEventListener('online', handleOnline);
   }, []);
 
   useEffect(() => {
@@ -4068,7 +4060,6 @@ export default function App() {
     const idx = selectedPoi ? filteredPois.findIndex(p => p.id === selectedPoi.id) : -1;
     setListRenderLimit(Math.max(LIST_PAGE, idx + LIST_PAGE));
     setViewMode('list'); setIsDetailPanelOpen(false); setTimeout(() => { const element = document.getElementById(`poi-card-${selectedPoi?.id}`); if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100); };
-  const openGoogleMapsReview = () => { if (!selectedPoi) return; const query = `${selectedPoi.name} ${selectedPoi.coordinates.lat},${selectedPoi.coordinates.lng}`; const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(query)}`; window.open(url, '_blank'); };
 
   // --- [MODULAR FEATURE 1.1] KOMOOT-STYLE SLOPE-COLORED ELEVATION PROFILE ---
   const [colorChartBySlope, setColorChartBySlope] = useState(true);
@@ -5045,6 +5036,13 @@ export default function App() {
                      </button>
                    )}
                    {!isTrackPanelOpen && (<>
+                   {/* Senza rete il numero di prima sembrerebbe attuale: il pannello mostra la previsione salvata con la sua data */}
+                   {isOffline && !cardPoint && (
+                     <button type="button" data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
+                       <WifiOff size={16} className="text-zinc-400" />
+                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-[10px] leading-tight text-zinc-400">solo salvato</span></span>
+                     </button>
+                   )}
                    {centerWeather && !isOffline && !cardPoint && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
@@ -5362,7 +5360,7 @@ export default function App() {
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <PoiDetailPanel {...{ gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, openGoogleMapsReview, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
+      <PoiDetailPanel {...{ gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
 
       {/* --- [LOCKED FEATURE] WEATHER PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

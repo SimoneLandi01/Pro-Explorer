@@ -11,6 +11,7 @@ import SignalBox, { OperatorSignal } from './SignalBox';
 import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import SiteLink from './SiteLink.tsx';
 
 export interface InspectedPointCardProps {
   /** Punto da mostrare; null: scheda chiusa. */
@@ -144,7 +145,9 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
             <React.Fragment key={f.label}>
               <dt className="text-zinc-400">{f.label}</dt>
               <dd className={`text-zinc-100 font-medium ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>
-                {f.href ? <a href={f.href} target="_blank" rel="noreferrer" className="text-orange-300 underline">{f.value}</a> : f.value}
+                {!f.href ? f.value : f.href.startsWith('tel:')
+                  ? <a href={f.href} className="text-orange-300 underline">{f.value}</a>
+                  : <SiteLink href={f.href} className="inline-flex max-w-full items-baseline gap-1 text-orange-300 underline"><span className={`min-w-0 ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>{f.value}</span></SiteLink>}
               </dd>
             </React.Fragment>
           ))}
@@ -217,16 +220,14 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         {poi ? (
           <Action icon={<Info size={17} />} label="Dettagli" look={MAIN} onClick={openDetails} title="Apri la scheda completa" />
         ) : (
-          <a
+          <SiteLink
             data-card-action
             href={`https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`}
-            target="_blank"
-            rel="noopener noreferrer"
             className={`${ACTION} ${PLAIN}`}
             title="Apri il punto in Google Maps"
           >
             <MapPin size={17} /><span>Maps</span>
-          </a>
+          </SiteLink>
         )}
         <Action
           icon={<Route size={17} />}

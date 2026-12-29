@@ -11,6 +11,10 @@ export const SECTION_TITLE = 'text-xs font-normal text-zinc-400';
 /** Due colonne; dense: la voce dopo un riquadro largo riempie il posto vuoto. */
 export const GRID = 'grid grid-flow-row-dense grid-cols-2 gap-2';
 
+/** Motivo e aspetto unici di ciò che senza rete non funziona: resta al suo posto, grigio (richiesta 24). */
+export const NEEDS_NET = 'Serve la rete';
+export const OFF_LOOK = '!cursor-default !border-zinc-800 !bg-transparent !text-zinc-500 !no-underline [&_svg]:!text-zinc-500';
+
 /** Pulsante solo icona da 44 punti, usabile con i guanti. */
 export const ICON_BUTTON = 'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl text-zinc-400 active:bg-zinc-800';
 
@@ -41,17 +45,21 @@ export function SheetHandle({ className = '' }: { className?: string }) {
 }
 
 /** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.
- *  info: pulsante «i» a destra, che non accende né spegne la voce. */
-export function Tile({ label, note, icon, on, onToggle, wide, info }: { key?: React.Key; label: string; note?: string; icon?: React.ReactNode; on: boolean; onToggle: () => void; wide?: boolean; info?: InfoId }) {
+ *  info: pulsante «i» a destra, che non accende né spegne la voce.
+ *  off: senza rete non mostrerebbe niente. Grigia con il motivo; se era accesa si può ancora spegnere. */
+export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key?: React.Key; label: string; note?: string; icon?: React.ReactNode; on: boolean; onToggle: () => void; wide?: boolean; info?: InfoId; off?: boolean }) {
+  const look = off ? 'border-zinc-800 text-zinc-500' : on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300';
+  const box = off ? 'border-zinc-700' : on ? 'border-orange-500 bg-orange-600 text-white' : 'border-zinc-500';
+  const text = off ? NEEDS_NET : note;
   const tile = (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-800/60 text-zinc-300'}`}>
-      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${on ? 'border-orange-500 bg-orange-600 text-white' : 'border-zinc-500'}`}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off && !on} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${look}`}>
+      <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${box}`}>
         {on && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
       {icon}
       <span className="min-w-0">
         <span className="block text-[13px] leading-tight">{label}</span>
-        {note && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{note}</span>}
+        {text && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{text}</span>}
       </span>
     </button>
   );

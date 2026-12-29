@@ -11,6 +11,7 @@ import { altitudeBands, arrivalAndSunset, BAND_M, longestClimb, longestGap, rout
 import { tripSeconds } from '../services/departure.ts';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import SiteLink from './SiteLink.tsx';
 
 interface Props {
   track: LoadedTrack;
@@ -125,9 +126,9 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
         </div>
       )}
       {link && (
-        <a href={link} target="_blank" rel="noopener noreferrer" className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-orange-300">
+        <SiteLink href={link} className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-orange-300">
           <ExternalLink size={14} className="shrink-0" /> Pagina del percorso su {new URL(link).hostname.replace(/^www\./, '')}
-        </a>
+        </SiteLink>
       )}
     </div>
   );

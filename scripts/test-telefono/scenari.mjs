@@ -8,6 +8,8 @@ const CANAZEI = [11.7706, 46.4769];
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
   if(/^https?:/.test(s)&&new URL(s).hostname!=='localhost'){ window.__bloccate.push(s); return Promise.reject(new TypeError('Failed to fetch')); } return f.call(window,u,o); }; }`;
+/** Rete finta, a pagina aperta: come perderla e ritrovarla davvero */
+const fintaRete = (p, on) => p.js(`Object.defineProperty(navigator,'onLine',{get:()=>${on},configurable:true});dispatchEvent(new Event('${on ? 'online' : 'offline'}'))`);
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const db = body => `const db=await new Promise((s,n)=>{const r=indexedDB.open('MountProDB');r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); const st=m=>db.transaction(['offline_state'],m).objectStore('offline_state'); const q=r=>new Promise((s,n)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); ${body}`;
 const getTracks = db(`const r=await q(st('readonly').get('active_gpx_tracks_v1')); return (r?.value||[]).map(t=>({name:t.name,n:t.latlngs.length,bad:t.latlngs.filter(p=>!p[0]||!p[1]).length,stats:t.stats}))`);
@@ -613,6 +615,46 @@ const S = {
     const calls = await p.js('return [...new Set(__bloccate.map(u=>new URL(u).hostname))]');
     return `«pordoi» trovato in ${ms} ms, nessun errore; richieste tentate: ${calls.join(', ') || 'nessuna'}`;
   },
+  /** Richiesta 24: rete persa e ritrovata a menu aperto. In modalità aereo vera si controlla solo la parte senza rete */
+  async 'senza-rete'(p) {
+    const real = await p.js('return navigator.onLine');
+    const net = on => fintaRete(p, on);
+    const SW = l => `document.querySelector('[data-maps-sheet] [role="switch"][aria-label="${l}"]')`;
+    const read = l => p.js(`const e=${SW(l)};return {off:e.disabled,on:e.getAttribute('aria-checked')==='true',why:/Serve la rete/.test(e.innerText)}`);
+    const grey = async (l, want) => { const r = await read(l); ok(r.why === want && r.off === (want && !r.on), `${l} ${want ? 'senza' : 'con la'} rete: ${JSON.stringify(r)}`); };
+    const LIVE = ['Webcam', 'Radar precipitazioni'], ALWAYS = ['Pendenze oltre 30°', 'Copertura del telefono'];
+    const SAT = 'document.querySelector(\'[aria-label="Mappa Neve satellite"]\')';
+    const prefs = await p.js("return localStorage.getItem('mountpro_prova_mappe_v2')");
+    try {
+      await go(p, [11.7752, 46.4829], 15.5); await p.tap('[data-tour="layers"]'); await sleep(600); // prato vuoto, come in «scheda»
+      await p.tap('[aria-label="Mappa Montagna"]'); await sleep(500);
+      if ((await read('Webcam')).on) { await p.js(`${SW('Webcam')}.click()`); await sleep(400); }
+      if (real) { for (const l of LIVE) await grey(l, false); ok(!await p.js(`return ${SAT}.disabled`), 'Neve satellite spenta con la rete'); }
+      if (real) { await p.js(`${SW('Webcam')}.click()`); await sleep(500); await net(false); await sleep(400); }
+      for (const l of LIVE) await grey(l, true);
+      for (const l of ALWAYS) await grey(l, false);
+      ok(await p.js(`return ${SAT}.disabled&&/Serve la rete/.test(${SAT}.innerText)`), 'Neve satellite non è grigia');
+      if (real) {
+        // Accesa prima di perdere la rete: si spegne, e da spenta non si riaccende
+        await p.js(`${SW('Webcam')}.click()`); await sleep(400); const r = await read('Webcam'); ok(!r.on && r.off, `webcam non spenta: ${JSON.stringify(r)}`);
+      }
+      const h = await p.js('return [...document.querySelectorAll("[data-maps-sheet] [data-info]")].every(b=>!b.disabled)'); ok(h, 'una «i» non si può premere');
+      await p.tap('[aria-label="Chiudi mappe"]'); await sleep(1200);
+      ok(await p.js(`return /solo salvato/.test(document.querySelector('[data-tour="weather-chip"]')?.innerText||'')`), 'senza rete il pulsante del meteo è sparito');
+      // Scheda di un punto vuoto: «Maps» grigio, gli altri pulsanti no
+      const [x, y] = await p.js('const r=__mlMap.getCanvas().getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
+      await press(p, x, y); await p.until('document.querySelector("[data-card-action]")', 6000, 'scheda del punto');
+      const MAPS = '[...document.querySelectorAll("[data-card-action]")].map(e=>({t:e.innerText.replace(/\\s+/g," ").trim(),tag:e.tagName,off:e.getAttribute("aria-disabled")==="true",w:e.scrollWidth-e.clientWidth}))';
+      const acts = await p.js(`return ${MAPS}`), maps = acts.find(a => /Maps/.test(a.t));
+      ok(maps, `pulsante Maps assente: ${JSON.stringify(acts)}`); ok(maps.off && maps.tag === 'SPAN' && /Serve la rete/.test(maps.t) && maps.w <= 0, `Maps: ${JSON.stringify(maps)}`);
+      ok(acts.filter(a => a !== maps).every(a => !a.off), 'spento anche un pulsante che funziona senza rete');
+      if (real) { await net(true); await sleep(500); const m = (await p.js(`return ${MAPS}`)).find(a => /Maps/.test(a.t)); ok(m && m.tag === 'A' && !m.off, 'tornata la rete «Maps» resta grigio'); }
+      back(); await sleep(700);
+      return `${LIVE.join(', ')} e Neve satellite grigie con il motivo, «Maps» anche; il resto funziona${real ? '; tornata la rete, tutto come prima' : ' (modalità aereo vera)'}`;
+    } finally {
+      await p.js(`delete navigator.onLine;${prefs === null ? "localStorage.removeItem('mountpro_prova_mappe_v2')" : `localStorage.setItem('mountpro_prova_mappe_v2',${JSON.stringify(prefs)})`}`); await p.reload();
+    }
+  },
   /** Difetto 156: con «Forza modalità offline» non deve partire nessuna richiesta, neanche dopo il riavvio. Serve la rete vera */
   async 'offline-forzato'(p) {
     // Ogni strada verso la rete: pagina, POST, immagine, worker. Vero = la risposta è arrivata (192 = l'icona dell'app al posto della foto)
@@ -1085,7 +1127,8 @@ const S = {
     // Menu a pannello (components/MapsSheet.tsx)
     const menu = async (...voci) => { await p.tap('[data-tour="layers"]'); await sleep(450); for (const v of voci) { await p.tap(`[aria-label="${v}"]`); await sleep(350); } };
     const chiudi = async () => { await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
-    const scegli = async v => { await menu(`Mappa ${v}`); await chiudi(); };
+    // «Neve satellite» senza rete non si può scegliere (richiesta 24): solo per il tocco si finge la rete
+    const scegli = async v => { const sat = v === 'Neve satellite'; if (sat) await fintaRete(p, true); await menu(`Mappa ${v}`); if (sat) await fintaRete(p, false); await chiudi(); };
     await p.js("localStorage.removeItem('mountpro_content_winter_v1');localStorage.removeItem('mountpro_prova_mappe_v1')"); await p.reload(SENZA_RETE); p.errors.length = 0;
     await scegli('Montagna'); const montagna = await dump(); await scegli('Satellite'); const sat = await dump();
     await scegli('Neve'); await go(p, CANAZEI, 12.3); await p.until('__mlMap.areTilesLoaded()', 15000, 'tessere invernali'); const attesa = await p.until("__mlMap.getLayer('win-piste')&&__mlMap.queryRenderedFeatures({layers:['win-piste']}).length>10", 5000, 'piste a Canazei'); await sleep(600);
@@ -1178,7 +1221,8 @@ const S = {
   async legenda(p) {
     const start = await p.js(`return localStorage.getItem('mountpro_startup_map_v1')`), scelte = await p.js(`return localStorage.getItem('mountpro_prova_mappe_v2')`);
     const page = `!!document.querySelector('[data-legend-page]')`, items = () => p.js(`return [...document.querySelectorAll('[data-legend-item]')].map(e=>e.dataset.legendItem)`);
-    const pick = async v => { await p.tap(`[aria-label="Mappa ${v}"]`); await sleep(400); };
+    // Senza rete «Neve satellite» non si può scegliere (richiesta 24): solo per il tocco si finge la rete
+    const pick = async v => { const sat = v === 'Neve satellite'; if (sat) { await fintaRete(p, true); await sleep(300); } await p.tap(`[aria-label="Mappa ${v}"]`); await sleep(400); if (sat) { await fintaRete(p, false); await sleep(300); } };
     try {
       await p.reload(SENZA_RETE); p.errors.length = 0; await p.tap('[data-tour="layers"]'); await sleep(500);
       const count = {};

@@ -17,7 +17,7 @@ node misure.mjs                     # fluidità della mappa
 node misure.mjs 10                  # fluidità e memoria dopo 10 minuti d'uso
 ```
 
-Scenari: `avvio`, `quota`, `rilievo`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gpx-enorme`, `mappa-offline`, `mappa-incompleta`, `rete-assente`, `offline-forzato` (serve la rete vera), `meteo-scaduto`, `gps`, `chiusura-forzata`, `indietro`, `tocchi-veloci`, `annulla-download`, `centro-mappe`, `radar`, `invernale`. Ogni riga dice PASSATO o FALLITO col motivo; ogni scenario ha un tempo massimo. **Non fermare un giro a metà:** tracce e scelte dell'app di prova si rimettono com'erano solo alla fine.
+Scenari: `avvio`, `quota`, `rilievo`, `ricerca`, `filtri`, `disegno`, `gpx-valido`, `gpx-rotto`, `gpx-enorme`, `mappa-offline`, `mappa-incompleta`, `rete-assente`, `senza-rete`, `offline-forzato` (serve la rete vera), `meteo-scaduto`, `gps`, `chiusura-forzata`, `indietro`, `tocchi-veloci`, `annulla-download`, `centro-mappe`, `radar`, `invernale`. Ogni riga dice PASSATO o FALLITO col motivo; ogni scenario ha un tempo massimo. **Non fermare un giro a metà:** tracce e scelte dell'app di prova si rimettono com'erano solo alla fine.
 
 - Lavorano solo sull'app di prova. Alla fine rimettono impostazioni e tracce com'erano; se si interrompono a metà, questo non succede.
 - La rete assente è simulata nella pagina: nessuna modalità aereo.
