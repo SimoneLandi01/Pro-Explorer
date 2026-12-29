@@ -1,8 +1,9 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Droplets, Sun, Wind, CloudRain, Loader2, WifiOff, Globe, Sunrise, Sunset, Clock, ThermometerSun, Gauge, Leaf } from 'lucide-react';
 import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
-import { getWeatherIcon, getWeatherIconLarge } from './weatherIcons.tsx';
+import { getWeatherIconLarge } from './weatherIcons.tsx';
 import { fmtNum } from '../utils/poiText.ts';
+import HourlyStrip from './HourlyStrip.tsx';
 import SiteLink from './SiteLink.tsx';
 import WeatherPlaces from './WeatherPlaces.tsx';
 import type { WeatherTarget } from '../services/weatherPlaces.ts';
@@ -62,18 +63,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
                         {areaWeatherInfo.weather.hourly && areaWeatherInfo.weather.hourly.length > 0 && (
                             <div className="bg-zinc-900 p-4 rounded-2xl border border-zinc-800 mb-6">
                                 <h4 className="text-xs font-bold text-zinc-500 mb-4 flex items-center gap-2"><Clock size={14}/> Previsione Oraria</h4>
-                                <div className="flex overflow-x-auto pb-2 gap-4 hide-scrollbar snap-x">
-                                    {areaWeatherInfo.weather.hourly.map((h, i) => (
-                                        <div key={i} className="flex flex-col items-center min-w-[50px] snap-start">
-                                            <span className="text-xs text-zinc-400 font-mono mb-2">{h.time}</span>
-                                            <div className="mb-2 scale-110">{getWeatherIcon(h.conditionCode, h.night)}</div>
-                                            <span className="text-sm font-bold text-white mb-1">{Math.round(h.temp)}°</span>
-                                            {h.precipProb > 0 && (
-                                                <span className="text-[10px] text-blue-400 font-bold">{h.precipProb}%</span>
-                                            )}
-                                        </div>
-                                    ))}
-                                </div>
+                                <HourlyStrip hours={areaWeatherInfo.weather.hourly} />
                             </div>
                         )}
 

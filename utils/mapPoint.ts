@@ -2,8 +2,9 @@
 // (rifugio, bivacco, fontana...) prende la stessa forma di un punto toccato sulla mappa.
 import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { InspectFact } from '../services/mapInspect.ts';
-import { POIType, type POI } from '../types.ts';
+import { Exposure, POIType, type POI } from '../types.ts';
 import { equipmentText } from './pointInfo.ts';
+import { cleanDescription } from './poiText.ts';
 
 export interface CardPoint {
   lat: number;
@@ -46,15 +47,51 @@ export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather']
   } : null;
 };
 
-export function poiToPoint(poi: POI, analysis: GeoAnalysis | null, loading: boolean): CardPoint {
-  const facts: InspectFact[] = [];
-  if (poi.capacity) facts.push({ label: 'Posti letto', value: `${poi.capacity}` });
-  // Solo se si sa: «Non indicata» sta nella scheda completa
-  if (poi.type === POIType.REFUGE || poi.type === POIType.BIVOUAC) {
-    if (poi.hasWater !== undefined) facts.push({ label: 'Acqua', value: equipmentText(poi.hasWater) });
-    if (poi.hasFireplace !== undefined) facts.push({ label: 'Stufa', value: equipmentText(poi.hasFireplace) });
+/** Se l'acqua si beve lo dice solo OpenStreetMap. Il «no» e il dato che manca arrivano uguali: la frase è vera per tutti e due. */
+export const drinkableText = (poi: POI): string => (poi.drinkable ? 'Potabile' : 'Non segnata come potabile');
+
+/** Posti letto, acqua, stufa e gestione. full (scheda completa): per rifugi e bivacchi dice anche «Non indicata», per gli
+ *  altri punti solo quello che si sa (il focolare di un'area picnic). I «posti» (capacity) sono letti solo dove si dorme. */
+const equipmentFacts = (poi: POI, full: boolean): InspectFact[] => {
+  const facts: InspectFact[] = [], sleep = poi.type === POIType.REFUGE || poi.type === POIType.BIVOUAC;
+  if (sleep && poi.capacity) facts.push({ label: 'Posti letto', value: `${poi.capacity}` });
+  if (poi.type === POIType.FOUNTAIN) {
+    if (full) facts.push({ label: 'Acqua', value: drinkableText(poi) });
+  } else if (sleep || full) {
+    if ((sleep && full) || poi.hasWater !== undefined) facts.push({ label: 'Acqua', value: equipmentText(poi.hasWater) });
+    if ((sleep && full) || poi.hasFireplace !== undefined) facts.push({ label: sleep ? 'Stufa' : 'Focolare', value: equipmentText(poi.hasFireplace) });
   }
   if (poi.operator) facts.push({ label: 'Gestione', value: poi.operator });
+  return facts;
+};
+
+// Valori di OpenStreetMap, in italiano; uno sconosciuto resta com'è
+const MATERIALS: Record<string, string> = { wood: 'Legno', stone: 'Pietra', granite: 'Granito', concrete: 'Cemento', brick: 'Mattoni', metal: 'Metallo', steel: 'Acciaio', iron: 'Ferro' };
+const SAC_GRADES: Record<string, string> = { hiking: 'T1', mountain_hiking: 'T2', demanding_mountain_hiking: 'T3', alpine_hiking: 'T4', demanding_alpine_hiking: 'T5', difficult_alpine_hiking: 'T6' };
+
+/** Righe della scheda completa. aspect: il versante mostrato in tutta l'app (difetto 152). */
+export function detailFacts(poi: POI, analysis: GeoAnalysis | null, aspect?: string): InspectFact[] {
+  const facts = equipmentFacts(poi, true);
+  if (poi.hikingDifficulty) facts.push({ label: 'Difficoltà', value: SAC_GRADES[poi.hikingDifficulty] ?? poi.hikingDifficulty });
+  if (poi.material) facts.push({ label: 'Materiale', value: MATERIALS[poi.material] ?? poi.material });
+  if (aspect && aspect !== Exposure.VARIOUS) facts.push({ label: 'Esposizione', value: aspect });
+  if (analysis) facts.push({ label: 'Terreno', value: analysis.terrainType });
+  return facts;
+}
+
+/** Descrizione della scheda completa, senza le frasi che l'app compone dai dati già scritti nelle righe. */
+export function detailText(poi: POI): string {
+  const repeated = [`Gestito da: ${poi.operator}.`, `Posti letto: ${poi.capacity}.`, 'Dotato di stufa/camino.', `Difficoltà: ${poi.hikingDifficulty?.toUpperCase()}.`];
+  const text = repeated.reduce((t, r) => t.replace(r, ''), cleanDescription(poi.description)).replace(/\s+/g, ' ').trim();
+  return text === (poi.categoryLabel || poi.type) ? '' : text;
+}
+
+/** Quota sopra lo zero termico e aria vicina a zero: ghiaccio possibile. */
+export const iceRisk = (altitude: number, w: { temp: number; freezingLevel: number }): boolean => altitude > w.freezingLevel && w.temp < 2;
+
+export function poiToPoint(poi: POI, analysis: GeoAnalysis | null, loading: boolean): CardPoint {
+  // Solo quello che si sa: «Non indicata» sta nella scheda completa
+  const facts = equipmentFacts(poi, false);
   if (poi.userNote) facts.push({ label: 'Nota', value: poi.userNote });
   return {
     lat: poi.coordinates.lat, lng: poi.coordinates.lng,

@@ -1,19 +1,22 @@
-// Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
+// Scheda completa di un punto (richiesta 44, 1.9.27): nome, quota e azioni in alto; poi dati, meteo, luce, acqua vicina,
+// segnale, note e il resto in fondo. Un solo livello di riquadri, con gli stessi pezzi della scheda in basso.
 import React from 'react';
+import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Loader2, Map as MapIcon, Navigation, Route, Snowflake } from 'lucide-react';
+import { useOnline } from '../hooks/useOnline.ts';
 import { formatDataDate } from '../services/poiBundle.ts';
-import { Map as MapIcon, List, Mountain, Droplets, Home, Signal, Navigation, ChevronLeft, Info, Loader2, Compass, Flame, Download, AlertCircle, Globe, Sunrise, Heart, BedDouble, Building, Footprints, Route, ChevronRight, Snowflake, Clock, BookOpen } from 'lucide-react';
-import { POI, POIType, Exposure } from '../types.ts';
-import { cleanDescription, fmtNum, itCardinal } from '../utils/poiText.ts';
-import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
-import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
-import { equipmentText } from '../utils/pointInfo.ts';
-import SignalBox from './SignalBox';
-import { placeKind } from '../utils/placeKind.ts';
+import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { NetworkId } from '../services/signalModel';
+import type { POI } from '../types.ts';
+import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
+import { detailFacts, detailText, drinkableText, iceRisk } from '../utils/mapPoint.ts';
+import { fmtNum, itCardinal } from '../utils/poiText.ts';
+import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
+import HourlyStrip from './HourlyStrip.tsx';
+import { Action, PANEL_TITLE } from './PanelUi.tsx';
 import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
-import { getWeatherIcon } from './weatherIcons.tsx';
-import { InfoButton } from './PanelUi.tsx';
+import SignalBox from './SignalBox';
 import SiteLink from './SiteLink.tsx';
+import { getWeatherIcon } from './weatherIcons.tsx';
 
 export interface PoiDetailPanelProps {
   mobileOperator: NetworkId | '';
@@ -21,511 +24,260 @@ export interface PoiDetailPanelProps {
   detailScrollRef: any;
   gpxPoint: GpxPoint | null;
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
-  favorites: any;
-  geoAnalysis: any;
+  favorites: Set<string>;
+  geoAnalysis: GeoAnalysis | null;
   handleShowInList: () => void;
   handleShowOnMap: () => void;
-  isDetailPanelOpen: any;
-  isLoadingAnalysis: any;
-  nearestWaterSources: any;
-  poiDetailHistory: any;
+  isDetailPanelOpen: boolean;
+  isLoadingAnalysis: boolean;
+  /** Con la distanza dal punto, in km */
+  nearestWaterSources: (POI & { distance: number })[];
+  poiDetailHistory: POI[];
+  /** Chiede di nuovo il meteo del punto */
+  retryAnalysis: () => void;
   saveUserNote: () => Promise<void>;
-  selectedPoi: any;
+  selectedPoi: POI | null;
   setIsDetailPanelOpen: any;
   setPoiDetailHistory: any;
   setSelectedPoi: any;
-  setTargetLock: any;
   setUserNoteDraft: any;
   setViewMode: any;
-  showToast: (msg: string) => void;
-  targetLock: any;
-  toggleFavorite: (e: React.MouseEvent, poi: POI) => Promise<void>;
+  targetLock: { id?: string } | null;
+  toggleFavorite: (e: React.MouseEvent, poi: POI) => void;
+  toggleTarget: (poi: POI) => void;
   toggleWaypointInTour: any;
-  tourWaypoints: any;
-  userNoteDraft: any;
+  tourWaypoints: { id: string }[];
+  userNoteDraft: string;
+}
+
+// flex-wrap: senza rete «Serve la rete» (SiteLink) va a capo sotto il nome
+const LINK = 'flex min-h-11 min-w-0 cursor-pointer flex-wrap content-center items-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-left text-xs font-semibold text-zinc-200 active:bg-zinc-700 [&>span]:text-xs';
+const NOTE_TAGS = ['Acqua attiva', 'Fonte secca', 'Legna presente', 'Coperte presenti', 'Stufa funzionante', 'Sentiero agibile'];
+
+/** Riquadro della scheda: come quello del segnale. Dentro non se ne mettono altri. */
+function Box({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section data-box className="rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-3">
+      <div className="mb-2 flex flex-wrap justify-between gap-x-3 text-xs text-zinc-400">
+        <h3 className="font-bold">{title}</h3>{aside && <span>{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Dato con il nome sopra, più d'uno per riga. */
+const Value = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="text-xs text-zinc-400">{label}</dt>
+    <dd className="text-sm font-bold text-zinc-100">{children}</dd>
+  </div>
+);
+
+function WeatherBox({ poi, analysis, loading, retry }: { poi: POI; analysis: GeoAnalysis | null; loading: boolean; retry: () => void }) {
+  const w = analysis?.weather, online = useOnline();
+  return (
+    <Box title="Meteo" aside={poi.altitude > 0 ? `a ${Math.round(poi.altitude)} m` : undefined}>
+      {loading ? (
+        <p className="flex items-center gap-2 text-sm text-zinc-300"><Loader2 size={16} className="animate-spin" /> Cerco il meteo…</p>
+      ) : !w ? (
+        <div className="space-y-2 text-sm text-zinc-300">
+          <p>
+            {analysis?.expiredWeatherAt && `La previsione salvata è troppo vecchia (${savedAtLabel(analysis.expiredWeatherAt)}). `}
+            {online ? 'Il servizio meteo non risponde.' : 'Serve la rete: quando torna, il meteo si carica da solo.'}
+          </p>
+          {online && <button type="button" onClick={retry} className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-semibold text-zinc-200 active:bg-zinc-700">Riprova</button>}
+        </div>
+      ) : (
+        <div className="space-y-3">
+          <SavedWeatherNote savedAt={w.savedAt} savedKm={w.savedKm} plain />
+          <div className="flex items-center gap-2.5">
+            {getWeatherIcon(w.conditionCode, w.night)}
+            <span className="min-w-0 flex-1 text-base text-zinc-100">{w.description}</span>
+            <span className="text-2xl font-bold text-white">{Math.round(w.temp)}°</span>
+          </div>
+          {(w.snowDepth > 0 || iceRisk(poi.altitude, w)) && (
+            <p className="flex items-start gap-2.5 text-sm text-sky-200">
+              <Snowflake size={16} className="mt-0.5 shrink-0" />
+              {w.snowDepth > 0
+                ? <span><b>Neve al suolo {fmtNum(w.snowDepth, 2)} m</b>, stima del modello meteo</span>
+                : <span><b>Rischio ghiaccio:</b> {Math.round(w.temp)}° e quota sopra lo zero termico</span>}
+            </p>
+          )}
+          <dl className="grid grid-cols-2 gap-3">
+            <Value label="Vento">{fmtNum(w.windSpeed)} km/h {w.windDirText}</Value>
+            <Value label="Zero termico">{fmtNum(w.freezingLevel, 0)} m</Value>
+          </dl>
+          {w.hourly?.length > 0 && <HourlyStrip hours={w.hourly} />}
+        </div>
+      )}
+    </Box>
+  );
 }
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
-  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
-  // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
-  const aspect = selectedPoi?.aspect ?? geoAnalysis?.exposure;
-  return (
-    <>
-      <div ref={detailPanelRef} className={`fixed inset-0 z-[6000] bg-zinc-950 transition-transform duration-300 ease-in-out flex flex-col ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
-        
-        {/* Full Page Sticky Header */}
-        <div className="sticky top-0 z-10 bg-zinc-950/90 backdrop-blur border-b border-zinc-800 p-4 flex items-center justify-between gap-2">
-            <button
-                onClick={() => {
-                    if (poiDetailHistory.length > 0) {
-                        const prevPoi = poiDetailHistory[poiDetailHistory.length - 1];
-                        setPoiDetailHistory(prev => prev.slice(0, -1));
-                        setSelectedPoi(prevPoi);
-                        if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0;
-                    } else {
-                        setIsDetailPanelOpen(false);
-                    }
-                }}
-                className="p-2 bg-zinc-800 hover:bg-zinc-700 rounded-full text-white transition-colors border border-zinc-700 flex items-center gap-1.5 cursor-pointer max-w-[60%]"
-                title={poiDetailHistory.length > 0 ? `Torna a ${poiDetailHistory[poiDetailHistory.length - 1].name}` : 'Chiudi dettagli'}
-            >
-                <ChevronLeft size={24} className="shrink-0"/>
-                {poiDetailHistory.length > 0 && (
-                    <span className="text-xs font-semibold pr-2 truncate text-zinc-200">
-                        {poiDetailHistory[poiDetailHistory.length - 1].name}
+  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  const previous = poiDetailHistory[poiDetailHistory.length - 1];
+  const toTop = () => { if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0; };
+  const goBack = () => {
+    if (!previous) { setIsDetailPanelOpen(false); return; }
+    setPoiDetailHistory((prev: POI[]) => prev.slice(0, -1));
+    setSelectedPoi(previous);
+    toTop();
+  };
+  const toMap = () => { setIsDetailPanelOpen(false); setViewMode('map'); };
+
+  const content = (poi: POI) => {
+    const { lat, lng } = poi.coordinates;
+    const isFavorite = favorites.has(poi.id), isTarget = targetLock?.id === poi.id, inRoute = tourWaypoints.some(w => w.id === poi.id);
+    const text = detailText(poi), solar = computeSolarTimes(lat, lng), dataDate = formatDataDate(poi.dataDate);
+    // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
+    const facts = detailFacts(poi, geoAnalysis, poi.aspect ?? geoAnalysis?.exposure);
+    return (
+      <>
+        <div>
+          <div className="grid grid-cols-4 gap-1.5">
+            <Action icon={<MapIcon size={17} />} label="Mappa" look="plain" onClick={handleShowOnMap} title="Vedi sulla mappa" />
+            <Action
+              icon={<Route size={17} />}
+              label="Percorso"
+              look={inRoute ? 'on' : 'route'}
+              pressed={inRoute}
+              title={inRoute ? 'Togli dal percorso' : 'Aggiungi al percorso'}
+              onClick={() => { toggleWaypointInTour({ id: poi.id, name: poi.name, lat, lng, altitude: poi.altitude || null, category: poi.type }); toMap(); }}
+            />
+            <Action icon={<Compass size={17} />} label="Punta" look={isTarget ? 'on' : 'plain'} pressed={isTarget} title="Direzione e distanza dalla tua posizione" onClick={() => { toggleTarget(poi); toMap(); }} />
+            <Action icon={<Heart size={17} className={isFavorite ? 'fill-red-400 text-red-400' : ''} />} label="Preferito" look={isFavorite ? 'on' : 'plain'} pressed={isFavorite} title={isFavorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'} onClick={e => toggleFavorite(e, poi)} />
+          </div>
+          <GpxPointButton gpxPoint={gpxPoint} className="mt-1.5" />
+        </div>
+
+        {poi.id.startsWith('reg-') && (
+          <div className="flex items-start gap-2 rounded-xl border border-amber-500/40 bg-amber-500/15 p-3 text-xs leading-snug text-amber-100">
+            <AlertCircle size={15} className="mt-px shrink-0" />
+            <span>Dato dal catalogo regionale dell'app, non verificato: posizione, quota, acqua e posti letto potrebbero essere errati. Controlla su fonti ufficiali (CAI, gestore) prima di partire.</span>
+          </div>
+        )}
+
+        {text && <p className="text-sm leading-relaxed text-zinc-300">{text}</p>}
+        {facts.length > 0 && (
+          <dl data-facts className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+            {facts.map(f => (
+              <React.Fragment key={f.label}>
+                <dt className="text-zinc-400">{f.label}</dt>
+                <dd className="min-w-0 break-words font-medium text-zinc-100">{f.value}</dd>
+              </React.Fragment>
+            ))}
+          </dl>
+        )}
+
+        <WeatherBox poi={poi} analysis={geoAnalysis} loading={isLoadingAnalysis} retry={retryAnalysis} />
+
+        <Box title="Ore di luce" aside={solar.remainingLightLabel}>
+          <dl className="grid grid-cols-3 gap-3">
+            <Value label="Alba">{solar.sunrise}</Value>
+            <Value label="Tramonto">{solar.sunset}</Value>
+            <Value label="Buio">{solar.civilTwilightEnd}</Value>
+          </dl>
+        </Box>
+
+        {nearestWaterSources.length > 0 && (
+          <Box title="Acqua più vicina">
+            <div className="-mb-2 divide-y divide-zinc-700/60">
+              {nearestWaterSources.map(water => {
+                const { lat: wLat, lng: wLng } = water.coordinates, km = water.distance;
+                const rise = water.altitude > 0 && poi.altitude > 0 ? Math.round(water.altitude - poi.altitude) : null;
+                return (
+                  <button
+                    key={water.id}
+                    type="button"
+                    data-water
+                    onClick={() => { setPoiDetailHistory((prev: POI[]) => [...prev, poi]); setSelectedPoi(water); toTop(); }}
+                    className="flex min-h-12 w-full cursor-pointer items-center gap-2 py-2 text-left"
+                  >
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-sm font-bold text-zinc-100">{water.name}</span>
+                      <span className="block text-xs text-zinc-300">
+                        a {km < 1 ? `${Math.round(km * 1000)} m` : `${fmtNum(km)} km`}, {itCardinal(computeBearing(lat, lng, wLat, wLng).cardinal)}
+                        {water.altitude > 0 && ` · quota ${Math.round(water.altitude)} m${rise === null ? '' : ` (${rise > 0 ? '+' : ''}${rise})`}`}
+                        {` · ${drinkableText(water).toLowerCase()}`}
+                      </span>
                     </span>
-                )}
-            </button>
-            <div className="flex gap-2">
-                <button onClick={handleShowOnMap} className="p-2 bg-zinc-800 rounded-xl text-zinc-400 hover:text-white border border-zinc-700" title="Vedi su Mappa"><MapIcon size={20}/></button>
-                <button onClick={handleShowInList} className="p-2 bg-zinc-800 rounded-xl text-zinc-400 hover:text-white border border-zinc-700" title="Vedi in Lista"><List size={20}/></button>
-                <button onClick={(e) => selectedPoi && toggleFavorite(e, selectedPoi)} className={`p-2 bg-zinc-800 rounded-xl border border-zinc-700 ${selectedPoi && favorites.has(selectedPoi.id) ? 'text-red-500' : 'text-zinc-400 hover:text-white'}`}><Heart size={20} className={selectedPoi && favorites.has(selectedPoi.id) ? "fill-red-500" : ""}/></button>
+                    <ChevronRight size={18} className="shrink-0 text-zinc-400" />
+                  </button>
+                );
+              })}
             </div>
-        </div>
+          </Box>
+        )}
 
-        {/* Content */}
-        <div ref={detailScrollRef} className="flex-1 overflow-y-auto p-6 space-y-8 pb-20">
-            {selectedPoi && (
-                <>
-                    {/* Header Info - Reorganized without Image */}
-                    <div>
-                        <h2 className="text-3xl font-bold text-white mb-3 leading-tight pt-2">{selectedPoi.name}</h2>
-                        {selectedPoi.id.startsWith('reg-') && (
-                            <div className="flex items-start gap-2 mb-4 p-3 rounded-xl border border-amber-500/30 bg-amber-500/10 text-amber-200 text-xs leading-snug">
-                                <AlertCircle size={14} className="shrink-0 mt-0.5 text-amber-400" />
-                                <span>Dato dal catalogo regionale dell'app, non verificato: posizione, quota, acqua e posti letto potrebbero essere errati. Controlla su fonti ufficiali (CAI, gestore) prima di partire.</span>
-                            </div>
-                        )}
-                        {selectedPoi.source === 'OpenStreetMap' && (
-                            <div className="text-[11px] text-zinc-500 mb-3">
-                                Fonte: © OpenStreetMap{formatDataDate(selectedPoi.dataDate) ? ` · dati del ${formatDataDate(selectedPoi.dataDate)}` : ''}
-                            </div>
-                        )}
-                        <div className="flex items-center flex-wrap gap-3 text-sm text-zinc-400 mb-6">
-                            <span className={`font-bold px-2 py-1 rounded border ${selectedPoi.type === POIType.REFUGE ? 'text-rose-400 bg-rose-500/10 border-rose-500/30' : selectedPoi.type === POIType.FOUNTAIN ? 'text-sky-400 bg-sky-500/10 border-sky-500/30' : selectedPoi.type === POIType.PICNIC ? 'text-emerald-400 bg-emerald-500/10 border-emerald-500/30' : selectedPoi.type === POIType.VIEWPOINT && !placeKind(selectedPoi) ? 'text-purple-400 bg-purple-500/10 border-purple-500/30' : 'text-orange-500 bg-orange-500/10 border-orange-500/20'}`}>{selectedPoi.categoryLabel || selectedPoi.type}</span>
-                            <span className="font-mono bg-zinc-900 border border-zinc-800 px-2 py-1 rounded text-zinc-300">{selectedPoi.altitude > 0 ? `${selectedPoi.altitude} m s.l.m.` : 'Rilevamento altitudine...'}</span>
-                            {aspect && aspect !== Exposure.VARIOUS && <span>Esposizione {aspect}</span>}
-                            {/* HEADER SNOW/ICE BADGE */}
-                            {geoAnalysis?.weather && (geoAnalysis.weather.snowDepth > 0 || (selectedPoi.altitude > geoAnalysis.weather.freezingLevel && geoAnalysis.weather.temp < 2)) && (
-                                <span className={`flex items-center gap-1 font-bold tracking-wide px-2 py-1 rounded border animate-pulse ${geoAnalysis.weather.snowDepth > 0 ? 'bg-blue-500/20 text-blue-200 border-blue-500/30' : 'bg-cyan-500/20 text-cyan-200 border-cyan-500/30'}`}>
-                                    <Snowflake size={12}/> {geoAnalysis.weather.snowDepth > 0 ? `Neve: ${fmtNum(geoAnalysis.weather.snowDepth, 2)} m` : 'Rischio Ghiaccio'}
-                                </span>
-                            )}
-                        </div>
-                        {cleanDescription(selectedPoi.description) && <p className="text-zinc-300 leading-relaxed text-lg">{cleanDescription(selectedPoi.description)}</p>}
+        <SignalBox lat={lat} lng={lng} operator={mobileOperator} />
 
-                        {/* Extended Technical Attributes Grid */}
-                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-4">
-                            {selectedPoi.capacity ? (
-                                <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                    <BedDouble size={18} className="text-orange-500 shrink-0"/>
-                                    <div>
-                                        <div className="text-xs text-zinc-500 font-bold">Posti Letto</div>
-                                        <div className="text-xs font-bold text-zinc-200">{selectedPoi.capacity} posti</div>
-                                    </div>
-                                </div>
-                            ) : null}
-                            {selectedPoi.operator ? (
-                                <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                    <Building size={18} className="text-blue-400 shrink-0"/>
-                                    <div className="min-w-0">
-                                        <div className="text-xs text-zinc-500 font-bold">Gestione</div>
-                                        <div className="text-xs font-bold text-zinc-200 truncate">{selectedPoi.operator}</div>
-                                    </div>
-                                </div>
-                            ) : null}
-                            {selectedPoi.hikingDifficulty ? (
-                                <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                    <Footprints size={18} className="text-amber-500 shrink-0"/>
-                                    <div>
-                                        <div className="text-xs text-zinc-500 font-bold">Difficoltà</div>
-                                        <div className="text-xs font-bold text-zinc-200">{selectedPoi.hikingDifficulty.toUpperCase()}</div>
-                                    </div>
-                                </div>
-                            ) : null}
-                            {selectedPoi.material ? (
-                                <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                    <Home size={18} className="text-zinc-400 shrink-0"/>
-                                    <div>
-                                        <div className="text-xs text-zinc-500 font-bold">Materiale</div>
-                                        <div className="text-xs font-bold text-zinc-200 capitalize">{selectedPoi.material}</div>
-                                    </div>
-                                </div>
-                            ) : null}
-                            <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                <Droplets size={18} className={selectedPoi.hasWater ? "text-blue-400 shrink-0" : "text-zinc-600 shrink-0"}/>
-                                <div>
-                                    <div className="text-xs text-zinc-500 font-bold">Acqua</div>
-                                    <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasWater)}</div>
-                                </div>
-                            </div>
-                            <div className="bg-zinc-900 border border-zinc-800 p-3 rounded-xl flex items-center gap-2.5">
-                                <Flame size={18} className={selectedPoi.hasFireplace ? "text-yellow-500 shrink-0" : "text-zinc-600 shrink-0"}/>
-                                <div>
-                                    <div className="text-xs text-zinc-500 font-bold">Stufa</div>
-                                    <div className="text-xs font-bold text-zinc-200">{equipmentText(selectedPoi.hasFireplace)}</div>
-                                </div>
-                            </div>
-                        </div>
+        <Box title="Le tue note" aside="solo sul telefono e nel backup">
+          <div className="mb-2 grid grid-cols-2 gap-1.5">
+            {NOTE_TAGS.map(tag => (
+              <button
+                key={tag}
+                type="button"
+                onClick={() => setUserNoteDraft((prev: string) => {
+                  const clean = prev.trim();
+                  return clean.includes(tag) ? prev : clean ? `${clean} • ${tag}` : tag;
+                })}
+                className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 px-2 text-xs text-zinc-200 active:bg-zinc-700"
+              >
+                + {tag}
+              </button>
+            ))}
+          </div>
+          <textarea
+            value={userNoteDraft}
+            onChange={e => setUserNoteDraft(e.target.value)}
+            aria-label="Le tue note"
+            className="block min-h-[96px] w-full resize-none rounded-xl border border-zinc-700 bg-zinc-900 p-3 text-base text-zinc-100 outline-none focus:border-orange-500"
+            placeholder="Condizioni del sentiero, legna, stato della fonte…"
+          />
+          <button type="button" onClick={saveUserNote} className="mt-2 min-h-12 w-full cursor-pointer rounded-xl bg-orange-600 text-sm font-bold text-white active:bg-orange-700">Salva nota</button>
+        </Box>
 
-                        <GpxPointButton gpxPoint={gpxPoint} className="mt-3" />
-                        {/* Link Esterni, Pianificatore del percorso, Navigazione Bussola & Export GPX */}
-                        <div className="flex flex-wrap gap-2 pt-3">
-                            <button
-                                onClick={() => {
-                                    toggleWaypointInTour({
-                                        id: selectedPoi.id,
-                                        name: selectedPoi.name,
-                                        lat: selectedPoi.coordinates.lat,
-                                        lng: selectedPoi.coordinates.lng,
-                                        altitude: selectedPoi.altitude || null,
-                                        category: selectedPoi.type,
-                                    });
-                                    setIsDetailPanelOpen(false);
-                                    setViewMode('map');
-                                }}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                                    tourWaypoints.some(w => w.id === selectedPoi.id)
-                                        ? 'bg-emerald-500/20 border-emerald-400 text-emerald-200'
-                                        : 'bg-zinc-900 hover:bg-zinc-800 border-emerald-500/40 text-emerald-400 hover:text-emerald-300'
-                                }`}
-                            >
-                                <Route size={14}/>
-                                {tourWaypoints.some(w => w.id === selectedPoi.id)
-                                    ? `Nel percorso (tappa ${tourWaypoints.findIndex(w => w.id === selectedPoi.id) + 1} · Rimuovi)`
-                                    : '+ Aggiungi al percorso'}
-                            </button>
-                            <SiteLink href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${selectedPoi.name} ${selectedPoi.coordinates.lat},${selectedPoi.coordinates.lng}`)}`} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
-                                <Navigation size={14} className="text-orange-500"/> Apri in Google Maps
-                            </SiteLink>
-                            <button
-                                onClick={() => {
-                                    setTargetLock(prev => {
-                                        if (prev?.id === selectedPoi.id) {
-                                            showToast("Bussola: punto tolto");
-                                            return null;
-                                        }
-                                        showToast(`Bussola puntata su: ${selectedPoi.name}`);
-                                        return {
-                                            id: selectedPoi.id,
-                                            name: selectedPoi.name,
-                                            lat: selectedPoi.coordinates.lat,
-                                            lng: selectedPoi.coordinates.lng,
-                                            altitude: selectedPoi.altitude || null,
-                                        };
-                                    });
-                                    setIsDetailPanelOpen(false);
-                                    setViewMode('map');
-                                }}
-                                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border text-xs font-semibold transition-colors cursor-pointer ${
-                                    targetLock?.id === selectedPoi.id
-                                        ? 'bg-cyan-500/20 border-cyan-400 text-cyan-200'
-                                        : 'bg-zinc-900 hover:bg-zinc-800 border-zinc-800 text-cyan-400 hover:text-cyan-300'
-                                }`}
-                            >
-                                <Compass size={14}/> {targetLock?.id === selectedPoi.id ? 'Bussola puntata (tocca per togliere)' : 'Punta con la bussola'}
-                            </button>
-                            <InfoButton id="target" className="-my-2 -ml-2" />
-                            <button
-                                onClick={() => exportPoisToGpx('single', selectedPoi)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors cursor-pointer"
-                            >
-                                <Download size={14} className="text-emerald-400"/> Scarica Waypoint .GPX
-                            </button>
-                            {selectedPoi.wikipediaLink && (
-                                <SiteLink href={selectedPoi.wikipediaLink} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
-                                    <BookOpen size={14} className="text-blue-400"/> Wikipedia
-                                </SiteLink>
-                            )}
-                            {selectedPoi.website && (
-                                <SiteLink href={selectedPoi.website} className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-xs text-zinc-300 hover:text-white transition-colors">
-                                    <Globe size={14} className="text-emerald-400"/> Sito Ufficiale
-                                </SiteLink>
-                            )}
-                        </div>
-                    </div>
+        <section>
+          <h3 className="mb-2 text-xs font-bold text-zinc-400">Altro</h3>
+          <div className="grid grid-cols-2 gap-1.5">
+            {poi.website && <SiteLink href={poi.website} className={LINK}><Globe size={16} className="shrink-0" /> Sito ufficiale</SiteLink>}
+            {poi.wikipediaLink && <SiteLink href={poi.wikipediaLink} className={LINK}><BookOpen size={16} className="shrink-0" /> Wikipedia</SiteLink>}
+            <SiteLink href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${poi.name} ${lat},${lng}`)}`} className={LINK}><Navigation size={16} className="shrink-0" /> Google Maps</SiteLink>
+            <SiteLink href={`https://www.meteoblue.com/it/tempo/settimana/${lat.toFixed(4)}N${lng.toFixed(4)}E`} className={LINK}><Globe size={16} className="shrink-0" /> Meteoblue</SiteLink>
+            <button type="button" onClick={handleShowInList} className={LINK}><List size={16} className="shrink-0" /> Vedi nella lista</button>
+            {/* Con la nota scritta sopra, anche se non ancora salvata */}
+            <button type="button" onClick={() => exportPoisToGpx('single', { ...poi, userNote: userNoteDraft })} className={LINK}><Download size={16} className="shrink-0" /> Scarica GPX</button>
+          </div>
+        </section>
 
-                    {/* --- [MODULAR FEATURE 2] ORE DI LUCE & EFFEMERIDI SOLARI --- */}
-                    {(() => {
-                        const solar = computeSolarTimes(
-                            selectedPoi.coordinates.lat,
-                            selectedPoi.coordinates.lng
-                        );
-                        return (
-                            <div className="bg-zinc-900 rounded-3xl p-5 border border-zinc-800 space-y-4">
-                                <div className="flex items-center justify-between flex-wrap gap-2">
-                                    <h3 className="text-sm font-bold text-zinc-400 flex items-center gap-2">
-                                        <Sunrise size={16} className="text-amber-400"/> Ore di luce
-                                    </h3>
-                                    <span className="text-xs font-mono font-semibold text-amber-300">{solar.remainingLightLabel}</span>
-                                </div>
+        <p className="text-xs leading-snug text-zinc-400">
+          {poi.source === 'OpenStreetMap' && <>Punto: © OpenStreetMap{dataDate ? `, dati del ${dataDate}` : ''}. </>}
+          Meteo: Open-Meteo (DWD ICON-D2, ECMWF).
+        </p>
+      </>
+    );
+  };
 
-                                <div className="grid grid-cols-3 gap-3">
-                                    <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-xs text-zinc-500 font-bold mb-1">Alba</div>
-                                        <div className="text-lg font-bold text-amber-300 font-mono">☀ {solar.sunrise}</div>
-                                    </div>
-                                    <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-xs text-zinc-500 font-bold mb-1">Tramonto</div>
-                                        <div className="text-lg font-bold text-orange-400 font-mono">☾ {solar.sunset}</div>
-                                    </div>
-                                    <div className="bg-zinc-950 p-3.5 rounded-2xl border border-zinc-800/70">
-                                        <div className="text-xs text-zinc-500 font-bold mb-1">Fine Crepuscolo</div>
-                                        <div className="text-lg font-bold text-indigo-300 font-mono">{solar.civilTwilightEnd}</div>
-                                    </div>
-                                </div>
-                            </div>
-                        );
-                    })()}
-
-                    {/* NEAREST WATER SOURCES */}
-                    {nearestWaterSources.length > 0 && (
-                        <div>
-                            <h3 className="text-sm font-bold text-zinc-500 mb-4 flex items-center gap-2"><Droplets size={16}/> Fonti d'acqua più vicine</h3>
-                            <div className="space-y-3">
-                                {nearestWaterSources.map(water => {
-                                    const distKm = (water as any).distance as number;
-                                    const distLabel = distKm < 1 ? `${Math.round(distKm * 1000)} m` : `${fmtNum(distKm)} km`;
-                                    const brg = computeBearing(
-                                        selectedPoi.coordinates.lat,
-                                        selectedPoi.coordinates.lng,
-                                        water.coordinates.lat,
-                                        water.coordinates.lng
-                                    );
-                                    const hasBothAlts = water.altitude > 0 && selectedPoi.altitude > 0;
-                                    const deltaH = hasBothAlts ? Math.round(water.altitude - selectedPoi.altitude) : null;
-                                    const deltaLabel =
-                                        deltaH !== null ? ` (${deltaH >= 0 ? `+${deltaH}` : `${deltaH}`} m)` : '';
-                                    return (
-                                        <div
-                                            key={water.id}
-                                            onClick={() => {
-                                                if (selectedPoi) {
-                                                    setPoiDetailHistory(prev => [...prev, selectedPoi]);
-                                                }
-                                                setSelectedPoi(water);
-                                                if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0;
-                                            }}
-                                            className="flex items-center justify-between p-4 bg-zinc-900/50 hover:bg-zinc-900 border border-zinc-800 rounded-2xl cursor-pointer transition-colors group"
-                                        >
-                                            <div className="flex items-center gap-4">
-                                                <div className="w-10 h-10 rounded-full bg-blue-900/20 text-blue-400 flex items-center justify-center group-hover:bg-blue-600 group-hover:text-white transition-colors border border-blue-500/20">
-                                                    <Droplets size={18}/>
-                                                </div>
-                                                <div>
-                                                    <div className="text-base font-bold text-zinc-200">{water.name}</div>
-                                                    <div className="text-xs text-zinc-400 font-mono">
-                                                        {water.altitude > 0 ? `${water.altitude} m${deltaLabel}` : 'Quota...'} • {distLabel} {itCardinal(brg.cardinal)}
-                                                    </div>
-                                                </div>
-                                            </div>
-                                            <ChevronRight size={20} className="text-zinc-600 group-hover:text-white transition-colors"/>
-                                        </div>
-                                    );
-                                })}
-                            </div>
-                        </div>
-                    )}
-
-                    {/* ENVIRONMENT ANALYSIS (PHYSICS BASED) */}
-                    <div className="bg-zinc-900 rounded-3xl p-6 border border-zinc-800">
-                        <h3 className="text-sm font-bold text-zinc-400 mb-6 flex items-center gap-2">
-                            <Mountain size={16} className="text-zinc-500"/> Dati Ambientali & Meteo
-                        </h3>
-                        <div className="mb-6">
-                            <SignalBox lat={selectedPoi.coordinates.lat} lng={selectedPoi.coordinates.lng} operator={mobileOperator} />
-                        </div>
-                        {isLoadingAnalysis ? (
-                            <div className="flex flex-col items-center justify-center gap-3 text-zinc-500 py-8">
-                                <Loader2 size={24} className="animate-spin text-orange-500"/> 
-                                <p>Calcolo esposizione e meteo...</p>
-                            </div>
-                        ) : geoAnalysis ? (
-                            <div className="space-y-6">
-                                <div className="grid gap-4">
-                                    <div className="bg-zinc-950 p-4 rounded-2xl border border-zinc-800/50">
-                                        <div className="text-xs text-zinc-500 font-bold mb-2">Morfologia</div>
-                                        <div className="text-lg font-bold text-white leading-tight">{geoAnalysis.terrainType}</div>
-                                        <div className="text-xs text-zinc-500 leading-tight mt-1">Esposizione: {aspect}</div>
-                                    </div>
-                                </div>
-
-                                {!geoAnalysis.weather && geoAnalysis.expiredWeatherAt && (
-                                    <p className="text-xs text-zinc-400">Meteo non disponibile senza rete: la previsione salvata è troppo vecchia ({savedAtLabel(geoAnalysis.expiredWeatherAt)}).</p>
-                                )}
-                                {/* Live Weather Data - Altitude Specific */}
-                                {geoAnalysis.weather && (
-                                    <div className="bg-gradient-to-br from-blue-950/40 to-zinc-950 p-5 rounded-2xl border border-blue-900/30">
-                                        <SavedWeatherNote savedAt={geoAnalysis.weather.savedAt} savedKm={geoAnalysis.weather.savedKm} />
-                                        <div className="flex justify-between items-center mb-6">
-                                            <div className="flex items-center gap-3">
-                                                <div className="p-2 bg-blue-500/10 rounded-lg text-blue-400">
-                                                    {getWeatherIcon(geoAnalysis.weather.conditionCode, geoAnalysis.weather.night)}
-                                                </div>
-                                                <div>
-                                                    <span className="block text-lg font-bold text-zinc-100">{geoAnalysis.weather.description}</span>
-                                                    <span className="text-xs text-blue-300 font-bold">Meteo a quota {selectedPoi.altitude} m</span>
-                                                </div>
-                                            </div>
-                                            <div className="text-3xl font-bold text-white">{Math.round(geoAnalysis.weather.temp)}°</div>
-                                        </div>
-                                        
-                                        {/* ENHANCED SNOW/ICE WIDGET */}
-                                        {(geoAnalysis.weather.snowDepth > 0 || (selectedPoi.altitude > geoAnalysis.weather.freezingLevel && geoAnalysis.weather.temp < 2)) && (
-                                            <div className={`p-4 rounded-2xl border mb-4 flex items-center justify-between ${
-                                                geoAnalysis.weather.snowDepth > 0 
-                                                ? 'bg-gradient-to-r from-blue-900/40 to-indigo-900/40 border-blue-400/30' 
-                                                : 'bg-cyan-900/20 border-cyan-500/30'
-                                            }`}>
-                                                <div className="flex items-center gap-3">
-                                                    <div className={`p-2.5 rounded-full ${geoAnalysis.weather.snowDepth > 0 ? 'bg-white/10' : 'bg-cyan-500/20'}`}>
-                                                        <Snowflake size={24} className={geoAnalysis.weather.snowDepth > 0 ? "text-white" : "text-cyan-400"} />
-                                                    </div>
-                                                    <div>
-                                                        <h4 className="font-bold text-zinc-100 text-sm">
-                                                            {geoAnalysis.weather.snowDepth > 0 ? 'Copertura Nevosa' : 'Rischio Ghiaccio'}
-                                                        </h4>
-                                                        <p className="text-xs text-zinc-400">
-                                                            {geoAnalysis.weather.snowDepth > 0 
-                                                                ? 'Stima del modello meteo, al suolo' 
-                                                                : `Temperatura sotto zero (${Math.round(geoAnalysis.weather.temp)}°C)`}
-                                                        </p>
-                                                    </div>
-                                                </div>
-                                                {geoAnalysis.weather.snowDepth > 0 && (
-                                                    <div className="text-right">
-                                                        <span className="block text-2xl font-bold text-white leading-none">{fmtNum(geoAnalysis.weather.snowDepth, 2)}</span>
-                                                        <span className="text-xs text-blue-200">Metri</span>
-                                                    </div>
-                                                )}
-                                            </div>
-                                        )}
-
-                                        {/* HOURLY FORECAST SCROLL (Timeline Style) */}
-                                        {geoAnalysis.weather.hourly && geoAnalysis.weather.hourly.length > 0 && (
-                                            <div className="mb-6">
-                                                <h4 className="text-xs font-bold text-zinc-400 mb-3 pl-1 flex items-center gap-2">
-                                                    <Clock size={12}/> Prossime 24 Ore
-                                                </h4>
-                                                <div className="flex overflow-x-auto pb-4 gap-3 hide-scrollbar snap-x">
-                                                    {geoAnalysis.weather.hourly.map((h, i) => (
-                                                        <div key={i} className="flex flex-col items-center min-w-[60px] p-2 bg-white/5 rounded-xl border border-white/5 snap-start">
-                                                            <span className="text-[10px] text-zinc-400 font-mono mb-1">{h.time}</span>
-                                                            <div className="mb-1">{getWeatherIcon(h.conditionCode, h.night)}</div>
-                                                            <span className="text-sm font-bold text-white mb-1">{Math.round(h.temp)}°</span>
-                                                            {h.precipProb > 0 ? (
-                                                                <div className="flex flex-col items-center w-full">
-                                                                    <div className="h-8 w-1.5 bg-zinc-800 rounded-full relative overflow-hidden">
-                                                                        <div className="absolute bottom-0 w-full bg-blue-500 rounded-full" style={{ height: `${h.precipProb}%` }}></div>
-                                                                    </div>
-                                                                    <span className="text-[9px] text-blue-400 font-bold mt-1">{h.precipProb}%</span>
-                                                                </div>
-                                                            ) : (
-                                                                <div className="h-12 w-full flex items-end justify-center">
-                                                                    <span className="text-[9px] text-zinc-600">-</span>
-                                                                </div>
-                                                            )}
-                                                        </div>
-                                                    ))}
-                                                </div>
-                                            </div>
-                                        )}
-                                        
-                                        <div className="grid grid-cols-2 gap-3 text-center mb-3">
-                                            <div className="bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50">
-                                                <div className="text-xs text-zinc-500 mb-1">Vento</div>
-                                                <div className="text-sm font-bold text-white">{fmtNum(geoAnalysis.weather.windSpeed)}</div>
-                                                <div className="text-[10px] text-zinc-500">km/h {itCardinal(geoAnalysis.weather.windDirText || '')}</div>
-                                            </div>
-                                            
-                                            <div className={`bg-zinc-950/50 p-3 rounded-xl border border-zinc-800/50 ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'border-blue-500/30 bg-blue-900/10' : ''}`}>
-                                                <div className="text-xs text-zinc-500 mb-1">Zero Termico</div>
-                                                <div className={`text-sm font-bold ${selectedPoi.altitude > geoAnalysis.weather.freezingLevel ? 'text-blue-300' : 'text-white'}`}>{fmtNum(geoAnalysis.weather.freezingLevel, 0)} m</div>
-                                            </div>
-                                        </div>
-
-                                        {/* Meteoblue & Weather Provider Info */}
-                                        <div className="mt-4 pt-3 border-t border-blue-900/40 flex flex-col gap-2">
-                                            <div className="flex items-center justify-between text-[11px] text-zinc-400">
-                                                <span className="flex items-center gap-1.5 text-zinc-300">
-                                                    <span className="w-2 h-2 rounded-full bg-emerald-400"></span>
-                                                    Dati Live: Open-Meteo (DWD ICON-D2 2,2 km / ECMWF)
-                                                </span>
-                                            </div>
-                                            <SiteLink 
-                                                href={`https://www.meteoblue.com/it/tempo/settimana/${selectedPoi.coordinates.lat.toFixed(4)}N${selectedPoi.coordinates.lng.toFixed(4)}E`}
-                                                className="w-full py-2.5 px-3 bg-blue-600/20 hover:bg-blue-600/30 border border-blue-500/40 hover:border-blue-400 text-blue-200 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-all shadow-sm cursor-pointer"
-                                            >
-                                                <Globe size={14} className="text-blue-400"/>
-                                                <span>Confronta con Meteoblue ({selectedPoi.coordinates.lat.toFixed(2)}°, {selectedPoi.coordinates.lng.toFixed(2)}°) ↗</span>
-                                            </SiteLink>
-                                        </div>
-                                    </div>
-                                )}
-                            </div>
-                        ) : (
-                            <div className="text-zinc-500 text-sm p-4 text-center border border-dashed border-zinc-800 rounded-xl">Dati offline non disponibili.</div>
-                        )}
-                    </div>
-
-                    {/* Note Personali & Tag Rapidi da Campo */}
-                    <div className="pb-8">
-                        <div className="flex items-center justify-between mb-3">
-                            <h3 className="text-sm font-bold text-zinc-400">Le tue note da campo</h3>
-                            <span className="text-[10px] font-mono text-emerald-400 bg-emerald-950/40 border border-emerald-800/40 px-2 py-0.5 rounded-md">
-                                Salvate Offline + Backup
-                            </span>
-                        </div>
-                        <div className="flex flex-wrap gap-1.5 mb-3">
-                            {[
-                                'Acqua attiva',
-                                'Fonte secca',
-                                'Legna presente',
-                                'Coperte presenti',
-                                'Stufa funzionante',
-                                'Sentiero agibile',
-                            ].map(tag => (
-                                <button
-                                    key={tag}
-                                    type="button"
-                                    onClick={() => {
-                                        setUserNoteDraft(prev => {
-                                            const clean = prev.trim();
-                                            if (clean.includes(tag)) return prev;
-                                            return clean ? `${clean} • ${tag}` : tag;
-                                        });
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-[11px] text-zinc-300 hover:text-white transition-colors cursor-pointer"
-                                >
-                                    + {tag}
-                                </button>
-                            ))}
-                        </div>
-                        <textarea 
-                            value={userNoteDraft}
-                            onChange={(e) => setUserNoteDraft(e.target.value)}
-                            className="w-full bg-zinc-900 border border-zinc-800 rounded-2xl p-4 text-base text-zinc-200 focus:border-orange-500 outline-none min-h-[120px] resize-none"
-                            placeholder="Scrivi qui appunti, condizioni sentiero, legna, stato fonte, ricordi..."
-                        />
-                        <div className="flex gap-2 mt-3">
-                            <button onClick={saveUserNote} className="flex-1 bg-orange-600 hover:bg-orange-500 text-white text-sm font-bold py-3 px-4 rounded-xl transition-colors cursor-pointer shadow">
-                                Salva Nota Personale
-                            </button>
-                            {userNoteDraft.trim().length > 0 && (
-                                <button
-                                    onClick={() => exportPoisToGpx('single', { ...selectedPoi, userNote: userNoteDraft })}
-                                    className="bg-zinc-800 hover:bg-zinc-700 text-zinc-200 text-xs font-bold py-3 px-4 rounded-xl transition-colors border border-zinc-700 flex items-center gap-1.5 cursor-pointer"
-                                    title="Esporta questo Bivacco con la tua nota in formato GPX"
-                                >
-                                    <Download size={15} className="text-orange-400"/> .GPX
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                </>
-            )}
-        </div>
+  return (
+    <div ref={detailPanelRef} data-detail-page className={`fixed inset-0 z-[6000] flex flex-col bg-zinc-950 transition-transform duration-300 ease-in-out ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
+      <header className="flex shrink-0 items-center gap-3 border-b border-zinc-800 px-4 py-3">
+        <button type="button" onClick={goBack} aria-label={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} title={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:bg-zinc-700">
+          <ChevronLeft size={18} className="text-orange-400" />
+        </button>
+        {selectedPoi && (
+          <div className="min-w-0">
+            <h2 className={`${PANEL_TITLE} break-words leading-snug`}>{selectedPoi.name}</h2>
+            <div className="text-xs text-zinc-300">
+              {selectedPoi.categoryLabel || selectedPoi.type} · <b className="text-zinc-100">{selectedPoi.altitude > 0 ? `${Math.round(selectedPoi.altitude)} m` : isLoadingAnalysis ? '...' : 'Quota non nota'}</b>
+            </div>
+          </div>
+        )}
+      </header>
+      <div ref={detailScrollRef} className="flex-1 space-y-3 overflow-y-auto p-4 pb-20">
+        {selectedPoi && content(selectedPoi)}
       </div>
-    </>
+    </div>
   );
 }

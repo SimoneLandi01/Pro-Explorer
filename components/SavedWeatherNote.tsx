@@ -13,11 +13,11 @@ export const savedAtLabel = (ts: number): string => {
   return `${when} (${agoText(ts)})`;
 };
 
-/** Avviso sopra un meteo salvato: chi guarda deve capire subito che non è in diretta. */
-export default function SavedWeatherNote({ savedAt, savedKm }: { savedAt?: number; savedKm?: number }) {
+/** Avviso sopra un meteo salvato: chi guarda deve capire subito che non è in diretta. plain: dentro un riquadro, senza il suo. */
+export default function SavedWeatherNote({ savedAt, savedKm, plain }: { savedAt?: number; savedKm?: number; plain?: boolean }) {
   if (!savedAt) return null;
   return (
-    <div className="flex items-start gap-2 text-xs leading-snug text-amber-100 bg-amber-500/15 border border-amber-500/40 rounded-xl p-2.5 mb-4 text-left">
+    <div className={`flex items-start gap-2 text-xs leading-snug text-left ${plain ? 'text-amber-200' : 'text-amber-100 bg-amber-500/15 border border-amber-500/40 rounded-xl p-2.5 mb-4'}`}>
       <WifiOff size={15} className="shrink-0 mt-px" />
       <span>
         <b>Previsione salvata, non in diretta.</b> Scaricata {savedAtLabel(savedAt)}

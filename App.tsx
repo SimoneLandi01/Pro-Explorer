@@ -311,6 +311,7 @@ export default function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false); 
   const [selectedPoi, setSelectedPoi] = useState<POI | null>(null);
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(false);
+  const [analysisTry, setAnalysisTry] = useState(0); // «Riprova» del meteo nella scheda completa
   const [viewMode, setViewMode] = useState<'list' | 'map'>('map'); 
   const [geoAnalysis, setGeoAnalysis] = useState<GeoAnalysis | null>(null); 
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
@@ -723,7 +724,7 @@ export default function App() {
       localStorage.setItem('mountpro_notes_backup', JSON.stringify(notesMap));
     } catch (e) {}
     await dbService.savePois([updatedPoi]).catch(err => console.warn('Nota non salvata in archivio:', err));
-    showToast("Nota personale salvata e sincronizzata!");
+    showToast('Nota salvata');
   };
 
   // --- [MODULAR FEATURE 3] GPX WAYPOINT EXPORTER ---
@@ -1917,15 +1918,17 @@ export default function App() {
 
   useEffect(() => {
     if (selectedPoi) {
+      let current = true; // passati a un altro punto, la risposta lenta di questo non vale più (difetto 172)
       setGeoAnalysis(null);
       setIsLoadingAnalysis(true);
       // Supporta sia modalità online che fallback cache/stima offline (analyzeLocationPhysics)
       analyzeLocationPhysics(selectedPoi.coordinates.lat, selectedPoi.coordinates.lng)
         .then(data => {
+            if (!current) return;
             setGeoAnalysis(data);
             setIsLoadingAnalysis(false);
         })
-        .catch(() => setIsLoadingAnalysis(false));
+        .catch(() => { if (current) setIsLoadingAnalysis(false); });
 
       // Auto-risoluzione altitudine dal rilievo se non indicata
       if (!selectedPoi.altitude || selectedPoi.altitude === 0) {
@@ -1942,10 +1945,11 @@ export default function App() {
           })
           .catch(err => console.warn("Altitude auto-resolve error:", err));
       }
-    } else {
-      setGeoAnalysis(null);
+      return () => { current = false; };
     }
-  }, [selectedPoi?.id, isOffline]);
+    setGeoAnalysis(null);
+    setIsLoadingAnalysis(false);
+  }, [selectedPoi?.id, isOffline, analysisTry]);
 
   // Prepara i testi della ricerca appena si apre il pannello, così le prime lettere non aspettano
   useEffect(() => (showSuggestions ? warmLocalSearch(allPois) : undefined), [showSuggestions, allPois]);
@@ -5383,7 +5387,7 @@ export default function App() {
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <PoiDetailPanel {...{ gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setTargetLock, setUserNoteDraft, setViewMode, showToast, targetLock, toggleFavorite, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
+      <PoiDetailPanel {...{ gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis: () => setAnalysisTry(n => n + 1), saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
 
       {/* --- [LOCKED FEATURE] WEATHER PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

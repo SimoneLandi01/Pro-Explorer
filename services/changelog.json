@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.27", "date": "2026-12-29", "changes": [
+    ["migliorato", "Scheda completa di un punto ridisegnata: nome, quota e azioni in alto, poi il resto in ordine. È molto più corta, con pulsanti più grandi."],
+    ["migliorato", "Siti, Google Maps, lista e GPX stanno in fondo alla scheda, sotto «Altro»."],
+    ["corretto", "Meteo di un punto: con poca rete, passando in fretta da un punto all'altro, poteva comparire quello del punto di prima."],
+    ["migliorato", "Fontane e sorgenti: la scheda e «Acqua più vicina» dicono se l'acqua è segnata come potabile."],
+    ["corretto", "I posti a sedere di un'area picnic comparivano come posti letto."],
+    ["corretto", "Rischio ghiaccio: diceva «sotto zero» anche con un grado sopra. Ora scrive la temperatura giusta."]
+  ] },
   { "version": "1.9.26", "date": "2026-12-29", "changes": [
     ["nuovo", "Vibrazione sui punti: un colpetto quando scegli un punto sulla mappa. Si spegne in Impostazioni, Mappa."],
     ["corretto", "Malghe: alcune erano chiamate «Caffè» o «Bar», come in OpenStreetMap. Ora sono «Ristoro», con la ciotola, sulla mappa e nella ricerca."]

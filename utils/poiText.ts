@@ -9,6 +9,8 @@ export function cleanDescription(desc?: string | null): string {
   const d = desc.trim();
   if (/https?:\/\//i.test(d)) return '';
   if (/koordinaten|zur verfügung|laut note|position laut|fixme|todo/i.test(d)) return '';
+  // Frasi scritte dall'app quando la fonte non dice niente
+  if (d === 'Punto di interesse.' || d === 'Struttura in quota.') return '';
   return d;
 }
 

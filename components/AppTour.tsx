@@ -320,7 +320,8 @@ const findElement = (target?: string): HTMLElement | null => {
       const t = (el.innerText || '').trim().toLowerCase();
       if (!t.startsWith(want)) continue;
       const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0) continue;
+      // Di lato fuori dallo schermo: è la scheda completa chiusa, che ha gli stessi pulsanti di quella in basso
+      if (r.width <= 0 || r.height <= 0 || r.left >= window.innerWidth) continue;
       const area = r.width * r.height;
       if (area < bestArea) { best = el; bestArea = area; }
     }

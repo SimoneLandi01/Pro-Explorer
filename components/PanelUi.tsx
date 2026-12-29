@@ -66,6 +66,22 @@ export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key
   return info ? <div className={`relative ${wide ? 'col-span-2' : ''}`}>{tile}<InfoButton id={info} className={INFO_CORNER} /></div> : tile;
 }
 
+/** Pulsanti di un punto, uguali nella scheda in basso e in quella completa: icona sopra, testo sotto, alti 48. */
+export const ACTION = 'flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 text-xs font-semibold';
+export const ACTION_LOOK = {
+  plain: 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700',
+  main: 'border-orange-500 bg-orange-600 text-white active:bg-orange-700',
+  route: 'border-emerald-500/50 bg-emerald-950/70 text-emerald-300 active:bg-emerald-900',
+  on: 'border-orange-500 bg-orange-500/15 text-white',
+};
+export function Action({ icon, label, look, onClick, pressed, title }: { icon: React.ReactNode; label: string; look: keyof typeof ACTION_LOOK; onClick: (e: React.MouseEvent) => void; pressed?: boolean; title: string }) {
+  return (
+    <button type="button" data-card-action onClick={onClick} aria-pressed={pressed} title={title} className={`${ACTION} ${ACTION_LOOK[look]}`}>
+      {icon}<span className="max-w-full truncate">{label}</span>
+    </button>
+  );
+}
+
 /** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */
 export function ColorLegend({ items }: { items: [label: string, color: string][] }) {
   return (

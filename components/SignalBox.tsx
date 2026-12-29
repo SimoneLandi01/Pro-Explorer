@@ -52,7 +52,7 @@ export default function SignalBox({ lat, lng, operator }: Props) {
   const rows = ok ? [...ok.networks].sort((a, b) => Number(b.id === operator) - Number(a.id === operator)) : [];
   return (
     <div data-signal className="rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-2.5 text-zinc-300">
-      <div className="mb-1.5 flex justify-between text-[11px] font-bold text-zinc-400">
+      <div className="mb-1.5 flex justify-between text-xs font-bold text-zinc-400">
         <span className="flex items-center">Segnale del telefono<InfoButton id="signal" className="-my-3.5" /></span><span className="font-normal">stima</span>
       </div>
       {!result && <div className="text-xs text-zinc-400">Calcolo montagne e bosco in mezzo…</div>}
@@ -81,7 +81,7 @@ export default function SignalBox({ lat, lng, operator }: Props) {
               );
             })}
           </div>
-          <div className="mt-1.5 text-[11px] leading-snug text-zinc-400">{signalSummary(ok.networks, ok.edge)}</div>
+          <div className="mt-1.5 text-xs leading-snug text-zinc-400">{signalSummary(ok.networks, ok.edge)}</div>
         </>
       )}
     </div>

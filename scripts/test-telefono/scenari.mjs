@@ -32,6 +32,16 @@ const drawn = p => p.js('return __mlMap.queryRenderedFeatures().length');
 const press = async (p, x, y) => { await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] }); await sleep(900); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); };
 const opfs = body => `const d=await (await navigator.storage.getDirectory()).getDirectoryHandle('offline-maps'); ${body}`;
 
+/** Il primo rifugio da solo sulla mappa (i gruppi hanno un numero), portato al centro: dove toccarlo. Serve il filtro «Rifugio» */
+const PINS = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>e.querySelector("svg")&&!/\\d/.test(e.innerText)&&!e.closest("[data-home-marker]")&&!e.querySelector("[data-home-marker]"))';
+const hut = async p => {
+  await go(p, [11.812, 46.488], 13.5); await p.until(`${PINS}.length`, 6000, 'segnaposto di un rifugio');
+  await p.js(`const r=${PINS}[0].getBoundingClientRect(), m=__mlMap.getContainer().getBoundingClientRect(); __mlMap.jumpTo({center:__mlMap.unproject([r.x+r.width/2-m.x,r.y+r.height/2-m.y]),zoom:15})`); await sleep(1500);
+  const at = await p.js(`const m=[innerWidth/2,innerHeight/2]; return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`);
+  ok(at && Math.hypot(at[0] - 180, at[1] - 400) < 120, `segnaposto lontano dal centro: ${at}`); return at;
+};
+const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('Applica e mostra'); await sleep(900); };
+
 /** Le funzioni con il pulsante «i», lette dall'elenco dei testi */
 const ALL_INFO = [...fs.readFileSync(new URL('../../services/infoTexts.ts', import.meta.url), 'utf8').matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
 
@@ -778,33 +788,75 @@ const S = {
     const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).map(w=>w.name)`));
     const clear = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
     const card = 'document.querySelector("[data-point-card]")';
-    // Il primo rifugio da solo (i gruppi hanno un numero), portato al centro della mappa
-    const PINS = '[...document.querySelectorAll(".maplibregl-marker")].filter(e=>e.querySelector("svg")&&!/\\d/.test(e.innerText)&&!e.closest("[data-home-marker]")&&!e.querySelector("[data-home-marker]"))';
-    const hut = async () => {
-      await go(p, [11.812, 46.488], 13.5); await p.until(`${PINS}.length`, 6000, 'segnaposto di un rifugio');
-      await p.js(`const r=${PINS}[0].getBoundingClientRect(), m=__mlMap.getContainer().getBoundingClientRect(); __mlMap.jumpTo({center:__mlMap.unproject([r.x+r.width/2-m.x,r.y+r.height/2-m.y]),zoom:15})`); await sleep(1500);
-      const at = await p.js(`const m=[innerWidth/2,innerHeight/2]; return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`);
-      ok(at && Math.hypot(at[0] - 180, at[1] - 400) < 120, `segnaposto lontano dal centro: ${at}`); return at;
-    };
     try {
       await p.js(`localStorage.setItem('${KEY}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${KEY}') || '{}'), mobileOperator: 'iliad' }))`);
       await clear(); await p.reload(); p.errors.length = 0;
-      await p.tap(T('filters')); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('Applica e mostra'); await sleep(900);
-      await p.tapXY(...await hut()); await p.until(card, 4000, 'scheda in basso'); await sleep(900);
+      await onlyHuts(p);
+      await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(900);
       ok(await p.js('return document.querySelectorAll("[data-point-card]").length') === 1, 'più di una scheda');
-      const acts = await p.js('return [...document.querySelectorAll("[data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:Math.round(r.height),w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
+      const acts = await p.js('return [...document.querySelectorAll("[data-point-card] [data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:Math.round(r.height),w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
       ok(acts.length === 4 && acts.every(a => a.h >= 44 && !a.cut && a.y === acts[0].y && Math.abs(a.w - acts[0].w) <= 1), `pulsanti della scheda: ${JSON.stringify(acts)}`);
       await p.until(`/Iliad/i.test(${card}.innerText) && document.querySelector("[data-operator-signal]")`, 10000, 'segnale della rete scelta');
       ok(await p.js(`const m=document.querySelector("[data-selected-poi]").getBoundingClientRect(), c=${card}.getBoundingClientRect(); return m.bottom<=c.top`), 'la scheda copre il segnaposto');
       back(); await p.until(`!${card}`, 4000, 'Indietro chiude la scheda');
-      await p.tapXY(...await hut()); await p.until(card, 4000, 'scheda riaperta'); await sleep(600);
+      await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda riaperta'); await sleep(600);
       await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'la X chiude la scheda');
       await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'barra di disegno'); await sleep(900);
-      await p.tapXY(...await hut()); await sleep(1200);
+      await p.tapXY(...await hut(p)); await sleep(1200);
       const names = await wps(); ok(names.length === 1, `tappe dopo il tocco sul rifugio: ${names}`); ok(!await p.js(`return !!${card}`), 'scheda aperta mentre si disegna');
       ok(!p.errors.length, p.errors[0]);
       return `4 pulsanti uguali (${acts.map(a => a.t).join(', ')}; ${acts[0].w}×${acts[0].h}), segnale Iliad, X e Indietro chiudono, nel disegno mette la tappa`;
     } finally { await clear(); await p.reload(`if(!sessionStorage.__imp){sessionStorage.__imp=1;${impostazioni === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(impostazioni)})`}}`); }
+  },
+  /** Richiesta 44: scheda completa leggibile (testi da 12, pulsanti da 44, un solo livello di riquadri), Indietro un punto alla volta */
+  async 'scheda-completa'(p) {
+    const D = 'document.querySelector("[data-detail-page]")', title = () => p.js(`return ${D}.querySelector('h2')?.innerText`);
+    const wps = p => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`)), clear = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+    const shown = `${D}.getBoundingClientRect().left === 0`, card = 'document.querySelector("[data-point-card]")';
+    try {
+      await clear(); await p.reload(); p.errors.length = 0; await onlyHuts(p);
+      await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(500); await p.tap('Dettagli'); await p.until(shown, 4000, 'scheda completa');
+      const name = await title();
+      await p.until(`!/Cerco il meteo|Calcolo montagne/.test(${D}.innerText)`, 12000, 'meteo e segnale'); await sleep(300);
+      const look = `const d=${D}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.title||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
+        return { alta:d.lastElementChild.scrollHeight, azioni:[...d.querySelectorAll('[data-card-action]')].map(e=>[name(e),Math.round(r(e).bottom)]), dati:d.querySelector('[data-facts]')?.innerText.replace(/\\s+/g,' '),
+          bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>r(e).height<43.5).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
+          fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!/truncate/.test(e.className)&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box], [data-box] [data-signal]').length }`;
+      const v = await p.js(look);
+      ok(v.azioni.map(a => a[0]).join() === 'Mappa,Percorso,Punta,Preferito' && v.azioni.every(a => a[1] < 260), `azioni in alto: ${JSON.stringify(v.azioni)}`);
+      ok(/Acqua (Presente|Assente|Non indicata) Stufa/.test(v.dati), `dati: ${v.dati}`);
+      ok(!v.bassi.length, `pulsanti bassi: ${v.bassi}`); ok(!v.piccoli.length, `testi piccoli: ${v.piccoli}`); ok(!v.fuori.length, `testi tagliati o fuori: ${v.fuori}`);
+      ok(v.dentro === 0, 'riquadri dentro riquadri'); ok(v.alta < 2100, `scheda lunga ${v.alta}`); // prima 2713
+      // Senza rete i siti restano, grigi: la scritta «Serve la rete» non deve uscire dal pulsante
+      await fintaRete(p, false); await sleep(300); const off = await p.js(look), grey = await p.js(`return ${D}.querySelectorAll('[aria-disabled="true"]').length`); await fintaRete(p, true);
+      ok(grey >= 2 && !off.fuori.length && !off.bassi.length && !off.piccoli.length, `senza rete: ${grey} siti grigi, fuori: ${off.fuori}, bassi: ${off.bassi}, piccoli: ${off.piccoli}`);
+      // Fonte vicina, poi Indietro: prima il rifugio, poi la scheda in basso
+      await p.tap('[data-water]'); await sleep(500); ok(await p.js(`return ${D}.querySelector('[aria-label^="Torna a "]')?.ariaLabel`) === `Torna a ${name}`, 'la freccia non torna al rifugio');
+      back(); await sleep(700); ok(await title() === name && await p.js(`return ${shown}`), `dopo Indietro: ${await title()}`);
+      back(); await p.until(card, 4000, 'Indietro torna alla scheda in basso'); await sleep(400);
+      await p.tap('Dettagli'); await p.until(shown, 4000, 'scheda completa'); await sleep(400);
+      await p.js(`${D}.querySelector('[title="Aggiungi al percorso"]').click()`); await p.until(`!(${shown})`, 4000, 'Percorso torna alla mappa'); await sleep(600);
+      ok(await wps(p) === 1, 'il rifugio non è nel percorso'); ok(!p.errors.length, p.errors[0]);
+      return `alta ${v.alta} punti, 4 azioni in alto, ${v.dati}; Indietro un punto alla volta; senza rete ${grey} siti grigi`;
+    } finally { await fintaRete(p, true).catch(() => {}); await clear(); await p.reload(); }
+  },
+  /** Difetto 172: la risposta lenta del punto di prima non finisce sotto il punto aperto; servizio muto: «Riprova» chiede di nuovo */
+  async 'meteo-in-ritardo'(p) {
+    const D = 'document.querySelector("[data-detail-page]")', K = 'mountpro_geo_analysis_cache_v2', cache = await p.js(`return localStorage.getItem('${K}')`);
+    try {
+      await p.reload(); p.errors.length = 0; await onlyHuts(p); const at = await hut(p);
+      // Meteo finto: il primo punto risponde dopo 4 s con 41 gradi, il secondo subito con 7; poi il servizio tace
+      await p.js(`localStorage.removeItem('${K}'); window.__chieste=0; window.__muto=false; const f=window.fetch; window.__fetch=f; window.fetch=async(u,o)=>{ const s=String(u?.url??u); if(!s.includes('api.open-meteo.com/v1/forecast')) return f.call(window,u,o);
+        const n=++window.__chieste; if(window.__muto) throw new TypeError('muto'); if(n===1) await new Promise(r=>setTimeout(r,4000));
+        const d=new Date(), z=x=>String(x).padStart(2,'0'), day=d.getFullYear()+'-'+z(d.getMonth()+1)+'-'+z(d.getDate()), time=Array.from({length:24},(_,i)=>day+'T'+z(i)+':00'), all=v=>time.map(()=>v);
+        return new Response(JSON.stringify({hourly:{time,temperature_2m:all(n===1?41:7),weather_code:all(0),precipitation_probability:all(0),wind_speed_10m:all(3),freezing_level_height:all(3000)},daily:{time:[day],uv_index_max:[1]}})); }`);
+      await p.tapXY(...at); await p.until('document.querySelector("[data-point-card]")', 4000, 'scheda in basso'); await p.tap('Dettagli'); await p.until(`${D}.getBoundingClientRect().left === 0`, 3000, 'scheda completa'); await sleep(300);
+      await p.js(`${D}.querySelector('[data-water]').click()`); await p.until(`/7°/.test(${D}.innerText)`, 9000, 'meteo del secondo punto'); await sleep(4500);
+      ok(!/41°/.test(await p.js(`return ${D}.innerText`)), 'il meteo del punto di prima è finito sotto quello aperto');
+      await p.js(`window.__muto=true; localStorage.removeItem('${K}'); ${D}.querySelectorAll('[data-water]')[1].click()`); await p.until(`/non risponde/.test(${D}.innerText)`, 10000, 'avviso che il servizio non risponde');
+      await p.js('window.__muto=false'); await p.tap('Riprova'); await p.until(`/7°/.test(${D}.innerText)`, 9000, 'meteo dopo «Riprova»'); ok(!p.errors.length, p.errors[0]);
+      return 'resta il meteo del punto aperto; «Riprova» lo richiede davvero';
+    } finally { await p.reload(`if(!sessionStorage.__met){sessionStorage.__met=1;${cache === null ? `localStorage.removeItem('${K}')` : `localStorage.setItem('${K}',${JSON.stringify(cache)})`}}`); await p.js('sessionStorage.removeItem("__met")'); }
   },
   /** Difetto 92: la scheda di una cima mostra solo la quota scritta nella mappa, non anche quella stimata dal rilievo */
   async quota(p) {
@@ -1318,7 +1370,7 @@ const S = {
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(600);
     await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
     await check('drawModes', `document.querySelector('[data-tour="draw-mode"]')?.innerText`);
-    // Punto qualsiasi, tenendo premuto: valanghe; poi la scheda completa di un luogo dalla Lista: Punta.
+    // Punto qualsiasi, tenendo premuto: valanghe; poi un luogo dalla Lista e «Punta»: la «i» è nella scheda della destinazione.
     // Senza la traccia di prima, che prenderebbe il tocco
     await p.js(setTracks([])); await p.reload();
     await go(p, CANAZEI, 14); await sleep(600); await press(p, 180, 400); await p.until(`document.querySelector('[data-point-card]')`, 5000, 'scheda del punto'); await sleep(500);
@@ -1326,7 +1378,8 @@ const S = {
     await check('avalanche', `String(!!document.querySelector('[data-point-card]'))`);
     await p.js(`document.querySelector('[data-point-card] [aria-label^="Chiudi"]').click()`); await sleep(500);
     await p.tap('[data-tour="list"]'); await sleep(800); await p.js(`document.querySelector('[id^="poi-card-"]').click()`); await sleep(900);
-    await check('target', `/Punta con la bussola/.test(document.body.innerText)+''`); await p.reload();
+    await p.js(`document.querySelector('[data-detail-page] [title^="Direzione e distanza"]').click()`); await sleep(900);
+    await check('target', `String(!!document.querySelector('[aria-label="Togli destinazione"]'))`); await p.tap('[aria-label="Togli destinazione"]'); await sleep(300); await p.reload();
     await openSettings(p); await p.tap('Il mio profilo'); await sleep(500); await check('pace', `document.querySelectorAll('input[type=range]').length`);
     await p.reload(); await openSettings(p); await p.tap('Dati e backup'); await sleep(500);
     for (const id of ['forceOffline', 'clearData']) await check(id, `(localStorage.getItem('mountpro_user_settings_v1')||'-')+/Tocca di nuovo/.test(document.body.innerText)`);
@@ -1532,7 +1585,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, goccia: 60 };
+const LIMITE = { info: 90, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

@@ -270,7 +270,9 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
         const hasRoof = type === POIType.BIVOUAC || type === POIType.REFUGE || el.tags.amenity === 'shelter';
         
         // --- EXTENDED DATA EXTRACTION ---
-        const capacity = el.tags.sleeping_places || el.tags.capacity ? parseInt(el.tags.sleeping_places || el.tags.capacity) : undefined;
+        // Posti letto: solo dove si dorme. In un'area picnic o a una fontana `capacity` conta altro
+        const beds = type === POIType.BIVOUAC || type === POIType.REFUGE ? el.tags.sleeping_places || el.tags.capacity : undefined;
+        const capacity = beds ? parseInt(beds) : undefined;
         const operator = el.tags.operator;
         const website = el.tags.website || el.tags['contact:website'] || el.tags.url;
         const access = el.tags.access; // yes, private, permit

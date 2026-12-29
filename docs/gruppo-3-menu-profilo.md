@@ -1,6 +1,6 @@
 # Gruppo 3: menu e profilo
 
-Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31, 36 e 44 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Punto 4 fatto (1.9.24 e 1.9.25). Punto 5 fatto (1.9.26). Prossimo: le schermate deboli (44), punto 6.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
+Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31, 36 e 44 di `docs/richieste-27-12-2026.md`. Preparata il 27/12/2026. **Punti 1 e 2 fatti (1.9.15, 1.9.16 e 1.9.17). Punto 3 fatto (1.9.18, 1.9.19 e 1.9.22). Punto 4 fatto (1.9.24 e 1.9.25). Punto 5 fatto (1.9.26). Punto 6, schermate deboli (44): fatta la scheda completa (1.9.27), prossima il Meteo.** Una versione per punto, nell'ordine sotto. Leggere prima `docs/regole-interazione.md` e `docs/mappa-menu.md`.
 
 ## Ordine
 
@@ -50,6 +50,11 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31, 36 e 44 di `docs/richieste-27-12-202
    - **Prove della 13:** `tests/postiMeteo.test.tsx`, scenario `posti-meteo` (rete vera).
 5. **Vibrazione** al tocco di un punto (36): interruttore nelle Impostazioni, una scelta sola per tutta l'app. **Fatto con la 1.9.26:** `services/vibration.ts` è l'unico posto che fa vibrare il telefono (lo controlla un test); interruttore «Vibrazione sui punti» in Impostazioni › Mappa (`vibrateOnPoint`, accesa di base come prima). Vibra tenendo premuto sulla mappa (sempre, come prima) e quando un tocco apre la scheda di un segnaposto (`openPoiCard`) o di una webcam. Un tocco che mette una tappa, sceglie la casa o apre un gruppo non fa vibrare. Due richieste entro 0,3 s contano una. Se la pressione prolungata è il primo gesto dopo l'avvio, il colpetto arriva alzando il dito (difetto 169): con l'APK nuovo (gruppo 5) valutare la vibrazione nativa. Prove: `tests/malgheVibrazione.test.ts`, scenari `vibrazione`, `vibrazione-segnaposto` e `webcam`.
 6. **Schermate deboli** (44): elenco e proposte in `docs/analisi-grafica.md`, punto 5. È del 23/12/2026: prima riguardare ogni schermata sul telefono, perché alcune cose sono già cambiate (il Meteo dice il posto dalla 1.9.25), e scrivere qui che cosa resta. Una schermata per versione; la prima è la scheda completa del punto (`components/PoiDetailPanel.tsx`), la più confusa.
+   - **Scheda completa del punto: fatta con la 1.9.27.** Nome e quota nella testata; quattro azioni in alto (`Action` in `components/PanelUi.tsx`, le stesse della scheda in basso); poi dati, meteo, luce, acqua vicina, segnale, note e «Altro». Un solo livello di riquadri, nessun testo sotto 12, nessun pulsante sotto 44; altezza da 2713 a circa 1550 punti. I dati vengono da `utils/mapPoint.ts` (`detailFacts`, `detailText`, `iceRisk`), le ore del meteo da `components/HourlyStrip.tsx`, uguale nel pannello Meteo. Prove: `tests/schedaCompleta.test.tsx`, scenari `scheda-completa` e `meteo-in-ritardo`. Corretti insieme i difetti 170-173.
+   - **Prossima: Meteo** (`components/WeatherPanel.tsx`), riguardato sul telefono il 29/12/2026. Il posto ora si legge; restano sigle e inglese («Cop.», «Prob.», «Umid.», «AQI», «UV Index», «0° Termico»), testi piccoli e un'icona enorme che spinge in basso i dati. Riusare i pezzi della scheda completa (riquadro, dato con il nome sopra). La guida cerca «Previsione Oraria»: se cambia il titolo, cambiare il passo `weather.hourly`.
+   - **Lista,** riguardata lo stesso giorno: con i filtri accesi non è vuota, ma i primi punti non sono i più vicini, e ogni riquadro è mezzo vuoto. Da controllare con nessun tipo scelto.
+   - **Ricerca «rifugio»:** il difetto c'è ancora, i primi risultati si chiamano solo «Rifugio» e stanno a oltre 50 km.
+   - **Filtri:** da riguardare; l'esportazione GPX è ancora lì.
 
 ## Dove si lavora
 

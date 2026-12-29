@@ -10,7 +10,7 @@ import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import SignalBox, { OperatorSignal } from './SignalBox';
 import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
-import { CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import { ACTION, ACTION_LOOK, Action, CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
 import SiteLink from './SiteLink.tsx';
 import type { WeatherTarget } from '../services/weatherPlaces.ts';
 
@@ -44,21 +44,6 @@ export interface InspectedPointCardProps {
   showToast: (msg: string) => void;
   toggleWaypointInTour: any;
   weatherOverlayActive: any;
-}
-
-const ACTION = 'flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 text-xs font-semibold';
-const PLAIN = 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700';
-const MAIN = 'border-orange-500 bg-orange-600 text-white active:bg-orange-700';
-const ROUTE = 'border-emerald-500/50 bg-emerald-950/70 text-emerald-300 active:bg-emerald-900';
-const ON = 'border-orange-500 bg-orange-500/15 text-white';
-
-/** Pulsante della scheda: tutti uguali, icona sopra e testo sotto. */
-function Action({ icon, label, look, onClick, pressed, title }: { icon: React.ReactNode; label: string; look: string; onClick: (e: React.MouseEvent) => void; pressed?: boolean; title: string }) {
-  return (
-    <button type="button" data-card-action onClick={onClick} aria-pressed={pressed} title={title} className={`${ACTION} ${look}`}>
-      {icon}<span className="max-w-full truncate">{label}</span>
-    </button>
-  );
 }
 
 export default function InspectedPointCard(props: InspectedPointCardProps) {
@@ -221,12 +206,12 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
       {/* Quattro azioni, tutte alte uguali: la prima cambia tra punto dell'elenco e punto qualsiasi */}
       <div className="mt-2.5 grid grid-cols-4 gap-1.5">
         {poi ? (
-          <Action icon={<Info size={17} />} label="Dettagli" look={MAIN} onClick={openDetails} title="Apri la scheda completa" />
+          <Action icon={<Info size={17} />} label="Dettagli" look="main" onClick={openDetails} title="Apri la scheda completa" />
         ) : (
           <SiteLink
             data-card-action
             href={`https://www.google.com/maps/search/?api=1&query=${lat.toFixed(6)},${lng.toFixed(6)}`}
-            className={`${ACTION} ${PLAIN}`}
+            className={`${ACTION} ${ACTION_LOOK.plain}`}
             title="Apri il punto in Google Maps"
           >
             <MapPin size={17} /><span>Maps</span>
@@ -235,7 +220,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         <Action
           icon={<Route size={17} />}
           label="Percorso"
-          look={inRoute ? ON : ROUTE}
+          look={inRoute ? 'on' : 'route'}
           pressed={inRoute}
           title={inRoute ? 'Togli dal percorso' : 'Aggiungi al percorso'}
           onClick={() => toggleWaypointInTour({
@@ -246,12 +231,12 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
           })}
         />
         {poi ? (
-          <Action icon={<Compass size={17} />} label="Punta" look={isTarget ? ON : PLAIN} pressed={isTarget} title="Direzione e distanza dalla tua posizione" onClick={() => toggleTarget(poi)} />
+          <Action icon={<Compass size={17} />} label="Punta" look={isTarget ? 'on' : 'plain'} pressed={isTarget} title="Direzione e distanza dalla tua posizione" onClick={() => toggleTarget(poi)} />
         ) : (
           <Action
             icon={<Compass size={17} />}
             label="Punta"
-            look={pickingTargetOrigin ? ON : PLAIN}
+            look={pickingTargetOrigin ? 'on' : 'plain'}
             pressed={!!pickingTargetOrigin}
             title="Scegli un altro punto da puntare da qui"
             onClick={() => {
@@ -261,9 +246,9 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
           />
         )}
         {poi ? (
-          <Action icon={<Heart size={17} className={isFavorite ? 'fill-red-400 text-red-400' : ''} />} label="Preferito" look={isFavorite ? ON : PLAIN} pressed={isFavorite} title={isFavorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'} onClick={e => toggleFavorite(e, poi)} />
+          <Action icon={<Heart size={17} className={isFavorite ? 'fill-red-400 text-red-400' : ''} />} label="Preferito" look={isFavorite ? 'on' : 'plain'} pressed={isFavorite} title={isFavorite ? 'Togli dai preferiti' : 'Aggiungi ai preferiti'} onClick={e => toggleFavorite(e, poi)} />
         ) : (
-          <Action icon={<Plus size={17} />} label="Salva" look={MAIN} onClick={handleSaveWaypointFromPoint} title="Salva nei tuoi punti" />
+          <Action icon={<Plus size={17} />} label="Salva" look="main" onClick={handleSaveWaypointFromPoint} title="Salva nei tuoi punti" />
         )}
       </div>
       <GpxPointButton gpxPoint={gpxPoint} className="mt-1.5" />

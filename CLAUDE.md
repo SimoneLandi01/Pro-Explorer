@@ -33,7 +33,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni svuota`; rete e modalità offline: `senza-rete offline-forzato` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
   - GPX e tracce: `scheda-traccia punti-gpx partenza ripara dislivello gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
   - Mappe e livelli: `legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
-  - Scheda di un punto, segnale: `scheda quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
+  - Scheda di un punto, segnale: `scheda scheda-completa meteo-in-ritardo quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca rete-assente`
   - Meteo: `radar meteo-scaduto posti-meteo` (serve la rete vera)
   - Disegno percorso: `disegno disegno-avviso pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`; pulsanti «i»: `info`

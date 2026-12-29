@@ -78,7 +78,7 @@ La traccia è la stessa. Le quote sono diverse perché quelle del GPX di prova e
 
 ### 5. Schermate deboli
 
-- **Scheda completa del punto: la più confusa.** Riquadri dentro riquadri dentro riquadri, una decina di colori, testi che escono dal riquadro («Stufa/Riscaldamento», «Fine crepuscolo»), frase vuota «Punto di interesse.», previsioni orarie con metà riquadro vuoto. Proposta: nome, quota e azioni in alto; poi meteo, acqua vicina, note. Un solo livello di riquadri.
+- **Scheda completa del punto: la più confusa (fatta, 1.9.27).** Riquadri dentro riquadri dentro riquadri, una decina di colori, testi che escono dal riquadro («Stufa/Riscaldamento», «Fine crepuscolo»), frase vuota «Punto di interesse.», previsioni orarie con metà riquadro vuoto. Proposta: nome, quota e azioni in alto; poi meteo, acqua vicina, note. Un solo livello di riquadri.
 - **Meteo:** ordinato, ma non dice per quale posto vale («Meteo Area»), e ha sigle e inglese: «Dew Point», «AQI», «UV Index», «0% Cop.», «Prob.».
 - **Lista:** all'inizio è vuota, perché mostra solo i tipi scelti nei Filtri. Proposta: mostrare subito i punti più vicini.
 - **Ricerca «rifugio»:** propone posti chiamati solo «Rifugio» a oltre 50 km, non i rifugi vicini. Proposta: una parola generica vale come categoria.
