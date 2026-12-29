@@ -93,7 +93,7 @@ export default function SportPage({ sport, choose, state: s, edit, reset, rename
           </MenuGroup>
           <h4 className={`${SECTION_TITLE} flex items-center pt-1`}>Passo, per i tempi stimati<InfoButton id="pace" className="-my-3" /></h4>
           <PaceSliders pace={s.pace} onChange={v => edit(x => ({ ...x, pace: { ...x.pace, ...v, pacePreset: 'custom' } }))} />
-          <button type="button" onClick={reset} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-200 active:bg-zinc-700 cursor-pointer">
+          <button type="button" onClick={reset} className="flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-200 active:bg-zinc-700 cursor-pointer">
             <RotateCcw size={14} /> {id === 'custom' ? 'Riparti dalle scelte di Explorer' : 'Rimetti i valori di partenza'}
           </button>
         </section>

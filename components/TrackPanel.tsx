@@ -343,7 +343,7 @@ export default function TrackPanel(props: TrackPanelProps) {
 
                  {/* Copia nuova da salvare o mandare: il file di partenza non si tocca */}
                  {isTrackPanelExpanded && !trackEditActive && (
-                   <button type="button" data-tour="track-export" onClick={() => exportTrack(track!)} className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-200 active:bg-zinc-700">
+                   <button type="button" data-tour="track-export" onClick={() => exportTrack(track!)} className="flex touch min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-200 active:bg-zinc-700">
                      <Download size={14} className="text-orange-400" /> Esporta GPX{mine.length ? ` con ${mine.length} ${mine.length === 1 ? 'punto' : 'punti'}` : ''}
                    </button>
                  )}

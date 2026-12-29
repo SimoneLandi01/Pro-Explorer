@@ -8,7 +8,7 @@ import { fmtKm } from '../utils/poiText.ts';
 import { KindIcon } from './KindIcon.tsx';
 
 /** Pulsante a destra della riga */
-export const ROW_BUTTON = 'flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border';
+export const ROW_BUTTON = 'flex touch-all h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border';
 
 export default function PoiRow({ poi, from, onOpen, look = '', id, facts, badge, children }: {
   key?: React.Key;

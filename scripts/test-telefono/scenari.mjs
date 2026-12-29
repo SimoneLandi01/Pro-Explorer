@@ -6,6 +6,8 @@ import { Page, adb, back, inFront, launch, PKG, sleep, cableLost, waitPhone } fr
 
 /** Quanti punti dice il pulsante in fondo ai Filtri */
 const SHOWN = `return +document.querySelector('[data-show-points]').dataset.showPoints`;
+/** Quanto prende davvero il dito, in pixel: dal centro del pulsante verso fuori finché risponde lui (bassi da vedere, 29/12/2026) */
+const FINGER = `const finger=e=>{const at=(x,y)=>document.elementFromPoint(x,y)?.closest('button,a,[role=link]')===e;let r=e.getBoundingClientRect();const back=[];if(r.top<80||r.bottom>innerHeight-80){for(let q=e.parentElement;q;q=q.parentElement)back.push([q,q.scrollTop,q.scrollLeft]);e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}const done=v=>{for(const[q,a,b]of back){q.scrollTop=a;q.scrollLeft=b}return v};const x=r.left+r.width/2,y=r.top+r.height/2;if(!at(x,y))return done({h:0,w:0});let u=0,d=0,l=0,k=0;while(u<80&&at(x,y-u-1))u++;while(d<80&&at(x,y+d+1))d++;while(l<80&&at(x-l-1,y))l++;while(k<80&&at(x+k+1,y))k++;return done({h:u+d+1,w:l+k+1})};`;
 const CANAZEI = [11.7706, 46.4769], PORDOI = [11.8117, 46.4878];
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
@@ -120,7 +122,10 @@ const S = {
     // Difetto 187: il punto cercato, fuori dai filtri, non conta e non finisce nel file
     await p.tap('[data-show-points]'); await sleep(400); await p.tap('[data-tour="search"]'); await sleep(600);
     await p.js(`const i=document.querySelector('form input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(document.activeElement.tagName==='INPUT'?document.activeElement:i,'passo pordoi'); (document.activeElement.tagName==='INPUT'?document.activeElement:i).dispatchEvent(new Event('input',{bubbles:true}))`);
-    await p.until(`document.querySelector('[data-poi-row]')`, 8000, 'risultati di «passo pordoi»'); await sleep(500); await p.js(`document.querySelector('[data-poi-row]').click()`); await sleep(1500);
+    await p.until(`document.querySelector('[data-poi-row]')`, 8000, 'risultati di «passo pordoi»'); await sleep(500);
+    // Difetto 189: scegliere un luogo salva solo quello; riscriveva tutti i punti e l'avvio dopo aspettava 2 secondi in più
+    await p.js(`const o=IDBObjectStore.prototype.put; window.__scritti=0; IDBObjectStore.prototype.put=function(...a){ if(this.name==='pois') window.__scritti++; return o.apply(this,a) }; document.querySelector('[data-poi-row]').click()`); await sleep(1500);
+    const written = await p.js('return window.__scritti'); ok(written < 50, `scelto un luogo, riscritti ${written} punti`);
     ok(await count() === 0, `il punto cercato conta nei Filtri: ${await count()}`);
     // Difetto 186: dalla Lista senza tipi si scaricano gli stessi punti che si vedono, non 0
     await p.reload(); await sleep(600); await p.tap('[data-tour="list"]'); await sleep(900); await p.tap('[data-tour="filters"]'); await sleep(500); const all = await count(); ok(all > 20000, `dalla Lista: ${all}`);
@@ -212,8 +217,8 @@ const S = {
     await drag([0.5, 0.5]); ok(!await span() && await marks() === 1, 'con un dito solo resta il confronto');
     // Intera: pulsanti sotto il profilo, un dito sposta il punto più vicino
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700);
-    const under = await p.js(`const b=document.querySelector('[data-profile]').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-tour="track-compare"] button,[data-tour="track-places"] button')].map(e=>{const r=e.getBoundingClientRect();return r.top>=b&&r.height>=44})`);
-    ok(under.length === 2 && under.every(Boolean), 'pulsanti non sotto il profilo o troppo piccoli');
+    const under = await p.js(`${FINGER}const b=document.querySelector('[data-profile]').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-tour="track-compare"] button,[data-tour="track-places"] button')].map(e=>{const h=finger(e).h,r=e.getBoundingClientRect();return {sotto:r.top>=b,h}})`);
+    ok(under.length === 2 && under.every(b => b.sotto && b.h >= 43), `pulsanti non sotto il profilo o troppo piccoli: ${JSON.stringify(under)}`);
     await p.tap('Confronta due punti'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
     await drag([0.75, 0.999]); await drag([0.5, 0.001]); t = await span(); ok(/^6,0 km \+(29|30)\d m -(29|30)\d m .*media 0%/.test(t), `scheda intera: ${t}`);
     const over = await p.js(`return [...document.querySelector('[data-profile] .grid').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
@@ -276,7 +281,7 @@ const S = {
     ok(await visto(PANCA) >= 1, 'il punto del file non è sulla mappa');
     const at = await p.js(`const q=__mlMap.project([${VUOTO}]),m=__mlMap.getContainer().getBoundingClientRect();return [q.x+m.x,q.y+m.y]`);
     await press(p, ...at); await p.until(`document.querySelector('[data-gpx-point]')`, 6000, 'pulsante «Aggiungi al GPX»'); await sleep(700);
-    const box = await p.js(`const r=document.querySelector('[data-gpx-point]').getBoundingClientRect();return{h:r.height,dentro:r.bottom<=innerHeight&&r.right<=innerWidth}`); ok(box.h >= 44 && box.dentro, `pulsante fuori posto: ${JSON.stringify(box)}`);
+    const box = await p.js(`${FINGER}const e=document.querySelector('[data-gpx-point]'),h=finger(e).h,r=e.getBoundingClientRect();return{h,dentro:r.bottom<=innerHeight&&r.right<=innerWidth}`); ok(box.h >= 43 && box.dentro, `pulsante fuori posto: ${JSON.stringify(box)}`);
     await p.tap('[data-gpx-point]'); await sleep(900); ok((await wpts()).length === 2, 'punto non aggiunto');
     await p.tap('Annulla'); await sleep(900); ok((await wpts()).length === 1, '«Annulla» non toglie il punto');
     await p.tap('[data-gpx-point]'); await sleep(900); const nomi = await wpts(); ok(nomi.length === 2, 'punto non rimesso');
@@ -343,7 +348,7 @@ const S = {
     const prima = await linea(); ok(lontano(prima) > 5, 'traccia di prova già giusta: la prova non vale');
     // Anteprima: scheda bassa, linea verde sulla mappa, traccia ancora uguale; Indietro lascia tutto com'era
     await intera(); await p.tap('Ripara'); const ms = await pronta();
-    const vista = () => p.js(`const c=document.querySelector('[data-track-repair]').closest('.fixed'),r=c.getBoundingClientRect(),b=[...document.querySelectorAll('[data-track-repair] button')].map(e=>e.getBoundingClientRect());return{parte:r.height/innerHeight,dentro:b.length===2&&b.every(x=>x.bottom<=innerHeight&&x.height>=44),testo:c.innerText.replace(/\\s+/g,' '),verde:__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length}`);
+    const vista = () => p.js(`${FINGER}const c=document.querySelector('[data-track-repair]').closest('.fixed'),r=c.getBoundingClientRect(),b=[...document.querySelectorAll('[data-track-repair] button')].map(e=>({bottom:e.getBoundingClientRect().bottom,h:finger(e).h}));return{parte:r.height/innerHeight,dentro:b.length===2&&b.every(x=>x.bottom<=innerHeight&&x.h>=43),testo:c.innerText.replace(/\\s+/g,' '),verde:__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length}`);
     await p.until(`__mlMap.queryRenderedFeatures({layers:['ov-repair-line']}).length`, 5000, 'linea verde sulla mappa');
     const v = await vista(); ok(v.parte < 0.36 && v.dentro, `anteprima fuori posto: ${JSON.stringify(v)}`); ok(/Verde: \d,\d km(, tutta)? sui sentieri\./.test(v.testo) && !/spostat|massimo/.test(v.testo), `testo: ${v.testo}`);
     ok(JSON.stringify(await linea()) === JSON.stringify(prima), 'traccia cambiata prima della conferma');
@@ -814,8 +819,8 @@ const S = {
       await onlyHuts(p);
       await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(900);
       ok(await p.js('return document.querySelectorAll("[data-point-card]").length') === 1, 'più di una scheda');
-      const acts = await p.js('return [...document.querySelectorAll("[data-point-card] [data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:Math.round(r.height),w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
-      ok(acts.length === 4 && acts.every(a => a.h >= 44 && !a.cut && a.y === acts[0].y && Math.abs(a.w - acts[0].w) <= 1), `pulsanti della scheda: ${JSON.stringify(acts)}`);
+      const acts = await p.js(FINGER + 'return [...document.querySelectorAll("[data-point-card] [data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:finger(e).h,w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
+      ok(acts.length === 4 && acts.every(a => a.h >= 43 && !a.cut && a.y === acts[0].y && Math.abs(a.w - acts[0].w) <= 1), `pulsanti della scheda: ${JSON.stringify(acts)}`);
       await p.until(`/Iliad/i.test(${card}.innerText) && document.querySelector("[data-operator-signal]")`, 10000, 'segnale della rete scelta');
       ok(await p.js(`const m=document.querySelector("[data-selected-poi]").getBoundingClientRect(), c=${card}.getBoundingClientRect(); return m.bottom<=c.top`), 'la scheda copre il segnaposto');
       back(); await p.until(`!${card}`, 4000, 'Indietro chiude la scheda');
@@ -838,10 +843,10 @@ const S = {
       await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(500); await p.tap('Dettagli'); await p.until(shown, 4000, 'scheda completa');
       const name = await title();
       await p.until(`!/Cerco il meteo|Calcolo montagne/.test(${D}.innerText)`, 12000, 'meteo e segnale'); await sleep(300);
-      const look = `const d=${D}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.title||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
+      const look = `${FINGER}const d=${D}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.title||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
         return { alta:d.lastElementChild.scrollHeight, azioni:[...d.querySelectorAll('[data-card-action]')].map(e=>[name(e),Math.round(r(e).bottom)]), dati:d.querySelector('[data-facts]')?.innerText.replace(/\\s+/g,' '),
-          bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>r(e).height<43.5).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
-          fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!/truncate/.test(e.className)&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box], [data-box] [data-signal]').length }`;
+          bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>!e.dataset.info&&finger(e).h<43).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
+          fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!e.classList.contains('touch-all')&&!/truncate/.test(e.className)&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box], [data-box] [data-signal]').length }`;
       const v = await p.js(look);
       ok(v.azioni.map(a => a[0]).join() === 'Mappa,Percorso,Punta,Preferito' && v.azioni.every(a => a[1] < 260), `azioni in alto: ${JSON.stringify(v.azioni)}`);
       ok(/Acqua (Presente|Assente|Non indicata) Stufa/.test(v.dati), `dati: ${v.dati}`);
@@ -1137,8 +1142,8 @@ const S = {
       const link = await p.js('return [...document.querySelectorAll("a")].find(a=>/meteoblue/.test(a.href))?.href');
       ok(/settimana\/46\.4\d+N11\.8\d+E/.test(link), 'Meteoblue non apre il Pordoi');
       ok(await p.js(`return localStorage.getItem('${FAV}')`) === favorites, 'i preferiti sono cambiati');
-      const [w, edge] = await p.js('const r=[...document.querySelectorAll("[data-weather-places] button")].map(b=>b.getBoundingClientRect()); return [Math.min(...r.map(x=>x.height)), document.documentElement.scrollWidth-innerWidth]');
-      ok(w >= 44, `pulsante alto ${w} px`); ok(edge <= 0, 'il pannello esce dallo schermo');
+      const [w, edge] = await p.js(FINGER + 'return [Math.min(...[...document.querySelectorAll("[data-weather-places] button")].filter(b=>b.getBoundingClientRect().right<innerWidth).map(b=>finger(b).h)), document.documentElement.scrollWidth-innerWidth]');
+      ok(w >= 43, `il dito prende ${w} px`); ok(edge <= 0, 'il pannello esce dallo schermo');
       // Due tocchi veloci: vale l'ultimo posto, col suo meteo
       await p.js('const b=document.querySelectorAll("[data-weather-place]"); b[1].click(); b[0].click()');
       await p.until('/^Canazei/.test(document.querySelector("[data-weather-name]").innerText)&&/Percepita/.test(document.body.innerText)', 15000, 'meteo di Canazei');
@@ -1211,7 +1216,7 @@ const S = {
       await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(300); await p.tap('[data-show-points]'); await sleep(700);
       await open(); const all = await read(); sorted(all, 'senza tipi');
       ok(/^[\d.]+ punti$/.test(all.titolo) && /^Distanze .*tutti i tipi/.test(all.nota) && all.righe[0].gruppo === IN, `testata: ${all.titolo}, ${all.nota}`); ok(!/dal centro/.test(all.nota) || all.righe[0].km < 1, `il primo è a ${all.righe[0].km} km`);
-      const look = await p.js(`const d=${L}, a=[...d.querySelectorAll('*')], r=e=>e.getBoundingClientRect(); return { bassi:[...d.querySelectorAll('button')].filter(e=>r(e).height<43.5||r(e).width<43.5).length, piccoli:a.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length, fuori:a.filter(e=>r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!/truncate|line-clamp/.test(e.className?.baseVal??e.className)&&getComputedStyle(e).display!=='inline')).length, viste:[...d.querySelectorAll('[data-poi-row]')].filter(e=>r(e).bottom<innerHeight).length }`);
+      const look = await p.js(`${FINGER}const d=${L}, a=[...d.querySelectorAll('*')], r=e=>e.getBoundingClientRect(); return { bassi:[...d.querySelectorAll('button')].filter(e=>{const f=finger(e);return f.h<43||f.w<43}).length, piccoli:a.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length, fuori:a.filter(e=>r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!e.classList.contains('touch-all')&&!/truncate|line-clamp/.test(e.className?.baseVal??e.className)&&getComputedStyle(e).display!=='inline')).length, viste:[...d.querySelectorAll('[data-poi-row]')].filter(e=>r(e).bottom<innerHeight).length }`);
       ok(!look.bassi && !look.piccoli && !look.fuori, `pulsanti piccoli ${look.bassi}, testi piccoli ${look.piccoli}, fuori ${look.fuori}`); ok(look.viste >= 7, `solo ${look.viste} righe a schermo`); // prima 2-3 schede
       // I Filtri aperti da qui contano gli stessi punti della Lista
       await p.tap('[data-tour="filters"]'); await sleep(500); const said = await p.js(SHOWN); ok(+said === +all.titolo.replace(/\D/g, ''), `Filtri: ${said}, Lista: ${all.titolo}`); await p.tap('[data-show-points]'); await sleep(500);
@@ -1263,10 +1268,10 @@ const S = {
   /** Richiesta 44, schermata Meteo: corta, parole intere, un solo livello di riquadri. Con la rete e senza, e quando il servizio non risponde. */
   async meteo(p) {
     const W = 'document.querySelector("[data-weather-page]")', NOW = `/Percepita/.test(${W}?.innerText||'')`;
-    const look = `const d=${W}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
+    const look = `${FINGER}const d=${W}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
       return { alta:d.scrollHeight, vista:d.clientHeight, testo:d.innerText, titoli:[...d.querySelectorAll('[data-box] h3')].map(e=>e.innerText), ore:Math.round(r(d.querySelector('[data-hourly]')).bottom-r(d).top),
-        bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>r(e).height<43.5).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
-        fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box]').length }`;
+        bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>!e.dataset.info&&finger(e).h<43).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
+        fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!e.classList.contains('touch-all')&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box]').length }`;
     const good = (v, when) => {
       ok(v.titoli.join() === 'Adesso,Ora per ora,Altri valori,Ore di luce', `${when}: riquadri ${v.titoli}`); ok(v.dentro === 0, 'riquadri dentro riquadri');
       ok(!v.bassi.length && !v.piccoli.length && !v.fuori.length, `${when}: bassi ${v.bassi}, piccoli ${v.piccoli}, fuori ${v.fuori}`);
@@ -1716,8 +1721,10 @@ const S = {
     await at(0); await sleep(300); s = await see(); ok(s.t === 'Misurato' && s.on.join() === '0', `inizio: ${JSON.stringify(s)}`);
     await at(past + ahead - 1); await sleep(300); s = await see(); ok(s.t === 'Previsto' && s.on.join() === `${past + ahead - 1}` && s.fuori > 0, `fine: ${JSON.stringify(s)}`);
     const far2 = await p.js(`return {testo:${S}.innerText, alto:${S}.querySelector('[data-radar-label] p').getBoundingClientRect().height}`);
-    ok(/domani, tra 2\d h/.test(far2.testo) && /previsto domani \d/.test(far2.testo) && /DWD/.test(far2.testo) && /media dell’ora/.test(far2.testo) && far2.alto < 24, `ultima ora: ${JSON.stringify(far2)}`);
-    const small = await p.js(`return [...${S}.querySelectorAll('button,input')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect()]).filter(([,r])=>r.height<43||r.right>innerWidth).map(([n])=>n)`); ok(!small.length, `troppo piccoli o fuori: ${small}`);
+    const [, inH, inM] = far2.testo.match(/tra (2\d) h(?: (\d+) min)?/) ?? [], tomorrow = new Date(), last = new Date(Date.now() + ((+inH || 0) * 60 + (+inM || 0) + 5) * 60000); // dopo le 22 l'ultima ora cade dopodomani
+    tomorrow.setDate(tomorrow.getDate() + 1); const day = last.toDateString() === tomorrow.toDateString() ? 'domani' : last.toLocaleDateString('it-IT', { weekday: 'long' });
+    ok(inH && far2.testo.includes(`${day}, tra ${inH} h`) && new RegExp(`previsto ${day} \\d`).test(far2.testo) && /DWD/.test(far2.testo) && /media dell’ora/.test(far2.testo) && far2.alto < 24, `ultima ora: ${JSON.stringify(far2)}`);
+    const small = await p.js(`${FINGER}return [...${S}.querySelectorAll('button,input')].map(b=>[b.getAttribute('aria-label')||b.innerText,b.getBoundingClientRect(),b]).filter(([,r,b])=>(b.tagName==='INPUT'?r.height:finger(b).h)<43||r.right>innerWidth).map(([n])=>n)`); ok(!small.length, `troppo piccoli o fuori: ${small}`);
     const hidden = await p.js('return [...document.querySelectorAll("[data-map-side] button")].filter(b=>{const r=b.getBoundingClientRect(); if(!r.width) return false; const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2); return !t||!b.contains(t)}).map(b=>b.getAttribute("aria-label")||b.title||b.innerText)'); ok(!hidden.length, `la barra copre: ${hidden}`);
     await p.tap('[aria-label="Chiudi radar"]'); await sleep(500); ok(!await p.js("return __mlMap.getStyle().layers.some(l=>l.id.startsWith('radar-'))"), 'chiuso il radar restano dei livelli');
     const again = async f => {

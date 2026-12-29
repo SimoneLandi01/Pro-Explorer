@@ -136,6 +136,15 @@ input[type=range]::-webkit-slider-runnable-track {
 @tailwind components;
 @tailwind utilities;
 
+/* Pulsanti bassi da vedere ma comodi da toccare (proprietario, 29/12/2026: quelli grandi occupano spazio e sono brutti).
+   Alti almeno 36: il dito li prende anche 4 px fuori dal bordo, quindi su 44. Tra due pulsanti servono 8 px.
+   touch: sopra e sotto; touch-all: anche ai lati, per quelli con la sola icona. */
+@layer components {
+  .touch, .touch-all { position: relative; }
+  .touch::after, .touch-all::after { content: ''; position: absolute; inset: -5px 0; }
+  .touch-all::after { inset: -5px; }
+}
+
 @layer base {
   html, body, #root {
     height: 100%;

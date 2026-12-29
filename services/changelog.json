@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.32", "date": "2026-12-29", "changes": [
+    ["migliorato", "Pulsanti più bassi in schede dei punti, Meteo, Lista, Impostazioni e nelle finestre collegate: più spazio, stesso comodo tocco."],
+    ["corretto", "Scegliere un luogo dalla ricerca non rallenta più l'avvio successivo: prima l'app risalvava tutti i punti."]
+  ] },
   { "version": "1.9.31", "date": "2026-12-29", "changes": [
     ["migliorato", "Filtri più compatti: sta quasi tutto in una schermata, con i pulsanti più bassi ma comodi da toccare."],
     ["corretto", "Dalla Lista «Scarica GPX» prende gli stessi punti che vedi. Prima, senza tipi scelti, diceva 0."],

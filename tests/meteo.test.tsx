@@ -89,7 +89,7 @@ describe('disegno', () => {
   it('niente sigle, testi da 12, pulsanti da 44, un solo livello di riquadri', () => {
     const html = page(); let open = 0, max = 0;
     expect(html).not.toMatch(/Cop\.|Prob\.|Umid\.|AQI|UV Index|0° Termico/); expect(html).not.toMatch(/text-\[(8|9|10|11)px\]/);
-    expect([...html.matchAll(/<(?:button|a)\b[^>]*class="([^"]*)"/g)].map(m => m[1]).filter(c => !/min-h-1[1-4]|\bh-11\b/.test(c))).toEqual([]);
+    expect([...html.matchAll(/<(?:button|a)\b[^>]*class="([^"]*)"/g)].map(m => m[1]).filter(c => !/min-h-1[1-4]|\bh-11\b|\btouch\b/.test(c))).toEqual([]);
     for (const [tag] of html.matchAll(/<\/?section/g)) { open += tag.startsWith('</') ? -1 : 1; max = Math.max(max, open); }
     expect(max).toBe(1);
   });

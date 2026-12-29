@@ -56,14 +56,14 @@ export default function WeatherMapStrip({ visible, frames, index, nowIndex, setI
       ) : (
         <>
           <div className="flex items-center gap-2.5">
-            <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pausa animazione' : 'Avvia animazione'} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-white active:bg-blue-700">
+            <button type="button" onClick={() => setPlaying(!playing)} aria-label={playing ? 'Pausa animazione' : 'Avvia animazione'} className="flex touch-all h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl bg-blue-600 text-white active:bg-blue-700">
               {playing ? <Pause size={18} className="fill-white" /> : <Play size={18} className="ml-0.5 fill-white" />}
             </button>
             <div className="min-w-0 flex-1" data-radar-label={label.title}>
               <p className={`text-sm font-bold leading-tight ${frame.isForecast ? 'text-amber-400' : 'text-white'}`}>{label.title} <span className="whitespace-nowrap tabular-nums">{hhmm(frame.time)}</span></p>
               <p className={`text-xs ${label.late ? 'font-bold text-amber-400' : 'text-zinc-400'}`}>{label.note}</p>
             </div>
-            <button type="button" onClick={() => go(nowIndex)} className="min-h-11 shrink-0 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-100 active:bg-zinc-700">Adesso</button>
+            <button type="button" onClick={() => go(nowIndex)} className="touch min-h-9 shrink-0 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-xs font-bold text-zinc-100 active:bg-zinc-700">Adesso</button>
             <CloseButton label="Chiudi radar" onClick={onClose} className="-ml-1.5 -mr-2" />
           </div>
           <div className="relative">

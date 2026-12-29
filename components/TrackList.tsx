@@ -33,7 +33,7 @@ export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove,
   if (tracks.length === 0) return (
     <div className="text-center p-4 border border-dashed border-zinc-700 rounded-xl bg-zinc-800/30">
       <p className="text-xs text-zinc-400 mb-3">Nessuna traccia caricata.</p>
-      <button type="button" onClick={onLoad} className={`w-full ${roomy ? 'min-h-11' : 'py-2'} bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer`}>
+      <button type="button" onClick={onLoad} className={`w-full ${roomy ? 'touch min-h-9' : 'py-2'} bg-orange-600 hover:bg-orange-700 text-white rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer`}>
         <FileUp size={14} /> Carica GPX
       </button>
     </div>
@@ -78,7 +78,7 @@ export default function TrackList({ tracks, onShow, onStats, onToggle, onRemove,
           </div>
         );
       })}
-      <button type="button" onClick={onLoad} className={`w-full ${roomy ? 'min-h-11' : 'py-2'} border border-zinc-700 hover:bg-zinc-800 text-zinc-300 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer`}>
+      <button type="button" onClick={onLoad} className={`w-full ${roomy ? 'touch min-h-9' : 'py-2'} border border-zinc-700 hover:bg-zinc-800 text-zinc-300 rounded-lg text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer`}>
         <Plus size={12} /> Aggiungi traccia GPX ({tracks.length} {tracks.length === 1 ? 'caricata' : 'caricate'})
       </button>
     </div>

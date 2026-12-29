@@ -34,7 +34,7 @@ describe('menu Filtri', () => {
   it('pulsanti bassi da vedere, ma il dito li prende su almeno 44 px', () => {
     for (const el of [<Tile label="a" on onToggle={() => {}} />, <Choice label="a" on onPick={() => {}} />]) {
       const [, cls] = renderToStaticMarkup(el).match(/<button[^>]*class="([^"]*)"/)!, high = Number(cls.match(/min-h-(\d+)/)![1]) * 4;
-      expect(high).toBeLessThanOrEqual(40); expect(high + (/after:-inset-y-\[5px\]/.test(cls) ? 8 : 0)).toBeGreaterThanOrEqual(44);
+      expect(high).toBeLessThanOrEqual(40); expect(high + (/\btouch\b/.test(cls) ? 8 : 0)).toBeGreaterThanOrEqual(44);
     }
   });
 });

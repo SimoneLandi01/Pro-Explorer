@@ -57,7 +57,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
     }
   };
 
-  const btn = 'px-3 py-2 rounded-xl text-xs font-bold cursor-pointer';
+  const btn = 'touch min-h-9 px-3 rounded-xl text-xs font-bold cursor-pointer';
   return (
     <div className="space-y-2">
       <button

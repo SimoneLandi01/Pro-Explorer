@@ -9,10 +9,10 @@ import PlaceSearch from './PlaceSearch.tsx';
 import { agoText } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
 
-const CHIP = 'flex min-h-14 shrink-0 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-1.5 text-xs font-semibold';
+const CHIP = 'flex min-h-12 shrink-0 cursor-pointer flex-col items-start justify-center gap-0.5 rounded-xl border px-3 py-1 text-xs font-semibold';
 const PLAIN = 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700';
 const ON = 'border-orange-500 bg-orange-500/15 text-white';
-const BUTTON = `flex min-h-11 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${PLAIN}`;
+const BUTTON = `flex touch min-h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-xl border px-3 text-xs font-bold ${PLAIN}`;
 /** Oltre un'ora la temperatura della striscia si mostra con la sua età */
 const OLD_MS = 3600_000;
 

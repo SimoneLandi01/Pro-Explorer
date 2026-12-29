@@ -192,7 +192,7 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
 
       <div className="flex flex-wrap gap-2">
         {busy ? (
-          <button type="button" onClick={() => abortRef.current?.abort()} disabled={!abortRef.current} className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Annulla</button>
+          <button type="button" onClick={() => abortRef.current?.abort()} disabled={!abortRef.current} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Annulla</button>
         ) : (
           <>
             <button
@@ -200,12 +200,12 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
               data-offline-download
               onClick={() => void download(chosen.map(r => r.id), fine)}
               disabled={isOffline || !canSave || !chosen.length}
-              className="flex min-h-11 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-40"
+              className="flex touch min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-40"
             >
               <Download size={14} />
               {chosen.length ? `Scarica (${formatBytes(bytes)}, meglio in Wi-Fi)` : rows.every(r => r.todo === 0 && r.used > 0) ? 'Tutto scaricato' : 'Scegli cosa scaricare'}
             </button>
-            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!canSave} className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Importa file .pmtiles</button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!canSave} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Importa file .pmtiles</button>
             {isOffline && chosen.length > 0 && <p className="basis-full text-[11.5px] leading-snug text-orange-300">Per scaricare serve la rete.</p>}
             {bytes > 0 && (
               <p data-spazio-mappe className="basis-full text-[11.5px] leading-snug text-zinc-400">

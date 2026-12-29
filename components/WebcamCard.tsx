@@ -108,13 +108,13 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
       <div className="mt-3 flex items-center gap-2 text-xs font-semibold">
         {cams.length > 1 && (
           <div className="flex items-center rounded-xl border border-zinc-700 bg-zinc-800">
-            <button type="button" aria-label="Webcam precedente" onClick={() => setAt((at + cams.length - 1) % cams.length)} className="flex h-11 w-11 items-center justify-center"><ChevronLeft className="h-5 w-5" /></button>
+            <button type="button" aria-label="Webcam precedente" onClick={() => setAt((at + cams.length - 1) % cams.length)} className="flex touch h-9 w-11 items-center justify-center"><ChevronLeft className="h-5 w-5" /></button>
             <span>{at + 1} di {cams.length}</span>
-            <button type="button" aria-label="Webcam successiva" onClick={() => setAt((at + 1) % cams.length)} className="flex h-11 w-11 items-center justify-center"><ChevronRight className="h-5 w-5" /></button>
+            <button type="button" aria-label="Webcam successiva" onClick={() => setAt((at + 1) % cams.length)} className="flex touch h-9 w-11 items-center justify-center"><ChevronRight className="h-5 w-5" /></button>
           </div>
         )}
-        {cam.img && <button type="button" aria-label="Aggiorna la foto" onClick={() => setAgain(n => n + 1)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800"><RefreshCw className="h-4 w-4" /></button>}
-        {cam.pagina && <SiteLink href={cam.pagina} className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800"><ExternalLink className="h-4 w-4" /> Apri il sito</SiteLink>}
+        {cam.img && <button type="button" aria-label="Aggiorna la foto" onClick={() => setAgain(n => n + 1)} className="flex touch-all h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800"><RefreshCw className="h-4 w-4" /></button>}
+        {cam.pagina && <SiteLink href={cam.pagina} className="flex touch min-h-9 flex-1 flex-wrap content-center items-center justify-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-2 py-1.5"><ExternalLink className="h-4 w-4 shrink-0" /> Apri il sito</SiteLink>}
       </div>
     </div>
   );

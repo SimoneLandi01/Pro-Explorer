@@ -300,14 +300,14 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                   <button
                                     type="button"
                                     onClick={() => focusOfflinePackageOnMap(pkg)}
-                                    className="flex-1 py-2.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                    className="touch min-h-9 flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                   >
                                     <MapIcon size={14} /> Apri ({styleMeta.shortLabel})
                                   </button>
                                   <button
                                     type="button"
                                     onClick={() => handleDeleteOfflinePackage(pkg)}
-                                    className="py-2.5 px-3 bg-zinc-800 hover:bg-red-950/60 text-zinc-400 hover:text-red-400 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
+                                    className="touch min-h-9 py-1.5 px-3 bg-zinc-800 hover:bg-red-950/60 text-zinc-400 hover:text-red-400 rounded-xl text-xs font-semibold transition-colors cursor-pointer"
                                     title="Elimina questo pacchetto offline"
                                   >
                                     <Trash2 size={14} />

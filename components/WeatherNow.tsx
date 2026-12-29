@@ -29,7 +29,7 @@ export default function WeatherNow({ analysis, loading, retry, altitude = 0, chi
         {analysis?.expiredWeatherAt && `La previsione salvata è troppo vecchia (${savedAtLabel(analysis.expiredWeatherAt)}). `}
         {online ? 'Il servizio meteo non risponde.' : 'Serve la rete: quando torna, il meteo si carica da solo.'}
       </p>
-      {online && <button type="button" onClick={retry} className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-semibold text-zinc-200 active:bg-zinc-700">Riprova</button>}
+      {online && <button type="button" onClick={retry} className="touch min-h-9 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-semibold text-zinc-200 active:bg-zinc-700">Riprova</button>}
     </div>
   );
   return (

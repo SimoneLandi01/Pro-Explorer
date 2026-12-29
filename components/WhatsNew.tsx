@@ -38,7 +38,7 @@ export function VersionHistory() {
       <h3 className={SECTION_TITLE}>Cosa è cambiato</h3>
       <Releases list={all ? CHANGELOG : CHANGELOG.slice(0, RECENT)} />
       {!all && (
-        <button type="button" onClick={() => setAll(true)} className="min-h-11 w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 active:bg-zinc-700">
+        <button type="button" onClick={() => setAll(true)} className="touch min-h-9 w-full cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 active:bg-zinc-700">
           Mostra le versioni precedenti ({CHANGELOG.length - RECENT})
         </button>
       )}
@@ -56,9 +56,9 @@ export default function WhatsNew({ releases, onClose, onShowAll, onShowGuide }: 
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain py-2"><Releases list={releases} /></div>
         <div className="grid grid-cols-2 gap-2 pt-3">
-          {onShowGuide && <button type="button" onClick={onShowGuide} className="col-span-2 min-h-11 cursor-pointer rounded-xl bg-orange-600 text-xs font-bold text-white active:bg-orange-700">Fammi vedere come funziona</button>}
-          <button type="button" onClick={onShowAll} className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 active:bg-zinc-700">Tutte le versioni</button>
-          <button type="button" onClick={onClose} className={`min-h-11 cursor-pointer rounded-xl text-xs font-bold ${onShowGuide ? 'border border-zinc-700 bg-zinc-800 text-zinc-100 active:bg-zinc-700' : 'bg-orange-600 text-white active:bg-orange-700'}`}>Ho capito</button>
+          {onShowGuide && <button type="button" onClick={onShowGuide} className="col-span-2 touch min-h-9 cursor-pointer rounded-xl bg-orange-600 text-xs font-bold text-white active:bg-orange-700">Fammi vedere come funziona</button>}
+          <button type="button" onClick={onShowAll} className="touch min-h-9 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-bold text-zinc-100 active:bg-zinc-700">Tutte le versioni</button>
+          <button type="button" onClick={onClose} className={`touch min-h-9 cursor-pointer rounded-xl text-xs font-bold ${onShowGuide ? 'border border-zinc-700 bg-zinc-800 text-zinc-100 active:bg-zinc-700' : 'bg-orange-600 text-white active:bg-orange-700'}`}>Ho capito</button>
         </div>
       </div>
     </div>

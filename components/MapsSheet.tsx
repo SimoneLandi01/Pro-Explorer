@@ -337,14 +337,14 @@ export default function MapsSheet(p: Props) {
           </label>
           {age > 2 && <p className="pb-1 text-[11px] font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.{snowProblem && ` ${snowProblemText(snowProblem, age)}`}</p>}
           {age > 2 && snowProblem && (
-            <SiteLink href={SNOW_ACTIONS_PAGE} className="mb-2 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
+            <SiteLink href={SNOW_ACTIONS_PAGE} className="mb-2 flex touch min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
               {snowProblem === 'sospeso' ? 'Apri GitHub per riattivarlo' : 'Apri GitHub per vedere perché'}
             </SiteLink>
           )}
           {snowInfo && (snowSaved && saving === null
             ? <p className="pb-1 text-[11px] text-emerald-300">Salvata: sulla mappa Neve si vede anche senza rete.</p>
             : (
-              <button type="button" disabled={offline && saving === null} onClick={saveOffline} className="mb-1 min-h-11 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold disabled:border-zinc-800 disabled:bg-transparent disabled:text-zinc-500">
+              <button type="button" disabled={offline && saving === null} onClick={saveOffline} className="mt-2 mb-1 touch min-h-9 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold disabled:border-zinc-800 disabled:bg-transparent disabled:text-zinc-500">
                 {offline && saving === null ? `Salva la neve · ${NEEDS_NET}` : saving === null ? `Salva la neve per l'uso senza rete (${Math.round(snowInfo.neve.byte / 1e6)} MB)` : `Annulla: scaricato ${Math.round(saving * 100)}%`}
               </button>
             ))}
@@ -469,10 +469,10 @@ export default function MapsSheet(p: Props) {
           </>
         )}
         </div>
-        <button type="button" onClick={() => { setOpen(false); p.inspectCenter(); }} className="mt-3 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
+        <button type="button" onClick={() => { setOpen(false); p.inspectCenter(); }} className="mt-3 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Snowflake className="h-4 w-4 text-sky-400" /> Bollettino e pendio al centro mappa
         </button>
-        <button type="button" data-tour="maps-legend" onClick={p.openLegend} className="mt-2 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
+        <button type="button" data-tour="maps-legend" onClick={p.openLegend} className="mt-2 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Shapes className="h-4 w-4 text-orange-400" /> Legenda: simboli, linee e colori
         </button>
         <p className="pt-3 text-[10px] leading-snug text-zinc-500">

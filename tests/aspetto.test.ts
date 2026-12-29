@@ -40,6 +40,20 @@ describe('elementi uguali in tutta l\'app', () => {
   it('titoli senza MAIUSCOLO spaziato', () => {
     expect(where(/className=.*\buppercase\b/, l => /AppTour/.test(l.f))).toEqual([]);
   });
+  it('pulsanti bassi da vedere, comodi da toccare: chi è sotto i 44 px ha la zona di tocco più ampia (29/12/2026)', () => {
+    expect(fs.readFileSync('index.css', 'utf8')).toMatch(/\.touch::after, \.touch-all::after \{[^}]*inset: -5px 0;/);
+    const LEGEND_ROW = 'flex min-h-9 items-center gap-2'; // riga della legenda, non si tocca
+    const small = fs.readdirSync('components').filter(f => f.endsWith('.tsx')).flatMap(f =>
+      [...fs.readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]([^"'`\n]*\b(?:min-h-(?:9|10)|h-9 w-(?:9|11))\b[^"'`\n]*)["'`]/g)].map(m => m[1])
+        .filter(c => c !== LEGEND_ROW && !/(?<![\w-])touch(-all)?(?![\w-])/.test(c)).map(c => `${f}: ${c}`));
+    expect(small).toEqual([]);
+    // E la zona ampia basta solo da 36 px in su
+    expect(fs.readFileSync('index.css', 'utf8')).toMatch(/\.touch-all::after \{ inset: -5px; \}/);
+    const low = fs.readdirSync('components').filter(f => f.endsWith('.tsx')).flatMap(f =>
+      [...fs.readFileSync(`components/${f}`, 'utf8').matchAll(/["'`]([^"'`\n]*(?<![\w-])touch(?:-all)?(?![\w-])[^"'`\n]*)["'`]/g)].map(m => m[1])
+        .filter(c => !(Number(c.match(/\b(?:min-h|h)-(\d+)\b/)?.[1]) >= 9)).map(c => `${f}: ${c}`));
+    expect(low).toEqual([]);
+  });
   it('Filtri con le caselle del menu Mappe', () => {
     const menu = fs.readFileSync('components/SideMenu.tsx', 'utf8') + fs.readFileSync('components/FilterGroups.tsx', 'utf8');
     expect((menu.match(/<Tile /g) ?? []).length).toBeGreaterThanOrEqual(7);

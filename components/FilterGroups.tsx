@@ -51,7 +51,7 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
             <p className="mt-1.5 text-xs text-zinc-400">In linea d'aria da casa ({home.name})</p>
           </>
         ) : (
-          <button type="button" onClick={openProfile} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Scegli prima dove abiti</button>
+          <button type="button" onClick={openProfile} className="touch min-h-9 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Scegli prima dove abiti</button>
         )}
       </MenuGroup>
       <MenuGroup id={`${id}.alt`} title="Quota" badge={altitude && <span className={BADGE}>{altitude}</span>}>

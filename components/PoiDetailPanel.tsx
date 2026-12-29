@@ -155,7 +155,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
         <SignalBox lat={lat} lng={lng} operator={mobileOperator} />
 
         <Box title="Le tue note" aside="solo sul telefono e nel backup">
-          <div className="mb-2 grid grid-cols-2 gap-1.5">
+          <div className="mb-2 grid grid-cols-2 gap-2">
             {NOTE_TAGS.map(tag => (
               <button
                 key={tag}
@@ -164,7 +164,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                   const clean = prev.trim();
                   return clean.includes(tag) ? prev : clean ? `${clean} • ${tag}` : tag;
                 })}
-                className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 px-2 text-xs text-zinc-200 active:bg-zinc-700"
+                className="touch min-h-9 cursor-pointer rounded-xl border border-zinc-700 px-2 text-xs text-zinc-200 active:bg-zinc-700"
               >
                 + {tag}
               </button>
@@ -177,12 +177,12 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
             className="block min-h-[96px] w-full resize-none rounded-xl border border-zinc-700 bg-zinc-900 p-3 text-base text-zinc-100 outline-none focus:border-orange-500"
             placeholder="Condizioni del sentiero, legna, stato della fonte…"
           />
-          <button type="button" onClick={saveUserNote} className="mt-2 min-h-12 w-full cursor-pointer rounded-xl bg-orange-600 text-sm font-bold text-white active:bg-orange-700">Salva nota</button>
+          <button type="button" onClick={saveUserNote} className="mt-2 touch min-h-9 w-full cursor-pointer rounded-xl bg-orange-600 text-sm font-bold text-white active:bg-orange-700">Salva nota</button>
         </Box>
 
         <section>
           <h3 className="mb-2 text-xs font-bold text-zinc-400">Altro</h3>
-          <div className="grid grid-cols-2 gap-1.5">
+          <div className="grid grid-cols-2 gap-2">
             {poi.website && <SiteLink href={poi.website} className={LINK}><Globe size={16} className="shrink-0" /> Sito ufficiale</SiteLink>}
             {poi.wikipediaLink && <SiteLink href={poi.wikipediaLink} className={LINK}><BookOpen size={16} className="shrink-0" /> Wikipedia</SiteLink>}
             <SiteLink href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${poi.name} ${lat},${lng}`)}`} className={LINK}><Navigation size={16} className="shrink-0" /> Google Maps</SiteLink>
@@ -204,7 +204,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
   return (
     <div ref={detailPanelRef} data-detail-page className={`fixed inset-0 z-[6000] flex flex-col bg-zinc-950 transition-transform duration-300 ease-in-out ${isDetailPanelOpen && selectedPoi ? 'translate-x-0' : 'translate-x-full'}`}>
       <header className="flex shrink-0 items-center gap-3 border-b border-zinc-800 px-4 py-3">
-        <button type="button" onClick={goBack} aria-label={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} title={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} className="flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:bg-zinc-700">
+        <button type="button" onClick={goBack} aria-label={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} title={previous ? `Torna a ${previous.name}` : 'Chiudi dettagli'} className="flex touch-all h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:bg-zinc-700">
           <ChevronLeft size={18} className="text-orange-400" />
         </button>
         {selectedPoi && (

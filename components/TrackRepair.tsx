@@ -18,7 +18,7 @@ interface TrackRepairProps {
   onClose: () => void;
 }
 
-const BUTTON = 'min-h-11 flex-1 rounded-xl text-xs font-bold';
+const BUTTON = 'touch min-h-9 flex-1 rounded-xl text-xs font-bold';
 
 /** Pezzi continui di linea, sui sentieri o fuori, per la mappa. */
 export function repairLines(m: MatchResult): { onTrail: boolean; line: [number, number][] }[] {

@@ -91,7 +91,7 @@ describe('righe', () => {
   });
   it('testi da 12, pulsanti da 44, cuore acceso per i preferiti', () => {
     const html = page(); expect(html).not.toMatch(/text-\[(8|9|10|11)(\.5)?px\]/);
-    expect([...html.matchAll(/<button\b[^>]*class="([^"]*)"/g)].filter(m => !/\bh-11 w-11\b|min-h-1[12]/.test(m[1]))).toEqual([]);
+    expect([...html.matchAll(/<button\b[^>]*class="([^"]*)"/g)].filter(m => !/\bh-11 w-11\b|min-h-1[12]|\btouch\b/.test(m[1]))).toEqual([]);
     expect(html.match(/aria-pressed="true" aria-label="Preferito"/g)).toHaveLength(1);
   });
   it('vuota: dice che sono i filtri; senza tipi scelti dice che ci sono tutti', () => {

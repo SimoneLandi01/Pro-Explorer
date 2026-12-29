@@ -150,7 +150,7 @@ export default function PoiList({ pois, position, center, mapShape, first, first
           <div className="flex flex-col items-center px-6 pb-8 pt-16 text-center">
             <h2 className="text-base font-bold text-zinc-100">Nessun punto con questi filtri</h2>
             <p className="mb-4 mt-1 max-w-xs text-sm text-zinc-400">Togline qualcuno, per esempio la quota o la distanza da casa.</p>
-            <button type="button" onClick={openFilters} className="min-h-12 cursor-pointer rounded-xl bg-orange-600 px-5 text-sm font-bold text-white active:bg-orange-700">Apri i Filtri</button>
+            <button type="button" onClick={openFilters} className="touch min-h-9 cursor-pointer rounded-xl bg-orange-600 px-5 text-sm font-bold text-white active:bg-orange-700">Apri i Filtri</button>
           </div>
         )}
         {rows}

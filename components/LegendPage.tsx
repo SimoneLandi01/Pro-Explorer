@@ -81,7 +81,7 @@ export function LegendContent({ map, theme, hasOutdoor, backLabel, onClose }: Pr
   return (
     <div data-legend-page role="dialog" aria-label="Legenda" className="fixed inset-0 z-[7700] flex flex-col bg-zinc-950 pt-[env(safe-area-inset-top)] text-zinc-100 animate-in fade-in duration-150">
       <header className="flex shrink-0 items-center gap-3 border-b border-zinc-800 px-4 py-3">
-        <button type="button" onClick={onClose} aria-label={backLabel} title={backLabel} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:bg-zinc-700">
+        <button type="button" onClick={onClose} aria-label={backLabel} title={backLabel} className="flex touch-all h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-zinc-700 bg-zinc-800 active:bg-zinc-700">
           <ChevronLeft size={18} className="text-orange-400" />
         </button>
         <h1 className={PANEL_TITLE}>Legenda</h1>

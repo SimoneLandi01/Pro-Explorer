@@ -1,6 +1,6 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { Download } from 'lucide-react';
-import { CloseButton, GRID, PANEL_TITLE, SECTION_TITLE, Tile, TOUCH } from './PanelUi.tsx';
+import { CloseButton, GRID, PANEL_TITLE, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import { FilterGroups, PlaceTypes } from './FilterGroups.tsx';
 import { POI, POIType } from '../types.ts';
 import type { HomePlace } from '../services/homePlace.ts';
@@ -97,8 +97,8 @@ export default function SideMenu(props: SideMenuProps) {
           <div className="p-3 border-t border-zinc-800 bg-zinc-900/95 backdrop-blur shrink-0">
             {count === 0 && (inList || selectedTypes.length > 0) && <p data-filter-note className="mb-2 text-center text-xs text-zinc-300">Nessun punto passa questi filtri.</p>}
             <div className="flex gap-2">
-              <button type="button" onClick={() => exportPoisToGpx('filtered')} disabled={count === 0} aria-label={`Scarica GPX, ${points}`} className={`${TOUCH} flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800 disabled:cursor-default disabled:opacity-40`}><Download size={15} />Scarica GPX</button>
-              <button type="button" data-show-points={count} onClick={close} className={`${TOUCH} min-h-9 flex-1 cursor-pointer rounded-xl border border-orange-500 bg-orange-600 px-3 text-xs font-bold text-white active:bg-orange-700`}>
+              <button type="button" onClick={() => exportPoisToGpx('filtered')} disabled={count === 0} aria-label={`Scarica GPX, ${points}`} className={`touch flex min-h-9 cursor-pointer items-center gap-1.5 rounded-xl border border-zinc-700 px-3 text-xs font-bold text-zinc-300 active:bg-zinc-800 disabled:cursor-default disabled:opacity-40`}><Download size={15} />Scarica GPX</button>
+              <button type="button" data-show-points={count} onClick={close} className={`touch min-h-9 flex-1 cursor-pointer rounded-xl border border-orange-500 bg-orange-600 px-3 text-xs font-bold text-white active:bg-orange-700`}>
                 {count > 0 ? `Mostra ${points}` : inList ? 'Torna alla Lista' : 'Torna alla mappa'}
               </button>
             </div>

@@ -44,10 +44,6 @@ export function SheetHandle({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
 }
 
-/** Pulsante basso da vedere ma comodo da toccare: il dito lo prende anche 4 px sopra e sotto (proprietario, 29/12/2026:
- *  quelli grandi occupano spazio e sono brutti). Alto almeno 36, così la zona del dito resta di 44. (5 px perché si parte da dentro il bordo) */
-export const TOUCH = "relative after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']";
-
 /** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.
  *  info: pulsante «i» a destra, che non accende né spegne la voce.
  *  off: senza rete non mostrerebbe niente. Grigia con il motivo; se era accesa si può ancora spegnere. */
@@ -56,7 +52,7 @@ export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key
   const box = off ? 'border-zinc-700' : on ? 'border-orange-500 bg-orange-600 text-white' : 'border-zinc-500';
   const text = off ? NEEDS_NET : note;
   const tile = (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off && !on} onClick={onToggle} className={`${TOUCH} flex min-h-10 items-center gap-2 rounded-xl border px-2.5 py-1 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${look}`}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off && !on} onClick={onToggle} className={`touch flex min-h-10 items-center gap-2 rounded-xl border px-2.5 py-1 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${look}`}>
       <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${box}`}>
         {on && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
@@ -70,8 +66,8 @@ export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key
   return info ? <div className={`relative ${wide ? 'col-span-2' : ''}`}>{tile}<InfoButton id={info} className={INFO_CORNER} /></div> : tile;
 }
 
-/** Pulsanti di un punto, uguali nella scheda in basso e in quella completa: icona sopra, testo sotto, alti 48. */
-export const ACTION = 'flex min-h-12 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 text-xs font-semibold';
+/** Pulsanti di un punto, uguali nella scheda in basso e in quella completa: icona sopra, testo sotto. */
+export const ACTION = 'flex touch min-h-9 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5 rounded-xl border px-0.5 text-xs font-semibold';
 export const ACTION_LOOK = {
   plain: 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700',
   main: 'border-orange-500 bg-orange-600 text-white active:bg-orange-700',
@@ -107,7 +103,7 @@ export const Value = ({ label, children }: { label: string; children: React.Reac
 );
 
 /** Pulsante o sito in fondo a una scheda. flex-wrap: senza rete «Serve la rete» (SiteLink) va a capo sotto il nome */
-export const LINK = 'flex min-h-11 min-w-0 cursor-pointer flex-wrap content-center items-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-left text-xs font-semibold text-zinc-200 active:bg-zinc-700 [&>span]:text-xs';
+export const LINK = 'flex touch min-h-9 min-w-0 cursor-pointer flex-wrap content-center items-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 py-1.5 text-left text-xs font-semibold text-zinc-200 active:bg-zinc-700 [&>span]:text-xs';
 
 /** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */
 export function ColorLegend({ items }: { items: [label: string, color: string][] }) {
@@ -121,6 +117,6 @@ export function ColorLegend({ items }: { items: [label: string, color: string][]
 /** Scelta corta in riga (km, posti letto, esposizione, rete). radio: una sola; switch: anche più d'una. */
 export function Choice({ label, on, onPick, role = 'radio' }: { key?: React.Key; label: string; on: boolean; onPick: () => void; role?: 'radio' | 'switch' }) {
   return (
-    <button type="button" role={role} aria-checked={on} onClick={onPick} className={`${TOUCH} min-h-9 rounded-xl border text-xs font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{label}</button>
+    <button type="button" role={role} aria-checked={on} onClick={onPick} className={`touch min-h-9 rounded-xl border text-xs font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{label}</button>
   );
 }

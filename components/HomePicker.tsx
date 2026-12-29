@@ -13,7 +13,7 @@ export default function HomePicker({ home, setHome, mapCenter, pickOnMap }: {
   /** Apre la mappa per mettere la casa nel punto preciso, partendo dal paese scelto */
   pickOnMap: (start: { lat: number; lng: number } | null) => void;
 }) {
-  const button = 'flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200';
+  const button = 'flex touch min-h-9 flex-1 items-center justify-center gap-2 px-2 py-1.5 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-200';
   return (
     <div data-home>
       <div className="mb-1 flex items-center gap-2 text-sm font-bold text-white"><Home size={16} className="text-orange-400" /> Casa</div>

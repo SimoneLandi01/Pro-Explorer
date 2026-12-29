@@ -81,7 +81,7 @@ describe('disegno della scheda', () => {
   });
   it('testi da 12 in su, pulsanti da 44 in su', () => {
     expect(html).not.toMatch(/text-\[(8|9|10|11)px\]/);
-    const small = [...html.matchAll(/<(?:button|a)\b[^>]*class="([^"]*)"/g)].map(m => m[1]).filter(c => !/min-h-1[12]|\bh-11\b/.test(c));
+    const small = [...html.matchAll(/<(?:button|a)\b[^>]*class="([^"]*)"/g)].map(m => m[1]).filter(c => !/min-h-1[12]|\bh-11\b|\btouch\b/.test(c));
     expect(small).toEqual([]);
   });
   it('dal punto d\'acqua la freccia dice dove torna', () => {

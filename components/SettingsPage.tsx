@@ -244,7 +244,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <button
                       type="button"
                       onClick={() => { setIsSettingsOpen(false); setViewMode('map'); resetSectionTours(); setTour({ steps: TOUR_STEPS, isNews: false }); }}
-                      className="shrink-0 rounded-xl bg-orange-600 px-4 py-2 text-xs font-bold text-white active:bg-orange-500"
+                      className="touch min-h-9 shrink-0 rounded-xl bg-orange-600 px-4 text-xs font-bold text-white active:bg-orange-500"
                     >
                       Guida completa
                     </button>
@@ -264,7 +264,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       ))}
                     </div>
                   </div>
-                  <button type="button" onClick={props.openLegend} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-100 active:bg-zinc-700">
+                  <button type="button" onClick={props.openLegend} className="flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold text-zinc-100 active:bg-zinc-700">
                     <Shapes className="h-4 w-4 text-orange-400" /> Legenda: simboli, linee e colori
                   </button>
                 </section>)}
@@ -370,14 +370,14 @@ export default function SettingsPage(props: SettingsPageProps) {
                           showToast('Coordinate: ' + dmsCoords.combined);
                         }
                       }}
-                      className="flex-1 py-2.5 px-4 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer"
+                      className="touch min-h-9 flex-1 py-1.5 px-4 bg-red-600 hover:bg-red-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer"
                     >
                       <Copy size={15} />
                       <span>Copia Scheda Completa SOS 112</span>
                     </button>
                     <a
                       href="tel:112"
-                      className="py-2.5 px-4 bg-zinc-950 hover:bg-zinc-800 text-red-300 border border-red-500/50 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="touch min-h-9 py-1.5 px-4 bg-zinc-950 hover:bg-zinc-800 text-red-300 border border-red-500/50 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <PhoneCall size={15} />
                       <span>Chiama 112</span>
@@ -491,7 +491,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                             type="button"
                             aria-pressed={on}
                             onClick={() => updateUserSettings({ mobileOperator: on ? '' : n.id })}
-                            className={`min-h-[44px] rounded-xl border px-2 text-sm font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}
+                            className={`touch min-h-9 rounded-xl border px-2 text-sm font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 bg-zinc-900 text-zinc-300'}`}
                           >
                             {n.name}
                           </button>
@@ -631,7 +631,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <button
                       type="button"
                       onClick={handleExportFullBackupJson}
-                      className="flex-1 py-2.5 px-4 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer"
+                      className="touch min-h-9 flex-1 py-1.5 px-4 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors shadow-lg cursor-pointer"
                     >
                       <Download size={15} />
                       <span>Esporta Backup Completo (.JSON)</span>
@@ -639,7 +639,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     <button
                       type="button"
                       onClick={() => backupFileInputRef.current?.click()}
-                      className="flex-1 py-2.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                      className="touch min-h-9 flex-1 py-1.5 px-4 bg-zinc-800 hover:bg-zinc-700 text-zinc-100 border border-zinc-700 rounded-xl text-xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                     >
                       <Upload size={15} />
                       <span>Importa / Ripristina Backup (.JSON)</span>
@@ -652,7 +652,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   <button
                     type="button"
                     onClick={() => exportPoisToGpx('saved')}
-                    className="w-full py-2.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
+                    className="touch min-h-9 w-full py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
                   >
                     <span className="flex items-center gap-2"><Heart size={14} className="text-red-400" /> Esporta Preferiti, Waypoint & Note (Garmin / Suunto)</span>
                     <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>

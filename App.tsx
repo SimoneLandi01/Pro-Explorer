@@ -685,10 +685,13 @@ export default function App() {
 
   // La ricerca si apre ora come vista dedicata a tutto schermo stile OsmAnd (si chiude con freccia Indietro, ESC o selezione risultato)
 
-  const saveToDb = async (pois: POI[]) => {
-     if (pois.length > 0) {
-        await dbService.savePois(pois).catch(err => console.warn('Salvataggio POI fallito:', err));
-     }
+  /** Punti appena trovati o scaricati: si aggiungono e si salvano solo quelli nuovi o completati, mai l'elenco intero (difetto 189).
+   *  Note e preferiti dei punti già presenti restano */
+  const addPois = (found: POI[]) => {
+     const { changed } = mergeDownloaded(allPoisRef.current, found);
+     if (changed.length === 0) return;
+     setAllPois(prev => mergeDownloaded(prev, found).all);
+     dbService.savePois(changed).catch(err => console.warn('Salvataggio POI fallito:', err));
   };
 
   const toggleFavorite = async (e: React.MouseEvent, poi: POI) => {
@@ -2189,15 +2192,7 @@ export default function App() {
       }
       setIsTourPlannerOpen(false); // il pianificatore aperto coprirebbe il luogo trovato
       
-      setAllPois(prev => {
-          const existingIds = new Set(prev.map(p => p.id));
-          if (!existingIds.has(poi.id)) {
-              const updated = [...prev, poi];
-              saveToDb(updated);
-              return updated;
-          }
-          return prev;
-      });
+      addPois([poi]);
 
       // Difetto 40: il punto cercato resta visibile anche se i filtri lo escluderebbero,
       // senza accendere da soli tutto il suo tipo (prima si attivavano i punti panoramici)
@@ -3004,12 +2999,7 @@ export default function App() {
       if (results.length > 0) { 
           const target = results[0]; 
           savePoiToRecentSearches(target);
-          setAllPois(prev => { 
-              const existingIds = new Set(prev.map(p => p.id)); 
-              const combined = [...prev, ...results.filter(p => !existingIds.has(p.id))]; 
-              saveToDb(combined); 
-              return combined; 
-          }); 
+          addPois(results);
           setSearchPinnedPoiId(target.id); // difetto 40: niente filtri accesi da soli
           clearInspectedLocation();
           setSelectedPoi(target); 
@@ -3187,14 +3177,7 @@ export default function App() {
       missingCells.forEach(c => missingTypes.forEach(t => { fetchedCells[`${c.key}|${t}`] = stamp; }));
       persistOverpassCellCache(fetchedCells);
 
-      if (newPois.length > 0) {
-        const { changed } = mergeDownloaded(allPoisRef.current, newPois);
-        if (changed.length > 0) {
-          setAllPois(prev => mergeDownloaded(prev, newPois).all);
-          // Salva solo i POI nuovi o completati (non sovrascrive note/preferiti dei POI già presenti)
-          dbService.savePois(changed).catch(err => console.warn('Salvataggio POI fallito:', err));
-        }
-      }
+      addPois(newPois);
     } catch (err: any) {
       if (err?.name !== 'AbortError') console.warn('Caricamento POI Overpass fallito:', err);
     } finally {
