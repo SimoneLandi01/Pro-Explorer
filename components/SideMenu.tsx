@@ -9,6 +9,8 @@ import type { SavedStartupFiltersState } from '../services/settingsService.ts';
 export interface SideMenuProps {
   exportPoisToGpx: (mode: "saved" | "filtered" | "single", singlePoi?: POI) => void;
   filteredPois: any;
+  /** Punti che si vedranno chiudendo: nella Lista senza tipi scelti ci sono tutti */
+  shownCount: number;
   filterFee: any;
   filterFireplace: any;
   filterOpen: any;
@@ -42,7 +44,7 @@ export interface SideMenuProps {
 }
 
 export default function SideMenu(props: SideMenuProps) {
-  const { exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef } = props;
+  const { exportPoisToGpx, filteredPois, shownCount, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef } = props;
   const f: SavedStartupFiltersState = { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm: props.homeMaxKm };
   const setters: { [K in keyof SavedStartupFiltersState]-?: (v: any) => void } = {
     selectedTypes: setSelectedTypes, minAltitude: setMinAltitude, maxAltitude: setMaxAltitude, selectedExposures: setSelectedExposures, filterWater: setFilterWater, filterRoof: setFilterRoof,
@@ -134,7 +136,7 @@ export default function SideMenu(props: SideMenuProps) {
               onClick={() => setIsSidebarOpen(false)}
               className="w-full py-2.5 px-4 bg-orange-600 hover:bg-orange-500 active:bg-orange-700 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-2 shadow-lg transition-colors cursor-pointer"
             >
-              <span>Applica e mostra ({filteredPois.length} punti)</span>
+              <span>Applica e mostra ({shownCount} punti)</span>
             </button>
           </div>
         </div>

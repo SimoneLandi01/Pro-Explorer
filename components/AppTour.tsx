@@ -37,6 +37,7 @@ const V22 = '1.9.18';
 const V23 = '1.9.19';
 const V24 = '1.9.22';
 const V25 = '1.9.25';
+const V29 = '1.9.29';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -109,7 +110,9 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   list: [
     { id: 'list.items', since: V, title: 'Lista dei punti',
-      text: 'Ci sono i punti dell\'area inquadrata che passano i filtri. Ogni riga mostra stato, acqua e quota: toccala per la scheda completa.' },
+      text: 'I punti che passano i filtri, con la distanza da te o, senza posizione, dal centro della mappa. Tocca una riga per la scheda completa, il cuore per i preferiti.' },
+    { id: 'list.order', since: V29, target: 'list-order', title: 'Ordine della lista',
+      text: 'Tocca qui per scegliere. «Prima in mappa» mette in alto i punti che stavi guardando sulla mappa e sotto gli altri. «Dal più vicino» li ordina tutti insieme per distanza.' },
     { id: 'list.settings', since: V19, target: 'settings', title: 'Impostazioni',
       text: 'Le Impostazioni sono qui, accanto ai Filtri. Il pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
   ],

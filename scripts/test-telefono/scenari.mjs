@@ -2,9 +2,9 @@
 // Senza nomi le fa tutte. Alla fine rimette filtri, impostazioni e tracce com'erano. Vedi README.md.
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { Page, adb, back, inFront, launch, PKG, sleep } from './telefono.mjs';
+import { Page, adb, back, inFront, launch, PKG, sleep, cableLost, waitPhone } from './telefono.mjs';
 
-const CANAZEI = [11.7706, 46.4769];
+const CANAZEI = [11.7706, 46.4769], PORDOI = [11.8117, 46.4878];
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
   if(/^https?:/.test(s)&&new URL(s).hostname!=='localhost'){ window.__bloccate.push(s); return Promise.reject(new TypeError('Failed to fetch')); } return f.call(window,u,o); }; }`;
@@ -1149,6 +1149,68 @@ const S = {
       ok(!p.errors.length, p.errors[0]); return `con rete ${online.join(', ')}; senza rete ${offline.join(', ')}`;
     } finally { await p.js(`${JSON.stringify([[KEY, saved]])}.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload(); }
   },
+  /** Richiesta 44, Lista: prima i punti in mappa, poi gli altri, dal più vicino, anche senza tipi scelti; stessa riga e stesse distanze della ricerca; «Vedi nella lista» in cima */
+  async lista(p) {
+    const ORDER = 'mountpro_list_order_v1', wasOrder = await p.js(`return localStorage.getItem('${ORDER}')`), FILTERS = 'mountpro_startup_filters_v1', saved = await p.js(`return localStorage.getItem('${FILTERS}')`), L = 'document.querySelector("[data-poi-list]")';
+    const read = () => p.js(`const d=${L}; if(!d) return null; const r=[...d.querySelectorAll('[data-poi-row]')]; return { titolo:d.querySelector('h2')?.innerText, nota:d.querySelector('p')?.innerText, righe:r.map(e=>({id:e.id.slice(9),gruppo:e.closest('[data-list-group]').dataset.listGroup,gradi:parseFloat(e.querySelector('[data-row-km] svg').style.transform.slice(7)),testo:e.innerText.replace(/\\s+/g,' '),km:(t=>parseFloat(t.replace(',','.'))/(/ km/.test(t)?1:1000))(e.querySelector('[data-row-km]').textContent),h:Math.round(e.getBoundingClientRect().height)})) }`);
+    const open = async () => { await p.tap('[data-tour="list"]'); await p.until(`${L}?.querySelector('[data-poi-row]')`, 5000, 'righe della Lista'); await sleep(400); };
+    const sorted = (v, when) => ok(v.righe.length >= 60 && v.righe.every((r, i) => !i || r.gruppo !== v.righe[i - 1].gruppo || r.km >= v.righe[i - 1].km - 0.051), `${when}: non dal più vicino: ${v.righe.slice(0, 8).map(r => r.km)}`);
+    const detail = () => p.js(`const e=document.querySelector('[data-detail-page]'); if(!e) return false; const r=e.getBoundingClientRect(); return r.left<innerWidth-5&&r.top<innerHeight-5&&r.width>0`);
+    const IN = 'Nella vista della mappa', OUT = 'Fuori dalla vista della mappa', groups = v => [...new Set(v.righe.map(r => r.gruppo))].join('|');
+    try {
+      await p.reload(); p.errors.length = 0; await p.js(`localStorage.removeItem('${ORDER}')`); await go(p, CANAZEI, 14); await sleep(800);
+      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(300); await p.tap('Applica e mostra'); await sleep(700);
+      await open(); const all = await read(); sorted(all, 'senza tipi');
+      ok(/^[\d.]+ punti$/.test(all.titolo) && /^Distanze .*tutti i tipi/.test(all.nota) && all.righe[0].gruppo === IN, `testata: ${all.titolo}, ${all.nota}`); ok(!/dal centro/.test(all.nota) || all.righe[0].km < 1, `il primo è a ${all.righe[0].km} km`);
+      const look = await p.js(`const d=${L}, a=[...d.querySelectorAll('*')], r=e=>e.getBoundingClientRect(); return { bassi:[...d.querySelectorAll('button')].filter(e=>r(e).height<43.5||r(e).width<43.5).length, piccoli:a.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length, fuori:a.filter(e=>r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!/truncate|line-clamp/.test(e.className?.baseVal??e.className)&&getComputedStyle(e).display!=='inline')).length, viste:[...d.querySelectorAll('[data-poi-row]')].filter(e=>r(e).bottom<innerHeight).length }`);
+      ok(!look.bassi && !look.piccoli && !look.fuori, `pulsanti piccoli ${look.bassi}, testi piccoli ${look.piccoli}, fuori ${look.fuori}`); ok(look.viste >= 7, `solo ${look.viste} righe a schermo`); // prima 2-3 schede
+      // I Filtri aperti da qui contano gli stessi punti della Lista
+      await p.tap('[data-tour="filters"]'); await sleep(500); const said = await p.js(`return document.body.innerText.match(/Applica e mostra \\((\\d+) punti/)?.[1]`); ok(+said === +all.titolo.replace(/\D/g, ''), `Filtri: ${said}, Lista: ${all.titolo}`); await p.tap('Applica e mostra'); await sleep(500);
+      // Scorrendo arrivano le altre
+      await p.js(`${L}.scrollTop=1e6`); await p.until(`${L}.querySelectorAll('[data-poi-row]').length>60`, 4000, 'altre righe'); await p.tap('[data-tour="list"]'); await sleep(500);
+      // Solo rifugi: il centro della mappa cambia, l'ordine lo segue
+      await onlyHuts(p); if (await p.js(`return !!${L}`)) await p.tap('[data-tour="list"]'); await go(p, PORDOI, 13); await sleep(800);
+      const t0 = Date.now(); await open(); const ms = Date.now() - t0 - 400, huts = await read(); sorted(huts, 'solo rifugi'); ok(huts.righe.every(r => /Rifugio/i.test(r.testo)), 'non solo rifugi'); ok(ms < 2500, `Lista aperta in ${ms} ms`);
+      // Prima quelli inquadrati, poi gli altri; «Dal più vicino» toglie i gruppi e resta scelto
+      const inside = huts.righe.filter(r => r.gruppo === IN); ok(groups(huts) === `${IN}|${OUT}` && inside.length >= 3, `gruppi: ${groups(huts)}, in mappa ${inside.length}`);
+      // Menu dell'ordine: tocco fuori e Indietro lo chiudono e basta; la riga sotto il dito non si apre
+      const menu = '[data-poi-list] [role="menu"]', isMenu = () => p.js(`return !!document.querySelector('${menu}')`), pickOrder = async o => { await p.tap('[data-tour="list-order"]'); await p.until(`document.querySelector('${menu}')`, 3000, 'menu'); await p.tap(`[data-order="${o}"]`); await sleep(500); ok(!await isMenu(), 'menu ancora aperto'); };
+      await p.tap('[data-tour="list-order"]'); await sleep(300); ok(await isMenu(), 'menu non aperto'); ok(await p.js(`const r=document.querySelector('${menu}').getBoundingClientRect(); return r.right<=innerWidth&&r.left>=0&&[...document.querySelectorAll('${menu} button')].every(b=>b.getBoundingClientRect().height>=43.5)`), 'menu fuori o voci piccole');
+      for (const type of ['touchStart', 'touchEnd']) await p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchStart' ? [{ x: 120, y: 600 }] : [] }); await sleep(600); ok(!await isMenu() && !await detail(), 'il tocco fuori non chiude solo il menu');
+      await p.tap('[data-tour="list-order"]'); await sleep(300); back(); await sleep(600); ok(!await isMenu() && await p.js(`return !!${L}`), 'Indietro non chiude solo il menu');
+      await pickOrder('near'); const near = await read(); sorted(near, 'dal più vicino'); ok(groups(near) === '' && near.titolo === huts.titolo, 'gruppi ancora presenti');
+      await p.tap('[data-tour="list"]'); await sleep(500); await open(); ok(groups(await read()) === '', 'ordine non ricordato'); await pickOrder('map');
+      // Ogni riga del primo gruppo si vede davvero nella mappa, anche ruotata e inclinata; nessuna di quelle fuori
+      await p.tap('[data-tour="list"]'); await sleep(500); await p.js(`__mlMap.jumpTo({bearing:45,pitch:50})`); await sleep(700); await open(); const turned = await read();
+      await p.tap('[data-tour="list"]'); await sleep(900);
+      // La posizione di ogni riga si ricava da distanza e freccia: per questo la prova vuole la posizione spenta
+      ok(/dal centro/.test(turned.nota), 'posizione accesa: spegnerla per questa prova');
+      const check = await p.js(`const m=__mlMap, c=m.getCenter(), {clientWidth:w,clientHeight:h}=m.getContainer(), T=12, bad=[]; let dentro=0; for(const r of ${JSON.stringify(turned.righe)}){ const a=r.gradi*Math.PI/180, q=m.project([c.lng+r.km*Math.sin(a)/(111.19*Math.cos(c.lat*Math.PI/180)), c.lat+r.km*Math.cos(a)/111.19]), over=Math.max(-q.x,q.x-w,-q.y,q.y-h); if(over<0) dentro++; if(r.gruppo==='${IN}'?over>T:over<-T) bad.push(r.testo.slice(0,30)+' '+Math.round(over)); } return {bad,dentro}`);
+      ok(!check.bad.length && check.dentro >= 3, `gruppo sbagliato con la mappa ruotata e inclinata (dentro ${check.dentro}): ${check.bad.slice(0, 4)}`);
+      await p.js(`__mlMap.jumpTo({bearing:0,pitch:0})`); await sleep(500); await open();
+      // Cuore: si accende senza spostare la riga né aprire la scheda
+      const heart = '[...document.querySelectorAll("[data-poi-list] [data-poi-row]")][1].querySelector("button")', was = await p.js(`return ${heart}.getAttribute('aria-pressed')`);
+      await p.js(`${heart}.click()`); await sleep(500); ok(await p.js(`return ${heart}.getAttribute('aria-pressed')`) !== was && (await read()).righe[1].id === huts.righe[1].id, 'il cuore non cambia o sposta la riga');
+      ok(!await detail(), 'il cuore apre la scheda');
+      await p.js(`${heart}.click()`); await sleep(400); ok(await p.js(`return ${heart}.getAttribute('aria-pressed')`) === was, 'cuore non rimesso');
+      // Un rifugio lontano dalla sua scheda completa: «Vedi nella lista» lo mette in cima, senza disegnare tutti quelli prima
+      await p.js(`${L}.scrollTop=1e6`); await sleep(900); await p.js(`${L}.scrollTop=1e6`); await sleep(900); const far = (await read()).righe.at(-1);
+      await p.js(`document.getElementById('poi-card-${far.id}').click()`); await sleep(900); await p.js(`[...document.querySelectorAll('[data-detail-page] button')].find(b=>/Vedi nella lista/.test(b.innerText)).click()`); await sleep(900);
+      const top = await read(); ok(top.righe[0].id === far.id && await p.js(`return ${L}.scrollTop`) === 0, `in cima c'è ${top.righe[0].testo}`);
+      // Lo stesso punto fuori dai filtri: resta in cima ma non si conta; la nota scritta adesso si vede e non si perde (difetto 181)
+      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Fontana'); await sleep(400);
+      const wet = await p.js(`return +document.body.innerText.match(/Applica e mostra \\((\\d+) punti/)[1]`); await p.tap('Applica e mostra'); await sleep(700);
+      const out = await read(); ok(out.righe[0].id === far.id && out.righe[0].gruppo === 'Punto scelto' && +out.titolo.replace(/\D/g, '') === wet, `fuori dai filtri: ${out.righe[0].testo}, ${out.titolo}, Filtri ${wet}`);
+      const page = `document.querySelector('[data-detail-page]')`, openFar = async () => { await p.js(`document.getElementById('poi-card-${far.id}').click()`); await p.until(`${page}?.querySelector('textarea')`, 5000, 'nota nella scheda'); await sleep(500); };
+      const note = async text => { await p.js(`const t=${page}.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,${JSON.stringify(text)}); t.dispatchEvent(new Event('input',{bubbles:true})); await new Promise(r=>setTimeout(r,200)); [...${page}.querySelectorAll('button')].find(b=>b.innerText==='Salva nota').click()`); await sleep(500); };
+      await openFar(); const before = await p.js(`return ${page}.querySelector('textarea').value`); await note('prova lista'); back(); await sleep(700);
+      const noted = (await read()).righe[0].testo; await openFar(); const kept = await p.js(`return ${page}.querySelector('textarea').value`); await note(before); back(); await sleep(700);
+      ok(/prova lista/.test(noted) && kept === 'prova lista', `nota persa: riga «${noted}», scheda «${kept}»`);
+      // Tornando alla mappa e riaprendo, l'ordine è di nuovo per distanza
+      await p.tap('[data-tour="list"]'); await sleep(500); await open(); const re = await read(); sorted(re, 'riaperta'); ok(re.righe.every(r => r.gruppo !== 'Punto scelto'), 'il punto scelto resta anche dopo'); ok(!p.errors.length, p.errors[0]);
+      return `${all.titolo} senza tipi scelti, ${inside.length} rifugi in mappa, primo a ${Math.round(all.righe[0].km * 1000)} m, ${look.viste} righe a schermo; rifugi: ${huts.righe[0].testo.slice(0, 50)}; aperta in ${ms} ms; «Vedi nella lista» in cima (era a ${far.km} km)`;
+    } finally { await p.js(wasOrder === null ? `localStorage.removeItem('${ORDER}')` : `localStorage.setItem('${ORDER}','${wasOrder}')`); await p.js(saved === null ? `localStorage.removeItem('${FILTERS}')` : `localStorage.setItem('${FILTERS}', ${JSON.stringify(saved)})`); await p.reload(); }
+  },
   /** Richiesta 44, schermata Meteo: corta, parole intere, un solo livello di riquadri. Con la rete e senza, e quando il servizio non risponde. */
   async meteo(p) {
     const W = 'document.querySelector("[data-weather-page]")', NOW = `/Percepita/.test(${W}?.innerText||'')`;
@@ -1625,7 +1687,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, lista: 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
@@ -1635,14 +1697,21 @@ const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx
 const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
 const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0')`; // e niente finestra «Novità»
 let failed = 0;
-for (const name of want.length ? want : Object.keys(S)) {
+const queue = want.length ? want : Object.keys(S), again = {};
+for (const name of queue) {
   const t0 = Date.now(); let res;
   try {
     if (name !== 'avvio') { await ctx.p.js(setTracks([])); await ctx.p.js(seen); await ctx.p.reload(); }
     const limit = (LIMITE[name] ?? 40) * 1000; let timer;
     const detail = await Promise.race([S[name](ctx.p, ctx), new Promise((_, ko) => { timer = setTimeout(() => ko(new Error(`oltre ${limit / 1000} s`)), limit); })]).finally(() => clearTimeout(timer));
     res = `PASSATO  ${name}: ${detail}`;
-  } catch (e) { failed++; res = `FALLITO  ${name}: ${e.message}`; ctx.p.close(); if (!inFront()) await launch(); ctx.p = await Page.open().catch(async () => { await launch(); return Page.open(); }); }
+  } catch (e) {
+    // Cavo staccato: non dice niente sull'app, lo scenario si rifà (al massimo due volte)
+    const cable = cableLost(); if (cable) await waitPhone();
+    if (cable && (again[name] = (again[name] ?? 0) + 1) <= 2) { queue.splice(queue.indexOf(name) + 1, 0, name); res = `RIPETO   ${name}: telefono staccato dal cavo`; }
+    else { failed++; res = `FALLITO  ${name}: ${e.message}`; }
+    ctx.p.close(); if (cable || !inFront()) await launch(); ctx.p = await Page.open().catch(async () => { await launch(); return Page.open(); });
+  }
   console.log(`${res} [${((Date.now() - t0) / 1000).toFixed(0)} s]`);
 }
 await ctx.p.js(setTracks(tracks));

@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.29", "date": "2026-12-29", "changes": [
+    ["nuovo", "Lista: prima i punti che stavi guardando sulla mappa, poi gli altri. Dal menu in alto puoi scegliere «Dal più vicino»."],
+    ["corretto", "Nella Lista i primi punti non erano i più vicini. Ora ogni riga dice distanza e direzione."],
+    ["migliorato", "Lista più compatta: circa 8 punti a schermo, con posti letto, acqua e note solo quando si conoscono."],
+    ["migliorato", "Se nei Filtri non c'è nessun tipo scelto, la Lista non è più vuota: ci sono tutti i punti."],
+    ["migliorato", "«Vedi nella lista» mette subito il punto in cima."]
+  ] },
   { "version": "1.9.28", "date": "2026-12-29", "changes": [
     ["migliorato", "Meteo ridisegnato: temperatura, vento, raffiche, zero termico e previsione ora per ora si vedono subito, senza scorrere."],
     ["migliorato", "Meteo senza sigle: raggi UV e qualità dell'aria hanno accanto una parola, per esempio «basso» o «discreta»."],

@@ -24,6 +24,14 @@ export const launch = async () => {
   throw new Error('la pagina non risponde sulla porta 9333');
 };
 
+/** Il cavo si è staccato, anche per un attimo? adb allora dimentica il collegamento alla porta (se si chiude l'app no). */
+export const cableLost = () => { try { return !adb('forward', '--list').includes('tcp:9333'); } catch { return true; } };
+/** Aspetta che il telefono torni, al massimo un minuto */
+export const waitPhone = async () => {
+  for (let i = 0; i < 60; i++) { try { if (adb('get-state') === 'device') return; } catch {} await sleep(1000); }
+  throw new Error('telefono non collegato');
+};
+
 /** Da un collegamento nuovo: la pagina risponde? Se sì, il blocco era solo nel canale di prova */
 const pageAnswers = async () => {
   try {
@@ -67,7 +75,7 @@ export class Page {
         if (!this.#stuck) {
           const what = `${method}: nessuna risposta in ${timeout / 1000} s${params.expression ? `: ${params.expression.slice(12, 172)}` : ''}`;
           this.#stuck = new Error(what);
-          this.#stuck.message = `${await pageAnswers() ? 'la pagina è viva, fermo il canale di prova' : 'pagina bloccata'}. ${what}`;
+          this.#stuck.message = `${cableLost() ? 'telefono staccato dal cavo' : await pageAnswers() ? 'la pagina è viva, fermo il canale di prova' : 'pagina bloccata'}. ${what}`;
         }
         ko(this.#stuck);
       }, timeout);

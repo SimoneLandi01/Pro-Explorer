@@ -28,6 +28,11 @@ export function fmtMax(n: number, maxDecimals = 1): string {
   return noMinusZero(n.toLocaleString('it-IT', { maximumFractionDigits: maxDecimals, useGrouping: false }));
 }
 
+/** Distanza, uguale in tutta l'app: «350 m», «4,2 km», «128 km». */
+export function fmtKm(km: number): string {
+  return km < 0.9995 ? `${Math.round(km * 1000)} m` : `${fmtNum(km, km < 99.95 ? 1 : 0)} km`;
+}
+
 /** Durata, uguale in tutta l'app: «27 min», «3 h», «3 h 14 min». Il «circa» (~) lo mette chi la mostra. */
 export function fmtDuration(minutes: number): string {
   const t = Math.max(0, Math.round(minutes));

@@ -49,7 +49,6 @@ import {
   List, 
   Mountain, 
   Droplets, 
-  Home, 
   Signal, 
   Sun, 
   Navigation, 
@@ -64,7 +63,6 @@ import {
   Compass,
   ImageIcon,
   Zap,
-  Flame,
   Smartphone,
   WifiOff,
   CloudOff,
@@ -82,16 +80,12 @@ import {
   Sunrise,
   Sunset,
   ArrowRight,
-  Tent,
   Database,
   Heart, 
   Star,
-  BedDouble,
-  Building,
   Key,
   Euro,
   Save,
-  Edit3,
   Unlock,
   Coins,
   Footprints,
@@ -186,7 +180,7 @@ import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, mapIdOf, saveMa
 import AvalancheCard from './components/AvalancheCard.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
-import { cleanDescription, fmtMax } from './utils/poiText.ts';
+import { fmtMax } from './utils/poiText.ts';
 import WhatsNew from './components/WhatsNew.tsx';
 import InfoSheet from './components/InfoSheet.tsx';
 import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
@@ -224,6 +218,8 @@ import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withE
 import { boxAround, correctedEles } from './services/trackElevation.ts';
 import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
+import PoiList from './components/PoiList.tsx';
+import { mapView } from './utils/mapView.ts';
 import { hourSky } from './utils/weatherText.ts';
 import { FORECAST_DAYS, forecastHour, forecastHourEnd, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
 import { legVia } from './utils/legShape.ts';
@@ -2206,13 +2202,7 @@ export default function App() {
       setIsDetailPanelOpen(openFullSheet); 
       
       if (viewMode === 'list' && !openFullSheet) {
-          setHighlightedPoiId(poi.id);
-          setTimeout(() => {
-              const element = document.getElementById(`poi-card-${poi.id}`);
-              if (element) {
-                  element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }
-          }, 120);
+          putFirstInList(poi);
       } else if (mapRef.current) {
           ensureMarkerVisible(poi, mapRef.current, true);
       }
@@ -3015,11 +3005,7 @@ export default function App() {
           setIsDetailPanelOpen(false); 
           
           if (viewMode === 'list') {
-              setHighlightedPoiId(target.id);
-              setTimeout(() => {
-                  const element = document.getElementById(`poi-card-${target.id}`);
-                  if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' });
-              }, 120);
+              putFirstInList(target);
           } else if (mapRef.current) {
               ensureMarkerVisible(target, mapRef.current, true); 
           }
@@ -3069,23 +3055,10 @@ export default function App() {
     setFocusedTrackId(track.id); setIsTrackPanelOpen(true); clearInspectedLocation();
     centerOnTrack(track, true);
   };
-  // Lista a blocchi: si disegnano 60 schede, le altre arrivano scorrendo (con migliaia di punti
-  // disegnarle tutte insieme bloccava il passaggio alla lista)
-  const LIST_PAGE = 60;
-  const [listRenderLimit, setListRenderLimit] = useState(LIST_PAGE);
-  const listObserverRef = useRef<IntersectionObserver | null>(null);
-  const listSentinelRef = useCallback((el: HTMLDivElement | null) => {
-    listObserverRef.current?.disconnect();
-    listObserverRef.current = null;
-    if (!el) return;
-    const observer = new IntersectionObserver(entries => {
-      if (entries.some(e => e.isIntersecting)) setListRenderLimit(n => n + LIST_PAGE);
-    }, { rootMargin: '600px' });
-    observer.observe(el);
-    listObserverRef.current = observer;
-  }, []);
-
-  useEffect(() => { if (viewMode === 'map') setListRenderLimit(LIST_PAGE); }, [viewMode]);
+  // Punto da mettere in cima alla Lista: vale finché si resta lì
+  const [isListOrderOpen, setIsListOrderOpen] = useState(false);
+  const [listRequest, setListRequest] = useState<{ poi: POI; at: number } | null>(null);
+  useEffect(() => { if (viewMode !== 'list') { setListRequest(null); setIsListOrderOpen(false); } }, [viewMode]);
 
   // «Filtra vicino al percorso»: per ogni traccia un riquadro (allargato del raggio) e una linea semplificata
   // (un punto ogni decimo del raggio). Prima ogni punto d'interesse veniva confrontato con tutti i segmenti
@@ -3119,24 +3092,31 @@ export default function App() {
     findAspects(allPois).then(all => { if (all) setAspects(all); }).catch(err => console.warn('Versante dei punti:', err));
   }, [selectedExposures, allPois, isOffline, outdoorInfo]);
 
-  const filteredPois = useMemo(() => { 
-    return allPois.filter(p => {
-      if (searchPinnedPoiId && p.id === searchPinnedPoiId) return true; // punto scelto dalla ricerca
-      if (showFavoritesOnly && !favorites.has(p.id)) return false;
-      if (!withinHome(p.coordinates, home, homeMaxKm)) return false;
-      if (filterByTrack && tracks.length > 0) { 
-        const { lat, lng } = p.coordinates;
-        const isNearAny = trackFilterShapes.some(sh =>
-          lat >= sh.minLat && lat <= sh.maxLat && lng >= sh.minLng && lng <= sh.maxLng &&
-          isPointNearPolyline(p.coordinates, sh.line, trackBuffer));
-        if (!isNearAny) return false; 
-      } 
-      return matchesPoiFilter(p, {
-        types: selectedTypes, minAltitude, maxAltitude, exposures: selectedExposures, aspects,
-        water: waterNear, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
-      }, favorites.has(p.id));
-    }); 
-  }, [home, homeMaxKm, allPois, searchPinnedPoiId, selectedTypes, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  const passesFilters = useCallback((p: POI, types: POIType[]) => {
+    if (showFavoritesOnly && !favorites.has(p.id)) return false;
+    if (!withinHome(p.coordinates, home, homeMaxKm)) return false;
+    if (filterByTrack && tracks.length > 0) { 
+      const { lat, lng } = p.coordinates;
+      const isNearAny = trackFilterShapes.some(sh =>
+        lat >= sh.minLat && lat <= sh.maxLat && lng >= sh.minLng && lng <= sh.maxLng &&
+        isPointNearPolyline(p.coordinates, sh.line, trackBuffer));
+      if (!isNearAny) return false; 
+    } 
+    return matchesPoiFilter(p, {
+      types, minAltitude, maxAltitude, exposures: selectedExposures, aspects,
+      water: waterNear, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
+    }, favorites.has(p.id));
+  }, [home, homeMaxKm, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  // Il punto scelto dalla ricerca si vede anche fuori dai filtri
+  const filteredPois = useMemo(() => allPois.filter(p => p.id === searchPinnedPoiId || passesFilters(p, selectedTypes)), [allPois, searchPinnedPoiId, selectedTypes, passesFilters]);
+  // Lista: senza nessun tipo scelto la mappa resta senza segnaposto, ma qui servono comunque i punti vicini (richiesta 44)
+  const listPois = useMemo(() => {
+    if (viewMode !== 'list') return [];
+    const types = selectedTypes.length ? selectedTypes : Object.values(POIType);
+    return allPois.filter(p => passesFilters(p, types));
+  }, [viewMode, allPois, selectedTypes, passesFilters]);
+  // Sempre la copia aggiornata: con quella di quando è stato scelto, la nota scritta dopo sembrava persa e si poteva sovrascrivere
+  const listFirst = useMemo(() => listRequest && (allPois.find(p => p.id === listRequest.poi.id) ?? listRequest.poi), [listRequest, allPois]);
 
   // --- CARICAMENTO POI DA OVERPASS PER L'AREA VISIBILE ---
   // - nessuna query sotto lo zoom minimo (evita richieste su intere catene montuose)
@@ -4087,10 +4067,12 @@ export default function App() {
     }
     setIsDetailPanelOpen(false); 
   };
+  /** Mette il punto in cima alla Lista e lo evidenzia per poco */
+  const putFirstInList = (poi: POI) => { setListRequest({ poi, at: Date.now() }); setHighlightedPoiId(poi.id); };
   const handleShowInList = () => {
-    const idx = selectedPoi ? filteredPois.findIndex(p => p.id === selectedPoi.id) : -1;
-    setListRenderLimit(Math.max(LIST_PAGE, idx + LIST_PAGE));
-    setViewMode('list'); setIsDetailPanelOpen(false); setTimeout(() => { const element = document.getElementById(`poi-card-${selectedPoi?.id}`); if (element) element.scrollIntoView({ behavior: 'smooth', block: 'center' }); }, 100); };
+    if (selectedPoi) putFirstInList(selectedPoi);
+    setViewMode('list'); setIsDetailPanelOpen(false);
+  };
 
   // --- [MODULAR FEATURE 1.1] KOMOOT-STYLE SLOPE-COLORED ELEVATION PROFILE ---
   const [colorChartBySlope, setColorChartBySlope] = useState(true);
@@ -4659,6 +4641,7 @@ export default function App() {
     isLayersMenuOpen ||
     isTrailsMenuOpen ||
     isSportMenuOpen ||
+    isListOrderOpen ||
     isTourPlannerOpen ||
     mapWork ||
     !!inspectedLocation ||
@@ -4678,6 +4661,7 @@ export default function App() {
     if (isSosOpen) { setIsSosOpen(false); return true; }
     if (whatsNew) { closeWhatsNew(); return true; }
     if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }
+    if (isListOrderOpen) { setIsListOrderOpen(false); return true; }
     // Sopra il menu Mappe o le Impostazioni: Indietro torna lì
     if (isLegendOpen) { setIsLegendOpen(false); return true; }
     // Aperta dalle Impostazioni sta sopra: Indietro torna lì
@@ -4839,7 +4823,7 @@ export default function App() {
         }
       `}</style>
       
-      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
+      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, shownCount: (viewMode === 'list' ? listPois : filteredPois).length, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
 
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
@@ -4993,43 +4977,22 @@ export default function App() {
 
         {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
         {viewMode === 'list' && (
-          <div className="h-full w-full bg-zinc-950 overflow-y-auto touch-scroll">
-            <div className="pt-28 px-6 pb-32 min-h-full max-w-7xl mx-auto">
-              {filteredPois.length > 0 ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
-                  {filteredPois.slice(0, listRenderLimit).map(p => (
-                    <div 
-                      id={`poi-card-${p.id}`} 
-                      key={p.id} 
-                      onClick={() => { setSelectedPoi(p); setIsDetailPanelOpen(true); }} 
-                      className={`bg-zinc-900 rounded-2xl overflow-hidden hover:border-zinc-600 transition-all cursor-pointer group shadow-lg relative p-5 flex flex-col h-full justify-between border ${highlightedPoiId === p.id ? 'border-orange-500 ring-2 ring-orange-500' : 'border-zinc-800'}`}
-                    >
-                      <div className="mb-4"> <div className="flex justify-between items-start mb-2"> <h4 className="font-bold text-lg text-zinc-100 leading-tight pr-2">{p.name}</h4> <button onClick={(e) => toggleFavorite(e, p)} className={`w-8 h-8 shrink-0 flex items-center justify-center rounded-full border transition-all ${favorites.has(p.id) ? 'bg-red-900/30 text-red-500 border-red-500/50' : 'bg-zinc-800 text-zinc-400 border-zinc-700 hover:text-zinc-200'}`}> <Heart size={16} className={favorites.has(p.id) ? "fill-red-500" : ""}/> </button> </div> <div className="flex items-center gap-2 mb-3"> <span className={`px-2 py-0.5 rounded text-xs font-bold border ${p.type === POIType.REFUGE ? 'bg-rose-600/20 text-rose-400 border-rose-600/30' : p.type === POIType.FOUNTAIN ? 'bg-sky-600/20 text-sky-400 border-sky-600/30' : p.type === POIType.PICNIC ? 'bg-emerald-600/20 text-emerald-400 border-emerald-600/30' : p.type === POIType.VIEWPOINT && !placeKind(p) ? 'bg-purple-600/20 text-purple-400 border-purple-600/30' : 'bg-orange-600/20 text-orange-500 border-orange-600/30'}`}>{p.categoryLabel || p.type}</span> <span className="text-zinc-400 text-xs font-mono">{p.altitude > 0 ? `${p.altitude} m` : 'Rilevamento...'}</span> </div> {cleanDescription(p.description) && <p className="text-sm text-zinc-400 line-clamp-2">{cleanDescription(p.description)}</p>} </div>
-                      {(p.type === POIType.BIVOUAC || p.type === POIType.REFUGE) && (<div className="grid grid-cols-2 gap-2 mb-4"> {p.capacity ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <BedDouble size={14} className="text-orange-500 shrink-0"/> <span>{p.capacity} Posti</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Tent size={14} className="text-zinc-600 shrink-0"/> <span>Posti n.d.</span> </div> )} {p.hasFireplace || p.hasRoof ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> {p.hasFireplace ? <Flame size={14} className="text-yellow-500 shrink-0"/> : <Home size={14} className="text-zinc-400 shrink-0"/>} <span>{p.hasFireplace ? 'Stufa' : 'Al coperto'}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Flame size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasFireplace === false ? 'Senza stufa' : 'Stufa n.d.'}</span> </div> )} {p.operator ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Building size={14} className="text-blue-400 shrink-0"/> <span className="truncate">{p.operator}</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-400 bg-zinc-800/30 p-2 rounded-lg"> <Building size={14} className="text-zinc-600 shrink-0"/> <span>Gestore n.d.</span> </div> )} {p.hasWater ? ( <div className="flex items-center gap-2 text-xs text-zinc-300 bg-zinc-800/50 p-2 rounded-lg"> <Droplets size={14} className="text-blue-500 shrink-0"/> <span>Acqua</span> </div> ) : ( <div className="flex items-center gap-2 text-xs text-zinc-500 bg-zinc-800/20 p-2 rounded-lg"> <Droplets size={14} className="text-zinc-600 shrink-0"/> <span>{p.hasWater === false ? 'Senza acqua' : 'Acqua n.d.'}</span> </div> )} </div>)}
-                      {p.userNote && ( <div className="mt-auto bg-emerald-950/30 border border-emerald-900/50 rounded-lg p-2 flex items-start gap-2"> <Edit3 size={12} className="text-emerald-500 mt-0.5 shrink-0"/> <p className="text-[10px] text-emerald-200/80 italic line-clamp-2">{p.userNote}</p> </div> )}
-                    </div>
-                  ))}
-                  {filteredPois.length > listRenderLimit && (
-                    <div ref={listSentinelRef} className="col-span-full py-6 text-center text-xs text-zinc-500">
-                      Carico altri punti… ({listRenderLimit} di {filteredPois.length})
-                    </div>
-                  )}
-                </div>
-              ) : (
-                <div className="flex flex-col items-center justify-center py-24 text-zinc-500 text-center">
-                  <Filter size={44} className="mb-4 text-zinc-700"/>
-                  <p className="text-sm font-bold text-zinc-300 mb-1">Nessun punto di interesse visibile</p>
-                  <p className="text-xs text-zinc-500 max-w-xs mb-4">Seleziona una o più tipologie (Bivacco, Rifugio, Fontana...) dal pannello filtri per esplorare i punti.</p>
-                  <button
-                    onClick={() => setIsSidebarOpen(true)}
-                    className="px-4 py-2 bg-orange-600 hover:bg-orange-500 text-white rounded-xl text-xs font-bold transition-colors cursor-pointer shadow"
-                  >
-                    Apri Filtri
-                  </button>
-                </div>
-              )}
-            </div>
-          </div>
+          <PoiList
+            pois={listPois}
+            position={userLocation}
+            center={mapViewState.current.center}
+            mapShape={() => mapView(mapRef.current)}
+            first={listFirst}
+            firstAt={listRequest?.at}
+            orderOpen={isListOrderOpen}
+            setOrderOpen={setIsListOrderOpen}
+            anyType={!selectedTypes.length}
+            favorites={favorites}
+            highlightedId={highlightedPoiId}
+            onOpen={p => { setSelectedPoi(p); setIsDetailPanelOpen(true); }}
+            toggleFavorite={toggleFavorite}
+            openFilters={() => setIsSidebarOpen(true)}
+          />
         )}
         {(
           <div ref={mapOuterWrapperRef} className={`h-full w-full relative overflow-hidden bg-zinc-950 ${viewMode === 'list' ? 'hidden' : ''}`}>

@@ -8,7 +8,7 @@ import type { NetworkId } from '../services/signalModel';
 import type { POI } from '../types.ts';
 import { computeBearing } from '../utils/geo.ts';
 import { detailFacts, detailText, drinkableText } from '../utils/mapPoint.ts';
-import { fmtNum, itCardinal } from '../utils/poiText.ts';
+import { fmtKm, fmtNum, itCardinal } from '../utils/poiText.ts';
 import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import HourlyStrip from './HourlyStrip.tsx';
 import { Action, Box, LINK, PANEL_TITLE, Value } from './PanelUi.tsx';
@@ -139,7 +139,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-zinc-100">{water.name}</span>
                       <span className="block text-xs text-zinc-300">
-                        a {km < 1 ? `${Math.round(km * 1000)} m` : `${fmtNum(km)} km`}, {itCardinal(computeBearing(lat, lng, wLat, wLng).cardinal)}
+                        a {fmtKm(km)}, {itCardinal(computeBearing(lat, lng, wLat, wLng).cardinal)}
                         {water.altitude > 0 && ` · quota ${Math.round(water.altitude)} m${rise === null ? '' : ` (${rise > 0 ? '+' : ''}${rise})`}`}
                         {` · ${drinkableText(water).toLowerCase()}`}
                       </span>

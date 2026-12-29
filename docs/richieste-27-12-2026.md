@@ -47,7 +47,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 42 | Dislivello: confronto con le attività vere del Garmin e correzione | 1 | fatto (1.9.13; file Komoot e quota massima con la 1.9.14) |
 | 43 | Pagina delle mappe offline solo nelle Impostazioni, non sulla mappa né nella Lista (28/12/2026) | 3 | fatto (1.9.16) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | fatto (1.9.26) |
-| 44 | Schermate deboli: scheda completa del punto, Meteo, Lista, ricerca «rifugio», Filtri (dal piano, `docs/analisi-grafica.md`, punto 5) | 3 | fatti scheda completa del punto (1.9.27) e Meteo (1.9.28); da fare Lista, ricerca, Filtri |
+| 44 | Schermate deboli: scheda completa del punto, Meteo, Lista, ricerca «rifugio», Filtri (dal piano, `docs/analisi-grafica.md`, punto 5) | 3 | fatti scheda completa del punto (1.9.27), Meteo (1.9.28) e Lista (1.9.29); da fare ricerca, Filtri |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 

@@ -1,14 +1,13 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import React from 'react';
 import { Map as MapIcon, ChevronLeft, Loader2, Plus, X, Heart, ChevronDown, Check } from 'lucide-react';
-import { KindIcon } from './KindIcon.tsx';
-import { listKind } from '../utils/placeKind.ts';
+import PoiRow, { ROW_BUTTON } from './PoiRow.tsx';
 import * as maplibregl from 'maplibre-gl';
 import { ICON_BUTTON } from './PanelUi.tsx';
 import StayWhileKeyboardCloses from './StayWhileKeyboardCloses.tsx';
 import { OVERLAY, setOverlayData, featureCollection } from '../services/mainMap.ts';
 import { POI, POIType } from '../types.ts';
-import { getDistance, computeBearing } from '../utils/geo.ts';
+import { getDistance } from '../utils/geo.ts';
 
 export interface SearchOverlayProps {
   activeSuggestionIndex: any;
@@ -267,76 +266,20 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                        </div>
                      ) : (
                        displayList.map((suggestion, idx) => {
-                         const distKm = getDistance(
-                           refOrigin.lat,
-                           refOrigin.lng,
-                           suggestion.coordinates.lat,
-                           suggestion.coordinates.lng
-                         );
-                         const brg = computeBearing(
-                           refOrigin.lat,
-                           refOrigin.lng,
-                           suggestion.coordinates.lat,
-                           suggestion.coordinates.lng
-                         );
                          const isFav = favorites.has(suggestion.id);
                          const isHighlighted = idx === activeSuggestionIndex;
 
-                         const formattedDist =
-                           distKm < 1
-                             ? `${Math.round(distKm * 1000)} m`
-                             : `${distKm.toFixed(1).replace('.', ',')} km`;
-
-                         const catLabel = suggestion.categoryLabel || suggestion.type;
-                         const locName = suggestion.locality || '';
-                         // Riga compatta stile Mapy (difetto 57): a sinistra icona e distanza piccola,
-                         // al centro nome e quota su una riga, tipo e comune sotto; a destra il «+».
-                         const subLine = [catLabel, locName].filter(Boolean).join(' · ');
                          const inTour = tourWaypoints.some(w => w.id === suggestion.id);
 
                          return (
-                           <div
+                           <PoiRow
                              key={suggestion.id}
-                             onClick={() => handleSuggestionClick(suggestion, false)}
-                             className={`pl-2 pr-3 py-1.5 cursor-pointer flex items-center gap-2.5 transition-colors ${
-                               isHighlighted ? 'bg-zinc-800/90' : 'hover:bg-zinc-900/70 active:bg-zinc-800/70'
-                             }`}
+                             poi={suggestion}
+                             from={refOrigin}
+                             onOpen={() => handleSuggestionClick(suggestion, false)}
+                             look={isHighlighted ? 'bg-zinc-800/90' : ''}
+                             badge={isFav && <Heart size={12} className="shrink-0 self-center fill-red-500 text-red-500" />}
                            >
-                             {/* Sinistra: icona della categoria e distanza con freccia */}
-                             <div className="w-12 shrink-0 flex flex-col items-center justify-center">
-                               <div className="h-6 flex items-center justify-center">
-                                 <KindIcon kind={listKind(suggestion)} size={19} className="text-orange-500" />
-                               </div>
-                               <div className="flex items-center gap-0.5 text-[10.5px] leading-none text-orange-500 font-medium mt-0.5 whitespace-nowrap">
-                                 <svg
-                                   width="8"
-                                   height="8"
-                                   viewBox="0 0 24 24"
-                                   style={{ transform: `rotate(${brg.deg}deg)` }}
-                                   className="fill-current shrink-0"
-                                 >
-                                   <polygon points="12 2 21 21 12 17 3 21" />
-                                 </svg>
-                                 {formattedDist}
-                               </div>
-                             </div>
-
-                             {/* Centro: nome e quota, poi tipo e comune */}
-                             <div className="min-w-0 flex-1">
-                               <div className="flex items-baseline gap-1.5 min-w-0">
-                                 <span className="text-[15.5px] text-zinc-100 leading-tight truncate">
-                                   {suggestion.name}
-                                 </span>
-                                 {suggestion.altitude > 0 && (
-                                   <span className="text-[13px] text-zinc-400 shrink-0">{suggestion.altitude} m</span>
-                                 )}
-                                 {isFav && <Heart size={12} className="text-red-500 fill-red-500 shrink-0 self-center" />}
-                               </div>
-                               {subLine && (
-                                 <div className="text-[12.5px] text-zinc-400 leading-tight truncate mt-0.5">{subLine}</div>
-                               )}
-                             </div>
-
                              {/* Destra: aggiungi al percorso (o togli, se c'è già) */}
                              <button
                                type="button"
@@ -351,14 +294,14 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                                    category: suggestion.type,
                                  });
                                }}
-                               className={`w-9 h-9 rounded-lg border flex items-center justify-center shrink-0 ${
+                               className={`${ROW_BUTTON} ${
                                  inTour ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
                                }`}
                                title={inTour ? 'Togli dal percorso' : 'Aggiungi al percorso'}
                              >
                                {inTour ? <Check size={17} /> : <Plus size={17} />}
                              </button>
-                           </div>
+                           </PoiRow>
                          );
                        })
                      )}
