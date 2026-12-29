@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Page, adb, back, inFront, launch, PKG, sleep, cableLost, waitPhone } from './telefono.mjs';
 
+/** Quanti punti dice il pulsante in fondo ai Filtri */
+const SHOWN = `return +document.querySelector('[data-show-points]').dataset.showPoints`;
 const CANAZEI = [11.7706, 46.4769], PORDOI = [11.8117, 46.4878];
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
@@ -40,7 +42,7 @@ const hut = async p => {
   const at = await p.js(`const m=[innerWidth/2,innerHeight/2]; return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`);
   ok(at && Math.hypot(at[0] - 180, at[1] - 400) < 120, `segnaposto lontano dal centro: ${at}`); return at;
 };
-const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('Applica e mostra'); await sleep(900); };
+const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('[data-show-points]'); await sleep(900); };
 
 /** Le funzioni con il pulsante «i», lette dall'elenco dei testi */
 const ALL_INFO = [...fs.readFileSync(new URL('../../services/infoTexts.ts', import.meta.url), 'utf8').matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
@@ -95,9 +97,9 @@ const S = {
     const kinds = await p.js(`return [...document.querySelectorAll('[data-kind-icon]')].map(e=>e.dataset.kindIcon)`);
     ok(kinds.includes('app-picnic') && kinds.includes('app-viewpoint'), `icone dei Filtri: ${kinds}`);
     await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500);
-    const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
+    const count = () => p.js(SHOWN);
     const n = await count(); ok(n > 100, `solo ${n} rifugi; filtri ${n > 100 ? '' : await p.js(`return localStorage.getItem('mountpro_startup_filters_v1')`)}`);
-    await p.tap('Applica e mostra'); await sleep(500); await p.reload(); await sleep(800);
+    await p.tap('[data-show-points]'); await sleep(500); await p.reload(); await sleep(800);
     ok(await count() === n, 'il filtro non è rimasto dopo il riavvio');
     // Difetti 152 e 153: il versante nascondeva tutto, l'acqua guardava solo il dato del rifugio
     await p.tap('[data-tour="filters"]'); await sleep(400);
@@ -110,7 +112,25 @@ const S = {
     ok(water > 60 && water < n && await count() === n, `rifugi con acqua vicina: ${water} su ${n}`);
     await press('Nessuno');
     ok(await count() === 0, '«Nessuno» lascia dei punti');
-    return `${n} rifugi, scelta ricordata, versanti ${sides}, acqua vicina ${water}, «Nessuno» = 0`;
+    // Bassi da vedere, comodi da toccare: il dito li prende anche 3 px fuori dal bordo (proprietario, 29/12/2026)
+    const look = await p.js(`const A=document.querySelector('[data-show-points]').closest('aside'),v=[...A.querySelectorAll('button')].filter(e=>e.offsetParent),r=e=>e.getBoundingClientRect(),pick=t=>v.find(e=>e.innerText.trim().startsWith(t));
+      const hit=e=>(r(e).height<43.5?[r(e).top-3,r(e).bottom+3]:[r(e).top+1,r(e).bottom-1]).every(y=>document.elementFromPoint(r(e).left+r(e).width/2,y)?.closest('button')===e);
+      return{alti:['Rifugio','Fontana'].map(t=>Math.round(r(pick(t)).height)),presi:['Tutti','Rifugio','Fontana','Mostra','Torna','Scarica'].map(pick).filter(Boolean).every(hit),piccoli:[...A.querySelectorAll('*')].filter(e=>e.offsetParent&&!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length}`);
+    ok(look.presi && !look.piccoli && Math.max(...look.alti) <= 42, `pulsanti dei Filtri: ${JSON.stringify(look)}`);
+    // Difetto 187: il punto cercato, fuori dai filtri, non conta e non finisce nel file
+    await p.tap('[data-show-points]'); await sleep(400); await p.tap('[data-tour="search"]'); await sleep(600);
+    await p.js(`const i=document.querySelector('form input'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(document.activeElement.tagName==='INPUT'?document.activeElement:i,'passo pordoi'); (document.activeElement.tagName==='INPUT'?document.activeElement:i).dispatchEvent(new Event('input',{bubbles:true}))`);
+    await p.until(`document.querySelector('[data-poi-row]')`, 8000, 'risultati di «passo pordoi»'); await sleep(500); await p.js(`document.querySelector('[data-poi-row]').click()`); await sleep(1500);
+    ok(await count() === 0, `il punto cercato conta nei Filtri: ${await count()}`);
+    // Difetto 186: dalla Lista senza tipi si scaricano gli stessi punti che si vedono, non 0
+    await p.reload(); await sleep(600); await p.tap('[data-tour="list"]'); await sleep(900); await p.tap('[data-tour="filters"]'); await sleep(500); const all = await count(); ok(all > 20000, `dalla Lista: ${all}`);
+    // Il menu «Condividi» si chiude senza mandare nulla
+    await p.tap('[aria-label^="Scarica GPX"]'); await sleep(3000); if (!inFront()) adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1000);
+    const FILE = `{path:'export/proexplorer_waypoints_filtered_'+new Date().toISOString().slice(0,10)+'.gpx',directory:'CACHE'}`;
+    const inFile = await p.js(`const d=(await Capacitor.nativePromise('Filesystem','readFile',{...${FILE},encoding:'utf8'})).data; await Capacitor.nativePromise('Filesystem','deleteFile',${FILE}); return d.split('<wpt ').length-1`);
+    ok(inFile === all, `nel file ${inFile} punti, in Lista ${all}`);
+    if (await count() !== undefined && await p.js(`return document.querySelector('[data-show-points]').getBoundingClientRect().left>=0`)) await p.tap('[data-show-points]'); await sleep(400); await p.tap('[data-tour="list"]'); await sleep(400);
+    return `${n} rifugi, scelta ricordata, versanti ${sides}, acqua vicina ${water}, «Nessuno» = 0; dalla Lista ${inFile} punti nel file`;
   },
   async disegno(p) {
     await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
@@ -217,7 +237,7 @@ const S = {
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(1200); const m = await onMap(), pass = m.find(x => x.k === 'saddle');
     ok(pass && m.every((a, i) => a.goccia && m.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 27)), `punti sulla mappa: ${JSON.stringify(m)}`);
     // Col filtro acceso sullo stesso rifugio resta una goccia sola
-    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(300); await p.tap('Applica e mostra'); await sleep(1500);
+    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(300); await p.tap('[data-show-points]'); await sleep(1500);
     const twin = await p.js(`const at=e=>{const r=e.getBoundingClientRect();return[r.x+r.width/2,r.bottom]},v=e=>e.getBoundingClientRect().width,mine=[...document.querySelectorAll('[data-map-place="rifugio"] > .custom-poi-marker')].filter(v),all=[...document.querySelectorAll('.custom-poi-marker')].filter(v);return{rifugi:mine.length,doppi:mine.map(m=>all.filter(e=>e!==m&&Math.hypot(at(e)[0]-at(m)[0],at(e)[1]-at(m)[1])<4).length).reduce((a,b)=>a+b,0)}`);
     ok(twin.rifugi > 0 && !twin.doppi, `gocce doppie col filtro acceso: ${JSON.stringify(twin)}`);
     await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pass.x, y: pass.y }] }); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -1007,7 +1027,7 @@ const S = {
   },
   /** Difetto 91: con più filtri accesi ogni gruppo ha un pallino nero per tipo, col bordo del suo colore */
   async gruppi(p) {
-    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Tutti'); await sleep(500); await p.tap('Applica e mostra'); await sleep(900);
+    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Tutti'); await sleep(500); await p.tap('[data-show-points]'); await sleep(900);
     const seen = new Set(); let groups = 0, most = 0, covered = 0;
     for (const zoom of [8, 10, 12]) {
       await go(p, CANAZEI, zoom); await sleep(1500);
@@ -1030,7 +1050,7 @@ const S = {
   async casa(p) {
     const HOME = 'mountpro_home_v1', FILTERS = 'mountpro_startup_filters_v1';
     const saved = await p.js(`return ['${HOME}','${FILTERS}'].map(k=>localStorage.getItem(k))`);
-    const count = () => p.js('return +(document.body.innerText.match(/Applica e mostra \\((\\d+)/)||[])[1]');
+    const count = () => p.js(SHOWN);
     const icon = () => p.js('const e=document.querySelector("[data-home-marker]"); if(!e) return null; const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
     const cross = () => p.js('const e=[...document.querySelectorAll(".pointer-events-none.fixed")].find(e=>e.className.includes("z-[3550]")); const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
     try {
@@ -1188,13 +1208,13 @@ const S = {
     const IN = 'Nella vista della mappa', OUT = 'Fuori dalla vista della mappa', groups = v => [...new Set(v.righe.map(r => r.gruppo))].join('|');
     try {
       await p.reload(); p.errors.length = 0; await p.js(`localStorage.removeItem('${ORDER}')`); await go(p, CANAZEI, 14); await sleep(800);
-      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(300); await p.tap('Applica e mostra'); await sleep(700);
+      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(300); await p.tap('[data-show-points]'); await sleep(700);
       await open(); const all = await read(); sorted(all, 'senza tipi');
       ok(/^[\d.]+ punti$/.test(all.titolo) && /^Distanze .*tutti i tipi/.test(all.nota) && all.righe[0].gruppo === IN, `testata: ${all.titolo}, ${all.nota}`); ok(!/dal centro/.test(all.nota) || all.righe[0].km < 1, `il primo è a ${all.righe[0].km} km`);
       const look = await p.js(`const d=${L}, a=[...d.querySelectorAll('*')], r=e=>e.getBoundingClientRect(); return { bassi:[...d.querySelectorAll('button')].filter(e=>r(e).height<43.5||r(e).width<43.5).length, piccoli:a.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length, fuori:a.filter(e=>r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!/truncate|line-clamp/.test(e.className?.baseVal??e.className)&&getComputedStyle(e).display!=='inline')).length, viste:[...d.querySelectorAll('[data-poi-row]')].filter(e=>r(e).bottom<innerHeight).length }`);
       ok(!look.bassi && !look.piccoli && !look.fuori, `pulsanti piccoli ${look.bassi}, testi piccoli ${look.piccoli}, fuori ${look.fuori}`); ok(look.viste >= 7, `solo ${look.viste} righe a schermo`); // prima 2-3 schede
       // I Filtri aperti da qui contano gli stessi punti della Lista
-      await p.tap('[data-tour="filters"]'); await sleep(500); const said = await p.js(`return document.body.innerText.match(/Applica e mostra \\((\\d+) punti/)?.[1]`); ok(+said === +all.titolo.replace(/\D/g, ''), `Filtri: ${said}, Lista: ${all.titolo}`); await p.tap('Applica e mostra'); await sleep(500);
+      await p.tap('[data-tour="filters"]'); await sleep(500); const said = await p.js(SHOWN); ok(+said === +all.titolo.replace(/\D/g, ''), `Filtri: ${said}, Lista: ${all.titolo}`); await p.tap('[data-show-points]'); await sleep(500);
       // Scorrendo arrivano le altre
       await p.js(`${L}.scrollTop=1e6`); await p.until(`${L}.querySelectorAll('[data-poi-row]').length>60`, 4000, 'altre righe'); await p.tap('[data-tour="list"]'); await sleep(500);
       // Solo rifugi: il centro della mappa cambia, l'ordine lo segue
@@ -1228,7 +1248,7 @@ const S = {
       const top = await read(); ok(top.righe[0].id === far.id && await p.js(`return ${L}.scrollTop`) === 0, `in cima c'è ${top.righe[0].testo}`);
       // Lo stesso punto fuori dai filtri: resta in cima ma non si conta; la nota scritta adesso si vede e non si perde (difetto 181)
       await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Fontana'); await sleep(400);
-      const wet = await p.js(`return +document.body.innerText.match(/Applica e mostra \\((\\d+) punti/)[1]`); await p.tap('Applica e mostra'); await sleep(700);
+      const wet = await p.js(SHOWN); await p.tap('[data-show-points]'); await sleep(700);
       const out = await read(); ok(out.righe[0].id === far.id && out.righe[0].gruppo === 'Punto scelto' && +out.titolo.replace(/\D/g, '') === wet, `fuori dai filtri: ${out.righe[0].testo}, ${out.titolo}, Filtri ${wet}`);
       const page = `document.querySelector('[data-detail-page]')`, openFar = async () => { await p.js(`document.getElementById('poi-card-${far.id}').click()`); await p.until(`${page}?.querySelector('textarea')`, 5000, 'nota nella scheda'); await sleep(500); };
       const note = async text => { await p.js(`const t=${page}.querySelector('textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(t,${JSON.stringify(text)}); t.dispatchEvent(new Event('input',{bubbles:true})); await new Promise(r=>setTimeout(r,200)); [...${page}.querySelectorAll('button')].find(b=>b.innerText==='Salva nota').click()`); await sleep(500); };

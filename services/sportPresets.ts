@@ -52,7 +52,7 @@ export const visibleSports = (store: SportStore): { id: SportId; name: string; n
   { id: 'custom', name: sportName(store, 'custom'), note: 'Il tuo preset: nome e scelte le decidi tu' },
 ];
 
-const NO_FILTERS: SavedStartupFiltersState = {
+export const NO_FILTERS: SavedStartupFiltersState = {
   selectedTypes: [], minAltitude: 0, maxAltitude: 4810, selectedExposures: [], filterWater: false, filterRoof: false,
   minCapacity: 0, filterFireplace: false, filterFee: false, filterOpen: false, showFavoritesOnly: false, homeMaxKm: 0,
 };

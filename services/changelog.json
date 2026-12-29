@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.31", "date": "2026-12-29", "changes": [
+    ["migliorato", "Filtri più compatti: sta quasi tutto in una schermata, con i pulsanti più bassi ma comodi da toccare."],
+    ["corretto", "Dalla Lista «Scarica GPX» prende gli stessi punti che vedi. Prima, senza tipi scelti, diceva 0."],
+    ["migliorato", "Nei Filtri vedi e spegni anche «Filtra vicino al percorso», e «Azzera» lo comprende."],
+    ["migliorato", "La quota si sceglie a passi di 50 metri."]
+  ] },
   { "version": "1.9.30", "date": "2026-12-29", "changes": [
     ["corretto", "Cercando solo «rifugio» comparivano posti con quel nome a oltre 50 km. Ora ci sono i rifugi più vicini."],
     ["migliorato", "Vale per tante parole, anche al plurale: bivacco, fontana, cima, passo, lago, malga, ferrata, grotta, parcheggio, ristorante e altre."],

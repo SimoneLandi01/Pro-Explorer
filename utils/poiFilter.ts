@@ -1,5 +1,6 @@
 // Filtri dei punti (menu Filtri): regole senza interfaccia, così si possono provare con i test automatici.
 import type { POI, POIType, Exposure } from '../types';
+import type { SavedStartupFiltersState } from '../services/settingsService';
 import { placeKind } from './placeKind';
 
 export interface PoiFilter {
@@ -38,3 +39,15 @@ export const matchesPoiFilter = (p: POI, f: PoiFilter, favorite = false): boolea
   if (f.open && !(p.access === 'yes' || p.access === 'public' || p.access === 'permissive' || p.access === 'unknown' || !p.access)) return false;
   return true;
 };
+
+/** Quota scelta, in parole; null = tutte */
+export const altitudeText = (min: number, max: number): string | null =>
+  min > 0 && max < 4810 ? `${min}–${max} m` : min > 0 ? `da ${min} m` : max < 4810 ? `fino a ${max} m` : null;
+
+/** Quante dotazioni sono chieste, posti letto compresi */
+export const equipmentCount = (f: SavedStartupFiltersState): number =>
+  [f.filterWater, f.filterRoof, f.filterFireplace, f.filterOpen, f.filterFee, f.minCapacity > 0].filter(Boolean).length;
+
+/** Filtri accesi oltre ai tipi. Senza casa la distanza non conta. */
+export const otherFilterCount = (f: SavedStartupFiltersState, hasHome: boolean, nearTrack: boolean): number =>
+  equipmentCount(f) + [altitudeText(f.minAltitude, f.maxAltitude), f.showFavoritesOnly, hasHome && f.homeMaxKm, f.selectedExposures.length, nearTrack].filter(Boolean).length;

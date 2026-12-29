@@ -10,10 +10,14 @@ import MenuGroup from './MenuGroup.tsx';
 import { Choice, GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import SafeRange from './SafeRange.tsx';
 import { WATER_METERS } from '../utils/nearWater.ts';
+import { altitudeText, equipmentCount } from '../utils/poiFilter.ts';
 
 type Set = (v: Partial<Filters>) => void;
 const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
-const BADGE = 'text-[10px] font-mono font-bold text-orange-500';
+const BADGE = 'text-xs font-bold text-orange-500';
+// A passi di 50 m; in fondo al cursore vale «senza limite»
+const TOP = 4800;
+const snap = (v: number) => (v >= TOP ? 4810 : Math.round(v / 50) * 50);
 
 export function PlaceTypes({ f, set }: { f: Filters; set: Set }) {
   return (
@@ -28,6 +32,7 @@ export function PlaceTypes({ f, set }: { f: Filters; set: Set }) {
 /** id: prefisso dei gruppi, perché quelli aperti in una pagina non si aprano nell'altra */
 export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f: Filters; set: Set; home: HomePlace | null; openProfile: () => void }) {
   const { minAltitude, maxAltitude, minCapacity, homeMaxKm = 0 } = f;
+  const altitude = altitudeText(minAltitude, maxAltitude), equipment = equipmentCount(f);
   return (
     <>
       <div className={GRID}>
@@ -43,23 +48,23 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
                 <Choice key={km} label={km ? `${km} km` : 'Tutti'} on={homeMaxKm === km} onPick={() => set({ homeMaxKm: km })} />
               ))}
             </div>
-            <p className="mt-1.5 text-[11px] text-zinc-400">In linea d'aria da casa ({home.name})</p>
+            <p className="mt-1.5 text-xs text-zinc-400">In linea d'aria da casa ({home.name})</p>
           </>
         ) : (
           <button type="button" onClick={openProfile} className="min-h-11 w-full rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">Scegli prima dove abiti</button>
         )}
       </MenuGroup>
-      <MenuGroup id={`${id}.alt`} title="Quota" badge={(minAltitude > 0 || maxAltitude < 4810) && <span className={BADGE}>{minAltitude}–{maxAltitude} m</span>}>
-        <div className="text-right text-xs font-mono font-bold text-orange-500">{minAltitude} m - {maxAltitude} m</div>
+      <MenuGroup id={`${id}.alt`} title="Quota" badge={altitude && <span className={BADGE}>{altitude}</span>}>
+        <div className="text-right text-xs text-zinc-300">{altitude ?? 'Tutte le quote'}</div>
         <div className="relative h-8 px-1">
           <div className="absolute top-1/2 left-0 w-full h-1 bg-zinc-800 rounded-full -translate-y-1/2"></div>
-          <div className="absolute top-1/2 h-1 bg-orange-600 rounded-full -translate-y-1/2 z-10 pointer-events-none" style={{ left: `${(minAltitude / 4810) * 100}%`, right: `${100 - (maxAltitude / 4810) * 100}%` }}></div>
-          <SafeRange min="0" max="4810" value={minAltitude} onValueChange={v => set({ minAltitude: Math.min(v, maxAltitude - 100) })} className="range-input" />
-          <SafeRange min="0" max="4810" value={maxAltitude} onValueChange={v => set({ maxAltitude: Math.max(v, minAltitude + 100) })} className="range-input" />
+          <div className="absolute top-1/2 h-1 bg-orange-600 rounded-full -translate-y-1/2 z-10 pointer-events-none" style={{ left: `${(minAltitude / TOP) * 100}%`, right: `${100 - (Math.min(maxAltitude, TOP) / TOP) * 100}%` }}></div>
+          <SafeRange min="0" max={TOP} step="50" value={minAltitude} onValueChange={v => set({ minAltitude: Math.max(0, Math.min(snap(v), snap(maxAltitude - 100))) })} className="range-input" />
+          <SafeRange min="0" max={TOP} step="50" value={Math.min(maxAltitude, TOP)} onValueChange={v => set({ maxAltitude: Math.max(snap(v), snap(minAltitude + 100)) })} className="range-input" />
         </div>
       </MenuGroup>
 
-      <MenuGroup id={`${id}.equip`} title="Dotazioni e posti letto" info="equipment" badge={[f.filterWater, f.filterRoof, f.filterFireplace, f.filterOpen, f.filterFee, minCapacity > 0].some(Boolean) && <span className={BADGE}>attivi</span>}>
+      <MenuGroup id={`${id}.equip`} title="Dotazioni e posti letto" info="equipment" badge={equipment > 0 && <span className={BADGE}>{equipment}</span>}>
         <div className={GRID}>
           <Tile wide label={`Acqua potabile entro ${WATER_METERS} m`} icon={<Droplets size={16} className="shrink-0" />} on={f.filterWater} onToggle={() => set({ filterWater: !f.filterWater })} />
           <Tile label="Con tetto, chiusa" icon={<Home size={16} className="shrink-0" />} on={f.filterRoof} onToggle={() => set({ filterRoof: !f.filterRoof })} />

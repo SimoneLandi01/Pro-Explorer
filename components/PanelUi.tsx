@@ -44,6 +44,10 @@ export function SheetHandle({ className = '' }: { className?: string }) {
   return <span aria-hidden="true" className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
 }
 
+/** Pulsante basso da vedere ma comodo da toccare: il dito lo prende anche 4 px sopra e sotto (proprietario, 29/12/2026:
+ *  quelli grandi occupano spazio e sono brutti). Alto almeno 36, così la zona del dito resta di 44. (5 px perché si parte da dentro il bordo) */
+export const TOUCH = "relative after:absolute after:inset-x-0 after:-inset-y-[5px] after:content-['']";
+
 /** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.
  *  info: pulsante «i» a destra, che non accende né spegne la voce.
  *  off: senza rete non mostrerebbe niente. Grigia con il motivo; se era accesa si può ancora spegnere. */
@@ -52,14 +56,14 @@ export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key
   const box = off ? 'border-zinc-700' : on ? 'border-orange-500 bg-orange-600 text-white' : 'border-zinc-500';
   const text = off ? NEEDS_NET : note;
   const tile = (
-    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off && !on} onClick={onToggle} className={`flex min-h-12 items-center gap-2 rounded-xl border px-2.5 py-1.5 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${look}`}>
+    <button type="button" role="switch" aria-checked={on} aria-label={label} disabled={off && !on} onClick={onToggle} className={`${TOUCH} flex min-h-10 items-center gap-2 rounded-xl border px-2.5 py-1 text-left transition-colors ${info ? 'h-full w-full pr-10' : wide ? 'col-span-2' : ''} ${look}`}>
       <span aria-hidden="true" className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md border ${box}`}>
         {on && <Check className="h-4 w-4" strokeWidth={3} />}
       </span>
       {icon}
       <span className="min-w-0">
         <span className="block text-[13px] leading-tight">{label}</span>
-        {text && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{text}</span>}
+        {text && <span className="mt-0.5 block text-xs leading-snug text-zinc-400">{text}</span>}
       </span>
     </button>
   );
@@ -117,6 +121,6 @@ export function ColorLegend({ items }: { items: [label: string, color: string][]
 /** Scelta corta in riga (km, posti letto, esposizione, rete). radio: una sola; switch: anche più d'una. */
 export function Choice({ label, on, onPick, role = 'radio' }: { key?: React.Key; label: string; on: boolean; onPick: () => void; role?: 'radio' | 'switch' }) {
   return (
-    <button type="button" role={role} aria-checked={on} onClick={onPick} className={`min-h-11 rounded-xl border text-xs font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{label}</button>
+    <button type="button" role={role} aria-checked={on} onClick={onPick} className={`${TOUCH} min-h-9 rounded-xl border text-xs font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{label}</button>
   );
 }

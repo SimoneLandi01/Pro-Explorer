@@ -215,3 +215,6 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 183 | Ricerca | Due fontane senza nome a meno di 350 metri contavano come la stessa e ne compariva una sola. Prova: `tests/ricercaTipo.test.ts` | 2026-12-29 |
 | 184 | Ricerca | Due cime o due passi a meno di 150 metri contavano come lo stesso punto: mancava una torre del Sella. Ora restano due se le quote sono diverse. Prova: `tests/ricercaTipo.test.ts` | 2026-12-29 |
 | 185 | Ricerca | Premendo Invio dopo «rifugio» si apriva una frazione chiamata così, a 192 km. Ora resta l'elenco dei più vicini. Prova: scenario `ricerca-tipo` | 2026-12-29 |
+| 186 | Filtri | Aperti dalla Lista senza tipi scelti dicevano «Esporta i punti filtrati (0)» con 26.144 punti in vista: il conto della mappa e quello della Lista erano separati. Prova: `tests/filtriMenu.test.tsx`, scenario `filtri` | 2026-12-29 |
+| 187 | Filtri | Il punto trovato con la ricerca contava nei Filtri e finiva nel file GPX anche se non passava i filtri. Prova: scenario `filtri` | 2026-12-29 |
+| 188 | Filtri | «Filtra vicino al percorso» toglieva punti senza comparire nei Filtri, e «Azzera» non lo spegneva. Prova: `tests/filtriMenu.test.tsx` | 2026-12-29 |

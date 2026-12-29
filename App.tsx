@@ -244,7 +244,7 @@ import { loadHome, saveHome, withinHome, type HomePlace } from './services/homeP
 import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
 import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { withPoi } from './utils/poiList.ts';
-import { matchesPoiFilter } from './utils/poiFilter';
+import { matchesPoiFilter, otherFilterCount } from './utils/poiFilter';
 import { drinkableWaterNear } from './utils/nearWater.ts';
 import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
@@ -735,7 +735,7 @@ export default function App() {
         p => favorites.has(p.id) || (p.userNote && p.userNote.trim().length > 0) || p.id.startsWith('custom-')
       );
     } else {
-      listToExport = filteredPois;
+      listToExport = shownPois; // quelli contati nei Filtri: nella Lista senza tipi sono tutti (difetto 186)
     }
 
     if (listToExport.length === 0) {
@@ -3126,6 +3126,8 @@ export default function App() {
     const types = selectedTypes.length ? selectedTypes : Object.values(POIType);
     return allPois.filter(p => passesFilters(p, types));
   }, [viewMode, allPois, selectedTypes, passesFilters]);
+  // Punti contati ed esportati dai Filtri: il punto cercato che non passa i filtri non conta
+  const shownPois = useMemo(() => viewMode === 'list' ? listPois : filteredPois.filter(p => p.id !== searchPinnedPoiId || passesFilters(p, selectedTypes)), [viewMode, listPois, filteredPois, searchPinnedPoiId, passesFilters, selectedTypes]);
   // Sempre la copia aggiornata: con quella di quando è stato scelto, la nota scritta dopo sembrava persa e si poteva sovrascrivere
   const listFirst = useMemo(() => listRequest && (allPois.find(p => p.id === listRequest.poi.id) ?? listRequest.poi), [listRequest, allPois]);
 
@@ -4834,7 +4836,7 @@ export default function App() {
         }
       `}</style>
       
-      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, filteredPois, shownCount: (viewMode === 'list' ? listPois : filteredPois).length, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
+      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, count: shownPois.length, inList: viewMode === 'list', nearTrackKm: filterByTrack ? trackBuffer : null, clearNearTrack: () => setFilterByTrack(false), filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
 
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
@@ -4886,7 +4888,7 @@ export default function App() {
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
              <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation }} />
              {(() => {
-               const activeCount = selectedTypes.length + (minAltitude > 0 || maxAltitude < 4810 ? 1 : 0) + (filterWater ? 1 : 0) + (filterRoof ? 1 : 0) + (filterFireplace ? 1 : 0) + (filterOpen ? 1 : 0) + (filterFee ? 1 : 0) + (showFavoritesOnly ? 1 : 0) + (home && homeMaxKm ? 1 : 0) + (minCapacity > 0 ? 1 : 0) + (selectedExposures.length > 0 ? 1 : 0) + (filterByTrack ? 1 : 0);
+               const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
                return (
                  <>
                    {viewMode === 'list' ? (

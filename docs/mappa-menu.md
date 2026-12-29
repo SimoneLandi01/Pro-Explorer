@@ -62,11 +62,11 @@ Regola comune: in cima a ogni menu solo le cose usate più spesso; il resto in g
   - ▸ Cerca vicino al percorso (solo se c'è una traccia)
   - via: «Esporta Preferiti» (sta in Impostazioni › Dati e backup)
 - **Filtri**
-  - Tipologia (sempre visibile), Solo preferiti
+  - Tipi di punto (sempre visibili), Solo preferiti
   - ▸ Quota
   - ▸ Dotazioni e posti letto
   - ▸ Esposizione del versante
-  - Esporta punti filtrati, Reimposta, Applica
+  - Azzera in alto; in fondo Scarica GPX e Mostra N punti (dalla 1.9.31)
 
 **Approvato dal proprietario il 21/12/2026:** gruppi che si aprono con un tocco (chiusi di base, restano nello stesso menu, come Mapy); togliere i due doppioni («Mappe Offline» da Mappa e Livelli, «Esporta Preferiti» da Tracce GPX); il menu «Tracce GPX» si chiama «Percorsi».
 

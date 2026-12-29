@@ -99,13 +99,13 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Quando arrivano funzioni nuove te le mostro qui, con l\'etichetta «Novità». Le guide si rivedono dalle Impostazioni.' },
   ],
   filters: [
-    { id: 'filters.types', since: V, target: 'text:Tipologia', title: 'Tipi di punto',
+    { id: 'filters.types', since: V, target: 'text:Tipi di punto', title: 'Tipi di punto',
       text: 'Scegli una o più categorie da mettere in evidenza sulla mappa. Senza scelta, i punti restano visibili ma discreti.' },
     { id: 'filters.alt', since: V, target: 'text:Quota', title: 'Quota',
       text: 'Tieni solo i punti in una fascia di quota, per esempio i bivacchi sopra i 2500 m.' },
     { id: 'filters.equip', since: V, target: 'text:Dotazioni', title: 'Dotazioni',
       text: 'Acqua potabile vicina, tetto, stufa, posti letto minimi, senza quelli privati o a pagamento, esposizione del versante. Utile per scegliere dove dormire.' },
-    { id: 'filters.export', since: V, target: 'text:Esporta i punti filtrati', title: 'Esporta sull\'orologio',
+    { id: 'filters.export', since: V, target: 'text:Scarica GPX', title: 'Esporta sull\'orologio',
       text: 'Salva i punti che passano i filtri in un file GPX da caricare su Garmin o Suunto. I preferiti si esportano da Impostazioni › Dati e backup.' },
   ],
   list: [
