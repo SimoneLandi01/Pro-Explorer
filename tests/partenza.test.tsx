@@ -1,7 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import DepartureFields from '../components/DepartureFields';
-import { departureRange, forecastHour, forecastIsOld, isFarDay, pickedDay, tripSeconds } from '../services/departure';
+import { departureRange, forecastHour, forecastHourEnd, forecastIsOld, isFarDay, pickedDay, tripSeconds } from '../services/departure';
 
 const now = new Date(2026, 11, 28, 14, 20);
 const hours = (day: string, n: number) => Array.from({ length: n }, (_, i) => { const d = new Date(`${day}T00:00:00`); d.setHours(i); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T${String(d.getHours()).padStart(2, '0')}:00`; });
@@ -27,6 +27,8 @@ describe('data e ora di partenza', () => {
     expect(forecastHour(t, new Date(2026, 11, 31, 8))).toBe(-1);
     expect(forecastHour(t, new Date(2026, 11, 27, 8))).toBe(-1);
     expect(forecastHour([], now)).toBe(-1);
+    // Difetto 176: raffiche e pioggia delle 8-9 stanno alla riga delle 9, anche passando alle 8:10
+    for (const min of [0, 10, 40]) expect(t[forecastHourEnd(t, new Date(2026, 11, 29, 8, min))]).toBe('2026-12-29T09:00');
   });
   it('orari di passaggio col proprio passo, non con quello di chi ha registrato (difetto 138)', () => {
     const s = { totalDistance: 8, elevationGain: 700, totalTimeSeconds: 3600 } as any, speeds = { horizKmh: 4, ascentMh: 350 };

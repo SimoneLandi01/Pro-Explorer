@@ -72,7 +72,7 @@ export interface HourlyForecast {
   time: string;
   temp: number;
   conditionCode: number;
-  precipProb: number;
+  precipProb: number | null; // null: il servizio non l'ha dato
   windSpeed: number;
   /** Ora di buio: icona con la luna. */
   night: boolean;

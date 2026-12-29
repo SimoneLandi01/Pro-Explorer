@@ -163,7 +163,7 @@ it('difetto 164: Meteoblue apre il punto del meteo, non il centro della mappa', 
   vi.stubGlobal('fetch', async (url: string) => answer(url.includes('air-quality') ? {} : forecast(4)));
   await refreshPlacesWeather([PORDOI]);
   const html = renderToStaticMarkup(
-    <WeatherPanel isWeatherPanelOpen areaWeatherInfo={{ aqi: 0, weather: savedWeatherFor([PORDOI])[0] }} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
+    <WeatherPanel isWeatherPanelOpen areaWeatherInfo={{ exposure: '', terrainType: '', aqi: 0, weather: savedWeatherFor([PORDOI])[0] }} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
       mapRef={{ current: { getCenter: () => ({ lat: 45, lng: 10 }) } }} weatherTarget={PORDOI} />);
   expect(html).toContain('settimana/46.4870N11.8130E');
 });

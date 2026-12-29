@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.28", "date": "2026-12-29", "changes": [
+    ["migliorato", "Meteo ridisegnato: temperatura, vento, raffiche, zero termico e previsione ora per ora si vedono subito, senza scorrere."],
+    ["migliorato", "Meteo senza sigle: raggi UV e qualità dell'aria hanno accanto una parola, per esempio «basso» o «discreta»."],
+    ["corretto", "Raffiche, pioggia e temporali erano quelli dell'ora appena finita: ora valgono per l'ora in corso, anche nel meteo lungo il percorso."],
+    ["corretto", "Rovesci di pioggia e di neve comparivano come «Variabile», il cielo coperto come «Nuvolosità variabile». La pioggia che gela ora ha il suo nome."],
+    ["corretto", "Se un valore del meteo manca, ora si legge «–» invece di 0."],
+    ["nuovo", "Se il servizio del meteo non risponde c'è il pulsante «Riprova»."]
+  ] },
   { "version": "1.9.27", "date": "2026-12-29", "changes": [
     ["migliorato", "Scheda completa di un punto ridisegnata: nome, quota e azioni in alto, poi il resto in ordine. È molto più corta, con pulsanti più grandi."],
     ["migliorato", "Siti, Google Maps, lista e GPX stanno in fondo alla scheda, sotto «Altro»."],

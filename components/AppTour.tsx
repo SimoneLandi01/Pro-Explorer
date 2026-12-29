@@ -163,12 +163,12 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Scrivi cosa hai trovato (acqua, stato, chiavi). Restano sul telefono e finiscono nel backup e nel GPX.' },
   ],
   weather: [
-    { id: 'weather.hourly', since: V, target: 'text:Previsione Oraria', title: 'Ora per ora',
-      text: 'Temperatura, vento e raffiche, neve, visibilità e zero termico del punto che hai aperto.' },
+    { id: 'weather.hourly', since: V, target: 'text:Ora per ora', title: 'Ora per ora',
+      text: 'Cielo, temperatura e probabilità di pioggia delle prossime 24 ore: si scorre di lato. Vento, raffiche, zero termico e visibilità di adesso sono nel riquadro sopra.' },
     { id: 'weather.places', since: V25, target: 'weather-places', title: 'I tuoi posti',
       text: 'Il tuo elenco di posti del meteo, separato dai preferiti: con «Cerca posto» o «Aggiungi» ne metti uno, un tocco apre la sua previsione. Resta salvata anche per quando non c\'è rete.' },
-    { id: 'weather.more', since: V, target: 'text:Apri Meteogramma', title: 'Meteogramma',
-      text: 'Per un secondo parere apri il meteogramma Meteoblue dello stesso punto.' },
+    { id: 'weather.more', since: V, target: 'text:Secondo parere', title: 'Secondo parere',
+      text: 'Apre la previsione di Meteoblue per lo stesso punto: se le due non vanno d\'accordo, il tempo è incerto.' },
   ],
   track: [
     { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',

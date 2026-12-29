@@ -224,7 +224,8 @@ import { distsOf, elesUnknown, fullPoints, refreshClimb, trackToWaypoints, withE
 import { boxAround, correctedEles } from './services/trackElevation.ts';
 import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
-import { FORECAST_DAYS, forecastHour, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
+import { hourSky } from './utils/weatherText.ts';
+import { FORECAST_DAYS, forecastHour, forecastHourEnd, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
 import { legVia } from './utils/legShape.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
@@ -264,7 +265,7 @@ import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
 import { createCustomIcon, createClusterIcon, createSelectedPin, countByType, groupZoom, type TypeCounts } from './services/mapIcons.ts';
 import { cardWeather, mapIdsOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
-import { getWeatherIcon, getWeatherIconLarge } from './components/weatherIcons.tsx';
+import { getWeatherIcon } from './components/weatherIcons.tsx';
 import { TrackPoint, TrackStats, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
@@ -3233,7 +3234,11 @@ export default function App() {
   // Pannello rimasto aperto: tornando all'app, quando torna la rete e ogni mezz'ora si rifà la previsione.
   // Senza, il meteo del mattino resterebbe lì come se fosse quello di adesso (difetto 166)
   const reloadWeatherRef = useRef(() => {});
-  reloadWeatherRef.current = () => { if (weatherTarget && document.visibilityState === 'visible') loadPanelWeather(weatherTarget); };
+  reloadWeatherRef.current = () => {
+    if (!weatherTarget || document.visibilityState !== 'visible') return;
+    if (!areaWeatherInfo?.weather) setIsLoadingAreaWeather(true); // tornata la rete: «Cerco il meteo…», non «il servizio non risponde»
+    loadPanelWeather(weatherTarget);
+  };
   useEffect(() => {
     if (!isWeatherPanelOpen) return;
     const reload = () => reloadWeatherRef.current();
@@ -4273,15 +4278,16 @@ export default function App() {
         const data = await res.json();
 
         // Solo dati veri di quell'ora: senza, si dice che mancano
-        const hourIdx = forecastHour(Array.isArray(data?.hourly?.time) ? data.hourly.time : [], targetDate);
-        const at = (key: string): number => {
-          const v = data?.hourly?.[key]?.[hourIdx];
+        const times = Array.isArray(data?.hourly?.time) ? data.hourly.time : [];
+        const hourIdx = forecastHour(times, targetDate), endIdx = forecastHourEnd(times, targetDate);
+        const at = (key: string, idx = hourIdx): number => {
+          const v = data?.hourly?.[key]?.[idx];
           if (typeof v !== 'number') throw new Error(`meteo senza ${key}`);
           return v;
         };
-        const precipProb = data?.hourly?.precipitation_probability?.[hourIdx] ?? 0;
-        const freezingLvl = at('freezing_level_height'), rawTemp = at('temperature_2m'), weatherCode = at('weather_code');
-        const windSpeed = at('wind_speed_10m'), windGusts = at('wind_gusts_10m');
+        const precipProb = data?.hourly?.precipitation_probability?.[endIdx] ?? 0;
+        const freezingLvl = at('freezing_level_height'), rawTemp = at('temperature_2m'), weatherCode = hourSky(at('weather_code'), data.hourly.weather_code[endIdx])!;
+        const windSpeed = at('wind_speed_10m'), windGusts = at('wind_gusts_10m', endIdx);
 
         // Correzione termica standard (-0.65°C / 100m) rispetto all'elevazione modello se disponibile
         const modelEle = typeof data?.elevation === 'number' ? data.elevation : pt.ele;

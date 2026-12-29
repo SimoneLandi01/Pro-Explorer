@@ -23,7 +23,7 @@ export interface CardPoint {
   weather: {
     temp: number;
     code: number;
-    humidity: number;
+    humidity: number | null;
     windSpeed?: number;
     description?: string;
     savedAt?: number; // meteo salvato (senza rete): quando è stato scaricato
@@ -42,7 +42,7 @@ export const mapIdsOf = (poiId: string): number[] => {
 export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather'] => {
   const w = analysis?.weather;
   return w ? {
-    temp: Math.round(w.temp), code: w.conditionCode, humidity: Math.round(w.humidity),
+    temp: Math.round(w.temp), code: w.conditionCode, humidity: w.humidity == null ? null : Math.round(w.humidity),
     windSpeed: Math.round(w.windSpeed || 0), description: w.description, savedAt: w.savedAt,
   } : null;
 };
@@ -87,7 +87,7 @@ export function detailText(poi: POI): string {
 }
 
 /** Quota sopra lo zero termico e aria vicina a zero: ghiaccio possibile. */
-export const iceRisk = (altitude: number, w: { temp: number; freezingLevel: number }): boolean => altitude > w.freezingLevel && w.temp < 2;
+export const iceRisk = (altitude: number, w: { temp: number; freezingLevel: number | null }): boolean => w.freezingLevel !== null && altitude > w.freezingLevel && w.temp < 2;
 
 export function poiToPoint(poi: POI, analysis: GeoAnalysis | null, loading: boolean): CardPoint {
   // Solo quello che si sa: «Non indicata» sta nella scheda completa

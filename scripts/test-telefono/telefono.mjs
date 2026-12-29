@@ -24,9 +24,22 @@ export const launch = async () => {
   throw new Error('la pagina non risponde sulla porta 9333');
 };
 
+/** Da un collegamento nuovo: la pagina risponde? Se sì, il blocco era solo nel canale di prova */
+const pageAnswers = async () => {
+  try {
+    const list = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(2000) })).json();
+    const ws = new WebSocket((list.find(x => x.type === 'page') ?? list[0]).webSocketDebuggerUrl);
+    const alive = await new Promise(done => {
+      setTimeout(() => done(false), 3000); ws.onerror = () => done(false); ws.onmessage = () => done(true);
+      ws.onopen = () => ws.send(JSON.stringify({ id: 1, method: 'Runtime.evaluate', params: { expression: '1' } }));
+    });
+    ws.close(); return alive;
+  } catch { return false; }
+};
+
 export class Page {
   errors = [];
-  #id = 0; #wait = new Map();
+  #id = 0; #wait = new Map(); #stuck = null;
   static async open() {
     const list = await (await fetch('http://127.0.0.1:9333/json', { signal: AbortSignal.timeout(2000) })).json();
     const p = new Page();
@@ -46,8 +59,18 @@ export class Page {
   close() { this.ws.close(); }
   send(method, params = {}, timeout = 20000) {
     const id = ++this.#id;
+    // Dopo una mancata risposta si aspetta poco: la pulizia della prova non deve nascondere il primo errore
+    if (this.#stuck) timeout = Math.min(timeout, 3000);
     return new Promise((ok, ko) => {
-      const t = setTimeout(() => { this.#wait.delete(id); ko(new Error(`${method}: nessuna risposta in ${timeout / 1000} s (pagina bloccata?)${params.expression ? `: ${params.expression.slice(12, 110)}` : ''}`)); }, timeout);
+      const t = setTimeout(async () => {
+        this.#wait.delete(id);
+        if (!this.#stuck) {
+          const what = `${method}: nessuna risposta in ${timeout / 1000} s${params.expression ? `: ${params.expression.slice(12, 172)}` : ''}`;
+          this.#stuck = new Error(what);
+          this.#stuck.message = `${await pageAnswers() ? 'la pagina è viva, fermo il canale di prova' : 'pagina bloccata'}. ${what}`;
+        }
+        ko(this.#stuck);
+      }, timeout);
       this.#wait.set(id, m => { clearTimeout(t); m.error ? ko(new Error(m.error.message)) : ok(m.result); });
       this.ws.send(JSON.stringify({ id, method, params }));
     });

@@ -15,14 +15,17 @@ export function cleanDescription(desc?: string | null): string {
 }
 
 /** Numero all'italiana: virgola per i decimali (es. 5,5). Un dato che manca si vede come «–», mai come 0. */
+/** «-0» non si scrive: -0,3 arrotondato è 0 */
+const noMinusZero = (text: string) => text.replace(/^-(?=[0,]+$)/, '');
+
 export function fmtNum(n: number | null | undefined, decimals = 1): string {
   if (n == null || !Number.isFinite(n)) return '–';
-  return n.toLocaleString('it-IT', { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false });
+  return noMinusZero(n.toLocaleString('it-IT', { minimumFractionDigits: decimals, maximumFractionDigits: decimals, useGrouping: false }));
 }
 
 /** Come fmtNum, ma i decimali si vedono solo se servono (2 km, 1,5 km). */
 export function fmtMax(n: number, maxDecimals = 1): string {
-  return n.toLocaleString('it-IT', { maximumFractionDigits: maxDecimals, useGrouping: false });
+  return noMinusZero(n.toLocaleString('it-IT', { maximumFractionDigits: maxDecimals, useGrouping: false }));
 }
 
 /** Durata, uguale in tutta l'app: «27 min», «3 h», «3 h 14 min». Il «circa» (~) lo mette chi la mostra. */

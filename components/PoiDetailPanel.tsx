@@ -1,22 +1,20 @@
 // Scheda completa di un punto (richiesta 44, 1.9.27): nome, quota e azioni in alto; poi dati, meteo, luce, acqua vicina,
 // segnale, note e il resto in fondo. Un solo livello di riquadri, con gli stessi pezzi della scheda in basso.
 import React from 'react';
-import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Loader2, Map as MapIcon, Navigation, Route, Snowflake } from 'lucide-react';
-import { useOnline } from '../hooks/useOnline.ts';
+import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Map as MapIcon, Navigation, Route } from 'lucide-react';
 import { formatDataDate } from '../services/poiBundle.ts';
 import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { NetworkId } from '../services/signalModel';
 import type { POI } from '../types.ts';
-import { computeBearing, computeSolarTimes } from '../utils/geo.ts';
-import { detailFacts, detailText, drinkableText, iceRisk } from '../utils/mapPoint.ts';
+import { computeBearing } from '../utils/geo.ts';
+import { detailFacts, detailText, drinkableText } from '../utils/mapPoint.ts';
 import { fmtNum, itCardinal } from '../utils/poiText.ts';
 import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import HourlyStrip from './HourlyStrip.tsx';
-import { Action, PANEL_TITLE } from './PanelUi.tsx';
-import SavedWeatherNote, { savedAtLabel } from './SavedWeatherNote.tsx';
+import { Action, Box, LINK, PANEL_TITLE, Value } from './PanelUi.tsx';
 import SignalBox from './SignalBox';
 import SiteLink from './SiteLink.tsx';
-import { getWeatherIcon } from './weatherIcons.tsx';
+import WeatherNow, { DaylightBox } from './WeatherNow.tsx';
 
 export interface PoiDetailPanelProps {
   mobileOperator: NetworkId | '';
@@ -50,70 +48,7 @@ export interface PoiDetailPanelProps {
   userNoteDraft: string;
 }
 
-// flex-wrap: senza rete «Serve la rete» (SiteLink) va a capo sotto il nome
-const LINK = 'flex min-h-11 min-w-0 cursor-pointer flex-wrap content-center items-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-left text-xs font-semibold text-zinc-200 active:bg-zinc-700 [&>span]:text-xs';
 const NOTE_TAGS = ['Acqua attiva', 'Fonte secca', 'Legna presente', 'Coperte presenti', 'Stufa funzionante', 'Sentiero agibile'];
-
-/** Riquadro della scheda: come quello del segnale. Dentro non se ne mettono altri. */
-function Box({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
-  return (
-    <section data-box className="rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-3">
-      <div className="mb-2 flex flex-wrap justify-between gap-x-3 text-xs text-zinc-400">
-        <h3 className="font-bold">{title}</h3>{aside && <span>{aside}</span>}
-      </div>
-      {children}
-    </section>
-  );
-}
-
-/** Dato con il nome sopra, più d'uno per riga. */
-const Value = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="min-w-0">
-    <dt className="text-xs text-zinc-400">{label}</dt>
-    <dd className="text-sm font-bold text-zinc-100">{children}</dd>
-  </div>
-);
-
-function WeatherBox({ poi, analysis, loading, retry }: { poi: POI; analysis: GeoAnalysis | null; loading: boolean; retry: () => void }) {
-  const w = analysis?.weather, online = useOnline();
-  return (
-    <Box title="Meteo" aside={poi.altitude > 0 ? `a ${Math.round(poi.altitude)} m` : undefined}>
-      {loading ? (
-        <p className="flex items-center gap-2 text-sm text-zinc-300"><Loader2 size={16} className="animate-spin" /> Cerco il meteo…</p>
-      ) : !w ? (
-        <div className="space-y-2 text-sm text-zinc-300">
-          <p>
-            {analysis?.expiredWeatherAt && `La previsione salvata è troppo vecchia (${savedAtLabel(analysis.expiredWeatherAt)}). `}
-            {online ? 'Il servizio meteo non risponde.' : 'Serve la rete: quando torna, il meteo si carica da solo.'}
-          </p>
-          {online && <button type="button" onClick={retry} className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-semibold text-zinc-200 active:bg-zinc-700">Riprova</button>}
-        </div>
-      ) : (
-        <div className="space-y-3">
-          <SavedWeatherNote savedAt={w.savedAt} savedKm={w.savedKm} plain />
-          <div className="flex items-center gap-2.5">
-            {getWeatherIcon(w.conditionCode, w.night)}
-            <span className="min-w-0 flex-1 text-base text-zinc-100">{w.description}</span>
-            <span className="text-2xl font-bold text-white">{Math.round(w.temp)}°</span>
-          </div>
-          {(w.snowDepth > 0 || iceRisk(poi.altitude, w)) && (
-            <p className="flex items-start gap-2.5 text-sm text-sky-200">
-              <Snowflake size={16} className="mt-0.5 shrink-0" />
-              {w.snowDepth > 0
-                ? <span><b>Neve al suolo {fmtNum(w.snowDepth, 2)} m</b>, stima del modello meteo</span>
-                : <span><b>Rischio ghiaccio:</b> {Math.round(w.temp)}° e quota sopra lo zero termico</span>}
-            </p>
-          )}
-          <dl className="grid grid-cols-2 gap-3">
-            <Value label="Vento">{fmtNum(w.windSpeed)} km/h {w.windDirText}</Value>
-            <Value label="Zero termico">{fmtNum(w.freezingLevel, 0)} m</Value>
-          </dl>
-          {w.hourly?.length > 0 && <HourlyStrip hours={w.hourly} />}
-        </div>
-      )}
-    </Box>
-  );
-}
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
   const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
@@ -130,7 +65,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
   const content = (poi: POI) => {
     const { lat, lng } = poi.coordinates;
     const isFavorite = favorites.has(poi.id), isTarget = targetLock?.id === poi.id, inRoute = tourWaypoints.some(w => w.id === poi.id);
-    const text = detailText(poi), solar = computeSolarTimes(lat, lng), dataDate = formatDataDate(poi.dataDate);
+    const text = detailText(poi), dataDate = formatDataDate(poi.dataDate);
     // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
     const facts = detailFacts(poi, geoAnalysis, poi.aspect ?? geoAnalysis?.exposure);
     return (
@@ -171,15 +106,21 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
           </dl>
         )}
 
-        <WeatherBox poi={poi} analysis={geoAnalysis} loading={isLoadingAnalysis} retry={retryAnalysis} />
-
-        <Box title="Ore di luce" aside={solar.remainingLightLabel}>
-          <dl className="grid grid-cols-3 gap-3">
-            <Value label="Alba">{solar.sunrise}</Value>
-            <Value label="Tramonto">{solar.sunset}</Value>
-            <Value label="Buio">{solar.civilTwilightEnd}</Value>
-          </dl>
+        <Box title="Meteo" aside={poi.altitude > 0 ? `a ${Math.round(poi.altitude)} m` : undefined}>
+          <WeatherNow analysis={geoAnalysis} loading={isLoadingAnalysis} retry={retryAnalysis} altitude={poi.altitude}>
+            {w => (
+              <>
+                <dl className="grid grid-cols-2 gap-3">
+                  <Value label="Vento">{fmtNum(w.windSpeed)} km/h {w.windDirText}</Value>
+                  <Value label="Zero termico">{fmtNum(w.freezingLevel, 0)}{w.freezingLevel != null && ' m'}</Value>
+                </dl>
+                {w.hourly?.length > 0 && <HourlyStrip hours={w.hourly} />}
+              </>
+            )}
+          </WeatherNow>
         </Box>
+
+        <DaylightBox lat={lat} lng={lng} />
 
         {nearestWaterSources.length > 0 && (
           <Box title="Acqua più vicina">

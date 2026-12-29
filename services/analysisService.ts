@@ -2,6 +2,7 @@
 import { POI, Exposure, HourlyForecast } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 import { aspectCross, aspectOf } from '../utils/aspect.ts';
+import { hourSky, weatherDescription } from '../utils/weatherText.ts';
 import { ASPECT_NAMES } from './aspectService.ts';
 import { isOnline } from './network.ts';
 import { fetchAltitudes } from './osmService.ts';
@@ -17,22 +18,23 @@ export interface GeoAnalysis {
   aqi: number | null; // European AQI (0-100+); null: non disponibile, da non confondere con aria perfetta
   weather: {
     temp: number;
-    apparentTemp: number;
+    // null: il servizio non ha dato il valore, si mostra «–»
+    apparentTemp: number | null;
     conditionCode: number;
     windSpeed: number;
-    windGusts: number; // Raffiche
-    windDirection: number;
+    windGusts: number | null; // Raffiche
+    windDirection: number | null;
     windDirText: string;
-    humidity: number;
-    pressure: number;
-    visibility: number; // metri
-    precipProb: number;
-    uvIndex: number;
-    cloudCover: number; // % nuvole
-    snowDepth: number; // metri
+    humidity: number | null;
+    pressure: number | null;
+    visibility: number | null; // metri
+    precipProb: number | null;
+    uvIndex: number | null; // massimo del giorno
+    cloudCover: number | null; // % nuvole
+    snowDepth: number | null; // metri
     isSnowing: boolean;
-    dewPoint: number; // Punto di rugiada
-    freezingLevel: number; // Zero termico
+    dewPoint: number | null; // Punto di rugiada
+    freezingLevel: number | null; // Zero termico
     sunrise: string;
     sunset: string;
     description: string;
@@ -114,15 +116,20 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
   // Risposta incompleta del servizio: meglio nessuna previsione che una rotta
   if (![h.weather_code, h.precipitation_probability, h.wind_speed_10m].every(Array.isArray)) return null;
   const d = Math.max(0, daily?.time?.indexOf(day) ?? 0);
-  const at = (key: string): number => h[key]?.[i] ?? 0;
+  // Raffiche, probabilità e codice di pioggia sono dell'ora PRIMA di quella scritta: per l'ora che comincia si legge la riga dopo
+  const skyAt = (k: number) => hourSky(h.weather_code[k] ?? null, h.weather_code[k + 1]);
+  const sky = skyAt(i);
+  if (sky === null) return null;
+  const during = (key: string): number | null => h[key]?.[i + 1] ?? null;
+  const at = (key: string): number | null => h[key]?.[i] ?? null; // mai 0: sembrerebbe un valore vero
 
   const hourly: HourlyForecast[] = [];
   for (let k = i; k < Math.min(i + 24, h.time.length); k++) {
     hourly.push({
       time: h.time[k].split('T')[1].substring(0, 5),
       temp: h.temperature_2m[k],
-      conditionCode: h.weather_code[k],
-      precipProb: h.precipitation_probability[k],
+      conditionCode: skyAt(k) ?? sky,
+      precipProb: h.precipitation_probability[k + 1] ?? null,
       windSpeed: h.wind_speed_10m[k],
       night: isNightAt(lat, lng, new Date(h.time[k])),
     });
@@ -131,40 +138,31 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
   return {
     temp: at('temperature_2m'),
     apparentTemp: at('apparent_temperature'),
-    conditionCode: at('weather_code'),
+    conditionCode: sky,
     windSpeed: at('wind_speed_10m'),
-    windGusts: at('wind_gusts_10m'),
+    windGusts: during('wind_gusts_10m'),
     windDirection: at('wind_direction_10m'),
     windDirText: getWindDirection(at('wind_direction_10m')),
     humidity: at('relative_humidity_2m'),
     pressure: at('surface_pressure'),
     visibility: at('visibility'),
-    precipProb: at('precipitation_probability'),
-    uvIndex: daily?.uv_index_max?.[d] || 0,
+    precipProb: during('precipitation_probability'),
+    uvIndex: daily?.uv_index_max?.[d] ?? null,
     snowDepth: at('snow_depth'),
-    isSnowing: at('snowfall') > 0,
+    isSnowing: during('snowfall') > 0,
     cloudCover: at('cloud_cover'),
     dewPoint: at('dew_point_2m'),
     freezingLevel: at('freezing_level_height'),
     sunrise: sun.sunrise,
     sunset: sun.sunset,
     night: isNightAt(lat, lng, now),
-    description: getWeatherDescription(at('weather_code')),
+    description: weatherDescription(sky),
     hourly,
   };
 };
 
-const getWeatherDescription = (code: number): string => {
-  if (code === 0) return "Cielo sereno";
-  if (code <= 3) return "Nuvolosità variabile";
-  if (code <= 48) return "Nebbia o nubi basse";
-  if (code <= 67) return "Pioggia";
-  if (code <= 77) return "Neve o nevischio";
-  if (code >= 95) return "Temporali";
-  return "Variabile";
-};
-
-const getWindDirection = (degrees: number): string => {
+const getWindDirection = (degrees: number | null): string => {
+    if (degrees === null) return '';
     const directions = ['N', 'NE', 'E', 'SE', 'S', 'SO', 'O', 'NO'];
     const index = Math.round(degrees / 45) % 8;
     return directions[index];

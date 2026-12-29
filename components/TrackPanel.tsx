@@ -608,7 +608,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                        </span>
                        {watch && (
                          <span className="text-[10px] font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
-                           0° Termico: {watch.freezingLevel} m
+                           Zero termico: {watch.freezingLevel} m
                          </span>
                        )}
                      </div>

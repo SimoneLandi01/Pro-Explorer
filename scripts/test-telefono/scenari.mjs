@@ -1122,7 +1122,7 @@ const S = {
       // Due tocchi veloci: vale l'ultimo posto, col suo meteo
       await p.js('const b=document.querySelectorAll("[data-weather-place]"); b[1].click(); b[0].click()');
       await p.until('/^Canazei/.test(document.querySelector("[data-weather-name]").innerText)&&/Percepita/.test(document.body.innerText)', 15000, 'meteo di Canazei');
-      const online = await chips(), big = await p.js('return document.querySelector("h3.text-6xl").innerText'); ok(online[0].includes(big), `striscia «${online[0]}», previsione ${big}`);
+      const online = await chips(), big = await p.js('return document.querySelector("[data-weather-page] [data-temp]").innerText'); ok(online[0].includes(big), `striscia «${online[0]}», previsione ${big}`);
       // Con la ricerca aperta un tocco su un posto la chiude; Indietro chiude prima la ricerca, poi il pannello (rilettura della 13)
       const box = () => p.js('return !!document.querySelector("[data-weather-places] input")');
       await p.tap('Cerca posto'); await sleep(300); await p.js('document.activeElement?.blur(); document.querySelectorAll("[data-weather-place]")[1].click()');
@@ -1148,6 +1148,46 @@ const S = {
       ok((await give({ weatherPlaces: [{ name: 'Canazei', lat: '46.4', lng: '11.7' }] })).length === 1, 'un elenco illeggibile ha cancellato i posti');
       ok(!p.errors.length, p.errors[0]); return `con rete ${online.join(', ')}; senza rete ${offline.join(', ')}`;
     } finally { await p.js(`${JSON.stringify([[KEY, saved]])}.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload(); }
+  },
+  /** Richiesta 44, schermata Meteo: corta, parole intere, un solo livello di riquadri. Con la rete e senza, e quando il servizio non risponde. */
+  async meteo(p) {
+    const W = 'document.querySelector("[data-weather-page]")', NOW = `/Percepita/.test(${W}?.innerText||'')`;
+    const look = `const d=${W}, all=[...d.querySelectorAll('*')], name=e=>(e.innerText||e.tagName).trim().slice(0,24), r=e=>e.getBoundingClientRect();
+      return { alta:d.scrollHeight, vista:d.clientHeight, testo:d.innerText, titoli:[...d.querySelectorAll('[data-box] h3')].map(e=>e.innerText), ore:Math.round(r(d.querySelector('[data-hourly]')).bottom-r(d).top),
+        bassi:[...d.querySelectorAll('button,a,[role=link]')].filter(e=>r(e).height<43.5).map(name), piccoli:all.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).map(name),
+        fuori:all.filter(e=>r(e).width&&!e.closest('[data-hourly]')&&(r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&getComputedStyle(e).display!=='inline'))).map(name), dentro:d.querySelectorAll('[data-box] [data-box]').length }`;
+    const good = (v, when) => {
+      ok(v.titoli.join() === 'Adesso,Ora per ora,Altri valori,Ore di luce', `${when}: riquadri ${v.titoli}`); ok(v.dentro === 0, 'riquadri dentro riquadri');
+      ok(!v.bassi.length && !v.piccoli.length && !v.fuori.length, `${when}: bassi ${v.bassi}, piccoli ${v.piccoli}, fuori ${v.fuori}`);
+      ok(!/Cop\.|Prob\.|Umid\.|AQI|UV Index|0° Termico|NaN|undefined|null/.test(v.testo), `${when}: sigle o valori rotti`);
+    };
+    try {
+      await p.reload(); p.errors.length = 0; await go(p, CANAZEI, 12); await sleep(1500);
+      await p.tap('[data-tour="weather-chip"]'); await p.until(NOW, 15000, 'meteo'); await sleep(500);
+      const v = await p.js(look); good(v, 'con la rete');
+      ok(v.alta < 1000, `pagina lunga ${v.alta}`); ok(v.ore <= v.vista, `le ore finiscono a ${v.ore}, si vede fino a ${v.vista}`); // prima 1288
+      // Persa la rete con il pannello aperto: resta tutto, con l'avviso, e Meteoblue è grigio
+      await fintaRete(p, false); await p.js('document.dispatchEvent(new Event("visibilitychange"))'); await p.until(`/Previsione salvata, non in diretta/.test(${W}.innerText)`, 6000, 'avviso senza rete');
+      good(await p.js(look), 'senza rete'); ok(await p.js(`return ${W}.querySelectorAll('[aria-disabled="true"]').length`) === 1, 'Meteoblue non è grigio');
+      await fintaRete(p, true); await p.until(`${NOW}&&!/Previsione salvata/.test(${W}.innerText)`, 15000, 'previsione rifatta'); back(); await sleep(700);
+      // Servizio fermo e niente di salvato lì: lo dice, e «Riprova» carica davvero, sempre al centro della mappa
+      await go(p, [11.0, 45.9], 12); await sleep(1500);
+      const KEY = 'mountpro_geo_analysis_cache_v2', cache = await p.js(`return localStorage.getItem('${KEY}')`);
+      try {
+        await p.js(`localStorage.removeItem('${KEY}'); window.__f=window.fetch; window.fetch=(u,o)=>/open-meteo/.test(String(u?.url??u))?Promise.reject(new TypeError('Failed to fetch')):__f.call(window,u,o)`);
+        await p.tap('[data-tour="weather-chip"]'); await p.until(`/Il servizio meteo non risponde/.test(${W}?.innerText||'')`, 15000, 'avviso di servizio fermo');
+        ok(!await p.js(`return ${NOW}`), 'dati inventati');
+        // Senza rete lo dice; quando torna, finché carica scrive «Cerco il meteo…» (difetto 178)
+        await fintaRete(p, false); await p.until(`/Serve la rete: quando torna/.test(${W}.innerText)`, 4000, 'avviso senza rete e senza previsione');
+        await p.js('window.fetch=(u,o)=>new Promise(r=>setTimeout(r,1500)).then(()=>/open-meteo/.test(String(u?.url??u))?Promise.reject(new TypeError("Failed to fetch")):__f.call(window,u,o))'); await fintaRete(p, true); await sleep(500);
+        ok(await p.js(`return /Cerco il meteo/.test(${W}.innerText)`), 'tornata la rete, dice che il servizio non risponde mentre carica');
+        await p.until(`/Il servizio meteo non risponde/.test(${W}.innerText)`, 8000, 'avviso di servizio ancora fermo'); await p.js('window.fetch=__f');
+        await p.tap('Riprova'); await p.until(NOW, 15000, '«Riprova» carica il meteo');
+        ok(await p.js('return document.querySelector("[data-weather-name]").innerText') === 'Centro della mappa', '«Riprova» ha cambiato posto');
+      } finally { await p.js(`if(window.__f) window.fetch=__f; ${cache === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}', ${JSON.stringify(cache)})`}`); }
+      ok(!p.errors.length, p.errors[0]);
+      return `alta ${v.alta} punti (prima 1288), le ore si vedono senza scorrere; senza rete e a servizio fermo lo dice`;
+    } finally { await fintaRete(p, true).catch(() => {}); await p.reload(); }
   },
   async 'meteo-scaduto'(p) {
     const old = Date.now() - 6 * 864e5, day = new Date(old).toISOString().slice(0, 10);

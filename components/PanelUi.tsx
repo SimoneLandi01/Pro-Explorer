@@ -82,6 +82,29 @@ export function Action({ icon, label, look, onClick, pressed, title }: { icon: R
   );
 }
 
+/** Riquadro con titolo di una scheda a tutta pagina (scheda completa, Meteo). Dentro non se ne mettono altri. */
+export function Box({ title, aside, children }: { title: string; aside?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section data-box className="rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-3">
+      <div className="mb-2 flex flex-wrap justify-between gap-x-3 text-xs text-zinc-400">
+        <h3 className="font-bold">{title}</h3>{aside && <span>{aside}</span>}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+/** Dato con il nome sopra, più d'uno per riga: va dentro un <dl>. */
+export const Value = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div className="min-w-0">
+    <dt className="text-xs text-zinc-400">{label}</dt>
+    <dd className="text-sm font-bold text-zinc-100">{children}</dd>
+  </div>
+);
+
+/** Pulsante o sito in fondo a una scheda. flex-wrap: senza rete «Serve la rete» (SiteLink) va a capo sotto il nome */
+export const LINK = 'flex min-h-11 min-w-0 cursor-pointer flex-wrap content-center items-center gap-x-2 rounded-xl border border-zinc-700 bg-zinc-800 px-3 text-left text-xs font-semibold text-zinc-200 active:bg-zinc-700 [&>span]:text-xs';
+
 /** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */
 export function ColorLegend({ items }: { items: [label: string, color: string][] }) {
   return (

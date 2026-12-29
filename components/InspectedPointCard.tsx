@@ -174,7 +174,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
                 <div className="text-xs font-bold text-zinc-100 truncate">
                   {point.isLoadingWeather && !weather
                     ? <span className="flex items-center gap-1 font-normal text-zinc-400"><Loader2 size={11} className="animate-spin" /> Cerco...</span>
-                    : weather ? `${weather.temp}°C · ${weather.humidity}%` : 'Non disponibile'}
+                    : weather ? `${weather.temp}°C${weather.humidity == null ? '' : ` · ${weather.humidity}%`}` : 'Non disponibile'}
                 </div>
               </div>
             </button>

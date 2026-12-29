@@ -38,6 +38,9 @@ export const forecastHour = (times: string[], when: Date): number => {
   return times.indexOf(`${isoDay(d)}T${two(d.getHours())}:00`);
 };
 
+/** Posto dell'ora in corso al passaggio, per raffiche e pioggia: Open-Meteo le scrive alla fine dell'ora (difetto 176). */
+export const forecastHourEnd = (times: string[], when: Date): number => forecastHour(times, new Date(when.getTime() + 30 * 60 * 1000));
+
 /** Secondi di cammino di chi rifà il percorso: gli orari del file sono di chi l'ha registrato. */
 export const tripSeconds = (s: TrackStats, speeds: { horizKmh: number; ascentMh: number }): number =>
   s.isEstimatedTime && s.totalTimeSeconds ? s.totalTimeSeconds : walkSeconds(s, speeds);
