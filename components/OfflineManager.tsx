@@ -1,4 +1,5 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
+import { canQueueDownloads } from '../services/downloads.ts';
 import { BackgroundNote } from './PermissionList.tsx';
 import { getOfflineMapStyleMeta } from '../services/offlineMapService.ts';
 import { Map as MapIcon, ChevronLeft, Loader2, Trash2 } from 'lucide-react';
@@ -181,7 +182,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
             </div>
             )}
           </header>
-          <BackgroundNote className="mx-4 mt-3 shrink-0">A schermo spento il download può fermarsi: tieni lo schermo acceso, oppure togli le restrizioni.</BackgroundNote>
+          {!canQueueDownloads() && <BackgroundNote className="mx-4 mt-3 shrink-0">A schermo spento il download può fermarsi: tieni lo schermo acceso, oppure togli le restrizioni.</BackgroundNote>}
 
           {/* Corpo Principale Scorrevole a Pagina Intera */}
           <div className="flex-1 overflow-y-auto touch-scroll">

@@ -11,6 +11,7 @@
 // Tutto viene dalla release GitHub più recente (scripts/publish-update.mjs la crea):
 // update.json, il pacchetto web cifrato e ProExplorer.apk.
 import { Capacitor } from '@capacitor/core';
+import { canQueueDownloads, queueDownloads, queueStatus, receiveFile, removeDownload } from './downloads.ts';
 import { assertNetworkAllowed, isOnline, isOnWifi, nativeGet } from './network.ts';
 import { loadUserSettings } from './settingsService.ts';
 
@@ -186,8 +187,37 @@ export const applyWebUpdateNow = async (bundleId: string) => {
   await CapacitorUpdater.set({ id: bundleId });
 };
 
-/** Scarica il nuovo APK e apre l'installatore di Android. */
-export const downloadAndInstallApk = async (url: string, onProgress?: (fraction: number | null) => void) => {
+const APK_TYPE = 'application/vnd.android.package-archive';
+
+/** Quanti byte è un file della release: si chiede il primo e si legge il totale dalla risposta */
+const remoteSize = async (url: string): Promise<number> => {
+  const res = await nativeGet({ url, headers: { Range: 'bytes=0-0' }, responseType: 'arraybuffer', connectTimeout: 15000, readTimeout: 15000 });
+  const range = Object.entries(res.headers).find(([k]) => k.toLowerCase() === 'content-range')?.[1], total = Number(range?.split('/')[1]);
+  if (!(total > 0)) throw new Error(`Dimensione dell'aggiornamento sconosciuta (HTTP ${res.status}).`);
+  return total;
+};
+
+/** Questo APK è già in coda, o già scaricato e da installare? Uno di un'altra versione non serve più: si toglie */
+export const isApkQueued = async (url?: string): Promise<boolean> => {
+  const job = (await queueStatus())?.jobs.find(j => j.id === 'apk');
+  if (job && job.url !== url) await removeDownload('apk');
+  return !!job && job.url === url;
+};
+
+let installing: Promise<void> | null = null;
+/** Scarica il nuovo APK e apre l'installatore di Android. Uno solo per volta: lo chiedono l'avviso, Informazioni e la ripresa all'avvio */
+export const downloadAndInstallApk = (url: string, onProgress?: (fraction: number | null) => void): Promise<void> =>
+  (installing ??= installApk(url, onProgress).finally(() => { installing = null; }));
+
+const installApk = async (url: string, onProgress?: (fraction: number | null) => void) => {
+  if (canQueueDownloads()) {
+    // Già in coda (app chiusa a metà): si segue quello, anche senza rete se è finito
+    if (!(await isApkQueued(url))) await queueDownloads([{ id: 'apk', url, label: 'Versione nuova', total: await remoteSize(url), single: true }]);
+    const path = await receiveFile('apk', (done, total) => onProgress?.(done / total));
+    const { FileOpener } = await import('@capawesome-team/capacitor-file-opener');
+    await FileOpener.openFile({ path, mimeType: APK_TYPE });
+    return;
+  }
   assertNetworkAllowed();
   const [{ FileTransfer }, { Filesystem, Directory }, { FileOpener }] = await Promise.all([
     import('@capacitor/file-transfer'),
@@ -205,5 +235,5 @@ export const downloadAndInstallApk = async (url: string, onProgress?: (fraction:
   } finally {
     await listener.remove();
   }
-  await FileOpener.openFile({ path: uri.replace(/^file:\/\//, ''), mimeType: 'application/vnd.android.package-archive' });
+  await FileOpener.openFile({ path: uri.replace(/^file:\/\//, ''), mimeType: APK_TYPE });
 };

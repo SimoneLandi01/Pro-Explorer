@@ -10,6 +10,7 @@
 //  - satellite: foto dal satellite per la mappa Satellite senza rete, 10 m (maps-build/satellite.py)
 //  - detail: foto aerea 1,6 m di Trentino e Alto Adige, sopra quella da 10 m (maps-build/satellite-dettaglio.py)
 
+import { canQueueDownloads, queueDownloads, queueStatus, receivePieces, removeDownload, type DownloadPhase } from './downloads.ts';
 import { assertNetworkAllowed } from './network.ts';
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
@@ -109,6 +110,8 @@ export const getOfflineArchiveInfo = async (kind: OfflineArchiveKind): Promise<O
 
 /** Quanti salvataggi sono in corso: i loro file .part non si toccano */
 let saving = 0;
+/** Mappa che sta arrivando dal servizio di Android: resta anche se l'app si chiude, finché è in coda */
+const QUEUED = '.scarico';
 
 /**
  * Resti di scaricamenti interrotti (app chiusa a metà): il file .part e le copie .crswap che il sistema crea accanto, una per
@@ -118,8 +121,9 @@ export const cleanPartialArchives = async (): Promise<void> => {
   if (!isOpfsSupported() || saving > 0) return;
   try {
     const dir = await getDir(), names: string[] = [];
-    for await (const name of (dir as any).keys()) if (name.includes('.part')) names.push(name);
-    for (const name of names) await dir.removeEntry(name).catch(() => {});
+    for await (const name of (dir as any).keys()) if (name.includes('.part') || name.endsWith(QUEUED)) names.push(name);
+    const queued = names.some(n => n.endsWith(QUEUED)) ? (await queueStatus())?.jobs.map(j => ARCHIVE_FILE_NAMES[j.id as OfflineArchiveKind] + QUEUED) ?? [] : [];
+    for (const name of names) if (!queued.includes(name)) await dir.removeEntry(name).catch(() => {});
   } catch {}
 };
 
@@ -142,7 +146,7 @@ export const readTrailGraphFile = async (): Promise<ArrayBuffer | null> => {
   return file ? file.arrayBuffer() : null;
 };
 
-export type ProgressFn = (loadedBytes: number, totalBytes: number | null) => void;
+export type ProgressFn = (loadedBytes: number, totalBytes: number | null, phase?: DownloadPhase) => void;
 
 /** Come la promessa, ma «Annulla» la interrompe subito anche se la rete non risponde. */
 export const untilAborted = <T>(task: Promise<T>, signal?: AbortSignal): Promise<T> => {
@@ -199,6 +203,12 @@ const writeStream = async (
     throw e;
   }
 
+  return adopt(kind, dir, tmp, total);
+};
+
+/** Il file appena scritto è intero e valido? Allora prende il posto di quello attuale */
+const adopt = async (kind: OfflineArchiveKind, dir: FileSystemDirectoryHandle, tmp: FileSystemFileHandle, total: number | null): Promise<OfflineArchiveInfo> => {
+  const name = ARCHIVE_FILE_NAMES[kind], tempName = tmp.name;
   const tmpFile = await tmp.getFile();
   if (total && tmpFile.size !== total) {
     await dir.removeEntry(tempName).catch(() => {});
@@ -283,6 +293,61 @@ const downloadNative = async (
   return saveStream(kind, stream, total, onProgress, signal);
 };
 
+/** Il worker che scrive i pezzi: una richiesta alla volta, con la sua risposta */
+const openPieceWriter = async (name: string) => {
+  const worker = new Worker(new URL('./pieceWriter.worker.ts', import.meta.url), { type: 'module' });
+  const open = new Map<number, { resolve: (n: number) => void; reject: (e: Error) => void }>();
+  let asks = 0;
+  worker.onmessage = ({ data }) => { const p = open.get(data.ask); open.delete(data.ask); if (data.error) p?.reject(new Error(data.error)); else p?.resolve(data.value); };
+  worker.onerror = () => { for (const p of open.values()) p.reject(new Error('Scrittura della mappa non riuscita.')); open.clear(); };
+  const ask = (msg: object, transfer: Transferable[] = []) => new Promise<number>((resolve, reject) => { open.set(++asks, { resolve, reject }); worker.postMessage({ ...msg, ask: asks }, transfer); });
+  let closed = false;
+  const close = async (total?: number) => {
+    if (closed) return;
+    closed = true;
+    try { await ask({ op: 'close', total }); } finally { worker.terminate(); }
+  };
+  try {
+    const size = await ask({ op: 'open', dir: DIR_NAME, name });
+    return { size: async () => size, write: async (at: number, bytes: ArrayBuffer) => { await ask({ op: 'write', at, bytes }, [bytes]); }, close };
+  } catch (e) { worker.terminate(); throw e; }
+};
+
+/** Segue una mappa in coda fino in fondo (DownloadService). Annullata da qui o dalla notifica: si butta quello che era arrivato */
+const downloadQueued = async (kind: OfflineArchiveKind, onProgress?: ProgressFn, signal?: AbortSignal): Promise<OfflineArchiveInfo> => {
+  await requestPersistence();
+  const temp = ARCHIVE_FILE_NAMES[kind] + QUEUED, dir = await getDir();
+  saving++;
+  try {
+    const store = await openPieceWriter(temp);
+    let total: number | undefined;
+    try {
+      total = await receivePieces(kind, store, onProgress, signal);
+    } catch (e: any) {
+      if (e?.name === 'AbortError') {
+        await store.close().catch(() => {});
+        await dir.removeEntry(temp).catch(() => {});
+        await removeDownload(kind).catch(() => {});
+      }
+      throw e;
+    } finally {
+      await store.close(total).catch(() => {});
+    }
+    const info = await adopt(kind, dir, await dir.getFileHandle(temp), total).catch(async e => { await removeDownload(kind).catch(() => {}); throw e; });
+    await removeDownload(kind, true);
+    return info;
+  } finally { saving--; }
+};
+
+/** Mette in coda le mappe tutte insieme: così continuano da sole anche se la pagina si ferma */
+export const queueArchives = async (files: { kind: OfflineArchiveKind; url: string; label: string; total: number }[]) => {
+  if (canQueueDownloads() && files.length) await queueDownloads(files.map(({ kind, ...f }) => ({ id: kind, ...f })));
+};
+
+/** Mappe rimaste in coda da prima (app chiusa a metà) */
+export const queuedArchives = async (): Promise<OfflineArchiveKind[]> =>
+  ((await queueStatus())?.jobs ?? []).map(j => j.id).filter((id): id is OfflineArchiveKind => id in ARCHIVE_FILE_NAMES);
+
 /** Scarica un archivio da un indirizzo web e lo salva sul telefono. */
 export const downloadOfflineArchive = async (
   kind: OfflineArchiveKind,
@@ -292,6 +357,7 @@ export const downloadOfflineArchive = async (
   onProgress?: ProgressFn,
   signal?: AbortSignal,
 ) => {
+  if (canQueueDownloads()) return downloadQueued(kind, onProgress, signal);
   if (Capacitor.isNativePlatform()) return downloadNative(kind, url, total, onProgress, signal);
   const res = await fetch(url, { signal });
   if (!res.ok || !res.body) throw new Error(`Download non riuscito (HTTP ${res.status}).`);

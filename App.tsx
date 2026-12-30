@@ -191,10 +191,13 @@ import { markPermissionsSeen, shouldAskAtStart } from './services/appPermissions
 import InfoSheet from './components/InfoSheet.tsx';
 import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
-import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isUpdateLater, updateLater } from './services/appUpdater.ts';
+import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isApkQueued, isUpdateLater, updateLater } from './services/appUpdater.ts';
 import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   cleanPartialArchives,
+  queueArchives,
+  queuedArchives,
+  type ProgressFn,
   openOfflineArchive,
   getOfflineArchiveInfo,
   downloadOfflineArchive,
@@ -257,6 +260,7 @@ import { drinkableWaterNear } from './utils/nearWater.ts';
 import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
+import { pauseDownloads, queueStatus, removeDownload, type DownloadPhase } from './services/downloads.ts';
 import { useOnline } from './hooks/useOnline.ts';
 import { fixFoodLabel, KIND_OF_TYPE, listKind, placeKind } from './utils/placeKind.ts';
 import { kindText, nameText } from './utils/water.ts';
@@ -1186,12 +1190,32 @@ export default function App() {
   const pendingUpdate: PendingUpdate | null =
     apkUpdate && apkUpdateDismissed ? { kind: 'apk', version: apkUpdate.versionName, url: apkUpdate.url }
       : webUpdateReady && webUpdateLater ? { kind: 'web', ...webUpdateReady } : null;
+  const installingApkRef = useRef(false);
+  const installApk = async (url: string) => {
+    if (installingApkRef.current) return;
+    installingApkRef.current = true;
+    setApkUpdateProgress(null);
+    try {
+      await downloadAndInstallApk(url, setApkUpdateProgress);
+    } catch (err) {
+      console.warn('Aggiornamento APK:', err);
+      if ((err as Error)?.name !== 'AbortError') showToast('Aggiornamento non riuscito: riprova con una connessione migliore.');
+    } finally {
+      installingApkRef.current = false;
+      setApkUpdateProgress(undefined);
+    }
+  };
   useEffect(() => {
     if (!Capacitor.isNativePlatform()) return;
     const run = () =>
       checkForUpdates()
-        .then(r => {
+        .then(async r => {
           if (r.apk && !r.waitsWifi) setApkUpdate(r.apk);
+          // Già in coda da prima che l'app si chiudesse: si continua, e a fine scaricamento si apre l'installatore
+          if (r.checked && await isApkQueued(r.apk?.url) && r.apk) {
+            setApkUpdate(r.apk);
+            void installApk(r.apk.url);
+          }
           if (r.webReady && r.webBundleId) {
             setWebUpdateReady({ version: r.webReady, id: r.webBundleId });
             setWebUpdateLater(isUpdateLater(r.webReady));
@@ -1277,7 +1301,7 @@ export default function App() {
   // la mappa online di ripiego, che altrimenti compare per un attimo e poi viene sostituita
   const [outdoorChecked, setOutdoorChecked] = useState(false);
   const [outdoorInfo, setOutdoorInfo] = useState<Partial<Record<OfflineArchiveKind, OfflineArchiveInfo>>>({});
-  const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null } | null>(null);
+  const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null; phase?: DownloadPhase } | null>(null);
   const outdoorAbortRef = useRef<AbortController | null>(null);
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
   // File mappa sul telefono più vecchi di quelli pubblicati (avviso «mappa aggiornata disponibile»)
@@ -1343,10 +1367,10 @@ export default function App() {
     refreshOutdoorArchives().catch(() => {}).finally(() => setOutdoorChecked(true));
   }, [refreshOutdoorArchives]);
 
-  const runOutdoorTask = async (label: string, task: (onProgress: (l: number, t: number | null) => void) => Promise<unknown>) => {
+  const runOutdoorTask = async (label: string, task: (onProgress: ProgressFn) => Promise<unknown>) => {
     setOutdoorBusy({ label, loaded: 0, total: null });
     try {
-      await task((loaded, total) => setOutdoorBusy({ label, loaded, total }));
+      await task((loaded, total, phase) => setOutdoorBusy({ label, loaded, total, phase }));
       await refreshOutdoorArchives();
       return true;
     } catch (e: any) {
@@ -1361,21 +1385,44 @@ export default function App() {
   const downloadOfflineTypes = async (types: OfflineMapType[], fine: boolean) => {
     const ctrl = new AbortController();
     outdoorAbortRef.current = ctrl;
-    const files = types.flatMap(t => outdoorToDownload(outdoorInfo, t, fine));
-    let ok = true;
-    for (const kind of files) {
-      ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
-        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], OUTDOOR_LATEST_SIZES[kind], onProgress, ctrl.signal),
-      );
-      if (!ok) break;
-    }
+    // Prima la neve, piccola: la scarica la pagina, le mappe continuano anche fuori dall'app
     const snow = latestSnow();
-    if (ok && snow && types.includes('neve')) {
+    if (snow && types.includes('neve')) {
       await runOutdoorTask('Neve di oggi', onProgress =>
         saveSnow(part => onProgress(part * snow.neve.byte, snow.neve.byte), ctrl.signal));
     }
+    if (!ctrl.signal.aborted) await downloadArchives([...new Set(types.flatMap(t => outdoorToDownload(outdoorInfo, t, fine)))], ctrl);
     outdoorAbortRef.current = null;
   };
+
+  /** queue: mette in coda e fa partire; senza, segue soltanto quello che c'è già (download in pausa) */
+  const downloadArchives = async (files: OfflineArchiveKind[], ctrl: AbortController, queue = true) => {
+    try {
+      if (queue) await queueArchives(files.map(kind => ({ kind, url: OUTDOOR_DOWNLOAD_URLS[kind], label: OUTDOOR_KIND_LABELS[kind], total: OUTDOOR_LATEST_SIZES[kind] })));
+    } catch (e: any) { showToast(e?.message || 'Download non riuscito'); return; }
+    for (const kind of files) {
+      const ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
+        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], OUTDOOR_LATEST_SIZES[kind], onProgress, ctrl.signal),
+      );
+      if (ok) continue;
+      // Annullata una, si annullano anche quelle in coda dopo di lei
+      if (ctrl.signal.aborted) for (const next of files) await removeDownload(next).catch(() => {});
+      break;
+    }
+  };
+
+  // App chiusa a metà: il servizio di Android ha continuato, o riprende adesso da dov'era. In pausa resta in pausa
+  useEffect(() => {
+    if (!outdoorChecked) return;
+    void (async () => {
+      const files = await queuedArchives().catch(() => []);
+      if (!files.length || outdoorAbortRef.current) return;
+      const ctrl = outdoorAbortRef.current = new AbortController();
+      await downloadArchives(files, ctrl, !(await queueStatus())?.paused);
+      outdoorAbortRef.current = null;
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [outdoorChecked]);
 
   const importOutdoorFiles = async (files: FileList | null) => {
     if (!files) return;
@@ -1431,6 +1478,7 @@ export default function App() {
     userSettingsRef.current = userSettings;
     saveUserSettings(userSettings);
     setForcedOffline(withLowPower(userSettings).forceOfflineMode);
+    if (withLowPower(userSettings).forceOfflineMode) void pauseDownloads().catch(() => {}); // il servizio di Android non passa dal blocco della pagina
   }, [userSettings]);
 
   useEffect(() => {
@@ -5411,17 +5459,7 @@ export default function App() {
           <button
             type="button"
             disabled={apkUpdateProgress !== undefined}
-            onClick={async () => {
-              setApkUpdateProgress(null);
-              try {
-                await downloadAndInstallApk(apkUpdate.url, setApkUpdateProgress);
-              } catch (err) {
-                console.warn('Aggiornamento APK:', err);
-                showToast('Aggiornamento non riuscito: riprova con una connessione migliore.');
-              } finally {
-                setApkUpdateProgress(undefined);
-              }
-            }}
+            onClick={() => void installApk(apkUpdate.url)}
             className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-800 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
           >
             Aggiorna

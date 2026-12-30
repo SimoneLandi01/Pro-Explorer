@@ -26,6 +26,18 @@ const fintaRete = (p, on) => p.js(`Object.defineProperty(navigator,'onLine',{get
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const db = body => `const db=await new Promise((s,n)=>{const r=indexedDB.open('MountProDB');r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); const st=m=>db.transaction(['offline_state'],m).objectStore('offline_state'); const q=r=>new Promise((s,n)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); ${body}`;
 /** Riga dell'elenco delle Impostazioni: le ultime stanno sotto il bordo dello schermo */
+/** Preme un pulsante della notifica dei download senza aprire la tendina: lì l'elenco si sposta e si rischia di toccare altre app.
+ *  Si controlla che la nostra notifica abbia il pulsante, poi si manda al servizio lo stesso comando (serve la build di debug). */
+const notificationTap = async (label, action) => {
+  let mine = '';
+  for (let i = 0; i < 10 && !mine.includes(`"${label}"`); i++) {
+    await sleep(500);
+    mine = adb('shell', `dumpsys notification --noredact | awk '/NotificationRecord\\(/{m=index($0,"pkg=${PKG} ")>0} m' | head -c 60000`); // solo le nostre
+  }
+  if (!mine.includes(`"${label}"`)) throw new Error(`pulsante «${label}» non trovato nella notifica`);
+  adb('shell', 'run-as', PKG, 'am', 'start-foreground-service', '--user', '0', '-n', `${PKG}/it.mountpro.explorer.DownloadService`, '-a', `it.mountpro.explorer.${action}`);
+  await sleep(400);
+};
 const tapRow = async (p, name) => { await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(name)}))?.scrollIntoView({block:'center'})`); await sleep(200); await p.tap(name); };
 const getTracks = db(`const r=await q(st('readonly').get('active_gpx_tracks_v1')); return (r?.value||[]).map(t=>({name:t.name,n:t.latlngs.length,bad:t.latlngs.filter(p=>!p[0]||!p[1]).length,stats:t.stats}))`);
 const setTracks = v => db(`await q(st('readwrite').put({key:'active_gpx_tracks_v1',value:${JSON.stringify(v)},updatedAt:Date.now()}))`);
@@ -1612,10 +1624,11 @@ const S = {
     ok(await p.js("return localStorage.getItem('mountpro_prova_mappe_v2')") === scelte, 'scelte del menu Mappe non rimesse');
     return `90 tocchi in pochi secondi, nessun errore, risposta in ${lag} ms`;
   },
-  async 'annulla-download'(p) {
+  async 'annulla-download'(p, ctx) {
     // Toglie dalla vista la rete dei sentieri (70 MB, il file più piccolo), la scarica e annulla, poi la scarica tutta e la confronta
     const F = 'sentieri-nordest.bin.gz';
     const sha = n => opfs(`const b=await (await (await d.getFileHandle('${n}')).getFile()).arrayBuffer(); return b.byteLength+' '+[...new Uint8Array(await crypto.subtle.digest('SHA-256',b))].slice(0,8).join('.')`);
+    const empty = () => ctx.p.js(`await Capacitor.nativePromise('Downloads','remove',{id:'trails'}); return 1`); await empty();
     const good = await p.js(sha(F));
     await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
     try {
@@ -1623,16 +1636,32 @@ const S = {
       await p.js(`document.querySelector('[data-offline-download]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[data-offline-download]'); // sotto l'avviso sul risparmio energetico può essere fuori schermo
       await p.until('/[1-9]\\d* MB \\/ /.test(document.body.innerText)', 20000, 'download partito');
       const busy = "[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Annulla'&&b.offsetParent)";
-      await p.tap('Annulla'); const ms = await p.until(`!${busy}`, 5000, 'download fermato'); await sleep(2500);
+      await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Annulla').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('Annulla'); const ms = await p.until(`!${busy}`, 5000, 'download fermato'); await sleep(2500);
       const left = await p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return f.filter(n=>n==='${F}'||n.endsWith('.part'))`));
       ok(!left.length, `restano pezzi: ${left}`); ok(ms < 1000, `fermato solo dopo ${ms} ms`);
-      const t0 = Date.now(); await p.tap('[data-offline-download]'); await p.until(busy, 3000, 'secondo download');
-      // Difetto 145: rete assente per 8 secondi (prima dopo 3 si buttava via tutto)
-      await p.js(`const c=window.Capacitor,o=c.nativePromise;let end=0;window.__cadute=0;c.nativePromise=function(n,m){if(n==='FileTransfer'&&m==='downloadFile'&&Date.now()<(end||=Date.now()+8000)){window.__cadute++;return Promise.reject(new Error('rete assente'))}return o.apply(c,arguments)}`);
-      await p.until(`!${busy}`, 80000, 'download finito'); const falls = await p.js('return window.__cadute'); ok(falls >= 3, `la rete non è caduta: ${falls}`);
+      // Richiesta 45: il secondo lo porta avanti Android. Rete assente davvero (difetto 145), fuori dall'app, pausa dalla notifica, app chiusa a forza
+      const q = () => ctx.p.js(`const s=await Capacitor.nativePromise('Downloads','status',{}),j=s.jobs[0]; return j?{fatto:j.done,ritirati:j.consumed,pausa:s.paused,attesa:s.waiting}:null`);
+      const MB = 1e6, more = async (n, ms, what) => { for (const t = Date.now(); Date.now() - t < ms; await sleep(400)) { const s = await q(); if (!s || s.fatto > n) return s; } throw new Error(what); };
+      const t0 = Date.now(); await p.tap('[data-offline-download]'); await p.until(busy, 5000, 'secondo download'); await more(3 * MB, 25000, 'non parte');
+      const plane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+      let ferma; plane(true); // con la rete spenta il momento è certo: accesa, 70 MB possono arrivare in tre secondi
+      try {
+        await p.until("document.body.innerText.includes('In attesa della rete')", 45000, 'avviso di attesa'); ferma = await q();
+        adb('shell', 'input', 'keyevent', '3'); await sleep(1000);
+        await notificationTap('Pausa', 'DOWNLOAD_PAUSA'); await sleep(1200); ok((await q())?.pausa, 'la pausa dalla notifica non funziona');
+        plane(false); await sleep(5000); ok((await q()).fatto === ferma.fatto, 'in pausa scarica lo stesso');
+        plane(true); await sleep(1500); await launch(); await sleep(800); await notificationTap('Riprendi', 'DOWNLOAD_RIPRENDI'); /* app davanti: da dietro Android lo permette solo al tocco vero */ await sleep(1500); ok((await q())?.pausa === false, 'non riprende dalla notifica');
+        adb('shell', 'am', 'force-stop', PKG); await sleep(500); await launch(); ctx.p = p = await Page.open(); await p.ready(); await sleep(1500);
+        const dopo = await q(); ok(dopo && dopo.fatto >= ferma.fatto && ferma.fatto > 3 * MB, `dopo la chiusura a forza riparte da ${dopo?.fatto} invece di ${ferma.fatto}`);
+        adb('shell', 'input', 'keyevent', '3'); await sleep(1000);
+      } finally { plane(false); }
+      await more(ferma.fatto + 2 * MB, 70000, 'fuori dall\'app non riprende quando torna la rete');
+      for (const t = Date.now(); await q(); await sleep(700)) if (Date.now() - t > 120000) throw new Error('download non finito');
+      await launch(); await sleep(1500);
       const again = await p.js(sha(F)).catch(() => 'assente'); ok(again === good, `file scaricato diverso: ${again} / ${good}`);
-      return `fermato in ${ms} ms senza resti; poi scaricato intero, con la rete assente per 8 s, in ${((Date.now() - t0) / 1000).toFixed(0)} s, identico all'originale`;
-    } finally { await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`)); }
+      ok(!(await p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return f.filter(n=>/part|scarico/.test(n))`))).length, 'restano pezzi alla fine');
+      return `fermato in ${ms} ms senza resti; poi intero e identico in ${((Date.now() - t0) / 1000).toFixed(0)} s con rete caduta, pausa e ripresa dalla notifica, chiusura forzata e fine fuori dall'app`;
+    } finally { await empty().catch(() => {}); await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`)); }
   },
   /** Satellite salvato: senza rete si vede la foto a 1,6 m in Trentino, quella a 10 m in Veneto, mai quella online */
   async 'satellite-salvato'(p) {
@@ -2044,7 +2073,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

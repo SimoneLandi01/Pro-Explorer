@@ -24,6 +24,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(WeatherAlertsPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
         registerPlugin(AppPermissionsPlugin.class);
+        registerPlugin(DownloadPlugin.class);
         // Android ha chiuso l'app per liberare memoria e ora la ricrea: il file con cui era stata aperta è già caricato
         if (savedInstanceState != null) setIntent(new Intent(this, MainActivity.class));
         super.onCreate(savedInstanceState);

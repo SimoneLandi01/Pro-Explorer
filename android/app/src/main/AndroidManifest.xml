@@ -48,6 +48,13 @@
             android:foregroundServiceType="location"
             android:stopWithTask="false" />
 
+        <!-- Download di mappe e aggiornamento anche fuori dall'app (richiesta 45) -->
+        <service
+            android:name=".DownloadService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync"
+            android:stopWithTask="false" />
+
         <!-- Avvisi meteo ogni 3 ore, anche dopo aver riacceso il telefono (richiesta 18) -->
         <service
             android:name=".WeatherWatchJob"
@@ -86,6 +93,7 @@
     <!-- Registrazione a schermo spento: servizio con la sua notifica. Non serve la posizione «sempre»: parte ad app aperta -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />

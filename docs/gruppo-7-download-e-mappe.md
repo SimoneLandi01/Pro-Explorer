@@ -28,6 +28,17 @@ Il rilievo a 26 m di prima pesa 122 MB in tutto.
 - Da decidere nel codice: gli archivi stanno nella memoria della pagina (OPFS), dove il servizio non scrive. O si leggono da file Android, o si copiano alla fine (serve il doppio dello spazio). Chi ha già le mappe non deve riscaricarle.
 - Serve un APK nuovo.
 
+## Come è fatto (richiesta 45, in prova dal 30/12/2026)
+
+- **Android:** `DownloadQueue.java` (coda e pezzi da 8 MB su disco, `DownloadQueueTest`), `DownloadService.java` (servizio `dataSync`, notifica con «Pausa» e «Annulla», riprova da solo quando torna la rete, dopo 30 minuti senza rete si mette in pausa), `DownloadPlugin.java`.
+- **Pagina:** `services/downloads.ts` ritira i pezzi in ordine; `services/pieceWriter.worker.ts` li scrive al loro posto nel file `….scarico` e solo dopo il pezzo si cancella. Così non serve il doppio dello spazio e chi ha già le mappe non riscarica niente.
+- **Aggiornamento dell'app:** stesso servizio, file intero; l'installatore si apre quando l'app è davanti.
+- **Prove:** `tests/downloads.test.ts`, scenario `annulla-download` (circa 80 MB: annullamento, modalità aereo vera, uscita dall'app, pausa dalla notifica, chiusura forzata, file identico).
+
+## Come fare la mappa online (richiesta 46)
+
+Tutta la mappa passa dall'archivio salvato (`outdoorArchive` in `App.tsx`, `registerLocalProtocols` in `services/maplibreProtocols.ts`). Se manca il file, dargli un `PMTiles` con una sorgente che chiede i pezzi ad Android con `Range` (`nativeGet`), per mappa e rilievo: stile, simboli, schede e curve restano gli stessi. Tenere in memoria le parti già viste. `hasOutdoor` diventa vero anche con la rete; fuori zona resta OpenStreetMap (`outOfZone`).
+
 ## Scelte del proprietario (30/12/2026)
 
 - **Divisione:** per zone e, per ogni zona, rilievo fine o leggero.

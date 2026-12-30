@@ -114,7 +114,9 @@ export class Page {
       const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight&&r.right>0&&r.left<innerWidth};
       let els=/^[\\[#.]/.test(w)||/^[a-z]+\\[/.test(w)?[...document.querySelectorAll(w)]:[...document.querySelectorAll('button,a,label,[role=button],h1,h2,h3,span,div,p')].filter(e=>(e.innerText||'').trim().toLowerCase().startsWith(w.toLowerCase()));
       els=els.filter(vis).sort((a,b)=>(a.innerText||'').length-(b.innerText||'').length||(a.contains(b)?1:b.contains(a)?-1:0));
-      const e=els[0]; if(!e) return null; e.scrollIntoView({block:'nearest'}); const r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2];`);
+      const e=els[0]; if(!e) return null; const y0=e.getBoundingClientRect().y; e.scrollIntoView({block:'nearest'});
+      // Un tocco nello stesso istante dello scorrimento va perso: si aspetta che la pagina sia ferma
+      let r=e.getBoundingClientRect(); if(r.y!==y0){await new Promise(f=>setTimeout(f,300)); r=e.getBoundingClientRect();} return [r.x+r.width/2,r.y+r.height/2];`);
     if (!p) throw new Error(`non trovo «${what}»`);
     await this.tapXY(...p);
   }

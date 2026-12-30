@@ -2,10 +2,11 @@
 // Montagna, Neve e Satellite si scelgono una per una; «Neve satellite» resta solo con la rete (decisione del 28/12/2026).
 import { useEffect, useState } from 'react';
 import type { MutableRefObject } from 'react';
-import { Check, CheckCircle2, Download, Loader2, Trash2 } from 'lucide-react';
+import { Check, CheckCircle2, Download, Loader2, Pause, Trash2 } from 'lucide-react';
 import { freeSpaceGB, OFFLINE_TYPE_FILES, outdoorDownloadBytes, outdoorToDownload, type OfflineMapType } from '../services/appShared.ts';
 import { MAP_NAMES } from '../services/mapContent.ts';
 import { formatBytes, isOpfsSupported, type OfflineArchiveInfo, type OfflineArchiveKind } from '../services/offlineVectorStore.ts';
+import { pauseDownloads, resumeDownloads, type DownloadPhase } from '../services/downloads.ts';
 import { formatDataDate } from '../services/poiBundle.ts';
 import { latestSnow, onSnowChange, refreshSnow, savedSnow } from '../services/snowData.ts';
 import { Choice } from './PanelUi.tsx';
@@ -61,7 +62,7 @@ export const savedTypeBytes = (info: Info) => (['montagna', 'neve', 'satellite']
 
 export interface OfflineTypesProps {
   info: Info;
-  busy: { label: string; loaded: number; total: number | null } | null;
+  busy: { label: string; loaded: number; total: number | null; phase?: DownloadPhase } | null;
   abortRef: MutableRefObject<AbortController | null>;
   fileInputRef: MutableRefObject<HTMLInputElement | null>;
   isOffline: boolean;
@@ -75,6 +76,7 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
   const [fine, setFine] = useState(loadPhotoFine);
   const [confirm, setConfirm] = useState<OfflineMapType | null>(null);
   const [, redraw] = useState(0);
+  const [problem, setProblem] = useState('');
   useEffect(() => localStorage.setItem(KEY, JSON.stringify(picked)), [picked]);
   useEffect(() => localStorage.setItem(QUALITY_KEY, fine ? 'dettagliata' : 'leggera'), [fine]);
   useEffect(() => {
@@ -180,19 +182,23 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
       {busy && (
         <div>
           <div className="mb-1 flex items-center justify-between text-xs text-zinc-200">
-            <span className="flex min-w-0 items-center gap-2 truncate"><Loader2 size={14} className="shrink-0 animate-spin text-emerald-400" />{busy.label}</span>
+            <span className="flex min-w-0 items-center gap-2 truncate">{busy.phase === 'pausa' ? <Pause size={14} className="shrink-0 text-amber-300" /> : <Loader2 size={14} className="shrink-0 animate-spin text-emerald-400" />}<span className="truncate">{busy.phase === 'pausa' ? 'In pausa · ' : busy.phase === 'attesa' ? 'In attesa della rete · ' : ''}{busy.label}</span></span>
             <span className="shrink-0 font-mono tabular-nums">{formatBytes(busy.loaded)}{busy.total ? ` / ${formatBytes(busy.total)}` : ''}</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-950">
             <div className="h-full bg-emerald-500 transition-all duration-150" style={{ width: `${busy.total ? Math.min(100, (busy.loaded / busy.total) * 100) : 5}%` }} />
           </div>
+          {busy.phase && <p className="mt-1.5 text-xs leading-snug text-zinc-400">Puoi uscire dall'app o spegnere lo schermo: il download continua e lo segui dalle notifiche.</p>}
         </div>
       )}
       {!canSave && <p className="text-xs text-orange-300">Questo dispositivo non permette di salvare le mappe.</p>}
 
       <div className="flex flex-wrap gap-2">
-        {busy ? (
+        {busy ? (<>
+          {busy.phase && <button type="button" onClick={() => { (busy.phase === 'pausa' ? resumeDownloads() : pauseDownloads()).catch(e => setProblem(e?.message ?? '')); }} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer">{busy.phase === 'pausa' ? 'Riprendi' : 'Pausa'}</button>}
           <button type="button" onClick={() => abortRef.current?.abort()} disabled={!abortRef.current} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Annulla</button>
+          {problem && busy.phase === 'pausa' && <p className="basis-full text-xs text-orange-300">{problem}</p>}
+        </>
         ) : (
           <>
             <button
