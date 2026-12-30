@@ -41,16 +41,19 @@ const V29 = '1.9.29';
 const V33 = '1.9.33';
 const V37 = '1.9.37';
 const V38 = '1.9.38';
+const V39 = '1.9.39';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
     text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda. Montagna, Neve e Satellite si possono scaricare per l\'uso senza rete: Impostazioni › Mappe offline.' },
   { id: 'view3d', since: V13, target: 'view3d', title: 'Vista 3D',
-    text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata.' },
+    text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata, oppure la rete.' },
+  { id: 'maps.online', since: V39, target: 'layers', title: 'Montagna anche senza scaricarla',
+    text: 'Con la rete la mappa Montagna è uguale a quella scaricata: stessi sentieri, simboli e curve. Consuma circa 2 MB per zona, anche sui dati mobili; le parti già viste non si riscaricano.' },
 ];
 const MAPS_LAYERS: TourStep[] = [
   { id: 'maps.four', since: V13, target: 'maps-four', title: 'Quattro mappe',
-    text: 'Tocca una miniatura per cambiare mappa: vedi subito il risultato nel pezzo di mappa qui sopra. Montagna funziona anche senza rete, se l\'hai scaricata.' },
+    text: 'Tocca una miniatura per cambiare mappa: vedi subito il risultato nel pezzo di mappa qui sopra. Montagna si vede con la rete anche senza scaricarla; senza rete serve sul telefono.' },
   { id: 'maps.show', since: V13, target: 'maps-show', title: 'Cosa mostrare',
     text: 'Tocca una voce per accenderla o spegnerla: con la spunta è accesa. Ogni mappa ha le sue voci e ricorda le tue scelte.' },
   { id: 'maps.snow', since: V13, target: 'maps-four', title: 'Neve stimata',

@@ -714,7 +714,10 @@ const S = {
     ok(n > 200, `solo ${n} elementi disegnati`);
     // Le scritte compaiono poco dopo il disegno: con l'APK compresso, più veloce, la prova guardava troppo presto
     const ms = await p.until('__mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))', 4000, 'nome Canazei');
-    return `${n} elementi disegnati a Canazei senza rete, nome dopo ${ms} ms`;
+    // Fuori zona c'è OpenStreetMap: chiara, non più a colori invertiti (difetto 201)
+    await go(p, [2.4, 46.5], 9); await p.until("__mlMap.getLayoutProperty('base-osm','visibility')==='visible'", 5000, 'OpenStreetMap fuori zona');
+    ok(await p.js("return __mlMap.getPaintProperty('base-osm','raster-brightness-min')<__mlMap.getPaintProperty('base-osm','raster-brightness-max')"), 'fuori zona la mappa è scura');
+    return `${n} elementi disegnati a Canazei senza rete, nome dopo ${ms} ms; fuori zona mappa chiara`;
   },
   async 'mappa-incompleta'(p) {
     const F = 'montagna-nordest.pmtiles', out = [];
@@ -743,15 +746,48 @@ const S = {
     const F = 'montagna-nordest.pmtiles', KEYS = ['mountpro_startup_map_v1', 'mountpro_prova_mappe_v2'], page = `!!document.querySelector('[data-offline-type]')`, sheet = `!!document.querySelector('[data-maps-sheet]')`;
     const start = await p.js(`return ${JSON.stringify(KEYS)}.map(k=>[k,localStorage.getItem(k)])`);
     await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
+    const plane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable'); plane(true); // con la rete si legge online (scenario mappa-online)
     try {
-      await p.reload(); p.errors.length = 0;
+      await p.js(`await caches.delete('mountpro-mappa-online-v1')`); await sleep(1200); await p.reload(); p.errors.length = 0;
       await p.tap('[data-tour="layers"]'); await sleep(500); await p.tap('[aria-label="Mappa Satellite"]'); await sleep(400); ok(await p.js(`return ${sheet}`), 'cambiare mappa chiude il menu');
       await p.tap('[aria-label="Mappa Montagna"]'); await p.until(page, 4000, 'Mappe offline aperta'); await sleep(500);
       const over = await p.js(`return [.3,.5,.7,.95].filter(y=>document.elementFromPoint(innerWidth/2,innerHeight*y)?.closest('[data-maps-sheet]')).length`); ok(!over, 'il menu Mappe copre Mappe offline');
       back(); await p.until(`!${page}`, 4000, 'Indietro chiude Mappe offline'); await sleep(300); ok(!(await p.js(`return ${sheet}`)), 'Indietro non torna alla mappa: il menu è ancora aperto');
-      ok(!p.errors.length, p.errors[0]); return 'senza la mappa Montagna si apre Mappe offline tutta visibile; Indietro torna alla mappa';
+      ok(!p.errors.length, p.errors[0]); return 'senza la mappa Montagna e senza rete si apre Mappe offline tutta visibile; Indietro torna alla mappa';
     } finally {
+      plane(false);
       await p.js(opfs(`await d.removeEntry('${F}').catch(()=>{}); await (await d.getFileHandle('${F}.buona')).move(d,'${F}')`));
+      await p.reload(`if(!sessionStorage.__mon){sessionStorage.__mon=1;for(const [k,v] of ${JSON.stringify(start)})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__mon")');
+    }
+  },
+  async 'mappa-online'(p) {
+    // Senza i file scaricati la Montagna si legge dalla rete dallo stesso file: deve disegnare le stesse cose (richiesta 46). Serve la rete vera
+    const FILES = ['montagna-nordest.pmtiles', 'rilievo-nordest.pmtiles'], STORE = 'mountpro-mappa-online-v1', KEYS = ['mountpro_startup_map_v1', 'mountpro_prova_mappe_v2'];
+    const start = await p.js(`return ${JSON.stringify(KEYS)}.map(k=>[k,localStorage.getItem(k)])`), plane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+    // Le scritte dipendono dall'ordine di arrivo: si confrontano linee e aree, livello per livello
+    const lines = `(()=>{const o={};for(const f of __mlMap.queryRenderedFeatures()){if(f.layer.type==='symbol'||f.source!=='outdoor')continue;(o[f.layer.id]??=new Set()).add(JSON.stringify(f.properties))}return Object.entries(o).map(([k,v])=>k+':'+[...v].sort().join()).sort()})()`;
+    const used = `const c=await caches.open('${STORE}');let n=0,b=0;for(const k of await c.keys()){n++;b+=(await (await c.match(k)).arrayBuffer()).byteLength}return [n,b]`;
+    const montagna = async () => { await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
+    const view = async (at, zoom, what) => { const t = Date.now(); await go(p, at, zoom); await sleep(250); await p.until('__mlMap.areTilesLoaded()', 25000, what); const ms = Date.now() - t; await sleep(900); return { ms, seen: await p.js(`return ${lines}`) }; };
+    await montagna(); const saved = await view(CANAZEI, 13, 'mappa salvata');
+    ok(saved.seen.length > 5, `solo ${saved.seen.length} livelli disegnati con la mappa salvata`);
+    for (const f of FILES) await p.js(opfs(`await (await d.getFileHandle('${f}')).move(d,'${f}.buona')`));
+    try {
+      await p.js(`await caches.delete('${STORE}')`); await p.reload(); p.errors.length = 0; await montagna();
+      const online = await view(CANAZEI, 13, 'mappa online'), [n, bytes] = await p.js(used);
+      const diff = saved.seen.filter(x => !online.seen.includes(x)).concat(online.seen.filter(x => !saved.seen.includes(x))).map(x => x.split(':')[0]);
+      ok(!diff.length, `mappa online diversa da quella salvata: ${[...new Set(diff)].join(', ')}`);
+      const walk = []; for (const [i, z] of [[1, 13], [2, 14], [3, 15], [4, 13]]) walk.push((await view([CANAZEI[0] + i * .02, CANAZEI[1] + i * .008], z, 'spostamento online')).ms);
+      const [n2, bytes2] = await p.js(used);
+      let senza; plane(true);
+      try { await sleep(1500); await p.reload(); await montagna(); senza = await view(CANAZEI, 13, 'parti già viste senza rete'); } finally { plane(false); }
+      ok(senza.seen.length === saved.seen.length, `senza rete la parte già vista ha ${senza.seen.length} livelli invece di ${saved.seen.length}`);
+      ok(!p.errors.length, p.errors[0]);
+      const MB = b => (b / 1048576).toFixed(1);
+      return `online identica alla salvata (${saved.seen.length} livelli) in ${online.ms} ms, ${n} pezzi e ${MB(bytes)} MB; quattro spostamenti ${walk.join('/')} ms, altri ${n2 - n} pezzi e ${MB(bytes2 - bytes)} MB; già vista anche senza rete`;
+    } finally {
+      for (const f of FILES) await p.js(opfs(`await d.removeEntry('${f}').catch(()=>{}); await (await d.getFileHandle('${f}.buona')).move(d,'${f}')`));
+      await p.js(`await caches.delete('${STORE}')`);
       await p.reload(`if(!sessionStorage.__mon){sessionStorage.__mon=1;for(const [k,v] of ${JSON.stringify(start)})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__mon")');
     }
   },
@@ -820,6 +856,7 @@ const S = {
       throw new Error('domanda di Android non comparsa');
     };
     wl('-');
+    const PLACES = 'mountpro_weather_places_v1', places = await p.js(`return localStorage.getItem('${PLACES}')`);
     try {
       adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS'); await sleep(800); await launch(); ctx.p = await Page.open(); await ctx.p.ready();
       // Dopo il riavvio: togliere un permesso chiude l'app prima che la pagina salvi
@@ -828,11 +865,15 @@ const S = {
       await ctx.p.tap('Consenti tutto'); await allow(); await sleep(900); await allow(); await ctx.p.until(`!${open}`, 6000, 'finestra chiusa');
       const s1 = await status(); ok(s1.notifications && s1.battery, `dopo: ${JSON.stringify(s1)}`);
       await ctx.p.reload(); await sleep(3500); ok(!await ctx.p.js(`return !!${open}`), 'finestra mostrata due volte');
-      const note = async () => { await ctx.p.reload(); await openOffline(ctx.p); await sleep(900); return ctx.p.js(`return !!document.querySelector('[data-background-note]')`); };
+      const seen = () => ctx.p.js(`return !!document.querySelector('[data-background-note]')`);
+      // I download li porta avanti il servizio di Android: lì l'avviso non serve più. Resta per gli avvisi meteo
+      await openOffline(ctx.p); await sleep(900); ok(!await seen(), 'avviso nei download, che ora continuano da soli');
+      await ctx.p.js(`localStorage.setItem('${PLACES}',JSON.stringify([{name:'Canazei',lat:46.4769,lng:11.7706,alerts:true}]))`);
+      const note = async () => { await ctx.p.reload(); await openSettings(ctx.p); await tapRow(ctx.p, 'Avvisi meteo'); await ctx.p.until(`document.querySelector('[data-alert-settings]')`, 4000, 'pagina degli avvisi'); await sleep(900); return seen(); };
       ok(!await note(), 'avviso con il permesso dato'); wl('-'); const shown = await note(); ok(shown === s0.powerSave, `risparmio ${s0.powerSave}, avviso ${shown}`);
       if (shown) { await ctx.p.tap('Togli le restrizioni'); await allow(); await ctx.p.until(`!document.querySelector('[data-background-note]')`, 5000, 'avviso tolto dopo il permesso'); }
-      return `due domande di Android accettate, finestra una volta sola, avviso nei download ${shown ? 'col risparmio acceso e tolto dal permesso' : 'assente: risparmio spento'}`;
-    } finally { wl('-'); adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); await ctx.p.js(`localStorage.setItem('${K}','1')`).catch(() => {}); }
+      return `due domande di Android accettate, finestra una volta sola, avviso negli Avvisi meteo ${shown ? 'col risparmio acceso e tolto dal permesso' : 'assente: risparmio spento'}`;
+    } finally { wl('-'); adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); await ctx.p.js(`localStorage.setItem('${K}','1');const v=${JSON.stringify(places)};v===null?localStorage.removeItem('${PLACES}'):localStorage.setItem('${PLACES}',v)`).catch(() => {}); }
   },
   /** Richiesta 30: il widget disegnato dall'app di prova, con la previsione vera; i pulsanti; l'uscita in corso */
   async widget(p) {

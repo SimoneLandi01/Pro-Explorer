@@ -260,6 +260,7 @@ import { drinkableWaterNear } from './utils/nearWater.ts';
 import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
+import { openOnlineArchive, trimOnlineStore } from './services/onlineArchive.ts';
 import { pauseDownloads, queueStatus, removeDownload, type DownloadPhase } from './services/downloads.ts';
 import { useOnline } from './hooks/useOnline.ts';
 import { fixFoodLabel, KIND_OF_TYPE, listKind, placeKind } from './utils/placeKind.ts';
@@ -1300,6 +1301,7 @@ export default function App() {
   // false finché all'avvio non si è controllato se il file "OSM Montagna" c'è: intanto non si mostra
   // la mappa online di ripiego, che altrimenti compare per un attimo e poi viene sostituita
   const [outdoorChecked, setOutdoorChecked] = useState(false);
+  const [isTerrainOnline, setIsTerrainOnline] = useState(false);
   const [outdoorInfo, setOutdoorInfo] = useState<Partial<Record<OfflineArchiveKind, OfflineArchiveInfo>>>({});
   const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null; phase?: DownloadPhase } | null>(null);
   const outdoorAbortRef = useRef<AbortController | null>(null);
@@ -1331,26 +1333,31 @@ export default function App() {
     const trailsSig = trailsInfo ? `${trailsInfo.sizeBytes}-${trailsInfo.savedAt}` : '';
     if (trailsSigRef.current !== undefined && trailsSigRef.current !== trailsSig) resetTrailRouter();
     trailsSigRef.current = trailsSig;
-    const [vector, terrain, satellite, detail] = await Promise.all([
+    const [savedVector, savedTerrain, satellite, detail] = await Promise.all([
       // Un file tagliato o rovinato non si usa: buchi nella mappa senza spiegazione
       vectorInfo && !vectorInfo.damaged ? openOfflineArchive('vector') : Promise.resolve(null),
       terrainInfo && !terrainInfo.damaged ? openOfflineArchive('terrain') : Promise.resolve(null),
       satelliteInfo && !satelliteInfo.damaged ? openOfflineArchive('satellite') : Promise.resolve(null),
       detailInfo && !detailInfo.damaged ? openOfflineArchive('detail') : Promise.resolve(null),
     ]);
+    // Quello che non è sul telefono si legge dalla rete, dallo stesso file (richiesta 46)
+    const late = () => void refreshOutdoorArchives().catch(() => {});
+    const [vector, terrain] = await Promise.all([savedVector ?? openOnlineArchive('vector', late), savedTerrain ?? openOnlineArchive('terrain', late)]);
+    const terrainZooms = !terrain ? null : savedTerrain ? terrainInfo : await terrain.getHeader();
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     registerLocalProtocols(vector, terrain, satellite, detail);
-    demMaxZoomRef.current = terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : ONLINE_DEM_MAX_ZOOM;
-    setDemSampleZoom(terrain && terrainInfo ? terrainInfo.maxZoom ?? 12 : 12);
+    demMaxZoomRef.current = terrainZooms ? terrainZooms.maxZoom ?? 12 : ONLINE_DEM_MAX_ZOOM;
+    setDemSampleZoom(terrainZooms?.maxZoom ?? 12);
     setLocalDemSource(
-      terrain && terrainInfo
+      terrain && terrainZooms
         ? {
-            minZoom: terrainInfo.minZoom ?? 8,
-            maxZoom: terrainInfo.maxZoom ?? 12,
+            minZoom: terrainZooms.minZoom ?? 8,
+            maxZoom: terrainZooms.maxZoom ?? 12,
             getTile: async (z, x, y) => (await terrain.getZxy(z, x, y))?.data ?? null,
           }
         : null,
     );
+    setIsTerrainOnline(!!terrain && !savedTerrain);
     setOutdoorInfo({
       ...(vectorInfo ? { vector: vectorInfo } : {}),
       ...(terrainInfo ? { terrain: terrainInfo } : {}),
@@ -1364,6 +1371,7 @@ export default function App() {
 
   useEffect(() => {
     cleanPartialArchives(); // resti di scaricamenti interrotti
+    void trimOnlineStore();
     refreshOutdoorArchives().catch(() => {}).finally(() => setOutdoorChecked(true));
   }, [refreshOutdoorArchives]);
 
@@ -1981,7 +1989,11 @@ export default function App() {
   // Removed click outside for DetailPanel since it's full screen
 
   useEffect(() => {
-    const handleOnline = () => { if (isOnline() && mapRef.current) reloadOnlineTiles(mapRef.current); };
+    const handleOnline = () => {
+      if (!isOnline() || !mapRef.current) return;
+      reloadOnlineTiles(mapRef.current);
+      void refreshOutdoorArchives().catch(() => {}); // avviata senza rete: adesso la mappa Montagna si può leggere online
+    };
     window.addEventListener('online', handleOnline);
     return () => window.removeEventListener('online', handleOnline);
   }, []);
@@ -3833,7 +3845,7 @@ export default function App() {
   const [styleEpoch, setStyleEpoch] = useState(0);
   const loadedArchiveRef = useRef<PMTiles | null | undefined>(undefined);
   // Anche il solo rilievo: isolinee, ombre e pendenze passano subito al dettaglio nuovo (difetto 102)
-  const terrainKey = outdoorInfo.terrain && !outdoorInfo.terrain.damaged ? `${outdoorInfo.terrain.sizeBytes}-${outdoorInfo.terrain.savedAt}` : '';
+  const terrainKey = outdoorInfo.terrain && !outdoorInfo.terrain.damaged ? `${outdoorInfo.terrain.sizeBytes}-${outdoorInfo.terrain.savedAt}` : isTerrainOnline ? 'online' : '';
   const loadedTerrainRef = useRef('');
   useEffect(() => {
     const map = mapRef.current;
@@ -3862,13 +3874,20 @@ export default function App() {
     reload(SAVED_DETAIL, savedPhotoTiles(savedDetailKey, 'detail'));
   }, [savedPhotoKey, savedDetailKey, isMapReady, styleEpoch]);
 
+  // Montagna non scaricata e rete assente: chi ha salvato delle zone rivede quelle, gli altri le parti già viste online
+  const [hasSavedAreas, setHasSavedAreas] = useState(false);
+  useEffect(() => {
+    if (isOffline) void caches.open(TILE_CACHE_NAME).then(c => c.keys()).then(k => setHasSavedAreas(k.length > 0), () => {});
+  }, [isOffline]);
+  const useSavedAreas = isOffline && hasSavedAreas && !(outdoorInfo.vector && !outdoorInfo.vector.damaged);
+
   // Mappa di base e livelli invernali: sono tutti nello stile, qui si sceglie cosa mostrare
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isMapReady) return;
     applyBaseVisibility(map, {
       style: mapStyle,
-      hasOutdoor: !!outdoorArchive && !mapsView?.outOfZone,
+      hasOutdoor: !!outdoorArchive && !mapsView?.outOfZone && !useSavedAreas,
       hasSavedPhoto: !!savedPhotoKey && !mapsView?.outOfZone,
       hasSavedDetail: !!savedDetailKey && !mapsView?.outOfZone,
       offline: isOffline,
@@ -3882,7 +3901,7 @@ export default function App() {
       snowSat: mapsView?.snowSat ? { ...mapsView.snowSat, skitour: false } : undefined,
       snowOnPhoto: mapsView?.snowOnPhoto,
     });
-  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, savedPhotoKey, savedDetailKey, isOffline, styleEpoch, mapsView]);
+  }, [mapStyle, isMapReady, showContours, showSlopeAngles, showAspect, satelliteContent, winterContent, outdoorArchive, savedPhotoKey, savedDetailKey, isOffline, styleEpoch, mapsView, useSavedAreas]);
 
   // Mappa del pericolo valanghe: microzone colorate con il grado massimo del bollettino in vigore.
   // Non intercetta i tocchi: per il dettaglio si tiene premuto su un punto (scheda del punto).
@@ -5233,7 +5252,7 @@ export default function App() {
               openLegend={() => setIsLegendOpen(true)}
               askOutdoor={() => {
                 setIsLayersMenuOpen(false); // sta sopra a tutte le pagine: ne coprirebbe la parte bassa (difetto 151)
-                showToast('Mappa OSM Montagna non ancora sul telefono: scaricala o importala');
+                showToast('Senza rete la mappa Montagna serve sul telefono: scaricala o importala');
                 setOfflineManagerTab('downloaded');
                 setIsOfflineManagerOpen(true);
               }}

@@ -22,22 +22,24 @@ Il rilievo a 26 m di prima pesa 122 MB in tutto.
 
 ## Download con notifica
 
-- Oggi i pezzi li chiede la pagina: se Android la ferma, il download si ferma; se si chiude l'app riparte da zero.
-- Da fare: un servizio Android in primo piano (tipo `dataSync`), come `RecorderService`. Notifica con nome, percentuale, MB, «Pausa» e «Annulla»; alla fine «Mappe pronte». Riprende dal punto in cui era, anche dopo la chiusura dell'app o senza rete. Vale anche per l'APK.
+- Prima della 1.9.39 i pezzi li chiedeva la pagina: se Android la fermava, il download si fermava; chiudendo l'app ripartiva da zero.
+- Serviva un servizio Android in primo piano (tipo `dataSync`), come `RecorderService`. Notifica con nome, percentuale, MB, «Pausa» e «Annulla»; alla fine «Mappe pronte». Riprende dal punto in cui era, anche dopo la chiusura dell'app o senza rete. Vale anche per l'APK.
 - Il telefono di prova ha Android 13. Da Android 15 un servizio `dataSync` può durare 6 ore al giorno; da Android 14 esistono i «download avviati dall'utente», da valutare.
-- Da decidere nel codice: gli archivi stanno nella memoria della pagina (OPFS), dove il servizio non scrive. O si leggono da file Android, o si copiano alla fine (serve il doppio dello spazio). Chi ha già le mappe non deve riscaricarle.
-- Serve un APK nuovo.
 
-## Come è fatto (richiesta 45, in prova dal 30/12/2026)
+## Come è fatto (richiesta 45, 1.9.39 e APK 1.1.10)
 
 - **Android:** `DownloadQueue.java` (coda e pezzi da 8 MB su disco, `DownloadQueueTest`), `DownloadService.java` (servizio `dataSync`, notifica con «Pausa» e «Annulla», riprova da solo quando torna la rete, dopo 30 minuti senza rete si mette in pausa), `DownloadPlugin.java`.
 - **Pagina:** `services/downloads.ts` ritira i pezzi in ordine; `services/pieceWriter.worker.ts` li scrive al loro posto nel file `….scarico` e solo dopo il pezzo si cancella. Così non serve il doppio dello spazio e chi ha già le mappe non riscarica niente.
 - **Aggiornamento dell'app:** stesso servizio, file intero; l'installatore si apre quando l'app è davanti.
 - **Prove:** `tests/downloads.test.ts`, scenario `annulla-download` (circa 80 MB: annullamento, modalità aereo vera, uscita dall'app, pausa dalla notifica, chiusura forzata, file identico).
 
-## Come fare la mappa online (richiesta 46)
+## Come è fatta la mappa online (richiesta 46, 1.9.39)
 
-Tutta la mappa passa dall'archivio salvato (`outdoorArchive` in `App.tsx`, `registerLocalProtocols` in `services/maplibreProtocols.ts`). Se manca il file, dargli un `PMTiles` con una sorgente che chiede i pezzi ad Android con `Range` (`nativeGet`), per mappa e rilievo: stile, simboli, schede e curve restano gli stessi. Tenere in memoria le parti già viste. `hasOutdoor` diventa vero anche con la rete; fuori zona resta OpenStreetMap (`outOfZone`).
+- `services/onlineArchive.ts`: un `PMTiles` che chiede i pezzi ad Android con `Range` (`nativeGet`), dallo stesso file che si scarica, per mappa e rilievo. `refreshOutdoorArchives` (`App.tsx`) lo usa solo per i file che mancano. Stile, simboli, schede, curve e 3D sono quindi gli stessi.
+- Le parti viste restano nella memoria `mountpro-mappa-online-v1` (al massimo 10.000 pezzi, i più vecchi escono all'avvio). Il nome sta anche in `public/sw.js`: se no gli aggiornamenti la cancellerebbero.
+- Rete lenta: dopo 1,5 s l'app parte con OpenStreetMap e passa alla Montagna appena risponde. Senza rete: chi ha salvato delle zone rivede quelle, gli altri le parti già viste.
+- Fuori zona resta OpenStreetMap. Webcam, radar pioggia e bollettino valanghe si accendevano già su ogni mappa.
+- **Misurato sul telefono (30/12/2026):** livelli identici alla mappa salvata; Canazei 1,5 MB; quattro spostamenti con zoom 13–15 in 0,3–1,3 s, 1,3 MB in tutto. Prove: `tests/onlineArchive.test.ts`, scenario `mappa-online`.
 
 ## Scelte del proprietario (30/12/2026)
 

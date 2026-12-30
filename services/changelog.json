@@ -1,4 +1,11 @@
 [
+  { "version": "1.9.39", "date": "2026-12-30", "changes": [
+    ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per i download con la notifica."],
+    ["nuovo", "I download continuano fuori dall'app e a schermo spento. Una notifica mostra a che punto sono, con Pausa e Annulla."],
+    ["nuovo", "Se la rete cade o chiudi l'app, il download riprende da dov'era."],
+    ["nuovo", "Con la rete la mappa Montagna si vede uguale anche se non l'hai scaricata. Le parti già viste restano sul telefono."],
+    ["corretto", "Fuori dalla zona della Montagna la mappa non è più scura."]
+  ] },
   { "version": "1.9.38", "date": "2026-12-30", "changes": [
     ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per tutto quello che segue."],
     ["nuovo", "Al primo avvio l'app chiede tutti i permessi insieme. Poi si cambiano in Impostazioni, Permessi."],

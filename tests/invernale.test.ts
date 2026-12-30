@@ -94,6 +94,16 @@ describe('mappa Invernale', () => {
     expect(visible(m, 'win-piste')).toBe(false);
   });
 
+  it('OpenStreetMap al posto della Montagna è chiara, mai a colori invertiti (difetto 201)', () => {
+    for (const style of ['outdoor', 'standard'] as const) {
+      const m = fakeMap();
+      applyBaseVisibility(m as any, view(style, { hasOutdoor: false }));
+      const paint = (prop: string) => (m as any).getPaintProperty('base-osm', prop);
+      expect(visible(m, 'base-osm')).toBe(true);
+      expect(paint('raster-brightness-min')).toBeLessThan(paint('raster-brightness-max'));
+    }
+  });
+
   it('i colori da neve riguardano livelli che esistono', () => {
     const ids = new Set(fakeMap().layers.map(l => l.id));
     for (const [id] of WINTER_PAINT) expect(ids.has(id), id).toBe(true);

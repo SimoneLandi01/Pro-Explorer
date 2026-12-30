@@ -560,12 +560,12 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
   const osm = v.style === 'standard' || ((winter || v.style === 'outdoor') && !v.hasOutdoor);
   const sat = v.style === 'satellite' || v.style === 'hybrid';
   const satVector = sat && v.hasOutdoor;
-  const dark = v.style === 'standard' || (v.style === 'outdoor' && !v.hasOutdoor);
   const show = (id: string, on: boolean) => {
     if (map.getLayer(id)) map.setLayoutProperty(id, 'visibility', on ? 'visible' : 'none');
   };
   for (const l of styleLayers(map)) {
-    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector || winterVector);
+    // Lo sfondo chiaro anche sotto OpenStreetMap: se no, finché carica, si vede il nero della pagina
+    if ((l as { source?: string }).source === 'outdoor' || l.id === 'background') show(l.id, vector || satVector || winterVector || (osm && l.id === 'background'));
   }
   const order = map.getLayersOrder();
   const terrainIsUnder = order.indexOf('water') < order.indexOf(SAVED_PHOTO);
@@ -593,24 +593,24 @@ export function applyBaseVisibility(map: maplibregl.Map, view: BaseVisibility) {
   show('ovl-esri-places', sat && !v.hasOutdoor && v.satellite.names);
   show('ovl-slope', v.slope);
   show('ovl-aspect', v.aspect);
-  show('hillshade', vector || satVector || winter);
+  show('hillshade', vector || satVector || winter || osm);
   const contours = sat ? v.satellite.contours : winter ? v.winter.contours : v.contours && (vector || osm);
   show('contour', contours);
   show('contour-label', contours);
 
-  // OSM Standard è la mappa scura (colori invertiti); la mappa neve è più chiara e meno satura
+  // OpenStreetMap sostituisce Montagna e Neve dove mancano: chiara e poco satura, per somigliare (difetto 201)
   if (map.getLayer('base-osm')) {
-    map.setPaintProperty('base-osm', 'raster-brightness-min', dark ? 1 : 0.04);
-    map.setPaintProperty('base-osm', 'raster-brightness-max', dark ? 0.1 : 1);
-    map.setPaintProperty('base-osm', 'raster-hue-rotate', dark ? 180 : -6);
-    map.setPaintProperty('base-osm', 'raster-saturation', dark ? -0.1 : -0.35);
-    map.setPaintProperty('base-osm', 'raster-contrast', dark ? -0.05 : 0.03);
+    map.setPaintProperty('base-osm', 'raster-brightness-min', 0.04);
+    map.setPaintProperty('base-osm', 'raster-brightness-max', 1);
+    map.setPaintProperty('base-osm', 'raster-hue-rotate', winter ? -6 : 0);
+    map.setPaintProperty('base-osm', 'raster-saturation', winter ? -0.35 : -0.15);
+    map.setPaintProperty('base-osm', 'raster-contrast', winter ? 0.03 : 0);
   }
-  // Tre varianti: chiara su fondo scuro (OSM Standard e foto), neve, colori originali dello stile
-  const recolor = (layer: string, prop: string, darkValue: string, winterValue: string) => {
+  // Tre varianti: chiara sulla foto, neve, colori originali dello stile
+  const recolor = (layer: string, prop: string, photoValue: string, winterValue: string) => {
     if (!map.getLayer(layer)) return;
     const original = paintOf(map, layer, prop); // letto prima di cambiarlo, una volta sola
-    const value = dark || (sat && layer !== 'hillshade') ? darkValue : winter ? winterValue : original;
+    const value = sat && layer !== 'hillshade' ? photoValue : winter ? winterValue : original;
     map.setPaintProperty(layer, prop as any, value);
   };
   // Sulla neve le curve chiare sparivano: blu scuro e più marcate
@@ -649,5 +649,5 @@ export function replaceBaseStyle(map: maplibregl.Map, style: StyleSpecification,
 
 /** Tornata la rete: MapLibre non richiede da solo i riquadri mancati, e resterebbero vuoti finché non si sposta la mappa */
 export function reloadOnlineTiles(map: maplibregl.Map) {
-  for (const [id, s] of Object.entries(map.getStyle()?.sources ?? {})) if (s.type === 'raster' && s.tiles?.[0]?.startsWith('http')) map.refreshTiles(id);
+  for (const [id, s] of Object.entries(map.getStyle()?.sources ?? {})) if ((s.type === 'raster' && s.tiles?.[0]?.startsWith('http')) || (s.type === 'vector' && s.tiles?.[0]?.startsWith('pmtiles-local'))) map.refreshTiles(id);
 }

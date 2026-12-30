@@ -45,6 +45,9 @@ const OFFLINE_BASE_TILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="25
   <text x="128" y="138" text-anchor="middle" fill="#3f3f46" font-family="monospace" font-size="8">Modalità Offline</text>
 </svg>`;
 
+const OFFLINE_LIGHT_TILE_SVG = OFFLINE_BASE_TILE_SVG
+  .replace('#121215', '#f2efe9').replace('#1f1f24', '#e6e1d8').replace('#27272a', '#d9d3c7').replace('#52525b', '#78716c').replace('#3f3f46', '#8a8279');
+
 const OFFLINE_OVERLAY_TILE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256"></svg>`;
 
 function createFallbackTileResponse(urlStr) {
@@ -53,7 +56,8 @@ function createFallbackTileResponse(urlStr) {
     urlStr.includes('opensnowmap.org') ||
     urlStr.includes('rainviewer.com') ||
     urlStr.includes('/Reference/');
-  const svg = isOverlay ? OFFLINE_OVERLAY_TILE_SVG : OFFLINE_BASE_TILE_SVG;
+  const isLight = /openstreetmap|opentopomap/.test(urlStr); // chiara come la mappa intorno; la foto resta scura
+  const svg = isOverlay ? OFFLINE_OVERLAY_TILE_SVG : isLight ? OFFLINE_LIGHT_TILE_SVG : OFFLINE_BASE_TILE_SVG;
   return new Response(svg, {
     status: 200,
     headers: {
@@ -119,7 +123,7 @@ self.addEventListener('install', (event) => {
 });
 
 self.addEventListener('activate', (event) => {
-  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME, STATE_CACHE_NAME, 'mountpro-neve-v1']);
+  const allowedCaches = new Set([APP_CACHE_NAME, TILE_CACHE_NAME, BROWSE_TILE_CACHE_NAME, STATE_CACHE_NAME, 'mountpro-neve-v1', 'mountpro-mappa-online-v1']);
   event.waitUntil(
     caches.keys().then((keys) =>
       Promise.all(

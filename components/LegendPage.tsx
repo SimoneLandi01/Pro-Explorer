@@ -92,7 +92,7 @@ export function LegendContent({ map, theme, hasOutdoor, backLabel, onClose }: Pr
             <Choice label={`Mappa ${MAP_NAMES[map]}`} on={!all} onPick={() => setAll(false)} />
             <Choice label="Tutte le mappe" on={all} onPick={() => setAll(true)} />
           </div>
-          {!hasOutdoor && <p className="text-xs leading-snug text-amber-200">Senza la mappa Montagna scaricata vedi quella online, che ha simboli diversi da questi.</p>}
+          {!hasOutdoor && <p className="text-xs leading-snug text-amber-200">La mappa Montagna non è sul telefono e la rete non risponde: intanto vedi quella di OpenStreetMap, con simboli diversi da questi.</p>}
           {sections.map(s => (
             <section key={s.id} data-legend-section={s.id}>
               <h2 className={`${SECTION_TITLE} mb-1.5 px-1`}>{s.title}</h2>
