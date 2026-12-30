@@ -1,5 +1,6 @@
 // Prove ripetibili su «Pro Explorer Test» (app vera mai toccata). Uso: node scenari.mjs [nome ...]
 // Senza nomi le fa tutte. Alla fine rimette filtri, impostazioni e tracce com'erano. Vedi README.md.
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { Page, adb, back, inFront, launch, PKG, sleep, cableLost, waitPhone } from './telefono.mjs';
@@ -218,6 +219,79 @@ const S = {
       ok(!p.errors.length, p.errors[0]);
       return `barra alta ${Math.round(alta)}, mirino fermo, tappa in mezzo a parità di km (${prima}), ordine cambiato con la maniglia, salvato`;
     } finally { await vuoto(); await p.js(setTracks(tracce)); await p.reload(); }
+  },
+  /** Disposizione dei pulsanti scelta dal proprietario il 30/12/2026: ognuno al suo posto, mai uno sopra l'altro, dritto e girato */
+  async disposizione(p) {
+    const foto = process.env.FOTO, scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    const N = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'weather-chip'];
+    const posti = () => p.js(`const o={},add=(k,e)=>{if(!e||!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return;const r=e.getBoundingClientRect();if(r.width)o[k]=[r.x,r.y,r.width,r.height].map(Math.round)};
+      for(const k of ${JSON.stringify(N)})add(k,document.querySelector('[data-tour="'+k+'"]'));add('zoom',document.querySelector('[data-zoom]'));add('bussola',document.querySelector('[title^="Riporta la mappa con il Nord"]'));add('scala',document.querySelector('[aria-label^="Scala:"]'));add('rete',document.querySelector('[data-offline-tag]'));
+      add('scheda',document.querySelector('[data-point-card]')||document.querySelector('[data-track-stats]')?.closest('.fixed,.absolute'));[...document.querySelectorAll('[data-map-row] button[title*="tocca per rimuovere"]')].forEach((e,i)=>add('filtro'+i,e));return {o,w:innerWidth,h:innerHeight}`);
+    const controlla = async (dove, attesi) => {
+      const { o, w, h } = await posti(), k = Object.keys(o);
+      for (const x of attesi) ok(o[x], `${dove}: manca ${x}`);
+      for (const x of k) { const [a, b, c, d] = o[x]; ok(a >= 0 && b >= 0 && a + c <= w && b + d <= h, `${dove}: ${x} fuori dallo schermo (${o[x]} su ${w}×${h})`); }
+      for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) { const [a, b] = [o[k[i]], o[k[j]]], g = Math.max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], a[1] - b[1] - b[3], b[1] - a[1] - a[3]); ok(g >= 0, `${dove}: ${k[i]} e ${k[j]} si coprono di ${-g}`); }
+      scatta(dove.replace(/\W+/g, '-')); return o;
+    };
+    const rete = on => p.js(`Object.defineProperty(navigator,'onLine',{get:()=>${on},configurable:true});dispatchEvent(new Event('${on ? 'online' : 'offline'}'))`);
+    const sos = () => p.js('const e=document.querySelector("[data-tour=\\"sos\\"]"),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return r.y>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(x,y))');
+    const base = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'zoom', 'scala'];
+    try {
+      await p.js(setTracks([])); await p.reload(); await go(p, CANAZEI, 13); await p.until(`document.querySelector('[data-tour="weather-chip"]')`, 12000, 'meteo'); await sleep(900);
+      const o = await controlla('dritto', [...base, 'weather-chip']), sotto = (a, b) => o[a][1] >= o[b][1] + o[b][3] && Math.abs(o[a][0] - o[b][0]) <= 4, accanto = (a, b) => o[a][0] >= o[b][0] + o[b][2] && Math.abs(o[a][1] - o[b][1]) <= 2;
+      ok(accanto('search', 'list') && sotto('profile', 'list'), `Lista, Cerca e Sport: ${o.list} ${o.search} ${o.profile}`); ok(accanto('filters', 'view3d') && sotto('trails', 'filters'), `3D, Filtri e Percorsi: ${o.view3d} ${o.filters} ${o.trails}`);
+      ok(sotto('locate', 'layers') && sotto('zoom', 'locate'), 'colonna a destra'); ok(sotto('weather-chip', 'sos') && o.scala[0] > o['weather-chip'][0] + o['weather-chip'][2], 'SOS, meteo e scala');
+      // I due menu si aprono dentro lo schermo
+      const menu = async dove => { for (const [k, m] of [['profile', '[data-sport-menu]'], ['trails', '[data-record-start]']]) { await p.tap(`[data-tour="${k}"]`); await sleep(600); const r = await p.js(`const e=document.querySelector('${m}')?.closest('.absolute');if(!e)return null;const r=e.getBoundingClientRect(),q=document.getElementById('root').getBoundingClientRect();return [r.left-q.left,r.top-q.top,q.right-r.right,q.bottom-r.bottom].map(Math.round)`); ok(r && r.every(x => x >= 0), `${dove}: menu ${k} fuori dallo schermo: ${r}`); scatta(dove + '-menu-' + k); await p.tap(`[data-tour="${k}"]`); await sleep(400); } };
+      await menu('dritto');
+      await p.js(`__mlMap.jumpTo({bearing:40})`); await rete(false); await sleep(900); await controlla('girata senza rete', [...base, 'bussola', 'rete']);
+      await rete(true); await p.js(`__mlMap.jumpTo({bearing:0})`); await sleep(500);
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });
+      try { await p.js(`__mlMap.jumpTo({bearing:40})`); await sleep(1300); await controlla('orizzontale', [...base, 'bussola']); await menu('orizzontale');
+        // Con la scheda di un punto, ridotta e allargata, SOS resta premibile
+        const at = await p.js('return [Math.round(innerWidth*.6),Math.round(innerHeight*.5)]');
+        await press(p, ...at);
+        await p.until('document.querySelector("[data-point-card]")||document.querySelector("[data-tap-choices]")', 5000, 'scheda in orizzontale'); if (await p.js('return !!document.querySelector("[data-tap-choices]")')) { await p.js('document.querySelector("[data-tap-choices] button").click()'); await p.until('document.querySelector("[data-point-card]")', 4000, 'scheda dalla lista'); }
+        await sleep(1200); scatta('orizzontale-scheda'); ok(await sos(), 'orizzontale: SOS coperto dalla scheda');
+        await p.js('document.querySelector("[title=\\"Espandi dettagli\\"]").click()'); await sleep(900); scatta('orizzontale-allargata'); ok(await sos(), `orizzontale: SOS coperto dalla scheda allargata ${await p.js('const r=document.querySelector("[data-tour=sos]").getBoundingClientRect(),c=document.querySelector("[data-point-card]")?.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return JSON.stringify([r.x,r.y,r.bottom,c&&[c.x,c.right,c.y],t?.tagName,String(t?.className).slice(0,80),innerWidth,innerHeight])')}`);
+        await p.js('document.querySelector("[title=\\"Riduci scheda\\"]").click()'); await sleep(500); await p.js('document.querySelector("[data-point-card] [aria-label^=\\"Chiudi\\"],[data-point-card] [title^=\\"Chiudi\\"]").click()'); await sleep(500); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await p.js(`__mlMap.jumpTo({bearing:0})`); await sleep(900); }
+      await load(p, 'posti.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(1200); await controlla('traccia', ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos']);
+      await p.tap('[data-tour="trails"]'); await sleep(600); const sotto2 = await p.js('const b=[...document.querySelector("[data-record-start]").closest(".absolute").querySelectorAll("button")].filter(e=>e.getBoundingClientRect().height);return b.filter(e=>{e.scrollIntoView({block:"nearest"});const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !(e.contains(t)||t?.contains(e))}).map(e=>e.innerText||e.title)'); scatta('traccia-menu'); ok(!sotto2.length, `menu Percorsi sotto la scheda della traccia: ${sotto2}`); await p.tap('[data-tour="trails"]'); await sleep(400);
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true }); try { await sleep(1300); await controlla('traccia orizzontale', ['trails', 'layers', 'locate', 'sos']); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(900); }
+      ok(!p.errors.length, p.errors[0]);
+      return `lista ${o.list}, sport ${o.profile}, 3D ${o.view3d}, percorsi ${o.trails}, SOS ${o.sos}, meteo ${o['weather-chip']}`;
+    } finally { await rete(true); await p.js(setTracks([])); await p.reload(); }
+  },
+  /** «Proponi un giro»: tre giri dal Pordoi senza rete, visti sulla mappa; quello scelto diventa tappe con gli stessi km */
+  async giri(p) {
+    const T = k => `[data-tour="${k}"]`, wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), foto = process.env.FOTO;
+    const vuoto = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)), scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    try {
+      await vuoto(); await p.js(`localStorage.removeItem('proexplorer_loop_form_v1')`); await p.reload(); await go(p, [11.8122, 46.4878], 14); await sleep(800);
+      await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'pianificatore'); await sleep(900);
+      await p.tapXY(...await p.js('const q=__mlMap.project([11.8122,46.4878]),r=__mlMap.getContainer().getBoundingClientRect();return [q.x+r.x,q.y+r.y]')); await sleep(900); ok((await wps()).length === 1, 'partenza non messa');
+      await p.tap(T('draw-menu')); await sleep(400); await p.tap(T('draw-loop')); await p.until('document.querySelector("[data-loop-form]")', 4000, 'richiesta del giro'); await sleep(500); scatta('giri-richiesta');
+      await p.js('document.querySelector("[data-loop-search]").scrollIntoView({block:"center"})'); await sleep(300);
+      const ms = await (async () => { await p.tap('[data-loop-search]'); return p.until('document.querySelector("[data-loop-results]")||document.querySelector("[data-loop-why]")', 20000, 'giri proposti'); })();
+      const giri = await p.js('return [...document.querySelectorAll("[data-loop]")].map(e=>e.innerText.replace(/\\s+/g," "))'); ok(giri.length === 3, `giri: ${giri.length ? giri : await p.js('return document.querySelector("[data-loop-why]")?.innerText')}`);
+      await sleep(1200); scatta('giri-tre'); const linee = await p.js('return ["ov-tour-line","ov-tour-old"].map(l=>__mlMap.queryRenderedFeatures({layers:[l]}).length)'); ok(linee.every(n => n > 0), `giri non disegnati sulla mappa: ${linee}`); await p.tap('[data-loop="2"]'); await sleep(600); ok(await p.js('return document.querySelector("[data-loop=\\"2\\"]").getAttribute("aria-checked")') === 'true', 'secondo giro non scelto');
+      const km = parseFloat(giri[1].replace(',', '.')); ok(Math.abs(km - 10) <= 1.6, `chiesti 10 km, il secondo è di ${km}`);
+      await p.tap('[data-loop-use]'); await p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')&&!document.querySelector('${T('draw-bar')} .animate-spin')`, 20000, 'giro nel pianificatore'); await sleep(1200); scatta('giri-usato');
+      const vista = await p.js('const c=__mlMap.getContainer().getBoundingClientRect(),top=document.querySelector("[data-cross-bar]").getBoundingClientRect().top;const y=__mlMap.queryRenderedFeatures({layers:["ov-tour-line"]}).flatMap(f=>f.geometry.type==="LineString"?f.geometry.coordinates:f.geometry.coordinates.flat()).map(q=>__mlMap.project(q).y+c.y);return {min:Math.min(...y),max:Math.max(...y),top}');
+      ok(vista.min > 150 && vista.max < vista.top && vista.max - vista.min > 100, `il giro scelto non sta tra l'avviso e la barra: ${JSON.stringify(vista)}`);
+      const poi = await p.js('return parseFloat(document.querySelector("[data-planner-stats]").innerText.replace(",","."))'), w = await wps(); ok(Math.abs(poi - km) <= 0.05, `proposto ${km} km, nel pianificatore ${poi}`);
+      const su = x => +x.match(/↑ ?([\d.]+)/)[1].replace('.', ''), sale = su(await p.js('return document.querySelector("[data-planner-stats]").innerText.replace(/\\s+/g," ")')); ok(Math.abs(su(giri[1]) - sale) <= 1, `proposta salita ${su(giri[1])}, nel pianificatore ${sale}`); ok(w.length >= 2, 'nessuna tappa');
+      await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Annulla')?.click()`); await sleep(800); ok((await wps()).length === 1, '«Annulla» non riporta la sola partenza');
+      // La freccia riporta anche i sentieri da usare (difetto 214)
+      const prof = () => p.js(`return localStorage.getItem('proexplorer_tour_profile_v1')`), prima = await prof(), altro = prima === 'alpine' ? 'Escursionismo' : 'Alpinismo';
+      await p.tap(T('draw-menu')); await sleep(500); await p.js(`[...document.querySelectorAll('${T('draw-bar')} [role]')].find(b=>b.innerText.trim()==='${altro}').click()`); await sleep(400); ok(await prof() !== prima, 'profilo non cambiato');
+      await p.js(`document.querySelector('${T('draw-undo')}').click()`); await sleep(400); ok(await prof() === prima, 'la freccia non riporta i sentieri da usare');
+      // Il giro non salvato si ritrova chiuso ad anello anche se l'app viene chiusa
+      await p.tap(T('draw-undo')); await sleep(900); ok((await wps()).length === w.length, 'la freccia non riporta il giro'); await p.reload(); await p.until('/Anello da/.test(document.body.innerText)', 8000, 'anello dopo il riavvio');
+      ok(!p.errors.length, p.errors[0]);
+      return `${giri.join(' | ')}; in ${ms} ms, ${w.length} tappe, stessi km (${poi})`;
+    } finally { await vuoto(); await p.js(`localStorage.removeItem('proexplorer_loop_form_v1')`); await p.reload(); }
   },
   /** Difetto 162: senza la rete dei sentieri nel telefono il percorso viene da un servizio in rete, che ignora «Escursionismo» */
   async 'disegno-avviso'(p) {
@@ -1462,6 +1536,8 @@ const S = {
       await p.js('const i=document.querySelector("[data-home] input"); i.scrollIntoView({block:"center"}); i.focus()'); await p.send('Input.insertText', { text: 'canazei' });
       await p.until('/Canazei/.test(document.querySelector("[data-home] [data-place-hit]")?.innerText||"")', 8000, 'Canazei trovata senza rete');
       await p.js('document.querySelector("[data-home] [data-place-hit]").click()'); await p.until('document.querySelector("[data-home-bar]")', 4000, 'scelta sulla mappa'); await sleep(2200);
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });
+      try { await sleep(1300); ok(await p.js('const e=document.querySelector("[data-tour=\\"sos\\"]"),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return r.y>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(x,y))'), 'in orizzontale SOS è sotto la barra della casa'); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(1200); }
       ok(await p.js('return __mlMap.getZoom()') >= 15.5, 'mappa troppo lontana per scegliere una casa');
       // Il tocco porta il mirino sul punto toccato
       const want = await p.js('const r=__mlMap.getContainer().getBoundingClientRect(); const l=__mlMap.unproject([110-r.x,250-r.y]); return [l.lat,l.lng]');
@@ -2127,14 +2203,14 @@ const S = {
     return out.join('; ');
   },
   async bussola(p) {
-    // Sopra il meteo a sinistra, mai sopra altri pulsanti, in verticale e in orizzontale; un tocco rimette il nord
+    // In cima alla colonna a destra, mai sopra altri pulsanti, in verticale e in orizzontale; un tocco rimette il nord
     const B = '[title^="Riporta la mappa"]', out = [];
     const libera = async dove => {
       const r = await p.js(`const b=document.querySelector('${B}')?.getBoundingClientRect(); if(!b) return null;
         const tocca=[...document.querySelectorAll('button,[data-tour="weather-chip"]')].filter(e=>!e.matches('${B}')&&e.checkVisibility({visibilityProperty:true,opacityProperty:true})).filter(e=>{const q=e.getBoundingClientRect();return q.width&&q.left<b.right&&q.right>b.left&&q.top<b.bottom&&q.bottom>b.top}).map(e=>e.title||e.ariaLabel||e.innerText);
-        const m=document.querySelector('[data-tour="weather-chip"]')?.getBoundingClientRect(); return {x:b.left,y:b.top,sotto:b.bottom,h:innerHeight,meteo:m?m.top:null,tocca}`);
+        const m=document.querySelector('[data-tour="layers"]').getBoundingClientRect(); return {x:innerWidth-b.right,y:b.top,sotto:b.bottom,h:innerHeight,mappe:m.top,tocca}`);
       ok(r, `${dove}: bussola assente con la mappa ruotata`); ok(r.x < 40 && r.y > 0 && r.sotto <= r.h, `${dove}: bussola fuori posto (${JSON.stringify(r)})`);
-      ok(r.meteo === null || r.sotto <= r.meteo, `${dove}: bussola non sopra il meteo`); ok(!r.tocca.length, `${dove}: bussola sopra ${r.tocca}`); out.push(dove);
+      ok(r.sotto <= r.mappe, `${dove}: bussola non sopra Mappe`); ok(!r.tocca.length, `${dove}: bussola sopra ${r.tocca}`); out.push(dove);
     };
     await go(p, CANAZEI, 13); await p.js('__mlMap.setBearing(25)'); await sleep(1500); await libera('verticale');
     await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true });

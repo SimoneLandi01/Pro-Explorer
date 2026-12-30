@@ -44,6 +44,7 @@ const V38 = '1.9.38';
 const V39 = '1.9.39';
 const V40 = '1.9.40';
 const V41 = '1.10.0';
+const V42 = '1.11.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -80,6 +81,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   main: [
     { id: 'welcome', since: V, title: 'Benvenuto in Pro Explorer',
       text: 'Ti mostro le cose principali. Ogni menu ha poi la sua guida, che parte la prima volta che lo apri. Puoi saltare quando vuoi e rivedere tutto dalle Impostazioni.' },
+    { id: 'layout-v42', since: V42, title: 'Pulsanti spostati',
+      text: 'Più mappa libera ai lati. In alto: Lista, Cerca, 3D e Filtri, con Sport e Percorsi subito sotto. In basso a destra: Mappe, posizione, + e −. In basso a sinistra: SOS, sopra il meteo.' },
     { id: 'search.button', since: V41, target: 'search', title: 'Cerca',
       text: 'La ricerca ora è un pulsante, uguale su Mappa e Lista: luoghi, cime, rifugi e bivacchi. Puoi anche incollare coordinate GPS (gradi decimali o gradi-minuti-secondi). Senza rete compare qui accanto una targhetta: toccala per sapere che cosa funziona.' },
     { id: 'list', since: V, target: 'list', title: 'Mappa o lista',
@@ -104,7 +107,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
-      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita, in basso a sinistra compare la bussola: toccala per rimettere il nord in alto.' },
+      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita, in basso a destra, sopra Mappe, compare la bussola: toccala per rimettere il nord in alto.' },
     { id: 'end', since: V, title: 'Pronto!',
       text: 'Quando arrivano funzioni nuove te le mostro qui, con l\'etichetta «Novità». Le guide si rivedono dalle Impostazioni.' },
   ],
@@ -210,6 +213,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Tocca la linea verde per aggiungere una tappa in mezzo a quel tratto. Tieni il dito su un numero e trascinalo: vedi subito il percorso nuovo, con quello di prima in grigio. Un tocco sul numero permette di toglierla.' },
     { id: 'draw.sheet', since: V41, target: 'draw-bar', title: 'Tappe e profilo',
       text: 'Qui leggi distanza, tempo, salita e discesa. Tocca questa riga o tirala su per l\'elenco delle tappe e il profilo.' },
+    { id: 'draw.loop', since: V42, target: 'draw-menu', title: 'Proponi un giro',
+      text: 'Nei tre puntini: scegli quanto lungo, quanta salita o quante ore, e l\'app cerca tre giri ad anello dalla prima tappa o dal mirino, anche senza rete. Li vedi sulla mappa prima di sceglierne uno.' },
     { id: 'draw.menu', since: V41, target: 'draw-menu', title: 'Altri comandi',
       text: 'Inverti, andata e ritorno, anello, partenza dalla tua posizione, escursionismo o alpinismo, sentieri o linea retta, GPX.' },
     { id: 'draw.undo', since: V6, target: 'draw-undo', title: 'Annulla',

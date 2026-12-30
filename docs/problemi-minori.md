@@ -242,3 +242,7 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 210 | Pianificatore: tappa tolta per sbaglio | Un tocco sul numero la toglieva subito. Ora compare «Togli». Prova: scenario `pianificatore` | 2026-12-30 |
 | 211 | Pianificatore: linee dritte | Tra pezzi di sentieri isolati o tappe a più di 400 m il percorso andava dritto anche quando si poteva seguire un sentiero. Prova: `tests/percorsi.test.ts`, `tests/tappeSpostate.test.ts` | 2026-12-30 |
 | 212 | Pianificatore: «Inverti» | I nomi «Punto 2» restavano sulla tappa di prima e un anello cambiava partenza. Prova: `tests/tappe.test.ts` | 2026-12-30 |
+| 213 | Pianificatore: anello perso | Chiusa l'app senza «Salva», le tappe tornavano ma non la chiusura ad anello: chilometri, salita e tempo erano troppo pochi. Ora si salva con le tappe. Prova: scenario `giri` | 2026-12-30 |
+| 214 | Pianificatore: freccia «Annulla» | Riportava le tappe ma non i sentieri da usare (Escursionismo o Alpinismo). Ora riporta anche quelli. Prova: scenario `giri` | 2026-12-30 |
+| 215 | Schermo orizzontale: scheda allargata | Prendeva tutta la larghezza (misura inesistente nello stile) e copriva SOS e pulsanti. Ora è larga 352 e SOS le sta accanto. Prova: scenario `disposizione` | 2026-12-30 |
+| 216 | Schermo orizzontale: menu tagliati | La fine dei menu Sport e Percorsi usciva dallo schermo, senza poterci arrivare scorrendo. Prova: scenario `disposizione` | 2026-12-30 |

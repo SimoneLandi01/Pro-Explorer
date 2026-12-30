@@ -1,4 +1,12 @@
 [
+  { "version": "1.11.0", "date": "2026-12-30", "changes": [
+    ["nuovo", "«Proponi un giro», nei tre puntini del pianificatore: scegli chilometri, salita o ore e l'app cerca fino a tre giri ad anello, anche senza rete."],
+    ["nuovo", "Per i giri puoi scegliere difficoltà massima, direzione, quanta strada accettare, cime e rifugi da toccare. Le tappe che hai già messo restano nel giro."],
+    ["migliorato", "Pulsanti spostati per avere più mappa libera: Sport e Percorsi in alto, sotto Lista e Filtri; SOS in basso a sinistra, sopra il meteo."],
+    ["migliorato", "La scala della mappa sta accanto al meteo, la bussola sopra Mappe."],
+    ["corretto", "Un percorso ad anello non salvato resta un anello anche se chiudi l'app."],
+    ["corretto", "Con il telefono in orizzontale la scheda di un punto non copre più tutta la mappa e SOS resta sempre a portata."]
+  ] },
   { "version": "1.10.0", "date": "2026-12-30", "changes": [
     ["nuovo", "Il pianificatore dei percorsi è tutto nuovo: più mappa libera, una barra bassa e gli altri comandi nel pulsante con i tre puntini."],
     ["nuovo", "Tappe e profilo in un pannello che si tira su: l'ordine si cambia trascinando, e per ogni tratto scegli sentiero o linea retta."],

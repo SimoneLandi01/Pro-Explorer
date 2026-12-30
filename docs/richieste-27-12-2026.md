@@ -71,6 +71,14 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
 - Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.
 
-## Disposizione dei pulsanti sulla mappa (30/12/2026, in attesa della scelta)
+## Disposizione dei pulsanti sulla mappa (scelta dal proprietario il 30/12/2026)
 
-Il proprietario prova lui le posizioni in una pagina privata, «Pulsanti sulla mappa»: https://claude.ai/artifact/271DnSAb6myjD4hiMQHaYW (tre prove). La scelta si legge con `db_get`, slug `08efbcb3-194f-44a4-bb03-cb451bc7ff77`, percorso `prove/scelta`: misure in punti su uno schermo di 360 × 800. Nessuna modifica all'app prima del suo «confermo».
+Provata da lui nella pagina «Pulsanti sulla mappa». Misure in punti su uno schermo di 360 × 800:
+
+- In alto a sinistra: Lista (10, 36), Cerca accanto (56, 36), Sport sotto Lista (8, 84).
+- In alto a destra: Filtri (310, 36), 3D accanto a sinistra (258, 34), Percorsi sotto Filtri (308, 82).
+- In basso a destra, dal basso: + e − (690), Posizione (638), Mappe (586), Bussola quando serve (534).
+- In basso a sinistra: Meteo (8, 728), SOS sopra (10, 668), Scala a destra del meteo (130, 758).
+- «Senza rete» al centro in alto (130, 38).
+
+Allineati di un paio di punti per stare in fila; i pulsanti in alto sono tutti da 40.

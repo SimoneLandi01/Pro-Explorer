@@ -28,7 +28,15 @@ Scheda preparata il 30/12/2026, prima di iniziare. Com'è fatto oggi: `docs/pian
    - Tappa trascinata: anteprima con `routeOnTrailGraph` sui soli tratti toccati, percorso di prima in grigio (strato `ov-tour-old`).
    - Pannello aperto: fondo pieno, pulsanti a destra nascosti, percorso inquadrato nella mappa che resta sopra (richiesta del proprietario, 30/12/2026).
    - Verso e chilometri: strati `ov-tour-arrow` e `ov-tour-km`; tratti ripetuti: `utils/routeMarks.ts`.
-2. Generatore di giri (`services/loopGenerator.ts`), anche senza rete.
+2. Generatore di giri, anche senza rete. **Fatto con la 1.11.0** (30/12/2026). Com'è fatto:
+   - «Proponi un giro» nei tre puntini: `plannerView` `'loop'`, schermata `components/LoopFinder.tsx`, scelte e tappe in `utils/loopForm.ts`.
+   - Il calcolo è in `services/loopGenerator.ts`, dentro il worker dei sentieri (`generateLoopsOffline`). Prove: `tests/giri.test.ts`, `tests/schermataGiri.test.tsx`, scenario `giri`; misure con `scripts/misura-giri.mjs`.
+   - Parte dalla prima tappa, o dal mirino se non ce ne sono; le tappe messe a mano sono obbligate, al massimo cinque.
+   - Il giro scelto diventa tappe: il pianificatore ricalcola gli stessi chilometri e «Annulla» riporta le tappe di prima.
+   - I numeri dei tre giri vengono dal calcolo del pianificatore (`asPlanned`), quindi la salita è quella del rilievo.
+   - Misure (6 zone, 60 partenze per richiesta, T3, sul computer): entro il 15% nel 100% dei casi per 8 km o 5 ore; 98% per 10 km e 500 m; 87–90% per le richieste più difficili (12 km e 900 m, 6 h e 1000 m). Sul telefono dal Pordoi 3,8 secondi, compreso il calcolo finale.
+   - Regole: difficoltà massima e ferrate sono divieti; una tappa a più di 30 m da un sentiero permesso perché quello vicino è vietato dà «non ci si arriva»; la direzione è solo una preferenza.
+   - Limiti noti: con tappe obbligate spesso escono uno o due giri; nei centri abitati resta molta strada; ad Asiago e sulla Paganella può mancare la salita chiesta, e lo scarto si scrive sotto il giro.
 3. Meteo, fondo, acqua e rifugi lungo il percorso, più giorni.
 
 ## Ordine

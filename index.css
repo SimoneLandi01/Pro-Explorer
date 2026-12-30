@@ -319,16 +319,19 @@ input,
 }
 
 /* Mirino sulla mappa (disegno del percorso, scelta della casa): restano solo i pulsanti utili al lavoro */
-[data-map-work] > [data-tour="list"], [data-map-work] > [data-tour="profile"],
-[data-map-side][data-map-work] > :has(> [data-tour="trails"]), [data-map-side][data-map-work] > [data-zoom] { display: none; }
-
-/* Il pianificatore è un ambiente a sé, senza SOS; i Filtri restano: servono a scegliere le tappe (proprietario, 30/12/2026) */
-[data-map-side][data-planner] > [data-tour="sos"] { display: none; }
+[data-map-work] > [data-tour="list"], [data-map-side][data-map-work] > [data-zoom] { display: none; }
 
 /* Telefono in orizzontale: la barra col mirino sta a sinistra e lascia libera la mappa (difetto 85) */
 @media (max-height: 480px) and (orientation: landscape) {
   [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
   [data-planner-scroll] { height: 30vh; }
+  /* Scelta della casa: SOS accanto alla barra, non sotto */
+  [data-map-left][data-map-work] { left: calc(min(360px, 50vw) + 20px); }
+}
+
+/* Schermo basso con la scheda della traccia aperta: via + e −, come con la scheda di un punto */
+@media (max-height: 600px) {
+  [data-sopra-traccia] > [data-zoom] { display: none; }
 }
 
 /* Scheda di un punto molto alta su uno schermo stretto: via + e −, così SOS e gli altri pulsanti restano visibili (InspectedPointCard) */

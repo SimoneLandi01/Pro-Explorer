@@ -3,11 +3,12 @@
 // 1. zona: i sentieri raggiungibili dalla partenza entro circa metà del tempo chiesto, senza mai passare dove è vietato;
 // 2. nocciolo: via le code cieche, e i sentieri senza bivi diventano un pezzo solo: resta una rete piccola;
 // 3. ricerca: si fissa un punto di svolta e si guardano insieme TUTTI i punti per cui si può rientrare, con le strade già
-//    fatte che costano molto di più; si provano davvero i più vicini alla richiesta;
+//    fatte che costano molto di più; si provano davvero i più vicini alla richiesta, tolti code e anellini inutili;
 // 4. tappe: le poche che bastano perché il pianificatore, unendole con findRoute, rifaccia la stessa linea. Si controlla
 //    con lo stesso calcolo del pianificatore e i numeri mostrati sono i suoi.
 import {
-  attrKind, attrSac, connected, edgeCoords, NEAR_TRAIL_M, profilePenalty, routeStops, snapToTrail, walkSeconds,
+  adjacency, attrKind, attrSac, attrSurface, connected, edgeCoords, FAR_TRAIL_M, Heap, metersPerDeg, NEAR_TRAIL_M, nearTrail,
+  pointAt, profilePenalty, routeStops, sliceCoords, snapToTrail, walkSeconds,
   type RouteResult, type Snap, type TrailGraph, type TrailProfile,
 } from './trailGraph.ts';
 
@@ -18,7 +19,7 @@ export interface LoopRequest {
   /** Grado SAC massimo, 1..6: divieto, non preferenza */
   maxSac: number;
   ferrata: boolean;
-  /** Posti obbligati, 0..5 */
+  /** Posti obbligati, 0..5: quelli in più non si guardano */
   via: [number, number][];
   /** Verso dove deve andare il giro, in gradi (0 = nord); senza = ovunque */
   direction?: number;
@@ -44,9 +45,12 @@ export interface LoopProposal {
   unknownSacM: number;
   ferrata: boolean;
   /** Metri su vie percorse più di una volta, contati a ogni passaggio (andata e ritorno puro = tutta la lunghezza), compresi i
-   *  sentieri paralleli a meno di 25 m */
+   *  sentieri paralleli a meno di 40 m */
   repeatedM: number;
+  /** Metri su strade, minori comprese */
   roadM: number;
+  /** Metri su asfalto: strade, ma anche ciclabili e vialetti */
+  asphaltM: number;
   parts: RouteResult['parts'];
   /** Scarto dalla richiesta con il segno: 0.1 = 10% in più */
   off: { km?: number; up?: number; hours?: number };
@@ -62,61 +66,40 @@ export interface LoopProposal {
 export interface LoopAnswer {
   loops: LoopProposal[];
   why?: 'no-trail' | 'isolated' | 'via-too-far' | 'nothing';
-  /** Posizioni in `via` dei posti che non si raggiungono */
+  /** Posizioni in `via` dei posti che non si raggiungono con questa difficoltà */
   unreachableVia?: number[];
-  /** Quando i soli posti obbligati superano già la richiesta: il giro più corto che li tocca */
+  /** Quando i soli posti obbligati superano già la richiesta: il più corto fra i giri trovati che li toccano */
   minimum?: { km: number; hours: number };
   ms: number;
 }
 
 export const LOOP_BUDGET_MS = 2500;
 export const LOOP_MAX_STOPS = 20;
-const OUT = 3, SAME = 0.6;             // proposte; oltre il 60% in comune è lo stesso giro
-const START_M = 1500;                  // partenza lontana dai sentieri: come il pianificatore
+const OUT = 3, SAME = 0.6;             // proposte; oltre il 60% in comune, anche solo a vista, è lo stesso giro
 const MAX_AREA = 250_000;              // incroci nella zona, per la memoria del telefono
 const FAR_VIA_S = 8 * 3600;            // un posto obbligato oltre 8 ore di sola andata non è un giro
-const NAMED_STOPS = 5;
-// Costo delle strade nella ricerca e nel voto. Anche con 'any' costano un po' di più: il pianificatore fa lo stesso, e un giro
-// che lui non rifarebbe non si può proporre
+const MOVED_VIA_M = 30;                // un posto su un tratto vietato si può spostare solo di così poco: oltre, non è più lui
+const MAX_VIA = 5, MAX_GOALS = 24, NAMED_GOALS = 5; // posti obbligati; cime e rifugi provati, e toccati che diventano tappe con il nome
+const GOOD_OFF = 0.15, GOOD_BACK = 0.2; // giro buono: scarto dalla richiesta e parte rifatta
+const MOSTLY_BACK = 0.4;               // oltre questa parte rifatta è quasi un andata e ritorno
+const RING_M = 600;                    // un anellino più corto, in mezzo al giro, non serve a niente
+// Quanto si allarga la zona se vicino alla partenza non c'è un giro come quello chiesto. Le ultime due solo per trovarne almeno
+// uno: chi chiede 2 km dove l'anello più corto è di 7 riceve quello
+const WIDE = [1, 1.8, 3.2, 6, 12], WIDE_USUAL = 3;
+// Costo delle strade nella ricerca, peso di strade e asfalto nel voto; `limit`: oltre questa parte di strada si cerca ancora di meglio.
+// Anche con 'any' costano un po' di più: il pianificatore fa lo stesso, e un giro che lui non rifarebbe non si può proporre
 const ROADS = {
-  few: { minor: 1.5, main: 2.5, score: 0.5 },
-  some: { minor: 1.25, main: 2, score: 0.25 },
-  any: { minor: 1.15, main: 1.8, score: 0 },
+  few: { minor: 1.5, main: 2.5, score: 1.5, limit: 0.12 },
+  some: { minor: 1.25, main: 2, score: 0.25, limit: 0.35 },
+  any: { minor: 1.15, main: 1.8, score: 0, limit: 1 },
 };
 
-const crowM = (la1: number, lo1: number, la2: number, lo2: number) =>
-  Math.hypot(la1 - la2, (lo1 - lo2) * Math.cos((la1 * Math.PI) / 180)) * 111195;
+const flatM = (la1: number, lo1: number, la2: number, lo2: number) =>
+  Math.hypot(la1 - la2, (lo1 - lo2) * Math.cos((la1 * Math.PI) / 180)) * metersPerDeg;
 const bearing = (la0: number, lo0: number, la: number, lo: number) =>
   (Math.atan2((lo - lo0) * Math.cos((la0 * Math.PI) / 180), la - la0) * 180 / Math.PI + 360) % 360;
 const angleGap = (a: number, b: number) => { const d = Math.abs(a - b) % 360; return d > 180 ? 360 - d : d; };
-
-/** Coda con priorità su vettori fissi; cresce solo se serve */
-class Heap {
-  f: Float64Array; v: Int32Array; n = 0;
-  constructor(cap = 1024) { this.f = new Float64Array(cap); this.v = new Int32Array(cap); }
-  push(f: number, v: number) {
-    if (this.n === this.f.length) {
-      const F = new Float64Array(this.n * 2), V = new Int32Array(this.n * 2);
-      F.set(this.f); V.set(this.v); this.f = F; this.v = V;
-    }
-    const F = this.f, V = this.v;
-    let i = this.n++;
-    while (i > 0) { const p = (i - 1) >> 1; if (F[p] <= f) break; F[i] = F[p]; V[i] = V[p]; i = p; }
-    F[i] = f; V[i] = v;
-  }
-  pop(): number {
-    const F = this.f, V = this.v, top = V[0], n = --this.n, lf = F[n], lv = V[n];
-    let i = 0;
-    for (;;) {
-      let c = i * 2 + 1; if (c >= n) break;
-      if (c + 1 < n && F[c + 1] < F[c]) c++;
-      if (F[c] >= lf) break;
-      F[i] = F[c]; V[i] = V[c]; i = c;
-    }
-    F[i] = lf; V[i] = lv;
-    return top;
-  }
-}
+const isRoad = (attr: number) => attrKind(attr) === 2 || attrKind(attr) === 3, isAsphalt = (attr: number) => attrSurface(attr) === 1;
 
 // ---------------------------------------------------------------- zona
 
@@ -126,15 +109,18 @@ interface Area {
   n: number; /** da qui in poi: punti aggiunti in mezzo ai tratti */ real: number; lat: Float64Array; lon: Float64Array;
   a: Int32Array; b: Int32Array; edge: Int32Array; t0: Float64Array; t1: Float64Array;
   len: Float64Array; up: Float64Array; down: Float64Array; attr: Uint8Array; ok: Uint8Array;
-  adjStart: Int32Array; adj: Int32Array;
-  /** incrocio della zona per ogni posto chiesto, -1 se non si raggiunge */
+  adjStart: Uint32Array; adj: Uint32Array;
+  /** incrocio della zona per ogni posto chiesto, -1 se non c'è */
   spot: Int32Array;
+  /** posti obbligati a cui non si arriva passando solo dove è permesso */
+  lost: number[];
   /** la zona è finita prima del limite: da qui non si va oltre */
   closed: boolean;
 }
 
 const scratch = new WeakMap<TrailGraph, Int32Array>();
 
+/** spots: partenza, `must` posti obbligati, poi cime e rifugi preferiti */
 function buildArea(g: TrailGraph, ok: Uint8Array, spots: Snap[], must: number, bound: number, deadline: number): Area {
   let local = scratch.get(g);
   if (!local) scratch.set(g, local = new Int32Array(g.n).fill(-1));
@@ -150,9 +136,10 @@ function buildArea(g: TrailGraph, ok: Uint8Array, spots: Snap[], must: number, b
   const s = spots[0];
   seen(from[s.edge], time(s.edge, s.t, true)); seen(to[s.edge], time(s.edge, 1 - s.t, false));
   // posti obbligati ancora da raggiungere (sul tratto della partenza lo sono già)
-  const wait: Snap[] = spots.slice(1, 1 + must).filter(x => x.edge !== s.edge);
+  const wait = spots.slice(1, 1 + must).map((x, via) => ({ via, edge: x.edge })).filter(x => x.edge !== s.edge);
   // Del tratto della partenza e di quelli dei posti obbligati servono tutti e due i capi, anche se il tratto è lungo
-  let limit = Math.max(bound, time(s.edge, 1, true), time(s.edge, 1, false)), closed = true, laMin = Infinity, laMax = -Infinity, loMin = Infinity, loMax = -Infinity, k = 0;
+  let limit = Math.max(bound, time(s.edge, 1, true), time(s.edge, 1, false)), closed = true, k = 0;
+  let laMin = Infinity, laMax = -Infinity, loMin = Infinity, loMax = -Infinity;
   while (heap.n) {
     const d = heap.f[0], i = heap.pop();
     if (state[i]) continue;
@@ -223,36 +210,13 @@ function buildArea(g: TrailGraph, ok: Uint8Array, spots: Snap[], must: number, b
     n, real: nodes.length, lat: Float64Array.from(lat), lon: Float64Array.from(lon),
     a: Int32Array.from(A), b: Int32Array.from(B), edge: Int32Array.from(E), t0: Float64Array.from(T0), t1: Float64Array.from(T1),
     len: new Float64Array(m), up: new Float64Array(m), down: new Float64Array(m), attr: new Uint8Array(m), ok: new Uint8Array(m),
-    adjStart: new Int32Array(n + 1), adj: new Int32Array(m * 2), spot, closed,
+    ...adjacency(n, A, B), spot, lost: wait.map(x => x.via), closed,
   };
   for (let p = 0; p < m; p++) {
     const e = E[p], f = T1[p] - T0[p];
     area.len[p] = len[e] * f; area.up[p] = up[e] * f; area.down[p] = down[e] * f; area.attr[p] = attr[e]; area.ok[p] = ok[attr[e]];
   }
-  fillAdj(n, area.a, area.b, area.adjStart, area.adj);
   return area;
-}
-
-/** Vicini in formato compatto: adj = pezzo * 2 + verso (0 a->b, 1 b->a) */
-function fillAdj(n: number, a: Int32Array, b: Int32Array, start: Int32Array, adj: Int32Array) {
-  for (let i = 0; i < a.length; i++) { start[a[i] + 1]++; start[b[i] + 1]++; }
-  for (let i = 0; i < n; i++) start[i + 1] += start[i];
-  const at = start.slice(0, n);
-  for (let i = 0; i < a.length; i++) { adj[at[a[i]]++] = i * 2; adj[at[b[i]]++] = i * 2 + 1; }
-}
-
-/** Punto alla frazione t della linea, misurata come in trailGraph */
-function pointAt(co: [number, number][], t: number): [number, number] {
-  const seg = (k: number) => Math.hypot(co[k][0] - co[k - 1][0], (co[k][1] - co[k - 1][1]) * Math.cos((co[k][0] * Math.PI) / 180));
-  let total = 0;
-  for (let k = 1; k < co.length; k++) total += seg(k);
-  let d = t * total;
-  for (let k = 1; k < co.length; k++) {
-    const s = seg(k);
-    if (d <= s && s > 0) return [co[k - 1][0] + (co[k][0] - co[k - 1][0]) * (d / s), co[k - 1][1] + (co[k][1] - co[k - 1][1]) * (d / s)];
-    d -= s;
-  }
-  return co[co.length - 1];
 }
 
 // ---------------------------------------------------------------- nocciolo
@@ -260,10 +224,14 @@ function pointAt(co: [number, number][], t: number): [number, number] {
 /** Sentieri tra due bivi come pezzi unici. arco = pezzo * 2 + verso */
 interface Core {
   n: number; v: Int32Array; of: Int32Array;
-  a: Int32Array; b: Int32Array; len: Float64Array; up: Float64Array; down: Float64Array; road: Float64Array;
+  a: Int32Array; b: Int32Array; len: Float64Array; up: Float64Array; down: Float64Array;
+  /** metri di strada o di asfalto */
+  road: Float64Array;
   /** costo di ogni arco: tempo, più caro sulle strade */
   cost: Float64Array;
-  adjStart: Int32Array; adj: Int32Array;
+  /** lo stesso come lo conta il pianificatore: una via scelta con questo costo si rifà con pochissime tappe */
+  plain: Float64Array;
+  adjStart: Uint32Array; adj: Uint32Array;
   pieceStart: Int32Array; piece: Int32Array; // pezzi della zona (pezzo * 2 + verso) da a verso b
 }
 
@@ -312,16 +280,17 @@ function buildCore(A: Area, keep: number[], roads: { minor: number; main: number
   list.forEach((v, i) => { of[v] = i; });
   const C: Core = {
     n, v: Int32Array.from(list), of, a: Int32Array.from(a, v => of[v]), b: Int32Array.from(b, v => of[v]),
-    len: new Float64Array(c), up: new Float64Array(c), down: new Float64Array(c), road: new Float64Array(c), cost: new Float64Array(c * 2),
-    adjStart: new Int32Array(n + 1), adj: new Int32Array(c * 2), pieceStart: Int32Array.from(starts), piece: Int32Array.from(pieces),
+    len: new Float64Array(c), up: new Float64Array(c), down: new Float64Array(c), road: new Float64Array(c), cost: new Float64Array(c * 2), plain: new Float64Array(c * 2),
+    ...adjacency(n, a.map(v => of[v]), b.map(v => of[v])), pieceStart: Int32Array.from(starts), piece: Int32Array.from(pieces),
   };
   for (let i = 0; i < c; i++) for (let k = starts[i]; k < starts[i + 1]; k++) {
     const p = pieces[k] >> 1, r = pieces[k] & 1, l = A.len[p], u = r ? A.down[p] : A.up[p], d = r ? A.up[p] : A.down[p];
-    const kind = attrKind(A.attr[p]), f = kind === 3 ? roads.main : kind === 2 ? roads.minor : 1;
-    C.len[i] += l; C.up[i] += u; C.down[i] += d; if (kind === 2 || kind === 3) C.road[i] += l;
-    C.cost[i * 2] += walkSeconds(l, u, d) * f; C.cost[i * 2 + 1] += walkSeconds(l, d, u) * f;
+    // L'asfalto fuori dalle strade pesa nel voto e non qui: il pianificatore non lo evita, e per seguirlo servirebbero troppe tappe
+    const kind = attrKind(A.attr[p]), f = kind === 3 ? roads.main : kind === 2 ? roads.minor : 1, f0 = profilePenalty(A.attr[p], 'hike');
+    const there = walkSeconds(l, u, d), back = walkSeconds(l, d, u);
+    C.len[i] += l; C.up[i] += u; C.down[i] += d; if (isRoad(A.attr[p]) || isAsphalt(A.attr[p])) C.road[i] += l;
+    C.cost[i * 2] += there * f; C.cost[i * 2 + 1] += back * f; C.plain[i * 2] += there * f0; C.plain[i * 2 + 1] += back * f0;
   }
-  fillAdj(n, C.a, C.b, C.adjStart, C.adj);
   return C;
 }
 
@@ -336,9 +305,9 @@ class Tree {
     this.D = f(); this.L = f(); this.U = f(); this.W = f(); this.O = f(); this.R = f();
     this.P = new Int32Array(C.n); this.done = new Uint8Array(C.n);
   }
-  /** used[pezzo] = 1: già percorso, costa `pen` volte. false se è finito il tempo */
-  run(src: number, back: boolean, used: Uint8Array | null, pen: number, maxCost: number, deadline: number, stopAt = -1): boolean {
-    const { C, D, L, U, W, O, R, P, done, heap } = this, { a, b, len, up, down, road, cost, adj, adjStart } = C;
+  /** used[pezzo]: 1 = già percorso, 2 = di un altro giro; costa `pen` volte. false se è finito il tempo */
+  run(src: number, back: boolean, used: Uint8Array | null, pen: number, maxCost: number, deadline: number, stopAt = -1, cost = this.C.cost): boolean {
+    const { C, D, L, U, W, O, R, P, done, heap } = this, { a, b, len, up, down, road, adj, adjStart } = C;
     D.fill(Infinity); done.fill(0); heap.n = 0;
     D[src] = L[src] = U[src] = W[src] = O[src] = R[src] = 0; P[src] = -1; heap.push(0, src);
     let k = 0;
@@ -350,7 +319,7 @@ class Tree {
       if (P[v] >= 0) {
         const p = P[v], c = p >> 1, r = p & 1, o = (r === 1) !== back ? b[c] : a[c]; // da dove si è arrivati qui
         L[v] = L[o] + len[c]; U[v] = U[o] + (r ? down[c] : up[c]); W[v] = W[o] + (r ? up[c] : down[c]);
-        O[v] = O[o] + road[c]; R[v] = R[o] + (used && used[c] ? len[c] : 0);
+        O[v] = O[o] + road[c]; R[v] = R[o] + (used && used[c] === 1 ? len[c] : 0);
       }
       if (v === stopAt) return true;
       for (let q = adjStart[v]; q < adjStart[v + 1]; q++) {
@@ -371,398 +340,555 @@ class Tree {
 
 // ---------------------------------------------------------------- ricerca
 
+/** La richiesta, con quello che se ne ricava */
+interface Ask {
+  km?: number; up?: number; hours?: number; pace: number;
+  /** tempo previsto del giro, in secondi a passo normale, e lunghezza che gli corrisponde */
+  time: number; guessKm: number;
+  roads: keyof typeof ROADS; direction?: number;
+  /** giri già mostrati: lunghezza e quadretti presi lungo il giro */
+  shown: { len: number; cells: number[] }[];
+}
+
+/** Dove passa un giro, un quadretto di terreno ogni 20 m; i tratti rifatti contano una volta */
+interface Trace { cells: number[]; metres: number[]; total: number; /** i quadretti del giro e quelli accanto */ near: Set<number> }
+
 interface Found {
   /** punti di svolta nell'ordine, partenza esclusa, e un percorso (archi) per ogni tratto, rientro compreso */
   pts: number[]; legs: number[][];
   arcs: number[]; len: number; up: number; down: number; road: number; rep: number; dev: number; score: number;
   /** quanto va dalla parte sbagliata, 0..1 */
   way: number;
+  /** cime e rifugi preferiti toccati */
+  touched: number;
+  /** solo per i migliori: dove passa e metri accanto a un altro pezzo dello stesso giro */
+  trace?: Trace; beside: number;
+  /** passa per i posti obbligati come farebbe da solo il pianificatore */
+  plain: boolean;
 }
+
+/** Toglie da un giro quello che non serve: code avanti e indietro, tratti rifatti nello stesso verso, anellini in mezzo. I
+ *  punti `keep` (posti obbligati, cime e rifugi) non si perdono. Se senza un anellino non resta niente, era lui il giro. */
+export function tidy(arcs: number[], C: { a: ArrayLike<number>; b: ArrayLike<number>; len: ArrayLike<number> }, keep: ArrayLike<number>): number[] {
+  const head = (x: number) => (x & 1 ? C.a[x >> 1] : C.b[x >> 1]);
+  const spurs = (list: number[]) => {
+    const out: number[] = [];
+    for (const x of list) if (out.length && out[out.length - 1] === (x ^ 1) && !keep[head(x ^ 1)]) out.pop(); else out.push(x);
+    return out;
+  };
+  // Da P a Q, un anello, di nuovo da P a Q: si va da P a Q girando l'anello al contrario, e il tratto doppio sparisce
+  const twice = (list: number[]) => {
+    const seen = new Map<number, number>();
+    for (let j = 0; j < list.length; j++) {
+      const i = seen.get(list[j]);
+      if (i !== undefined) return [...list.slice(0, i), ...list.slice(i + 1, j).reverse().map(x => x ^ 1), ...list.slice(j + 1)];
+      seen.set(list[j], j);
+    }
+    return null;
+  };
+  const ring = (list: number[]) => {
+    let total = 0, sum = 0, kept = -1; for (const x of list) total += C.len[x >> 1];
+    const max = Math.min(RING_M, total * 0.2), last = new Map([[head(list[0] ^ 1), { i: -1, sum: 0 }]]);
+    for (let j = 0; j < list.length; j++) {
+      const v = head(list[j]), p = last.get(v); sum += C.len[list[j] >> 1];
+      if (p && sum - p.sum < max && kept <= p.i) return [...list.slice(0, p.i + 1), ...list.slice(j + 1)];
+      last.set(v, { i: j, sum }); if (keep[v]) kept = j;
+    }
+    return null;
+  };
+  let out = spurs(arcs);
+  for (;;) {
+    const cut = out.length ? twice(out) ?? ring(out) : null; if (!cut) return out;
+    const next = spurs(cut); if (!next.length) return out;
+    out = next;
+  }
+}
+
+const DOT = 20, CELL_M = 40, BESIDE_M = 40;
+const KX = metersPerDeg * Math.cos((46 * Math.PI) / 180); // uguale per tutti: i quadretti di due ricerche si devono confrontare
+const cellAt = (x: number, y: number) => Math.floor(y / CELL_M) * 1e6 + Math.floor(x / CELL_M);
+
+/** Parte del giro x che passa a vista del giro y (circa 60 m) */
+const within = (x: Trace, y: Trace) => { let m = 0; x.cells.forEach((c, i) => { if (y.near.has(c)) m += x.metres[i]; }); return m / x.total; };
+const alike = (x: Trace, y: Trace) => Math.max(within(x, y), within(y, x)) >= SAME;
+
+/** 48 quadretti presi a distanza uguale, con la lunghezza davanti: bastano per riconoscere un giro uguale o un suo pezzo */
+function traceKey(t: Trace): string {
+  const out = [Math.round(t.total)];
+  let acc = 0;
+  t.cells.forEach((c, i) => { acc += t.metres[i]; while (out.length <= 48 && acc >= ((out.length - 0.5) / 48) * t.total) out.push(c); });
+  return out.map(x => x.toString(36)).join('.');
+}
+const parseKey = (key: string) => { const [len, ...cells] = key.split('.').map(x => parseInt(x, 36)); return { len, cells }; };
+
+/** Cerca i giri in una zona: prima da ogni parte (o per i posti obbligati), poi ritocca i migliori */
+class LoopSearch {
+  pool = new Map<string, Found>();
+  private S: number; private viaV: number[]; private goalV: number[]; private roads: (typeof ROADS)['few'];
+  private isGoal: Uint8Array; private isVia: Uint8Array; private keep: Uint8Array;
+  /** Settore (16) e scarto di direzione di ogni punto, visto dalla partenza */
+  private sector: Uint8Array; private wrongWay: Float64Array;
+  private used: Uint8Array; private count: Uint8Array; private visits: Uint8Array;
+  private fwd: Tree; private bwd: Tree; private home: Tree; private maxCost: number; private seed: number;
+  /** Giri già trovati da cui stare alla larga */
+  private others: Found[] = [];
+  private dots: { x: number[]; y: number[]; dx: number[]; dy: number[]; w: number }[] = [];
+  private g: TrailGraph; private A: Area; private C: Core; private ask: Ask; private wide: number; private stopAt: number;
+
+  constructor(g: TrailGraph, A: Area, C: Core, ask: Ask, nVia: number, wide: number, stopAt: number) {
+    this.g = g; this.A = A; this.C = C; this.ask = ask; this.wide = wide; this.stopAt = stopAt;
+    const at = Array.from(A.spot, v => (v < 0 ? -1 : C.of[v])), bytes = () => new Uint8Array(C.n);
+    this.S = at[0]; this.viaV = at.slice(1, 1 + nVia); this.goalV = at.slice(1 + nVia).filter(v => v >= 0);
+    this.roads = ROADS[ask.roads];
+    this.isGoal = bytes(); this.isVia = bytes(); this.keep = bytes();
+    for (const v of this.goalV) this.isGoal[v] = this.keep[v] = 1;
+    for (const v of this.viaV) this.isVia[v] = this.keep[v] = 1;
+    this.sector = bytes(); this.wrongWay = new Float64Array(C.n);
+    for (let i = 0; i < C.n; i++) { const az = this.azimuth(A.lat[C.v[i]], A.lon[C.v[i]]); this.sector[i] = Math.floor(az / 22.5) % 16; this.wrongWay[i] = this.astray(az); }
+    this.used = new Uint8Array(C.len.length); this.count = new Uint8Array(C.len.length); this.visits = bytes();
+    this.fwd = new Tree(C); this.bwd = new Tree(C); this.home = new Tree(C);
+    this.maxCost = Math.max(ask.time * 1.6, 1800) * this.roads.minor * wide;
+    this.seed = 7 + ask.shown.length * 7919;
+  }
+
+  run() {
+    this.home.run(this.S, false, null, 1, Infinity, this.stopAt);
+    if (this.viaV.length) this.viaTours(); else this.explore(48);
+    this.repair();
+    if (this.viaV.length) return;
+    // I giri buoni sono pochi e tutti dalla stessa parte: se ne cercano altri che stiano alla larga da quelli
+    this.others = this.different();
+    if (this.others.filter(f => f.dev <= GOOD_OFF && f.rep + f.beside < f.len * GOOD_BACK).length === OUT) return;
+    this.explore(16);
+    this.repair();
+  }
+
+  /** Tutti i giri trovati, dal più bello; `until`: dopo si smette di misurare quello che costa di più */
+  best(until: number): Found[] {
+    const list = this.ranked();
+    for (const f of list.slice(0, 40)) if (performance.now() < until) this.refine(f);
+    return list.sort((x, y) => x.score - y.score);
+  }
+
+  /** Se i posti obbligati superano da soli la richiesta: il più corto fra i giri trovati */
+  minimum(): LoopAnswer['minimum'] {
+    if (!this.viaV.length) return undefined;
+    const km = (f: Found) => f.len / 1000, hours = (f: Found) => (walkSeconds(f.len, f.up, f.down) * this.ask.pace) / 3600;
+    for (const [want, of] of [[this.ask.km, km], [this.ask.hours, hours]] as const) {
+      let min: Found | undefined;
+      if (want) for (const f of this.pool.values()) if (!min || of(f) < of(min)) min = f;
+      if (min && of(min) > want! * 1.02) return { km: km(min), hours: hours(min) };
+    }
+    return undefined;
+  }
+
+  private rnd(n: number) { this.seed = (this.seed * 16807) % 2147483647; return Math.floor((this.seed / 2147483647) * n); }
+  private azimuth(la: number, lo: number) { const s = this.A.spot[0]; return bearing(this.A.lat[s], this.A.lon[s], la, lo); }
+  /** 0 = verso giusto (fino a 50 gradi di scarto), 1 = opposto */
+  private astray(az: number) { const d = this.ask.direction; return d === undefined ? 0 : Math.max(0, angleGap(az, d) - 50) / 130; }
+  private head(arc: number) { return arc & 1 ? this.C.a[arc >> 1] : this.C.b[arc >> 1]; }
+  private ranked() { return [...this.pool.values()].sort((x, y) => x.score - y.score); }
+
+  private sum(arcs: number[]) {
+    const { C } = this; let len = 0, up = 0, down = 0, road = 0;
+    for (const x of arcs) { const c = x >> 1, r = x & 1; len += C.len[c]; road += C.road[c]; up += r ? C.down[c] : C.up[c]; down += r ? C.up[c] : C.down[c]; }
+    return { len, up, down, road };
+  }
+
+  private deviation(len: number, up: number, down: number) {
+    const { ask } = this, slow = 1.01; // le ore del pianificatore sono la somma dei tratti: un po' più del calcolo sul totale
+    let x = 0;
+    if (ask.km) x = Math.max(x, Math.abs(len / 1000 / ask.km - 1));
+    if (ask.up) x = Math.max(x, Math.abs(up / ask.up - 1));
+    if (ask.hours) x = Math.max(x, Math.abs((walkSeconds(len, up, down) * slow) / ask.time - 1));
+    return x;
+  }
+
+  /** Voto: più basso è meglio. Lo scarto dalla richiesta pesa più di tutto, poi i metri rifatti e le strade */
+  private rate(dev: number, rep: number, road: number, len: number) {
+    const { ask, roads } = this;
+    return Math.max(0, dev - 0.04) * 3 + dev * 0.4
+      + (rep * 1.2 + road * roads.score + Math.max(0, rep - len * MOSTLY_BACK) * 2) / (len || 1)
+      + (!ask.km && !ask.hours ? Math.max(0, len / 1000 / ask.guessKm - 1.3) * 0.15 : 0); // solo salita: non girare a vuoto
+  }
+
+  /** Giro intero dai suoi tratti: toglie quello che non serve, misura e tiene */
+  private consider(pts: number[], legs: number[][], plain = false) {
+    const { A, C, count, visits } = this, arcs = tidy(legs.flat(), C, this.keep);
+    if (!arcs.length) return;
+    const { len, up, down, road } = this.sum(arcs);
+    let rep = 0, cross = 0, touched = 0, la = 0, lo = 0, mix = 0;
+    for (const x of arcs) {
+      const c = x >> 1, k = ++count[c]; if (k === 2) rep += C.len[c] * 2; else if (k > 2) rep += C.len[c];
+      mix = (mix + Math.imul(c + 1, 0x9e3779b1)) >>> 0;
+    }
+    for (const x of arcs) {
+      const v = this.head(x), k = ++visits[v], l = C.len[x >> 1];
+      if (k === 1 && this.isGoal[v]) touched++;
+      if (k === 2 && count[x >> 1] === 1) cross++;
+      la += A.lat[C.v[v]] * l; lo += A.lon[C.v[v]] * l;
+    }
+    for (const x of arcs) { count[x >> 1] = 0; visits[this.head(x)] = 0; }
+    const dev = this.deviation(len, up, down), way = this.astray(this.azimuth(la / len, lo / len)); // direzione: dove sta il centro del giro
+    const score = this.rate(dev, rep, road, len) + Math.min(cross, 8) * 0.05 - (touched ? 0.15 + Math.min(touched, 3) * 0.05 : 0) + way;
+    const key = `${Math.round(len)}/${mix}`, old = this.pool.get(key);
+    if (!old || score < old.score) this.pool.set(key, { pts, legs, arcs, len, up, down, road, rep, dev, score, way, touched, beside: 0, plain });
+    else if (plain) old.plain = true;
+  }
+
+  /** Aggiunge un punto nel buco fra i tratti `before` e `after`. Guarda tutti i punti della zona insieme e prova davvero il
+   *  migliore di ogni direzione, più le due cime o rifugi migliori. false se è finito il tempo */
+  private insert(ptsA: number[], before: number[][], ptsB: number[], after: number[][]): boolean {
+    const { C, fwd, bwd, used } = this, a = ptsA.length ? ptsA[ptsA.length - 1] : this.S, b = ptsB.length ? ptsB[0] : this.S;
+    const fixed = [...before, ...after].flat(), f0 = this.sum(fixed);
+    let r0 = 0;
+    this.avoidOthers();
+    for (const x of fixed) { if (used[x >> 1] === 1) r0 += C.len[x >> 1]; used[x >> 1] = 1; }
+    if (!fwd.run(a, false, used, 4, this.maxCost, this.stopAt) || !bwd.run(b, true, used, 4, this.maxCost, this.stopAt)) return false;
+    const GOAL = 16, bestQ = new Int32Array(18), bestS = new Float64Array(18).fill(Infinity); // 16 settori e 2 posti per le mete
+    for (let q = 0; q < C.n; q++) {
+      if (!fwd.done[q] || !bwd.done[q] || q === a || q === b) continue;
+      // arriva e riparte dalla stessa parte: è una coda, conta solo se lì si vuole andare
+      if (!this.keep[q] && fwd.P[q] >> 1 === bwd.P[q] >> 1) continue;
+      const len = f0.len + fwd.L[q] + bwd.L[q], up = f0.up + fwd.U[q] + bwd.U[q], down = f0.down + fwd.W[q] + bwd.W[q];
+      const s = this.rate(this.deviation(len, up, down), 2 * (r0 + fwd.R[q] + bwd.R[q]), f0.road + fwd.O[q] + bwd.O[q], len) + this.wrongWay[q] * 0.5;
+      const k = this.sector[q]; if (s < bestS[k]) { bestS[k] = s; bestQ[k] = q; }
+      if (this.isGoal[q]) {
+        if (s < bestS[GOAL]) { bestS[GOAL + 1] = bestS[GOAL]; bestQ[GOAL + 1] = bestQ[GOAL]; bestS[GOAL] = s; bestQ[GOAL] = q; }
+        else if (s < bestS[GOAL + 1]) { bestS[GOAL + 1] = s; bestQ[GOAL + 1] = q; }
+      }
+    }
+    bestS.forEach((s, k) => { const q = bestQ[k]; if (s < Infinity) this.consider([...ptsA, q, ...ptsB], [...before, fwd.path(q, false), bwd.path(q, true), ...after]); });
+    return true;
+  }
+
+  private avoidOthers() { this.used.fill(0); for (const f of this.others) for (const x of f.arcs) this.used[x >> 1] = 2; }
+
+  /** Un punto a metà strada in ogni direzione, e da lì il rientro migliore */
+  private explore(rounds: number) {
+    if (this.others.length) { this.avoidOthers(); if (!this.home.run(this.S, false, this.used, 4, this.maxCost * 4, this.stopAt)) return; }
+    const { home, sector, ask } = this, all: number[] = [];
+    for (let i = 0; i < this.C.n; i++) if (i !== this.S && home.done[i]) all.push(i);
+    let pick = all.filter(i => home.D[i] > ask.time * 0.1 && home.D[i] < ask.time * 0.42 * this.wide);
+    if (pick.length < 12) pick = all;
+    const bySector = Array.from({ length: 16 }, () => [] as number[]);
+    for (const i of pick) bySector[sector[i]].push(i);
+    // A salti di 5 settori su 16, per guardare subito da tutte le parti; con una direzione si comincia da lì
+    const full = bySector.map((_, i) => bySector[(i * 5) % 16]).filter(x => x.length);
+    if (!full.length) return;
+    if (ask.direction !== undefined) full.sort((x, y) => this.wrongWay[x[0]] - this.wrongWay[y[0]]);
+    const goals = this.goalV.filter(v => home.done[v]);
+    for (let i = 0; i < rounds && performance.now() < this.stopAt; i++) {
+      const from = full[i % full.length], p = goals.length && i % 2 ? goals[(i >> 1) % goals.length] : from[this.rnd(from.length)];
+      if (!this.insert([p], [home.path(p, false)], [], []) || (i >= 5 && i % 3 === 2 && this.enough())) break;
+    }
+  }
+
+  /** Dai migliori si toglie un punto e si cerca di nuovo il posto giusto, o se ne aggiunge uno */
+  private repair() {
+    for (let i = 0, still = 0, last = Infinity; i < 80 && performance.now() < this.stopAt; i++) {
+      if (i % 4 === 0 && this.enough()) break;
+      const top = this.ranked().slice(0, 14); if (!top.length) break;
+      if (top[0].score < last - 0.005) { last = top[0].score; still = 0; } else if (++still > 24) break; // non migliora più
+      const f = top[Math.min(this.rnd(top.length), this.rnd(top.length))], n = f.pts.length;
+      const free = f.pts.flatMap((v, k) => (this.isVia[v] ? [] : [k]));
+      if (free.length && (this.rnd(10) < 6 || n >= 3 + this.viaV.length)) {
+        const k = free[this.rnd(free.length)];
+        this.insert(f.pts.slice(0, k), f.legs.slice(0, k), f.pts.slice(k + 1), f.legs.slice(k + 2));
+      } else {
+        const k = this.rnd(n + 1);
+        this.insert(f.pts.slice(0, k), f.legs.slice(0, k), f.pts.slice(k), f.legs.slice(k + 1));
+      }
+    }
+  }
+
+  /** Ordine dei posti obbligati (tutti: sono al massimo 5), giri che li toccano e, se avanza strada, un punto in più */
+  private viaTours() {
+    const { fwd, used, S, ask, stopAt } = this, ids = [S, ...this.viaV];
+    const cost = ids.map(v => { fwd.run(v, false, null, 1, Infinity, stopAt); return ids.map(w => fwd.D[w]); });
+    const orders: { o: number[]; c: number }[] = [];
+    const walk = (o: number[], left: number[], c: number) => {
+      const last = o.length ? o[o.length - 1] : 0;
+      if (!left.length) { orders.push({ o, c: c + cost[last][0] }); return; }
+      for (const x of left) walk([...o, x], left.filter(y => y !== x), c + cost[last][x]);
+    };
+    walk([], this.viaV.map((_, i) => i + 1), 0);
+    orders.sort((x, y) => x.c - y.c);
+    /** Giro in quell'ordine; `pen`: quanto costano di più le vie già fatte, qui o nei giri `avoid` */
+    const tour = (pts: number[], pen: number, avoid: number[][] = [], costs = this.C.cost) => {
+      used.fill(0);
+      for (const x of avoid.flat()) used[x >> 1] = 1;
+      const legs: number[][] = []; let at = S;
+      for (const v of [...pts, S]) {
+        if (!fwd.run(at, false, used, pen, Infinity, stopAt, v, costs) || !fwd.done[v]) return null;
+        const p = fwd.path(v, false); for (const x of p) used[x >> 1] = 1;
+        legs.push(p); at = v;
+      }
+      return legs;
+    };
+    for (const { o } of orders.slice(0, 6)) {
+      const pts = o.map(x => ids[x]), short = tour(pts, 1, [], this.C.plain), loop = tour(pts, 4), mid = tour(pts, 1.8);
+      const other = loop && tour(pts, 4, loop), third = other && tour(pts, 4, [...loop, ...other]); // altre vie per gli stessi posti
+      if (short) this.consider(pts, short, true);
+      for (const legs of [mid, loop, other, third]) if (legs) this.consider(pts, legs);
+      if (performance.now() > stopAt) break;
+      if (!loop || !short) continue;
+      const s = this.sum(short.flat());
+      if ((ask.km && s.len / 1000 > ask.km * 1.02) || (ask.hours && walkSeconds(s.len, s.up, s.down) > ask.time * 1.02)) continue; // non avanza strada
+      for (let k = 0; k < loop.length; k++) if (!this.insert(pts.slice(0, k), loop.slice(0, k), pts.slice(k), loop.slice(k + 1))) break;
+      if (this.enough()) break;
+    }
+  }
+
+  /** I primi tre diversi fra loro, dal migliore; `best`: solo se vicinissimi alla richiesta e quasi senza metri rifatti */
+  private different(best = false): Found[] {
+    const sel: Found[] = [];
+    for (const f of this.ranked().slice(0, 400)) {
+      if (performance.now() > this.stopAt) break;
+      if (best && (f.dev > 0.08 || f.way >= 0.15 || f.road > f.len * this.roads.limit || f.rep >= f.len * 0.12)) continue;
+      if (this.shown(f) || sel.some(o => this.same(o, f))) continue;
+      this.refine(f);
+      if (best && f.rep + f.beside >= f.len * 0.12) continue;
+      sel.push(f); if (sel.length === OUT) break;
+    }
+    return sel;
+  }
+
+  /** Tre giri belli e diversi, e almeno uno per una cima o un rifugio preferito se ce ne sono: inutile cercare ancora */
+  private enough(): boolean {
+    const sel = this.different(true);
+    return sel.length === OUT && (!this.goalV.length || sel.some(x => x.touched > 0));
+  }
+
+  /** Lo stesso giro: per i pezzi in comune, che si contano in fretta, o a vista */
+  same(x: Found, y: Found) {
+    let common = 0;
+    for (const a of x.arcs) this.count[a >> 1] = 1;
+    for (const a of y.arcs) if (this.count[a >> 1]) { common += this.C.len[a >> 1]; this.count[a >> 1] = 0; }
+    for (const a of x.arcs) this.count[a >> 1] = 0;
+    if (common >= SAME * Math.min(x.len - x.rep / 2, y.len - y.rep / 2)) return true;
+    this.refine(x); this.refine(y);
+    return alike(x.trace!, y.trace!);
+  }
+
+  /** Le misure che costano di più, solo per i migliori: dove passa e quanto va accanto a sé stesso */
+  refine(f: Found) {
+    if (f.trace) return;
+    const cells: number[] = [], metres: number[] = [], near = new Set<number>(), done = new Set<number>();
+    let total = 0, last = NaN;
+    for (const x of f.arcs) {
+      const c = x >> 1; if (done.has(c)) continue; done.add(c);
+      const p = this.along(c), n = p.x.length;
+      for (let k = 0; k < n; k++) {
+        const i = x & 1 ? n - 1 - k : k, cell = cellAt(p.x[i], p.y[i]);
+        total += p.w;
+        if (cell === last) { metres[metres.length - 1] += p.w; continue; }
+        cells.push(last = cell); metres.push(p.w);
+        for (let r = -1; r <= 1; r++) for (let q = -1; q <= 1; q++) near.add(cell + r * 1e6 + q);
+      }
+    }
+    f.trace = { cells, metres, total, near };
+    f.beside = this.beside(f.arcs);
+    f.score += (f.beside * 1.2) / f.len;
+  }
+
+  /** Già mostrato, o pezzo di un giro già mostrato, o il contrario */
+  shown(f: Found) {
+    if (!this.ask.shown.length) return false;
+    this.refine(f);
+    const { near, total } = f.trace!;
+    return this.ask.shown.some(s => (s.cells.filter(c => near.has(c)).length / s.cells.length) * s.len >= SAME * Math.min(s.len, total));
+  }
+
+  /** Punti lungo un pezzo del nocciolo, circa uno ogni 20 m: posizione, direzione e metri che ognuno rappresenta */
+  private along(c: number) {
+    if (this.dots[c]) return this.dots[c];
+    const { g, A, C } = this, X: number[] = [], Y: number[] = [], x: number[] = [], y: number[] = [], dx: number[] = [], dy: number[] = [];
+    for (let k = C.pieceStart[c]; k < C.pieceStart[c + 1]; k++) {
+      const p = C.piece[k] >> 1, back = C.piece[k] & 1;
+      for (const q of sliceCoords(g, A.edge[p], back ? A.t1[p] : A.t0[p], back ? A.t0[p] : A.t1[p])) { X.push(q[1] * KX); Y.push(q[0] * metersPerDeg); }
+    }
+    let total = 0; for (let k = 1; k < X.length; k++) total += Math.hypot(X[k] - X[k - 1], Y[k] - Y[k - 1]);
+    const n = Math.max(1, Math.round(total / DOT)), w = total / n;
+    for (let k = 1, at = w / 2; k < X.length; k++) {
+      const ex = X[k] - X[k - 1], ey = Y[k] - Y[k - 1], d = Math.hypot(ex, ey);
+      for (; at < d && x.length < n; at += w) { x.push(X[k - 1] + (ex * at) / d); y.push(Y[k - 1] + (ey * at) / d); dx.push(ex / d); dy.push(ey / d); }
+      at -= d;
+    }
+    return (this.dots[c] = { x, y, dx, dy, w });
+  }
+
+  /** Metri fatti accanto a un altro pezzo dello stesso giro, a meno di 40 m e nella stessa direzione (o contraria). I tornanti
+   *  non contano: lungo il giro devono distare almeno 600 m. I tratti rifatti uguali sono già contati a parte. */
+  private beside(arcs: number[]): number {
+    const { count } = this, x: number[] = [], y: number[] = [], dx: number[] = [], dy: number[] = [], w: number[] = [], pos: number[] = [], again: boolean[] = [];
+    let total = 0;
+    for (const a of arcs) count[a >> 1]++;
+    for (const a of arcs) {
+      const p = this.along(a >> 1), n = p.x.length;
+      for (let k = 0; k < n; k++) {
+        const i = a & 1 ? n - 1 - k : k;
+        x.push(p.x[i]); y.push(p.y[i]); dx.push(p.dx[i]); dy.push(p.dy[i]); w.push(p.w); again.push(count[a >> 1] > 1); pos.push(total); total += p.w;
+      }
+    }
+    for (const a of arcs) count[a >> 1] = 0;
+    const cells = new Map<number, number[]>();
+    for (let i = 0; i < x.length; i++) if (!again[i]) { const k = cellAt(x[i], y[i]), l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); }
+    const close = (i: number) => {
+      const cell = cellAt(x[i], y[i]);
+      for (let r = -1; r <= 1; r++) for (let q = -1; q <= 1; q++) for (const j of cells.get(cell + r * 1e6 + q) ?? []) {
+        const gap = Math.abs(pos[i] - pos[j]);
+        if (Math.min(gap, total - gap) > RING_M && Math.hypot(x[i] - x[j], y[i] - y[j]) < BESIDE_M && Math.abs(dx[i] * dx[j] + dy[i] * dy[j]) > 0.8) return true;
+      }
+      return false;
+    };
+    let run = 0, sum = 0; // meno di 60 m di fila è un incrocio, non un sentiero parallelo
+    for (let i = 0; i <= x.length; i++) {
+      if (i < x.length && !again[i] && close(i)) run += w[i]; else { if (run >= 60) sum += run; run = 0; }
+    }
+    return sum;
+  }
+}
+
+// ---------------------------------------------------------------- richiesta e risposta
+
+interface Place { snap: Snap; /** dove mettere la tappa */ at: [number, number] }
+interface Zone { g: TrailGraph; A: Area; C: Core; ok: Uint8Array; req: LoopRequest; ask: Ask; start: Place; vias: Place[]; goals: { name: string; snap: Snap }[]; maker: StopMaker }
 
 export function generateLoops(g: TrailGraph, req: LoopRequest): LoopAnswer {
   const t0 = performance.now(), budget = req.budgetMs ?? LOOP_BUDGET_MS;
   const answer = (a: Omit<LoopAnswer, 'ms'>): LoopAnswer => ({ ...a, ms: performance.now() - t0 });
-  const pace = req.pace && req.pace > 0 ? req.pace : 1;
   const ok = Uint8Array.from({ length: 256 }, (_, a) => (attrSac(a) <= req.maxSac && (req.ferrata || attrKind(a) !== 4) ? 1 : 0));
 
   // Aggancio come nel pianificatore (snapStops). Se il tratto più vicino è vietato si prende il più vicino permesso, e la
-  // tappa va messa lì sopra: dal punto toccato il pianificatore tornerebbe sul tratto vietato
+  // tappa va messa lì sopra: dal punto toccato il pianificatore tornerebbe sul tratto vietato. `moved`: di quanto si può spostare
   const { of, main } = connected(g), allowed = (e: number) => ok[g.attr[e]] === 1;
-  const near = (p: [number, number], max: number, part?: number, only?: (e: number) => boolean) =>
-    snapToTrail(g, p[0], p[1], Math.min(max, NEAR_TRAIL_M), part, only) ?? (max > NEAR_TRAIL_M ? snapToTrail(g, p[0], p[1], max, part, only) : null);
-  const place = (p: [number, number], max: number): { snap: Snap; at: [number, number] } | null => {
-    let s = near(p, max);
-    if (s && of[g.from[s.edge]] !== main) s = near(p, max, main);
+  const place = (p: [number, number], max: number, moved: number): Place | null => {
+    let s = nearTrail(g, p, max);
+    if (s && of[g.from[s.edge]] !== main) s = nearTrail(g, p, max, main);
     if (s && allowed(s.edge)) return { snap: s, at: p };
-    s = near(p, max, main, allowed);
-    return s && { snap: s, at: [s.lat, s.lon] };
+    const other = s && nearTrail(g, p, max, main, allowed);
+    return other && other.dist - s!.dist <= moved ? { snap: other, at: [other.lat, other.lon] } : null;
   };
-  const start = place(req.start, START_M);
-  if (!start) return answer({ loops: [], why: near(req.start, START_M) ? 'isolated' : 'no-trail' });
-  const via = req.via.slice(0, NAMED_STOPS).map(p => place(p, NEAR_TRAIL_M));
-  const lost = via.flatMap((v, i) => (v ? [] : [i]));
+  const start = place(req.start, FAR_TRAIL_M, Infinity);
+  if (!start) return answer({ loops: [], why: nearTrail(g, req.start, FAR_TRAIL_M) ? 'isolated' : 'no-trail' });
+  const found = req.via.slice(0, MAX_VIA).map(p => place(p, NEAR_TRAIL_M, MOVED_VIA_M));
+  const lost = found.flatMap((v, i) => (v ? [] : [i]));
   if (lost.length) return answer({ loops: [], why: 'via-too-far', unreachableVia: lost });
-  const vias = via as { snap: Snap; at: [number, number] }[];
+  const vias = found as Place[];
 
-  // Tempo previsto del giro (a passo normale), da quello che è stato chiesto
-  const km = req.km && req.km > 0 ? req.km : undefined, up = req.up && req.up > 0 ? req.up : undefined;
-  const hours = req.hours && req.hours > 0 ? req.hours : undefined;
-  const guessKm = km ?? (up ? up / 90 : 8), guessUp = up ?? guessKm * 55;
-  const T = hours ? (hours * 3600) / pace : walkSeconds(guessKm * 1000, guessUp, guessUp);
+  // Tempo previsto del giro, da quello che è stato chiesto
+  const positive = (x?: number) => (x && x > 0 ? x : undefined), km = positive(req.km), up = positive(req.up), hours = positive(req.hours);
+  const pace = positive(req.pace) ?? 1, guessKm = km ?? (up ? up / 90 : 8), guessUp = up ?? guessKm * 55;
+  const time = hours ? (hours * 3600) / pace : walkSeconds(guessKm * 1000, guessUp, guessUp);
+  const ask: Ask = { km, up, hours, pace, time, guessKm, roads: ROADS[req.roads] ? req.roads : 'some', direction: req.direction, shown: (req.skip ?? []).map(parseKey) };
 
   // Cime e rifugi: solo quelli a portata e vicini a un sentiero permesso, sparsi per distanza
-  const reachM = (T / 3600) * 4000 * 0.45;
-  let wish = (req.prefer ?? []).map(p => ({ ...p, m: crowM(req.start[0], req.start[1], p.lat, p.lon) }))
-    .filter(p => p.m < reachM && p.m > 150).sort((x, y) => x.m - y.m || (x.name < y.name ? -1 : 1));
-  if (wish.length > 24) wish = Array.from({ length: 24 }, (_, i) => wish[Math.floor((i * wish.length) / 24)]);
-  const goals = wish.flatMap(p => { const s = snapToTrail(g, p.lat, p.lon, 100, main, allowed); return s ? [{ name: p.name, snap: s }] : []; });
+  const reachM = (time / 3600) * 4000 * 0.45;
+  let goals = (req.prefer ?? []).map(p => ({ ...p, m: flatM(req.start[0], req.start[1], p.lat, p.lon) }))
+    .filter(p => p.m < reachM && p.m > 150).sort((x, y) => x.m - y.m || (x.name < y.name ? -1 : 1))
+    .flatMap(p => { const snap = snapToTrail(g, p.lat, p.lon, 100, main, allowed); return snap ? [{ name: p.name, snap }] : []; });
+  if (goals.length > MAX_GOALS) goals = Array.from({ length: MAX_GOALS }, (_, i) => goals[Math.floor((i * goals.length) / MAX_GOALS)]);
 
-  const spots = [start.snap, ...vias.map(v => v.snap), ...goals.map(x => x.snap)], nVia = vias.length;
-  const searchEnd = t0 + budget * 0.6;
-  let result: LoopAnswer | null = null;
-  // Di solito basta la prima zona; più larga solo se lì non c'è un giro vicino alla richiesta
-  for (const wide of [1, 1.8, 3.2]) {
-    if (result && performance.now() > t0 + budget * 0.4) break;
-    const A = buildArea(g, ok, spots, nVia, T * 0.62 * wide, t0 + budget * 0.35);
-    const missing = vias.flatMap((_, i) => (A.spot[i + 1] < 0 ? [i] : []));
-    if (missing.length) return answer({ loops: [], why: 'via-too-far', unreachableVia: missing });
-    const r = searchArea(A, result ? t0 + budget * 0.8 : searchEnd);
-    if (!result || (r.loops[0] && (!result.loops[0] || worst(r.loops[0]) < worst(result.loops[0]) - 0.02))) result = r;
-    const best = result.loops[0];
-    if (A.closed || result.minimum || (best && worst(best) <= (up && (km || hours) ? 0.5 : 0.15))) break;
+  const spots = [start.snap, ...vias.map(v => v.snap), ...goals.map(x => x.snap)];
+  /** Quanto il primo giro è lontano dalla richiesta; un andata e ritorno con un anellino in fondo non è un giro */
+  const gap = ({ loops: [p] }: LoopAnswer) => (p ? Math.max(0, ...Object.values(p.off).map(Math.abs)) + Math.max(0, p.repeatedM / p.lengthM - MOSTLY_BACK) : Infinity);
+  const fine = up && (km || hours) ? 0.5 : 0.15; // due misure insieme: spesso il terreno non le dà, e più lontano non cambia
+  /** Cime e rifugi possono stare più in su della prima zona: se sono stati chiesti si va a vedere */
+  const reached = (a: LoopAnswer) => !goals.length || a.loops.some(p => p.goals.length);
+  let result: LoopAnswer = { loops: [], why: 'nothing', ms: 0 };
+  for (let w = 0; w < WIDE.length; w++) {
+    if (w && performance.now() > t0 + budget * 0.4) break;
+    if (w >= WIDE_USUAL && (gap(result) <= 1 || ask.shown.length)) break;
+    const A = buildArea(g, ok, spots, vias.length, time * 0.62 * WIDE[w], t0 + budget * 0.35);
+    if (A.lost.length) return answer({ loops: [], why: 'via-too-far', unreachableVia: A.lost });
+    if (A.spot[0] < 0) break; // tempo finito mentre si leggeva la zona
+    const C = buildCore(A, [...new Set(A.spot)].filter(v => v >= 0), ROADS[ask.roads]);
+    if (!C.len.length) { if (!w) result.why = 'isolated'; if (A.closed) break; continue; }
+    const search = new LoopSearch(g, A, C, ask, vias.length, WIDE[w], t0 + budget * (w ? 0.8 : 0.6));
+    search.run();
+    const r = choose(search, { g, A, C, ok, req, ask, start, vias, goals, maker: new StopMaker(g, A) }, t0, budget);
+    if (!result.loops.length || gap(r) < gap(result) - 0.02 || (!reached(result) && reached(r) && gap(r) <= fine)) result = r;
+    if (A.closed || result.minimum || (gap(result) <= fine && reached(result))) break;
   }
-  return answer(result!);
-
-  /** Quanto è lontano dalla richiesta; un andata e ritorno con un anellino in fondo non è un giro */
-  function worst(p: LoopProposal) { return Math.max(0, ...Object.values(p.off).map(x => Math.abs(x!))) + Math.max(0, p.repeatedM / p.lengthM - 0.5); }
-
-  function searchArea(A: Area, stopSearch: number): LoopAnswer {
-    if (A.spot[0] < 0) return { loops: [], why: 'nothing', ms: 0 }; // tempo finito mentre si leggeva la zona
-    const keepV = [...new Set(A.spot)].filter(v => v >= 0), roads = ROADS[req.roads] ?? ROADS.some;
-    const C = buildCore(A, keepV, roads);
-    if (C.len.length === 0) return { loops: [], why: 'isolated', ms: 0 };
-    const S = C.of[A.spot[0]], viaV = Array.from({ length: nVia }, (_, i) => C.of[A.spot[i + 1]]);
-    const goalV = goals.map((_, i) => (A.spot[1 + nVia + i] >= 0 ? C.of[A.spot[1 + nVia + i]] : -1));
-    const isGoal = new Uint8Array(C.n), isVia = new Uint8Array(C.n), turnOk = new Uint8Array(C.n);
-    goalV.forEach(v => { if (v >= 0) isGoal[v] = turnOk[v] = 1; }); viaV.forEach(v => { isVia[v] = turnOk[v] = 1; });
-
-    // Settore e scarto di direzione di ogni punto, visto dalla partenza
-    const la0 = A.lat[A.spot[0]], lo0 = A.lon[A.spot[0]];
-    const sector = new Uint8Array(C.n), wrongWay = new Float64Array(C.n);
-    const off = (az: number) => (req.direction === undefined ? 0 : Math.max(0, angleGap(az, req.direction) - 50) / 130); // 0 = verso giusto, 1 = opposto
-    for (let i = 0; i < C.n; i++) {
-      const la = A.lat[C.v[i]], lo = A.lon[C.v[i]], az = bearing(la0, lo0, la, lo);
-      sector[i] = Math.floor(az / 22.5) % 16; wrongWay[i] = off(az);
-    }
-
-    const slow = 1.01; // le ore del pianificatore sono la somma dei tratti: un po' più del calcolo sul totale
-    const deviation = (l: number, u: number, d: number) => {
-      let x = 0;
-      if (km !== undefined) x = Math.max(x, Math.abs(l / 1000 / km - 1));
-      if (up !== undefined) x = Math.max(x, Math.abs(u / up - 1));
-      if (hours !== undefined) x = Math.max(x, Math.abs((walkSeconds(l, u, d) * slow) / T - 1));
-      return x;
-    };
-    const rate = (dev: number, rep: number, road: number, l: number) =>
-      Math.max(0, dev - 0.04) * 3 + dev * 0.4 + ((rep * 1.2 + road * roads.score + Math.max(0, rep - l / 2) * 2) / (l || 1)) // oltre metà ripetuta è quasi un andata e ritorno
-      + (km === undefined && hours === undefined ? Math.max(0, l / 1000 / guessKm - 1.3) * 0.15 : 0); // solo salita: non girare a vuoto
-
-    let seed = 7 + (req.skip?.length ?? 0) * 7919;
-    const rnd = (n: number) => { seed = (seed * 16807) % 2147483647; return Math.floor((seed / 2147483647) * n); };
-    const used = new Uint8Array(C.len.length), count = new Uint8Array(C.len.length), visits = new Uint8Array(C.n);
-    const fwd = new Tree(C), bwd = new Tree(C), home = new Tree(C);
-    const maxCost = Math.max(T * 1.6, 1800) * roads.minor;
-    const pool = new Map<string, Found>();
-    const head = (arc: number) => (arc & 1 ? C.a[arc >> 1] : C.b[arc >> 1]);
-
-    /** Giro intero dai suoi tratti: toglie le code inutili, misura e tiene */
-    const consider = (pts: number[], legs: number[][]) => {
-      const arcs: number[] = [];
-      for (const leg of legs) for (const x of leg) {
-        // si torna subito indietro: va bene solo in un posto obbligato o scelto
-        if (arcs.length && arcs[arcs.length - 1] === (x ^ 1) && !turnOk[head(x ^ 1)]) arcs.pop(); else arcs.push(x);
-      }
-      if (!arcs.length) return;
-      let l = 0, u = 0, d = 0, road = 0, rep = 0, cross = 0, touched = 0, la = 0, lo = 0, mix = 0;
-      for (const x of arcs) {
-        const c = x >> 1, r = x & 1; l += C.len[c]; road += C.road[c]; u += r ? C.down[c] : C.up[c]; d += r ? C.up[c] : C.down[c];
-        mix = (mix + Math.imul(c + 1, 0x9e3779b1)) >>> 0;
-        const k = ++count[c]; if (k === 2) rep += C.len[c] * 2; else if (k > 2) rep += C.len[c];
-      }
-      for (const x of arcs) {
-        const v = head(x), k = ++visits[v];
-        if (k === 1 && isGoal[v]) touched++;
-        if (k === 2 && count[x >> 1] === 1) cross++;
-        la += A.lat[C.v[v]] * C.len[x >> 1]; lo += A.lon[C.v[v]] * C.len[x >> 1];
-      }
-      for (const x of arcs) { count[x >> 1] = 0; visits[head(x)] = 0; }
-      const key = `${Math.round(l)}/${mix}`, old = pool.get(key);
-      const dev = deviation(l, u, d), way = off(bearing(la0, lo0, la / l, lo / l)); // direzione: dove sta il centro del giro
-      const score = rate(dev, rep, road, l) + Math.min(cross, 8) * 0.03 - Math.min(touched, 3) * 0.08 + way;
-      if (!old || score < old.score) pool.set(key, { pts, legs, arcs, len: l, up: u, down: d, road, rep, dev, score, way });
-    };
-
-    /** Aggiunge un punto tra gli ultimi tratti fissati: before = tratti prima del buco, after = dopo. Guarda tutti i punti
-     *  della zona insieme e prova davvero il migliore di ogni direzione */
-    const buckets = 18, bestQ = new Int32Array(buckets), bestS = new Float64Array(buckets);
-    const insert = (ptsA: number[], before: number[][], ptsB: number[], after: number[][]): boolean => {
-      const a = ptsA.length ? ptsA[ptsA.length - 1] : S, b = ptsB.length ? ptsB[0] : S;
-      used.fill(0);
-      let l0 = 0, u0 = 0, d0 = 0, o0 = 0, r0 = 0;
-      for (const leg of [...before, ...after]) for (const x of leg) {
-        const c = x >> 1, r = x & 1; l0 += C.len[c]; u0 += r ? C.down[c] : C.up[c]; d0 += r ? C.up[c] : C.down[c]; o0 += C.road[c];
-        if (used[c]) r0 += C.len[c]; used[c] = 1;
-      }
-      if (!fwd.run(a, false, used, 4, maxCost, stopSearch) || !bwd.run(b, true, used, 4, maxCost, stopSearch)) return false;
-      bestS.fill(Infinity);
-      for (let q = 0; q < C.n; q++) {
-        if (!fwd.done[q] || !bwd.done[q] || q === a || q === b) continue;
-        // arriva e riparte dalla stessa parte: è una coda, conta solo se lì si vuole andare
-        if (!turnOk[q] && fwd.P[q] >> 1 === bwd.P[q] >> 1) continue;
-        const l = l0 + fwd.L[q] + bwd.L[q], u = u0 + fwd.U[q] + bwd.U[q], d = d0 + fwd.W[q] + bwd.W[q];
-        const s = rate(deviation(l, u, d), 2 * (r0 + fwd.R[q] + bwd.R[q]), o0 + fwd.O[q] + bwd.O[q], l) + wrongWay[q] * 0.5;
-        const k = sector[q]; if (s < bestS[k]) { bestS[k] = s; bestQ[k] = q; }
-        if (isGoal[q]) { if (s < bestS[16]) { bestS[17] = bestS[16]; bestQ[17] = bestQ[16]; bestS[16] = s; bestQ[16] = q; } else if (s < bestS[17]) { bestS[17] = s; bestQ[17] = q; } }
-      }
-      for (let k = 0; k < buckets; k++) if (bestS[k] < Infinity) {
-        const q = bestQ[k];
-        consider([...ptsA, q, ...ptsB], [...before, fwd.path(q, false), bwd.path(q, true), ...after]);
-      }
-      return true;
-    };
-
-    const skipSets = (req.skip ?? []).map(k => k.split('.').map(x => parseInt(x, 36)));
-    /** Già mostrato: la chiave porta 24 tratti presi a distanza uguale lungo il giro */
-    const shown = (f: Found) => {
-      if (!skipSets.length) return false;
-      const edges = new Set<number>();
-      for (const x of f.arcs) for (let k = C.pieceStart[x >> 1]; k < C.pieceStart[(x >> 1) + 1]; k++) edges.add(A.edge[C.piece[k] >> 1]);
-      return skipSets.some(s => s.filter(e => edges.has(e)).length >= s.length * SAME);
-    };
-    const share = (x: Found, y: Found) => {
-      for (const p of x.arcs) used[p >> 1] = 1;
-      let common = 0;
-      for (const p of y.arcs) if (used[p >> 1] === 1) { common += C.len[p >> 1]; used[p >> 1] = 2; }
-      for (const p of x.arcs) used[p >> 1] = 0;
-      return common / Math.min(x.len - x.rep / 2, y.len - y.rep / 2);
-    };
-    const ranked = () => [...pool.values()].sort((x, y) => x.score - y.score);
-    const isGood = (f: Found) => f.dev <= 0.08 && f.rep < f.len * 0.12 && f.way < 0.15;
-    const enough = () => {
-      used.fill(0);
-      const sel: Found[] = [];
-      for (const f of ranked().slice(0, 80)) {
-        if (!isGood(f) || shown(f) || sel.some(o => share(o, f) >= SAME)) continue;
-        sel.push(f); if (sel.length === OUT) return true;
-      }
-      return false;
-    };
-
-    // Prima ricerca
-    home.run(S, false, null, 1, Infinity, stopSearch);
-    let minimum: LoopAnswer['minimum'];
-    if (nVia) minimum = viaTours();
-    else {
-      const all: number[] = []; for (let i = 0; i < C.n; i++) if (i !== S && home.done[i]) all.push(i);
-      let pick = all.filter(i => home.D[i] > T * 0.1 && home.D[i] < T * 0.42);
-      if (pick.length < 12) pick = all;
-      const bySector = Array.from({ length: 16 }, () => [] as number[]);
-      for (const i of pick) bySector[sector[i]].push(i);
-      // A salti di 5 settori su 16, per guardare subito da tutte le parti; con una direzione si comincia da lì
-      const full = bySector.map((_, i) => bySector[(i * 5) % 16]).filter(x => x.length);
-      if (req.direction !== undefined) full.sort((x, y) => wrongWay[x[0]] - wrongWay[y[0]]);
-      const wanted = goalV.filter(v => v >= 0 && home.done[v]);
-      for (let i = 0; i < 48; i++) {
-        if (performance.now() > stopSearch) break;
-        const S1 = full[i % full.length]; if (!S1) break;
-        const p = wanted.length && i % 3 === 2 ? wanted[(i / 3 | 0) % wanted.length] : S1[rnd(S1.length)];
-        if (!insert([p], [home.path(p, false)], [], [])) break;
-        if (i >= 5 && i % 3 === 2 && enough()) break;
-      }
-    }
-    // Riparazione: dai migliori si toglie un punto e si cerca di nuovo il posto giusto, o se ne aggiunge uno
-    for (let i = 0, still = 0, last = Infinity; i < 60 && performance.now() < stopSearch; i++) {
-      if (i % 4 === 0 && enough()) break;
-      const top = ranked().slice(0, 14); if (!top.length) break;
-      if (top[0].score < last - 0.005) { last = top[0].score; still = 0; } else if (++still > 24) break; // non migliora più
-      const f = top[Math.min(rnd(top.length), rnd(top.length))], n = f.pts.length;
-      const free = f.pts.flatMap((v, k) => (isVia[v] ? [] : [k]));
-      if (free.length && (rnd(10) < 6 || n >= 3 + nVia)) {
-        const k = free[rnd(free.length)];
-        insert(f.pts.slice(0, k), f.legs.slice(0, k), f.pts.slice(k + 1), f.legs.slice(k + 2));
-      } else {
-        const k = rnd(n + 1);
-        insert(f.pts.slice(0, k), f.legs.slice(0, k), f.pts.slice(k), f.legs.slice(k + 1));
-      }
-    }
-
-    /** Ordine dei posti obbligati (tutti: sono al massimo 5), giri che li toccano e, se avanza strada, un punto in più */
-    function viaTours(): LoopAnswer['minimum'] {
-      const ids = [S, ...viaV], cost = ids.map(v => { fwd.run(v, false, null, 1, Infinity, stopSearch); return ids.map(w => fwd.D[w]); });
-      const orders: { o: number[]; c: number }[] = [];
-      const walk = (o: number[], left: number[], c: number) => {
-        const last = o.length ? o[o.length - 1] : 0;
-        if (!left.length) { orders.push({ o, c: c + cost[last][0] }); return; }
-        for (const x of left) walk([...o, x], left.filter(y => y !== x), c + cost[last][x]);
-      };
-      walk([], viaV.map((_, i) => i + 1), 0);
-      orders.sort((x, y) => x.c - y.c);
-      let min: LoopAnswer['minimum'];
-      const tour = (o: number[], pen: number, avoid: number[][] = []) => {
-        used.fill(0);
-        for (const leg of avoid) for (const x of leg) used[x >> 1] = 1;
-        const legs: number[][] = []; let at = S;
-        for (const v of [...o.map(x => ids[x]), S]) {
-          if (!fwd.run(at, false, used, pen, Infinity, stopSearch, v) || !fwd.done[v]) return null;
-          const p = fwd.path(v, false); for (const x of p) used[x >> 1] = 1;
-          legs.push(p); at = v;
-        }
-        return legs;
-      };
-      for (const { o } of orders.slice(0, 6)) {
-        const pts = o.map(x => ids[x]), short = tour(o, 1), loop = tour(o, 4), mid = tour(o, 1.8);
-        const other = loop && tour(o, 4, loop), third = other && tour(o, 4, [...loop, ...other]); // altre vie per gli stessi posti
-        for (const legs of [short, mid, loop, other, third]) if (legs) consider(pts, legs);
-        if (short && !min) {
-          let l = 0, u = 0, d = 0;
-          for (const leg of short) for (const x of leg) { const c = x >> 1, r = x & 1; l += C.len[c]; u += r ? C.down[c] : C.up[c]; d += r ? C.up[c] : C.down[c]; }
-          const h = (walkSeconds(l, u, d) * pace) / 3600;
-          if ((km && l / 1000 > km * 1.02) || (hours && h > hours * 1.02)) min = { km: l / 1000, hours: h };
-        }
-        if (!loop || min) { if (performance.now() > stopSearch) break; continue; }
-        for (let k = 0; k < loop.length; k++) if (!insert(pts.slice(0, k), loop.slice(0, k), pts.slice(k), loop.slice(k + 1))) break;
-        if (enough()) break;
-      }
-      return min;
-    }
-
-    // ---------------------------------------------------------- scelta e tappe
-    used.fill(0);
-    const list = ranked().filter(f => !shown(f)).slice(0, 60);
-    const lines = new Map<Found, number>();
-    const twice = (f: Found) => { let v = lines.get(f); if (v === undefined) lines.set(f, v = parallelM(g, A, C, f.arcs)); return v; };
-    list.slice(0, 20).forEach(f => { if (performance.now() < t0 + budget * 0.7) f.score += (twice(f) * 1.2) / f.len; });
-    list.sort((x, y) => x.score - y.score);
-    const chosen: Found[] = [], loops: { p: LoopProposal; s: number }[] = [], maker = new StopMaker(g, A);
-    let tries = 0, slowest = 0;
-    for (const f of list) {
-      if (loops.length === OUT || tries >= 14) break;
-      const now = performance.now();
-      if (tries && now + slowest * 1.2 > t0 + budget) break;
-      if (chosen.some(o => share(o, f) >= SAME)) continue;
-      if (loops.length && f.score > loops[0].s + 1) break;
-      tries++;
-      const p = proposal(f);
-      slowest = Math.max(slowest, performance.now() - now);
-      if (p) { chosen.push(f); loops.push({ p, s: f.score }); }
-    }
-    loops.sort((x, y) => Number(y.p.good) - Number(x.p.good) || x.s - y.s);
-    return { loops: loops.map(x => x.p), ...(loops.length ? {} : { why: A.closed && !pool.size ? 'isolated' as const : 'nothing' as const }), ...(minimum ? { minimum } : {}), ms: 0 };
-
-    function proposal(f: Found): LoopProposal | null {
-      const seq: number[] = [];
-      for (const x of f.arcs) {
-        const c = x >> 1, s = C.pieceStart[c], e = C.pieceStart[c + 1];
-        if (x & 1) for (let k = e - 1; k >= s; k--) seq.push(C.piece[k] ^ 1); else for (let k = s; k < e; k++) seq.push(C.piece[k]);
-      }
-      // Tappe obbligate: posti chiesti e, con il loro nome, cime e rifugi toccati
-      const at = (area: number) => { for (let i = 0; i < seq.length; i++) if ((seq[i] & 1 ? A.a[seq[i] >> 1] : A.b[seq[i] >> 1]) === area) return i + 1; return -1; };
-      const fixed: { i: number; at: [number, number]; name?: string }[] = [];
-      for (let i = 0; i < nVia; i++) {
-        const k = A.spot[i + 1] === A.spot[0] ? 0 : at(A.spot[i + 1]); if (k < 0) return null;
-        const name = (req.prefer ?? []).find(p => crowM(p.lat, p.lon, req.via[i][0], req.via[i][1]) < 60)?.name;
-        if (k > 0) fixed.push({ i: k, at: vias[i].at, ...(name ? { name } : {}) });
-      }
-      const goalNames: string[] = [];
-      goals.forEach((x, i) => {
-        const v = A.spot[1 + nVia + i], k = v < 0 ? -1 : at(v); if (k <= 0) return;
-        goalNames.push(x.name);
-        if (goalNames.length <= NAMED_STOPS && !fixed.some(o => o.i === k || o.name === x.name)) fixed.push({ i: k, at: [x.snap.lat, x.snap.lon], name: x.name });
-      });
-      fixed.sort((x, y) => x.i - y.i);
-      const made = maker.make(seq, start!.at, fixed.filter(x => x.i < seq.length), ok);
-      if (!made) return null;
-
-      // Da qui solo i numeri del pianificatore
-      const coords: [number, number][] = [], parts: RouteResult['parts'] = [];
-      let lengthM = 0, upM = 0, downM = 0, sec = 0;
-      for (const leg of made.legs) {
-        lengthM += leg.lengthM; upM += leg.upM; downM += leg.downM; sec += leg.seconds;
-        for (let i = coords.length ? 1 : 0; i < leg.coords.length; i++) coords.push(leg.coords[i]);
-        for (const x of leg.parts) {
-          const last = parts[parts.length - 1];
-          if (last && last.attr === x.attr && last.ref === x.ref) last.lengthM += x.lengthM; else parts.push({ ...x });
-        }
-      }
-      let maxSac = 0, unknownSacM = 0, roadM = 0, ferrata = false;
-      for (const x of parts) {
-        const kind = attrKind(x.attr), sac = attrSac(x.attr);
-        if (sac > maxSac) maxSac = sac;
-        if (!sac && (kind === 0 || kind === 4)) unknownSacM += x.lengthM;
-        if (kind === 2 || kind === 3) roadM += x.lengthM;
-        if (kind === 4) ferrata = true;
-      }
-      const seconds = sec * pace, repeatedM = Math.min(lengthM, f.rep + twice(f));
-      const off: LoopProposal['off'] = {
-        ...(km !== undefined ? { km: lengthM / 1000 / km - 1 } : {}), ...(up !== undefined ? { up: upM / up - 1 } : {}),
-        ...(hours !== undefined ? { hours: seconds / 3600 / hours - 1 } : {}),
-      };
-      const good = Object.values(off).every(x => Math.abs(x) <= 0.15) && repeatedM < lengthM * 0.2;
-      return { key: loopKey(A, seq), coords, lengthM, upM, downM, seconds, maxSac, unknownSacM, ferrata, repeatedM, roadM, parts, off, good, goals: [...new Set(goalNames)], stops: made.stops, profile: made.profile };
-    }
-  }
+  return answer(result);
 }
 
-/** 24 tratti presi a distanza uguale: bastano per riconoscere un giro uguale o quasi */
-function loopKey(A: Area, seq: number[]): string {
-  let total = 0; for (const x of seq) total += A.len[x >> 1];
-  const out: string[] = []; let acc = 0, k = 0;
-  for (const x of seq) { acc += A.len[x >> 1]; while (k < 24 && acc >= ((k + 0.5) / 24) * total) { out.push(A.edge[x >> 1].toString(36)); k++; } }
-  return out.join('.');
+/** I tre giri da mostrare: dal più bello, diversi fra loro, e solo se il pianificatore li sa rifare */
+function choose(search: LoopSearch, z: Zone, t0: number, budget: number): LoopAnswer {
+  const minimum = search.minimum(), again = z.ask.shown.length > 0;
+  // «Altre proposte»: finiti i giri come quello chiesto, meglio dirlo che mostrare avanzi
+  const leftover = (f: Found) => again && ((f.dev > 0.3 && !minimum) || (f.rep + f.beside > f.len * MOSTLY_BACK && !z.vias.length));
+  const loops: { p: LoopProposal; f: Found }[] = [], list = search.best(t0 + budget * 0.7);
+  let slowest = 0, failed = 0;
+  for (let i = 0; i < list.length; i++) {
+    const f = list[i];
+    if (loops.length === OUT || (loops.length && f.score > loops[0].f.score + 1)) break;
+    const now = performance.now();
+    if (now + slowest * 1.2 > t0 + budget) break;
+    if (loops.some(o => search.same(o.f, f)) || search.shown(f)) continue;
+    search.refine(f);
+    if (leftover(f)) continue;
+    const p = propose(z, f);
+    slowest = Math.max(slowest, performance.now() - now);
+    if (p) loops.push({ p, f });
+    // I più belli chiedono tutti troppe tappe: si passa subito alle vie che il pianificatore farebbe da sé
+    else if (++failed === 8 && !loops.length) list.splice(i + 1, 0, ...list.filter(x => x.plain));
+  }
+  loops.sort((x, y) => Number(y.p.good) - Number(x.p.good) || x.f.score - y.f.score);
+  const why = z.A.closed && !search.pool.size ? 'isolated' as const : 'nothing' as const;
+  return { loops: loops.map(x => x.p), ...(loops.length ? {} : { why }), ...(minimum ? { minimum } : {}), ms: 0 };
 }
 
-/** Metri fatti accanto a un altro pezzo dello stesso giro, a meno di 25 m e nella stessa direzione (o contraria). I tornanti
- *  non contano: lungo il giro devono distare almeno 600 m. I tratti rifatti uguali sono già contati a parte. */
-function parallelM(g: TrailGraph, A: Area, C: Core, arcs: number[]): number {
-  const STEP = 20, seen = new Map<number, number>();
-  for (const x of arcs) seen.set(x >> 1, (seen.get(x >> 1) ?? 0) + 1);
-  const X: number[] = [], Y: number[] = [], DX: number[] = [], DY: number[] = [], skip: boolean[] = [];
-  let kx = 0, rest = 0, px = NaN, py = NaN;
-  for (const x of arcs) {
-    const c = x >> 1, n = C.pieceStart[c + 1] - C.pieceStart[c], twice = seen.get(c)! > 1;
-    for (let i = 0; i < n; i++) {
-      const pc = x & 1 ? C.piece[C.pieceStart[c + 1] - 1 - i] ^ 1 : C.piece[C.pieceStart[c] + i], p = pc >> 1, e = A.edge[p];
-      const la: number[] = [A.lat[A.a[p]]], lo: number[] = [A.lon[A.a[p]]];
-      if (A.t0[p] === 0 && A.t1[p] === 1) for (let k = g.ptStart[e]; k < g.ptStart[e + 1]; k++) { la.push(g.pts[k * 2] / 1e6); lo.push(g.pts[k * 2 + 1] / 1e6); }
-      la.push(A.lat[A.b[p]]); lo.push(A.lon[A.b[p]]);
-      if (pc & 1) { la.reverse(); lo.reverse(); }
-      if (!kx) kx = Math.cos((la[0] * Math.PI) / 180) * 111195;
-      for (let k = 0; k < la.length; k++) {
-        const qx = lo[k] * kx, qy = la[k] * 111195;
-        if (px === px) {
-          const dx = qx - px, dy = qy - py, d = Math.hypot(dx, dy);
-          for (; rest < d; rest += STEP) { X.push(px + (dx * rest) / d); Y.push(py + (dy * rest) / d); DX.push(dx / d); DY.push(dy / d); skip.push(twice); }
-          rest -= d;
-        }
-        px = qx; py = qy;
-      }
+function propose({ A, C, ok, req, ask, start, vias, goals, maker }: Zone, f: Found): LoopProposal | null {
+  const seq: number[] = [];
+  for (const x of f.arcs) {
+    const c = x >> 1, s = C.pieceStart[c], e = C.pieceStart[c + 1];
+    if (x & 1) for (let k = e - 1; k >= s; k--) seq.push(C.piece[k] ^ 1); else for (let k = s; k < e; k++) seq.push(C.piece[k]);
+  }
+  // Tappe obbligate: posti chiesti e, con il loro nome, cime e rifugi toccati
+  const heads = seq.map(x => (x & 1 ? A.a[x >> 1] : A.b[x >> 1])), at = (v: number) => heads.indexOf(v) + 1;
+  const fixed: FixedStop[] = [], names = new Set<string>();
+  for (let i = 0; i < vias.length; i++) {
+    const v = A.spot[1 + i], k = v === A.spot[0] ? 0 : at(v);
+    if (!k) { if (v === A.spot[0]) continue; return null; }
+    const name = (req.prefer ?? []).find(p => flatM(p.lat, p.lon, req.via[i][0], req.via[i][1]) < 60)?.name;
+    fixed.push({ i: k, at: vias[i].at, ...(name ? { name } : {}) });
+  }
+  goals.forEach(({ name, snap }, i) => {
+    const v = A.spot[1 + vias.length + i], k = v < 0 ? 0 : at(v); if (!k) return;
+    names.add(name);
+    if (names.size <= NAMED_GOALS && !fixed.some(o => o.i === k || o.name === name)) fixed.push({ i: k, at: [snap.lat, snap.lon], name });
+  });
+  fixed.sort((x, y) => x.i - y.i);
+  const made = maker.make(seq, start.at, fixed.filter(x => x.i < seq.length), ok);
+  if (!made) return null;
+
+  // Da qui solo i numeri del pianificatore
+  const coords: [number, number][] = [], parts: RouteResult['parts'] = [];
+  let lengthM = 0, upM = 0, downM = 0, seconds = 0;
+  for (const leg of made.legs) {
+    lengthM += leg.lengthM; upM += leg.upM; downM += leg.downM; seconds += leg.seconds * ask.pace;
+    for (let i = coords.length ? 1 : 0; i < leg.coords.length; i++) coords.push(leg.coords[i]);
+    for (const x of leg.parts) {
+      const last = parts[parts.length - 1];
+      if (last && last.attr === x.attr && last.ref === x.ref) last.lengthM += x.lengthM; else parts.push({ ...x });
     }
   }
-  const N = X.length, cells = new Map<number, number[]>(), GAP = 600 / STEP, key = (x: number, y: number) => x * 4_000_003 + y;
-  for (let i = 0; i < N; i++) { const k = key(Math.floor(X[i] / 25), Math.floor(Y[i] / 25)); const l = cells.get(k); if (l) l.push(i); else cells.set(k, [i]); }
-  let run = 0, total = 0;
-  for (let i = 0; i < N; i++) {
-    let hit = false;
-    if (!skip[i]) {
-      const cx = Math.floor(X[i] / 25), cy = Math.floor(Y[i] / 25);
-      for (let a = -1; a <= 1 && !hit; a++) for (let b = -1; b <= 1 && !hit; b++) for (const j of cells.get(key(cx + a, cy + b)) ?? []) {
-        const gap = Math.abs(i - j);
-        if (Math.min(gap, N - gap) > GAP && !skip[j] && Math.hypot(X[i] - X[j], Y[i] - Y[j]) < 25 && Math.abs(DX[i] * DX[j] + DY[i] * DY[j]) > 0.8) { hit = true; break; }
-      }
-    }
-    if (hit) run += STEP; else { if (run >= 60) total += run; run = 0; }
-  }
-  return total + (run >= 60 ? run : 0);
+  const metres = (is: (attr: number) => boolean) => parts.reduce((s, x) => s + (is(x.attr) ? x.lengthM : 0), 0);
+  const repeatedM = Math.min(lengthM, f.rep + f.beside), off: LoopProposal['off'] = {
+    ...(ask.km ? { km: lengthM / 1000 / ask.km - 1 } : {}), ...(ask.up ? { up: upM / ask.up - 1 } : {}),
+    ...(ask.hours ? { hours: seconds / 3600 / ask.hours - 1 } : {}),
+  };
+  return {
+    key: traceKey(f.trace!), coords, lengthM, upM, downM, seconds,
+    maxSac: Math.max(0, ...parts.map(x => attrSac(x.attr))),
+    unknownSacM: metres(a => !attrSac(a) && (attrKind(a) === 0 || attrKind(a) === 4)),
+    ferrata: parts.some(x => attrKind(x.attr) === 4),
+    repeatedM, roadM: metres(isRoad), asphaltM: metres(isAsphalt), parts, off,
+    good: Object.values(off).every(x => Math.abs(x) <= GOOD_OFF) && repeatedM < lengthM * GOOD_BACK,
+    goals: [...names], stops: made.stops, profile: made.profile,
+  };
 }
 
 // ---------------------------------------------------------------- tappe

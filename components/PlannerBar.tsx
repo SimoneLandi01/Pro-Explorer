@@ -10,9 +10,9 @@ import { Choice, CloseButton, ICON_BUTTON, InfoButton, SECTION_TITLE, SheetHandl
 import RouteProfile, { type ProfilePoint } from './RouteProfile.tsx';
 import StopList from './StopList.tsx';
 
-/** bar: solo la barra; menu: i tre puntini; stops e profile: pannello tirato su */
-export type PlannerView = 'bar' | 'menu' | 'stops' | 'profile';
-export const isPlannerSheet = (v: PlannerView) => v === 'stops' || v === 'profile';
+/** bar: solo la barra; menu: i tre puntini; stops, profile e loop (proponi un giro): pannello tirato su */
+export type PlannerView = 'bar' | 'menu' | 'stops' | 'profile' | 'loop';
+export const isPlannerSheet = (v: PlannerView) => v === 'stops' || v === 'profile' || v === 'loop';
 
 export interface PlannerBarProps {
   view: PlannerView;
@@ -41,6 +41,9 @@ export interface PlannerBarProps {
   onOutAndBack: () => void;
   onToggleLoop: () => void;
   onStartHere?: () => void;
+  onProposeLoop: () => void;
+  /** «Proponi un giro»: il contenuto del pannello quando view è loop */
+  loopFinder: ReactNode;
   onClear: () => void;
   onExport: () => void;
   onSave: () => void;
@@ -126,6 +129,8 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         {view === 'menu' && (
           <div data-planner-menu className="absolute bottom-full left-0 mb-2 max-h-[70vh] w-[290px] max-w-full overflow-y-auto scroll-tondo rounded-2xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
+            <button type="button" data-tour="draw-loop" onClick={props.onProposeLoop} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-semibold text-emerald-300 active:bg-zinc-800"><Route size={18} /> Proponi un giro</button>
+            <div className="my-1 border-t border-zinc-800" />
             <Item icon={<ArrowUpDown size={18} className="text-zinc-400" />} label="Inverti il verso" onClick={props.onReverse} off={!two} />
             <Item tour="draw-back" icon={<ArrowLeftRight size={18} className="text-zinc-400" />} label="Andata e ritorno" onClick={props.onOutAndBack} off={!two} />
             <Item icon={<Repeat size={18} className="text-zinc-400" />} label="Chiudi ad anello" onClick={props.onToggleLoop} off={!two} on={loop} />
@@ -148,15 +153,15 @@ export default function PlannerBar(props: PlannerBarProps) {
         )}
 
         <div className="flex h-14 items-center">
-          <button type="button" data-planner-head aria-expanded={sheet} aria-label={sheet ? 'Chiudi tappe e profilo' : 'Tappe e profilo'} disabled={!stops.length}
+          <button type="button" data-planner-head aria-expanded={sheet} aria-label={sheet ? 'Chiudi tappe e profilo' : 'Tappe e profilo'} disabled={!stops.length && !sheet}
             className="flex h-full min-w-0 flex-1 touch-none flex-col justify-center gap-1.5 text-left"
             onPointerDown={e => { swipe.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
             onPointerUp={e => { if (swipe.current !== null) lift(e.clientY - swipe.current); swipe.current = null; }}
             onPointerCancel={() => { swipe.current = null; }}
             onClick={() => setView(sheet ? 'bar' : 'stops')}>
-            <SheetHandle className={stops.length ? '' : 'opacity-0'} />
+            <SheetHandle className={stops.length || sheet ? '' : 'opacity-0'} />
             <span data-planner-stats className="flex h-6 w-full items-center justify-between gap-2 whitespace-nowrap pr-1 text-white">
-              {st ? (
+              {view === 'loop' ? <span className="text-[15px] font-black">Proponi un giro</span> : st ? (
                 <>
                   <span className="text-[15px] font-black">{km(st.totalDistance)}</span>
                   <span className="text-[15px] font-black">{fmtDuration(Math.round(st.totalTimeSeconds / 60))}</span>
@@ -174,12 +179,12 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         {sheet && (
           <div data-planner-sheet>
-            <div role="tablist" className="mb-2 grid grid-cols-2 gap-2">
+            {view !== 'loop' && <div role="tablist" className="mb-2 grid grid-cols-2 gap-2">
               <Choice label={`Tappe (${stops.length})`} on={view === 'stops'} onPick={() => setView('stops')} />
               <Choice label="Profilo" on={view === 'profile'} onPick={() => setView('profile')} />
-            </div>
+            </div>}
             <div data-planner-scroll className="mb-2 h-[44vh] overflow-y-auto overscroll-contain">
-              {view === 'stops' ? (
+              {view === 'loop' ? props.loopFinder : view === 'stops' ? (
                 <StopList stops={stops} loop={loop} route={computing ? null : route} onMove={props.onMove} onRemove={props.onRemove} onToggleStraight={props.onToggleStraight} onShow={props.onShow} onSearch={props.onSearch} />
               ) : st && route && route.points.length >= 2 ? (
                 <div className={computing ? 'opacity-50' : ''}>
@@ -212,7 +217,7 @@ export default function PlannerBar(props: PlannerBarProps) {
               <Crosshair size={17} /> {props.straight ? 'Tappa · dritta' : 'Tappa al mirino'}
             </button>
           )}
-          <button type="button" data-tour="draw-done" disabled={!ready} onClick={props.onSave} className="h-11 shrink-0 rounded-xl bg-emerald-700 px-3.5 text-[13px] font-black text-white active:bg-emerald-800 disabled:bg-zinc-800 disabled:text-zinc-500">Salva</button>
+          {view !== 'loop' && <button type="button" data-tour="draw-done" disabled={!ready} onClick={props.onSave} className="h-11 shrink-0 rounded-xl bg-emerald-700 px-3.5 text-[13px] font-black text-white active:bg-emerald-800 disabled:bg-zinc-800 disabled:text-zinc-500">Salva</button>}
         </div>
       </div>
     </>

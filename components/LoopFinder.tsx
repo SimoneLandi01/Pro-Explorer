@@ -1,4 +1,5 @@
 // «Proponi un giro»: richiesta e tre giri a confronto, dentro il pannello del pianificatore (docs/gruppo-6-pianificatore.md, passo 2).
+import { getDistance } from '../utils/geo';
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { LoopAnswer, LoopProposal } from '../services/loopGenerator.ts';
@@ -8,11 +9,17 @@ import { Choice, SECTION_TITLE } from './PanelUi.tsx';
 import SafeRange from './SafeRange.tsx';
 
 export interface LoopFinderProps {
-  /** Da dove parte: prima tappa, oppure il punto sotto il mirino */
+  /** Da dove parte: nome della prima tappa, vuoto se è il punto sotto il mirino */
   from: string;
   /** Altre tappe già messe: il giro ci passa per forza */
   through: string[];
+  /** Tappe oltre il massimo, lasciate fuori: si dice */
+  dropped?: number;
   onSearch: (form: LoopForm, skip: string[]) => Promise<LoopAnswer | null>;
+  /** Tappe diverse: si ricomincia */
+  key?: string;
+  /** Dov'è la partenza chiesta: se il giro comincia più in là lo si scrive */
+  start?: { lat: number; lng: number };
   /** Disegna i giri sulla mappa, quello scelto in evidenza; lista vuota: li toglie */
   onPreview: (loops: LoopProposal[], selected: number) => void;
   onUse: (loop: LoopProposal) => void;
@@ -23,24 +30,26 @@ const ROADS = [['few', 'Poche'], ['some', 'Qualcuna'], ['any', 'Indifferente']] 
 const SIDES = [[null, 'Tutte'], [0, 'Nord'], [90, 'Est'], [180, 'Sud'], [270, 'Ovest']] as const;
 
 /** Perché non è uscito nessun giro, detto con quello che si può fare */
-export function whyText(a: LoopAnswer | null, through: string[]): string {
+export function whyText(a: LoopAnswer | null, through: string[], from = ' '): string {
   if (!a) return 'Per cercare giri serve la mappa Montagna: scaricala da Impostazioni › Mappe offline.';
   if (a.loops.length) return '';
-  if (a.why === 'no-trail') return 'Qui vicino non ci sono sentieri: sposta la partenza.';
+  if (a.why === 'no-trail') return `Qui vicino non ci sono sentieri: ${from ? 'sposta la partenza' : 'premi «Alla mappa», sposta la mappa e riprova'}.`;
   if (a.why === 'isolated') return 'Dalla partenza i sentieri non portano lontano con questa difficoltà: spostala o alza la difficoltà massima.';
   if (a.why === 'via-too-far') {
     const names = (a.unreachableVia ?? []).map(i => through[i]).filter(Boolean);
-    return `${names.length ? names.join(', ') : 'Una tappa'}: da qui non ci si arriva con questa difficoltà.`;
+    return `${names.length ? names.join(', ') : 'Una tappa'}: è lontana dai sentieri, o da qui non ci si arriva con questa difficoltà. Spostala o toglila.`;
   }
   if (a.minimum) return `Passando da tutte le tappe il giro più corto è di ${fmtNum(a.minimum.km, 1)} km, ${fmtDuration(a.minimum.hours * 60)}.`;
   return 'Nessun giro così da qui: prova a cambiare misura, difficoltà o partenza.';
 }
 
 /** Quello che distingue un giro dagli altri; quello che non torna con la richiesta si dice */
-export function loopNotes(l: LoopProposal): string[] {
+export function loopNotes(l: LoopProposal, start?: { lat: number; lng: number }): string[] {
+  const away = start ? getDistance(start.lat, start.lng, l.stops[0].lat, l.stops[0].lng) * 1000 : 0;
   const pct = (x: number) => `${Math.round((x / l.lengthM) * 100)}%`, wide = (x?: number) => x !== undefined && Math.abs(x) > 0.15;
   const off = (['km', 'up', 'hours'] as const).filter(k => wide(l.off[k])).map(k => `${l.off[k]! > 0 ? 'più' : 'meno'} ${k === 'km' ? 'distanza' : k === 'up' ? 'salita' : 'tempo'} di quanto chiesto`);
   return [
+    away > 60 ? `parte a ${Math.round(away / 10) * 10} m dal punto scelto` : '',
     ...off,
     l.ferrata ? 'via ferrata' : '',
     l.repeatedM > 0.1 * l.lengthM ? `${pct(l.repeatedM)} sulla stessa strada` : '',
@@ -49,14 +58,16 @@ export function loopNotes(l: LoopProposal): string[] {
   ].filter(Boolean);
 }
 
-export default function LoopFinder({ from, through, onSearch, onPreview, onUse }: LoopFinderProps) {
+export default function LoopFinder({ from, start, through, dropped = 0, onSearch, onPreview, onUse }: LoopFinderProps) {
   const [form, setForm] = useState<LoopForm>(loadLoopForm);
   const [answer, setAnswer] = useState<LoopAnswer | null | undefined>(undefined);
   const [selected, setSelected] = useState(0);
   const [busy, setBusy] = useState(false);
+  const [noMore, setNoMore] = useState(false);
   const seen = useRef<string[]>([]);
   const turn = useRef(0);
-  const change = (p: Partial<LoopForm>) => setForm(f => { const next = { ...f, ...p }; saveLoopForm(next); return next; });
+  // Una misura cambiata annulla la ricerca in corso: la risposta sarebbe quella di prima
+  const change = (p: Partial<LoopForm>) => { turn.current++; setBusy(false); setForm(f => { const next = { ...f, ...p }; saveLoopForm(next); return next; }); };
 
   const preview = useRef(onPreview);
   preview.current = onPreview;
@@ -67,11 +78,13 @@ export default function LoopFinder({ from, through, onSearch, onPreview, onUse }
   const search = async (more: boolean) => {
     const mine = ++turn.current;
     if (!more) seen.current = [];
-    setBusy(true);
+    setBusy(true); setNoMore(false);
     const a = await onSearch(form, seen.current).catch(() => ({ loops: [], why: 'nothing', ms: 0 }) as LoopAnswer);
     if (mine !== turn.current) return;
     seen.current = [...seen.current, ...(a?.loops ?? []).map(l => l.key)];
-    setAnswer(a); setSelected(0); setBusy(false);
+    setBusy(false);
+    if (more && !a?.loops.length) { setNoMore(true); return; } // si tengono quelli già trovati
+    setAnswer(a); setSelected(0);
   };
 
   if (loops.length) {
@@ -80,7 +93,7 @@ export default function LoopFinder({ from, through, onSearch, onPreview, onUse }
       <div data-loop-results>
         <div role="radiogroup" aria-label="Giri proposti" className="space-y-2">
           {loops.map((l, i) => {
-            const notes = loopNotes(l);
+            const notes = loopNotes(l, start);
             return (
               <button key={l.key} type="button" role="radio" aria-checked={i === selected} data-loop={i + 1} onClick={() => setSelected(i)}
                 className={`block min-h-11 w-full rounded-xl border px-3 py-1.5 text-left ${i === selected ? 'border-emerald-500 bg-emerald-950/60' : 'border-zinc-700 bg-zinc-800'}`}>
@@ -93,6 +106,7 @@ export default function LoopFinder({ from, through, onSearch, onPreview, onUse }
             );
           })}
         </div>
+        {noMore ? <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">Non ce ne sono altri così da qui.</p> : loops.length < 3 && <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">{seen.current.length > loops.length ? 'Altri così da qui non ce ne sono. Con «Cambia» e una nuova ricerca tornano i primi.' : <>{loops.length === 1 ? 'Da qui trovo solo questo' : 'Da qui trovo solo questi'}: per averne altri cambia misura, difficoltà o partenza.</>}</p>}
         <div className="mt-2 grid grid-cols-3 gap-2 pb-1">
           <Choice role="switch" label="Cambia" on={false} onPick={() => { turn.current++; setBusy(false); setAnswer(undefined); }} />
           <button type="button" disabled={busy} onClick={() => void search(true)} className="touch min-h-9 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">{busy ? 'Cerco…' : 'Altri giri'}</button>
@@ -102,10 +116,10 @@ export default function LoopFinder({ from, through, onSearch, onPreview, onUse }
     );
   }
 
-  const why = answer === undefined ? '' : whyText(answer, through);
+  const why = answer === undefined ? '' : whyText(answer, through, from);
   return (
     <div data-loop-form className="space-y-3 pb-1">
-      <p className="text-sm leading-snug text-zinc-300">Da <b className="text-zinc-100">{from}</b>{through.length > 0 && <>, passando da <b className="text-zinc-100">{through.join(', ')}</b></>}. Si torna alla partenza.</p>
+      <p className="text-sm leading-snug text-zinc-300">{from ? <>Da <b className="text-zinc-100">{from}</b></> : <>Dal punto <b className="text-zinc-100">«Partenza»</b> sulla mappa</>}{through.length > 0 && <>, passando da <b className="text-zinc-100">{through.join(', ')}</b></>}. Si torna alla partenza.{dropped > 0 && ` Al massimo ${through.length} tappe: le altre ${dropped} non contano.`}</p>
       <div>
         <p className={`${SECTION_TITLE} mb-1.5`}>Quanto lungo: una misura, o due insieme</p>
         <div className="grid grid-cols-3 gap-2">{LOOP_GOALS.map(g => <Choice key={g.id} role="switch" label={g.label} on={form.goals.includes(g.id)} onPick={() => change({ goals: toggleGoal(form.goals, g.id) })} />)}</div>

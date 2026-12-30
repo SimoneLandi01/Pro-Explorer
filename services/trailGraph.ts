@@ -23,7 +23,44 @@ export const attrSac = (a: number) => (a >> 3) & 7;
 export const attrSurface = (a: number) => (a >> 6) & 3;
 
 const CELL = 0.005; // gradi, circa 500 m
-const cellKey = (lat: number, lon: number) => Math.floor(lat / CELL) * 100000 + Math.floor(lon / CELL);
+
+/** Coda con priorità su vettori fissi: esce sempre il costo più basso. Cresce solo se serve */
+export class Heap {
+  f: Float64Array; v: Int32Array; n = 0;
+  constructor(cap = 1024) { this.f = new Float64Array(cap); this.v = new Int32Array(cap); }
+  push(f: number, v: number) {
+    if (this.n === this.f.length) {
+      const F = new Float64Array(this.n * 2), V = new Int32Array(this.n * 2);
+      F.set(this.f); V.set(this.v); this.f = F; this.v = V;
+    }
+    const F = this.f, V = this.v;
+    let i = this.n++;
+    while (i > 0) { const p = (i - 1) >> 1; if (F[p] <= f) break; F[i] = F[p]; V[i] = V[p]; i = p; }
+    F[i] = f; V[i] = v;
+  }
+  pop(): number {
+    const F = this.f, V = this.v, top = V[0], n = --this.n, lf = F[n], lv = V[n];
+    let i = 0;
+    for (;;) {
+      let c = i * 2 + 1; if (c >= n) break;
+      if (c + 1 < n && F[c + 1] < F[c]) c++;
+      if (F[c] >= lf) break;
+      F[i] = F[c]; V[i] = V[c]; i = c;
+    }
+    F[i] = lf; V[i] = lv;
+    return top;
+  }
+}
+
+/** Per ogni incrocio i tratti che ci toccano, in formato compatto: tratto * 2 + verso (0 da->a, 1 a->da) */
+export function adjacency(n: number, from: ArrayLike<number>, to: ArrayLike<number>) {
+  const adjStart = new Uint32Array(n + 1), adj = new Uint32Array(from.length * 2);
+  for (let i = 0; i < from.length; i++) { adjStart[from[i] + 1]++; adjStart[to[i] + 1]++; }
+  for (let i = 0; i < n; i++) adjStart[i + 1] += adjStart[i];
+  const at = adjStart.slice(0, n);
+  for (let i = 0; i < from.length; i++) { adj[at[from[i]]++] = i * 2; adj[at[to[i]]++] = i * 2 + 1; }
+  return { adjStart, adj };
+}
 
 export function parseTrailGraph(buf: ArrayBuffer): TrailGraph {
   const dv = new DataView(buf);
@@ -40,14 +77,7 @@ export function parseTrailGraph(buf: ArrayBuffer): TrailGraph {
   const attr = new Uint8Array(buf, o, e); o += e;
   const refs = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, o, refBytes)));
 
-  // Adiacenze (formato compatto: per ogni incrocio l'elenco dei tratti che ci toccano)
-  const deg = new Uint32Array(n + 1);
-  for (let i = 0; i < e; i++) { deg[from[i]]++; deg[to[i]]++; }
-  const adjStart = new Uint32Array(n + 1);
-  for (let i = 0; i < n; i++) adjStart[i + 1] = adjStart[i] + deg[i];
-  const fill = adjStart.slice(0, n);
-  const adj = new Uint32Array(adjStart[n]);
-  for (let i = 0; i < e; i++) { adj[fill[from[i]]++] = i * 2; adj[fill[to[i]]++] = i * 2 + 1; }
+  const { adjStart, adj } = adjacency(n, from, to);
 
   // Griglia per trovare in fretta i tratti vicini a un punto
   const cells = new Map<number, number[]>();
@@ -80,7 +110,7 @@ export function edgeCoords(g: TrailGraph, i: number): [number, number][] {
 }
 
 const R = 6371008.8;
-const metersPerDeg = (Math.PI / 180) * R;
+export const metersPerDeg = (Math.PI / 180) * R;
 
 export interface Snap {
   edge: number;
@@ -183,25 +213,39 @@ function partial(g: TrailGraph, edge: number, t0: number, t1: number) {
   return { len: g.len[edge] * f, up: up * f, down: down * f };
 }
 
-function sliceCoords(g: TrailGraph, edge: number, t0: number, t1: number): [number, number][] {
-  const co = edgeCoords(g, edge);
+/** Lunghezza della linea fino a ogni punto, in gradi di latitudine */
+function measure(co: [number, number][]): number[] {
   const cum = [0];
   for (let k = 1; k < co.length; k++) cum.push(cum[k - 1] + Math.hypot(co[k][0] - co[k - 1][0], (co[k][1] - co[k - 1][1]) * Math.cos(co[k][0] * Math.PI / 180)));
-  const total = cum[cum.length - 1] || 1;
-  const at = (t: number): [number, number] => {
-    const d = t * total;
-    for (let k = 1; k < co.length; k++) if (cum[k] >= d) {
-      const f = (d - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1);
-      return [co[k - 1][0] + (co[k][0] - co[k - 1][0]) * f, co[k - 1][1] + (co[k][1] - co[k - 1][1]) * f];
-    }
-    return co[co.length - 1];
-  };
+  return cum;
+}
+
+/** Punto alla frazione t (0..1) della linea */
+export function pointAt(co: [number, number][], t: number, cum = measure(co)): [number, number] {
+  const d = t * (cum[cum.length - 1] || 1);
+  for (let k = 1; k < co.length; k++) if (cum[k] >= d) {
+    const f = (d - cum[k - 1]) / ((cum[k] - cum[k - 1]) || 1);
+    return [co[k - 1][0] + (co[k][0] - co[k - 1][0]) * f, co[k - 1][1] + (co[k][1] - co[k - 1][1]) * f];
+  }
+  return co[co.length - 1];
+}
+
+/** Pezzo della linea di un tratto fra le frazioni t0 e t1, nel verso t0 -> t1 */
+export function sliceCoords(g: TrailGraph, edge: number, t0: number, t1: number): [number, number][] {
+  const co = edgeCoords(g, edge), cum = measure(co), total = cum[cum.length - 1] || 1;
   const lo = Math.min(t0, t1), hi = Math.max(t0, t1);
-  const out: [number, number][] = [at(lo)];
+  const out: [number, number][] = [pointAt(co, lo, cum)];
   for (let k = 1; k < co.length - 1; k++) { const t = cum[k] / total; if (t > lo && t < hi) out.push(co[k]); }
-  out.push(at(hi));
+  out.push(pointAt(co, hi, cum));
   return t1 >= t0 ? out : out.reverse();
 }
+
+/** Vettori di lavoro di findRoute, grandi come la rete: si tengono pronti e dopo ogni ricerca si rimettono a posto solo gli
+ *  incroci visti. Rifarli ogni volta costava più della ricerca. */
+const work = new WeakMap<TrailGraph, { dist: Float64Array; prev: Int32Array; heap: Heap }>();
+/** Le lunghezze della rete sono in metri interi, quindi la stima verso l'arrivo può superare di poco il vero: la ricerca
+ *  continua ancora per questi secondi, altrimenti usciva una via quasi pari invece della più rapida */
+const ROUNDING_S = 5;
 
 /** Percorso più rapido tra due punti agganciati. */
 export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile = 'hike'): RouteResult | null {
@@ -219,30 +263,14 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
     direct = { c: cost(g.attr[a.edge], p.len, p.up, p.down) };
   }
 
-  const n = g.n;
-  const dist = new Float64Array(n).fill(Infinity);
-  const prev = new Int32Array(n).fill(-1); // adj (tratto*2+verso) usato per arrivare
-  const done = new Uint8Array(n);
-  // coda con priorità (heap binario) di [f, vertice]
-  const heapF: number[] = [], heapV: number[] = [];
-  const push = (f: number, v: number) => {
-    let i = heapF.length; heapF.push(f); heapV.push(v);
-    while (i > 0) { const p = (i - 1) >> 1; if (heapF[p] <= f) break; heapF[i] = heapF[p]; heapV[i] = heapV[p]; i = p; }
-    heapF[i] = f; heapV[i] = v;
-  };
-  const pop = () => {
-    const v = heapV[0], lastF = heapF.pop()!, lastV = heapV.pop()!;
-    if (heapF.length) {
-      let i = 0;
-      for (;;) {
-        let c = i * 2 + 1; if (c >= heapF.length) break;
-        if (c + 1 < heapF.length && heapF[c + 1] < heapF[c]) c++;
-        if (heapF[c] >= lastF) break;
-        heapF[i] = heapF[c]; heapV[i] = heapV[c]; i = c;
-      }
-      heapF[i] = lastF; heapV[i] = lastV;
-    }
-    return v;
+  let w0 = work.get(g);
+  if (!w0) work.set(g, w0 = { dist: new Float64Array(g.n).fill(Infinity), prev: new Int32Array(g.n), heap: new Heap(4096) });
+  const { dist, prev, heap } = w0, seen: number[] = []; // prev = adj (tratto*2+verso) usato per arrivare, -2 alla partenza
+  heap.n = 0;
+  const reach = (v: number, c: number, by: number) => {
+    if (c >= dist[v]) return;
+    if (dist[v] === Infinity) seen.push(v);
+    dist[v] = c; prev[v] = by; heap.push(c + h(v), v);
   };
 
   // partenza: dal punto agganciato verso i due estremi del suo tratto
@@ -252,7 +280,7 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
     [g.from[ea], cost(g.attr[ea], toFrom.len, toFrom.up, toFrom.down)],
     [g.to[ea], cost(g.attr[ea], toTo.len, toTo.up, toTo.down)],
   ];
-  for (const [v, c] of startCosts) if (c < dist[v]) { dist[v] = c; prev[v] = -2; push(c + h(v), v); }
+  for (const [v, c] of startCosts) reach(v, c, -2);
 
   // arrivo: dai due estremi del tratto di b fino al punto agganciato
   const eb = b.edge;
@@ -266,19 +294,15 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
   const endCost = new Map(endCosts.map(([v]) => [v, endCosts[side(endCosts, v)][1]]));
   let bestTotal = direct ? direct.c : Infinity, bestEnd = -1;
 
-  while (heapF.length) {
-    const v = pop();
-    if (done[v]) continue;
-    done[v] = 1;
-    if (dist[v] + h(v) >= bestTotal) break;
+  while (heap.n) {
+    const f = heap.f[0], v = heap.pop();
+    if (f >= bestTotal + ROUNDING_S) break;
+    if (f > dist[v] + h(v)) continue; // nel frattempo ci si è arrivati per una via migliore
     const ec = endCost.get(v);
     if (ec !== undefined && dist[v] + ec < bestTotal) { bestTotal = dist[v] + ec; bestEnd = v; }
     for (let k = g.adjStart[v]; k < g.adjStart[v + 1]; k++) {
       const ad = g.adj[k], edge = ad >> 1, rev = ad & 1;
-      const w = rev ? g.from[edge] : g.to[edge];
-      if (done[w]) continue;
-      const c = dist[v] + cost(g.attr[edge], g.len[edge], rev ? g.down[edge] : g.up[edge], rev ? g.up[edge] : g.down[edge]);
-      if (c < dist[w]) { dist[w] = c; prev[w] = ad; push(c + h(w), w); }
+      reach(rev ? g.from[edge] : g.to[edge], dist[v] + cost(g.attr[edge], g.len[edge], rev ? g.down[edge] : g.up[edge], rev ? g.up[edge] : g.down[edge]), ad);
     }
   }
 
@@ -286,8 +310,7 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
   type Piece = { edge: number; t0: number; t1: number };
   let pieces: Piece[];
   if (bestEnd < 0) {
-    if (!direct) return null;
-    pieces = [{ edge: ea, t0: a.t, t1: b.t }];
+    pieces = direct ? [{ edge: ea, t0: a.t, t1: b.t }] : [];
   } else {
     const mid: Piece[] = [];
     let v = bestEnd;
@@ -301,6 +324,9 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
     const endPiece = { edge: eb, t0: side(endCosts, bestEnd), t1: b.t };
     pieces = [startPiece, ...mid, endPiece];
   }
+
+  for (const v of seen) dist[v] = Infinity;
+  if (!pieces.length) return null;
 
   const coords: [number, number][] = [];
   const parts: RouteResult['parts'] = [];
@@ -322,17 +348,20 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
 
 /** Oltre questa distanza dal sentiero la tappa si considera fuori sentiero */
 export const NEAR_TRAIL_M = 400;
-const FAR_TRAIL_M = 1500;
+export const FAR_TRAIL_M = 1500;
+
+/** Il sentiero più vicino: prima entro la distanza normale, poi, se si accetta, fino a `max` */
+export const nearTrail = (g: TrailGraph, [lat, lon]: [number, number], max: number, onlyPart?: number, allowed?: (edge: number) => boolean) =>
+  snapToTrail(g, lat, lon, Math.min(max, NEAR_TRAIL_M), onlyPart, allowed) ?? (max > NEAR_TRAIL_M ? snapToTrail(g, lat, lon, max, onlyPart, allowed) : null);
 
 /** Aggancia le tappe in modo che si possano unire. Il sentiero più vicino può essere un pezzetto isolato: da lì non si va da
  *  nessuna parte e tra le tappe restava una linea dritta. Lontano dai sentieri è dritto solo l'ultimo pezzo, non tutto il tratto. */
 export function snapStops(g: TrailGraph, points: [number, number][]): (Snap | null)[] {
-  const near = (la: number, lo: number, part?: number) => snapToTrail(g, la, lo, NEAR_TRAIL_M, part) ?? snapToTrail(g, la, lo, FAR_TRAIL_M, part);
-  const snaps = points.map(p => near(...p));
+  const snaps = points.map(p => nearTrail(g, p, FAR_TRAIL_M));
   const { of, main } = connected(g), partOf = (s: Snap) => of[g.from[s.edge]];
   const found = snaps.filter(s => !!s);
   if (found.every(s => partOf(s) === partOf(found[0]))) return snaps;
-  return snaps.map((s, i) => (!s || partOf(s) === main ? s : near(...points[i], main) ?? s));
+  return snaps.map((s, i) => (!s || partOf(s) === main ? s : nearTrail(g, points[i], FAR_TRAIL_M, main) ?? s));
 }
 
 /** Percorsi tra tappe consecutive; null dove non c'è un sentiero che le unisce */

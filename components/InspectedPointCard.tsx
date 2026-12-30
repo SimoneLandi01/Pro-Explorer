@@ -74,8 +74,8 @@ function TrailStats({ trail, speeds, expanded }: { trail: TrailSummary; speeds: 
   );
 }
 
-/** Altezza di tutta la colonna dei pulsanti a destra, + e − compresi */
-const SIDE_BUTTONS = 350;
+/** Altezza di tutta la colonna dei pulsanti a destra: Bussola, Mappe, Posizione, + e − */
+const SIDE_BUTTONS = 246;
 /** La scheda è larga come lo schermo: i pulsanti della mappa le salgono sopra (--scheda-punto, letta in App.tsx).
  *  Se non c'è posto per tutti spariscono + e −: si zooma con due dita. */
 const measureCard = (card: HTMLDivElement) => {
@@ -115,7 +115,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         if (dy < -40 && !isInspectedExpanded) setIsInspectedExpanded(true);
         else if (dy > 40 && isInspectedExpanded && e.currentTarget.scrollTop <= 0) setIsInspectedExpanded(false);
       }}
-      className={`absolute left-2.5 right-2.5 sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
+      className={`absolute left-2.5 right-2.5 sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-[22rem] max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
     >
       {/* Maniglia: trascinando si allarga o riduce la scheda */}
       <SheetHandle className="-mt-1 mb-1.5" />

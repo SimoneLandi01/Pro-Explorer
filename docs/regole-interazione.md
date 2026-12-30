@@ -12,13 +12,17 @@ Richiesta del proprietario (21/12/2026): «molta coerenza». Queste regole valgo
 
 ## Pulsanti della mappa
 
-I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, meteo in basso a sinistra.
+Disposizione scelta dal proprietario il 30/12/2026, provata da lui (misure in `docs/richieste-27-12-2026.md`):
+
+- in alto, prima fila: Lista, Cerca, targhetta «Senza rete», 3D, Filtri; seconda fila: Sport sotto la Lista, filtri attivi (chip) in mezzo, Percorsi sotto i Filtri;
+- in basso a destra, dall'alto: Bussola (solo a mappa girata), Mappe, Posizione, + e −;
+- in basso a sinistra: SOS, sotto il meteo con la scala accanto.
 
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
 2. **Si apre una scheda** (pressione lunga): la scheda è larga come lo schermo e i pulsanti le salgono sopra, come con la scheda della traccia (proprietario, 30/12/2026; prima la scheda lasciava libera la colonna). Se manca il posto spariscono solo + e −. Con la scheda allargata i pulsanti restano sotto: si riduce o si chiude la scheda.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
 4. **Il pianificatore è un ambiente a sé** (proprietario, 30/12/2026). Il tocco sulla mappa mette le tappe; con un menu, il pannello o una tappa scelta aperti, il primo tocco li chiude e basta. Restano ricerca, Filtri, 3D, Mappe e posizione, sopra la barra. Non ci sono Lista, omino, percorsi, + −, SOS e meteo: si ritrovano chiudendolo con la X, e le tappe restano in sospeso nella riga verde in alto. La barra è alta sempre uguale, così il mirino sta fermo: avvisi e domande («Aggiungi …», «Togli») compaiono sopra la barra. Indietro chiude una cosa alla volta.
-   **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
+   **Mentre si sceglie la casa** restano Mappe, posizione e SOS.
    **Taglia, unisci o ripara traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
    Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.
 5. **Ricerca**: un pulsante quadrato uguale su Mappa e Lista, arancione se c'è un testo cercato; apre la ricerca a tutto schermo. **Ricerca aperta**: la barra in alto è sempre visibile.
