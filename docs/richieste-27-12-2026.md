@@ -51,7 +51,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 45 | Download delle mappe anche a schermo spento o fuori dall'app, con notifica di stato | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | **fatto, 1.9.40 e APK 1.1.11** |
-| 48 | Giri in tenda: guardare bene la mappa per capire dove si può piantare la tenda. «Una cosa complessa e da fare con calma» | 8 | da fare, dopo la 32 (`docs/gruppo-8-tenda.md`) |
+| 48 | Giri in tenda: guardare bene la mappa per capire dove si può piantare la tenda. «Una cosa complessa e da fare con calma». Guardare i servizi e le app che li segnalano già; aggiungerli anche nei Filtri | 8 | da fare, dopo la 32 (`docs/gruppo-8-tenda.md`) |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 
