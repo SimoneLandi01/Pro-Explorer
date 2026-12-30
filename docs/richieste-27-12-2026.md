@@ -35,7 +35,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
 | 30 | Widget dell'app | 5 | fatto con la 1.9.37: meteo, mappa, registra e uscita in corso; in futuro altri widget configurabili |
 | 31 | Legenda delle icone della mappa | 3 | fatto con la 1.9.19: menu Mappe, in fondo, e Impostazioni › Guida dell'app |
-| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare il passo 3; passi 1 e 2 fatti con la 1.10.0 e la 1.11.0 (`docs/gruppo-6-pianificatore.md`) |
+| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare il resto di «Tutto»; passi 1 e 2 fatti con la 1.10.0 e la 1.11.0, passo 3 «Completa» con la 1.12.0 (`docs/gruppo-6-pianificatore.md`) |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | fatto con la 1.9.37 |
 | 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |
 | 35 | Ricavare più informazioni da un file GPX | 2 bis | fatto (1.9.11): stesso documento |
@@ -52,6 +52,11 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | **fatto, 1.9.40 e APK 1.1.11** |
 | 48 | Giri in tenda: guardare bene la mappa per capire dove si può piantare la tenda. «Una cosa complessa e da fare con calma». Guardare i servizi e le app che li segnalano già; aggiungerli anche nei Filtri | 8 | da fare, dopo la 32 (`docs/gruppo-8-tenda.md`) |
+| 49 | 30/12/2026: «Categoria di ricerca, le icone cambiano in base al tipo. Se cerco bagno deve apparire nella ricerca la categoria bagno che mi mostra tutti i bagni» | 6 | da fare |
+| 50 | 30/12/2026: «In tour, punti lungo percorso sul profilo altimetrico, anche in giro proposto» | 6 | fatto con la 1.12.0 |
+| 51 | 30/12/2026: «Più giorni meteo» (oggi la scheda Meteo ne ha 3) | 6 | da fare |
+| 52 | 30/12/2026: «Preferiti in mappa non funziona» | 6 | fatto con la 1.12.0: difetto 217, trovato nel codice e provato sul telefono (scenario `preferiti`). Da confermare dal proprietario che era questo |
+| 53 | 30/12/2026: «Anche colori profilo per tipo di terreno» | 6 | fatto con la 1.12.0: «Pendenza» o «Fondo» al posto di «Colori: sì/no» (scelta del proprietario, 30/12/2026), anche per i GPX importati |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 

@@ -15,7 +15,7 @@ const coordinates = Array.from({ length: 30 }, (_, i) => [11.8, 46.48 + (0.02 * 
 let online = true;
 const route = () => computeHikingTourRoute(stops, false, 'hike');
 const bar = async (profile = 'hike', computing = false) => {
-  const props = { view: 'bar', route: await route(), stops, profile, computing, place: null, picked: null };
+  const props = { view: 'bar', route: await route(), stops, profile, computing, place: null, picked: null, pois: [], details: {} };
   return renderToStaticMarkup(<PlannerBar {...(props as unknown as Parameters<typeof PlannerBar>[0])} />);
 };
 

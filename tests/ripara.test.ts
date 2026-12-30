@@ -39,6 +39,13 @@ const expectOn = (m: MatchResult, truth: P[]) => {
 };
 
 describe('riparazione della traccia', () => {
+  it('dice fondo e numero dei sentieri percorsi, senza inventarli fuori', () => {
+    const v = [at(0, 0), at(300, 0), at(600, 0)], e = [{ a: 0, b: 1, attr: 64, ref: 1 }, { a: 1, b: 2, attr: 128, ref: 0 }];
+    const g = parseTrailGraph(graphFile(v, e.map(x => ({ ...x, len: 300, up: 0, down: 0 })), ['', '601']));
+    const track = record([...v, at(600, 300)]), m = matchTrack(g, track)!, x = (i: number) => Math.round(length(track.slice(0, Math.round(i) + 1)) / 100);
+    expect(m.trails.map(t => [t.attr, t.ref, Math.abs(x(t.to) - x(t.from) - 3) <= 1])).toEqual([[64, '601', true], [128, '', true]]);
+    expect(m.trails.at(-1)!.to).toBeLessThan(track.length * 0.75);
+  });
   it('tornanti a 30 metri uno dall\'altro: li segue tutti, senza scorciatoie', () => {
     const hairpins = [at(0, 0), at(300, 0), at(300, 30), at(0, 30), at(0, 60), at(300, 60), at(300, 90), at(0, 90)];
     const g = net(hairpins, hairpins.slice(1).map((_, i) => [i, i + 1]));

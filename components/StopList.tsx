@@ -1,8 +1,9 @@
 // Elenco delle tappe del pianificatore: si riordinano trascinando la maniglia (prima c'erano due freccine da 20 punti).
 import { useEffect, useRef, useState, type PointerEvent as Press } from 'react';
-import { GripVertical, Search } from 'lucide-react';
+import { GripVertical, Moon, Search } from 'lucide-react';
 import type { ComputedTourRoute, TourWaypoint } from '../services/osmService.ts';
 import { dropIndex } from '../utils/tourStops.ts';
+import { canSleepAt, nightAt } from '../utils/tripPlan.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { CloseButton, ICON_BUTTON } from './PanelUi.tsx';
 
@@ -17,11 +18,14 @@ interface Props {
   onToggleStraight: (index: number) => void;
   onShow: (stop: TourWaypoint) => void;
   onSearch: () => void;
+  /** Tappe che sono un rifugio o un bivacco: lì si può dormire */
+  huts: boolean[];
+  onNight: (index: number | null) => void;
 }
 
 interface Drag { from: number; to: number; dy: number; height: number }
 
-export default function StopList({ stops, loop, route, onMove, onRemove, onToggleStraight, onShow, onSearch }: Props) {
+export default function StopList({ stops, loop, route, onMove, onRemove, onToggleStraight, onShow, onSearch, huts, onNight }: Props) {
   const list = useRef<HTMLOListElement>(null);
   const [drag, setDrag] = useState<Drag | null>(null);
   const live = useRef<{ from: number; to: number; centers: number[]; height: number; y0: number; y: number; scroll0: number; frame: number } | null>(null);
@@ -72,7 +76,7 @@ export default function StopList({ stops, loop, route, onMove, onRemove, onToggl
     return i;
   };
 
-  const n = stops.length, noEle = !!route?.stats.elevationUnknown;
+  const n = stops.length, night = nightAt(stops, loop), noEle = !!route?.stats.elevationUnknown;
   return (
     <>
       <ol ref={list} data-stop-list className="relative">
@@ -92,11 +96,15 @@ export default function StopList({ stops, loop, route, onMove, onRemove, onToggl
                   <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-white ${at === 0 ? 'bg-emerald-600' : at === n - 1 && !loop ? 'bg-orange-600' : 'border border-emerald-400 bg-zinc-900 text-emerald-300'}`}>{at + 1}</span>
                   <span className="truncate text-sm font-semibold text-zinc-100">{s.name}</span>
                 </button>
+                {(night === i || (huts[i] && canSleepAt(n, loop, i))) && (
+                  <button type="button" data-stop-night aria-label={`Dormi a ${s.name}`} title="Dormi qui" aria-pressed={night === i} onClick={() => onNight(night === i ? null : i)}
+                    className={`${ICON_BUTTON} ${night === i ? '!text-orange-400' : ''}`}><Moon size={18} fill={night === i ? 'currentColor' : 'none'} /></button>
+                )}
                 <CloseButton label={`Togli ${s.name}`} onClick={() => onRemove(i)} />
               </div>
               {/* Sempre alta uguale: durante il calcolo l'elenco non deve saltare sotto il dito */}
               <div className="flex h-9 items-center gap-1 pl-3 text-xs text-zinc-400">
-                {leg && <span className="min-w-0 truncate">{fmtNum(leg.distanceKm, 1)} km · {fmtDuration(leg.durationMinutes)} · <span className="text-orange-400">↑ {noEle ? '–' : leg.elevationGain}</span> <span className="text-sky-400">↓ {noEle ? '–' : leg.elevationLoss}</span> m</span>}
+                {leg && <span className="min-w-0 truncate">{night > 0 && (i === 0 || i === night) && <b data-day-start className="text-zinc-200">Giorno {i ? 2 : 1} · </b>}{fmtNum(leg.distanceKm, 1)} km · {fmtDuration(leg.durationMinutes)} · <span className="text-orange-400">↑ {noEle ? '–' : leg.elevationGain}</span> <span className="text-sky-400">↓ {noEle ? '–' : leg.elevationLoss}</span> m</span>}
                 {!drag && (i + 1 < n || loop) && n > 1 && (
                   <button type="button" onClick={() => onToggleStraight(next)} title="Tratto sui sentieri o in linea retta"
                     className={`touch ml-auto min-h-9 shrink-0 px-2 text-xs font-semibold ${stops[next].via?.length ? 'text-zinc-300' : stops[next].straight ? 'text-amber-300' : 'text-zinc-300'}`}>

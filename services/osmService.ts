@@ -2140,6 +2140,8 @@ export interface TourWaypoint {
   straight?: boolean;
   /** Forma del tratto che arriva qui (tappe da una traccia GPX), dalla tappa prima a questa: la linea la segue */
   via?: [number, number][];
+  /** Qui si dorme: ora di ripartenza del giorno dopo (utils/tripPlan.ts) */
+  night?: string;
 }
 
 export interface TourLegSummary {

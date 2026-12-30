@@ -7,8 +7,10 @@ import { activityName } from '../services/gpxFile.ts';
 import { ownCandidate, placesAlong } from '../services/profilePlaces.ts';
 import { signalAt } from '../services/signalData.ts';
 import { LEVELS, NETWORKS, type NetworkId } from '../services/signalModel.ts';
-import { altitudeBands, arrivalAndSunset, BAND_M, longestClimb, longestGap, routeShape, signalAlong, signalStops, type LinePoint, type steepestStretch, type Stretch } from '../services/trackFacts.ts';
+import { altitudeBands, BAND_M, longestClimb, longestGap, routeShape, signalAlong, signalStops, type LinePoint, type steepestStretch, type Stretch } from '../services/trackFacts.ts';
 import { tripSeconds } from '../services/departure.ts';
+import { trackNight, tripDays, valueAt, waterGap } from '../utils/tripPlan.ts';
+import { DayArrival } from './DayArrivals.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import SiteLink from './SiteLink.tsx';
@@ -70,14 +72,16 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
   const stops = useMemo(() => {
     const at = (types: POIType[]) => {
       const all = new Map([...pois, ...(track.waypoints ?? [])].filter(p => types.includes(p.type)).map(p => [p.id, p]));
-      return longestGap(placesAlong(line, [...all.values()].map(ownCandidate)).map(p => p.dist), total);
+      return placesAlong(line, [...all.values()].map(ownCandidate));
     };
-    return { water: at([POIType.FOUNTAIN]), hut: at([POIType.REFUGE, POIType.BIVOUAC]) };
+    return { water: waterGap(at([POIType.FOUNTAIN]), total), hut: longestGap(at([POIType.REFUGE, POIType.BIVOUAC]).map(p => p.dist), total) };
   }, [line, pois, track.waypoints]);
   const signal = useSignalAlong(track, line, operator);
   const [open, setOpen] = useState(false);
   const { desc, link, type } = track.info ?? {}, activity = activityName(type), longText = !!desc && desc.length > 180;
-  const end = line[line.length - 1], sun = end && track.stats.elevationUnknown !== true && arrivalAndSunset(end, departureDate, departureTime, tripSeconds(track.stats, speeds));
+  // Salita ignota: i tempi non valgono, meglio niente. Con una notte in mezzo ogni giorno ha il suo arrivo
+  const sec = tripSeconds(track.stats, speeds), days = track.stats.elevationUnknown || !(sec > 0) ? [] : tripDays(total, sec, trackNight(track, sec), departureDate, departureTime);
+  const endOf = (km: number) => ({ lat: valueAt(line.map(p => p.dist), line.map(p => p.lat), km), lng: valueAt(line.map(p => p.dist), line.map(p => p.lng), km) });
   const gap = (g: Stretch | null, none: string) => (!g ? none : `per ${len(g.km)}, ${where(g)}`);
 
   const rows: [string, React.ReactNode][] = [];
@@ -89,12 +93,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
   rows.push(['Senza rifugi', gap(stops.hut, 'nessun rifugio o bivacco lungo il percorso')]);
   if (signal !== 'no') rows.push([`Segnale ${NETWORKS.find(n => n.id === operator)?.name ?? ''}`.trim(), signal === 'calcolo' ? 'calcolo…'
     : `circa ${signal.pct}% del percorso${signal.none ? `; assente per ${len(signal.none.km)}, ${where(signal.none)}` : ''} (stima)`]);
-  if (sun) {
-    const dark = sun.beforeSunrise || sun.marginMin < 0;
-    const light = sun.beforeSunrise ? `col buio, prima dell'alba (${sun.sunrise})` : `${fmtDuration(Math.abs(sun.marginMin))} ${sun.marginMin < 0 ? 'dopo il' : 'prima del'} tramonto (${sun.sunset})`;
-    rows.push(['Arrivo', <span key="sun" className={dark ? 'text-red-300' : sun.marginMin < 60 ? 'text-amber-300' : ''}>
-      circa alle {sun.arrival}{sun.days ? (sun.days === 1 ? ' del giorno dopo' : `, ${sun.days} giorni dopo`) : ''} col tuo passo, partendo alle {departureTime}: {light}</span>]);
-  }
+  days.forEach((d, i) => rows.push([days.length > 1 ? `Arrivo, giorno ${i + 1}` : 'Arrivo', <DayArrival key="sun" end={endOf(d.toKm)} day={d} pace=" col tuo passo" />]));
 
   return (
     <div data-track-facts data-tour="track-facts" className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">

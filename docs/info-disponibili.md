@@ -100,3 +100,27 @@ Un anno di previsioni vere di Open-Meteo, dal 1/12/2025 al 30/11/2026. «Volte»
 **Scelta del proprietario (30/12/2026): Tutto, configurabile.** Ogni pericolo ha il suo interruttore.
 
 Il gelo va avvisato solo quando arriva dopo giorni senza: in quota si va sotto zero metà dell'anno.
+
+## Bagni e altri servizi nella ricerca (richiesta 49, misura del 30/12/2026)
+
+Oggi i bagni sono solo disegnati sulla mappa Montagna: non hanno nome e la ricerca non li conosce. Contati in OpenStreetMap nel riquadro dell'archivio dei punti; costo A (solo aggiornamento dell'app). Dei 3.068 bagni, 2.558 sono aperti a tutti: 54% dice se si paga, 43% se è accessibile in sedia a rotelle, 28% l'accesso, 6% gli orari, 2% ha un nome.
+
+| Misura | Cosa si potrebbe cercare |
+|---|---|
+| Essenziale | bagni, con distanza e «gratis» o «a pagamento» se si sa |
+| **Completa (consigliata)** | anche farmacie (2.423), bancomat e banche (4.415), alimentari (5.114), stazioni dei treni (376), funivie (3.406 stazioni), uffici turistici (581), defibrillatori (2.064) |
+| Tutto | anche fermate dell'autobus (32.446), benzinai (3.626), ricarica auto (2.781), ospedali (368), negozi di sport (898) |
+
+Ogni categoria con la sua icona, la stessa sulla mappa, nella ricerca e nella scheda. **Scelta del proprietario: da chiedere.**
+
+## Più giorni di meteo (richiesta 51, misura del 30/12/2026)
+
+La scheda Meteo scarica 3 giorni e mostra le prossime 24 ore. Open-Meteo ne dà fino a 16, gratis; per quattro dati all'ora la risposta passa da 3 KB (3 giorni) a 6 (7 giorni) e 14 (16 giorni).
+
+| Misura | Cosa si vedrebbe |
+|---|---|
+| Essenziale | 7 giorni in una riga ciascuno: tempo, minima e massima, pioggia |
+| **Completa (consigliata)** | 7 giorni; toccandone uno si apre ora per ora con vento, zero termico e neve. Dal quinto giorno la scritta «meno sicuro» |
+| Tutto | 16 giorni, con gli ultimi solo come tendenza |
+
+**Scelta del proprietario: da chiedere.**

@@ -50,11 +50,11 @@ describe('due punti a confronto', () => {
     const html = renderToStaticMarkup(<RouteProfile points={north(6, () => 0)} totalSeconds={7200} index={100} pair={400} />);
     expect(html.match(/data-profile-span.*?<\/div>/)![0]).not.toMatch(/%|\d m</);
   });
-  it('il pianificatore resta com\'era', () => {
+  it('il pianificatore non ha il confronto; ha i punti lungo il percorso (proprietario, 30/12/2026)', () => {
     const html = renderToStaticMarkup(<RouteProfile points={north(2, () => 1000)} totalSeconds={60} />);
     expect(html).toContain('tieni premuto'); expect(html).toContain('&gt;30%');
     expect(html).not.toMatch(/data-profile-(span|place|cursor)/);
-    expect(readFileSync('components/PlannerBar.tsx', 'utf8')).not.toMatch(/\bpair=|\bplaces=/);
+    expect(readFileSync('components/PlannerBar.tsx', 'utf8')).not.toMatch(/\bpair=/);
   });
 });
 

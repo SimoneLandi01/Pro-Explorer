@@ -83,6 +83,7 @@ export default function SideMenu(props: SideMenuProps) {
             {selectedTypes.length === 0 && !(inList && count === 0) && (
               <p data-filter-note className="mt-2 text-xs text-zinc-400">
                 {inList ? 'Nessun tipo scelto: la Lista li mostra tutti.'
+                  : f.showFavoritesOnly ? 'Nessun tipo scelto: sulla mappa ci sono tutti i tuoi preferiti.'
                   : others > 0 ? 'Scegli almeno un tipo: gli altri filtri valgono solo per i tipi scelti.'
                   : 'Nessun tipo scelto: sulla mappa restano solo i simboli piccoli.'}
               </p>

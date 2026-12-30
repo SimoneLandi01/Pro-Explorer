@@ -5,6 +5,7 @@ import { readTrailGraphFile } from './offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from './trailRouter.worker';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import type { MatchResult } from './trackMatch';
+import { trailSegments, type ProfilePoint } from './elevationProfile';
 import type { LoopAnswer, LoopRequest } from './loopGenerator';
 
 type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
@@ -72,6 +73,12 @@ export async function matchOnTrailGraph(points: [number, number][]): Promise<Mat
   const r = await call({ type: 'match', points });
   if (!r.ok) throw new Error((r as { error: string }).error);
   return r.type === 'match' ? r.result : null;
+}
+
+/** Sentieri percorsi da una traccia, per i colori del fondo nel profilo; null se la rete non c'è o nessun sentiero corrisponde. */
+export async function segmentsOnTrailGraph(points: ProfilePoint[]) {
+  const m = await matchOnTrailGraph(points.map(p => [p.lat, p.lng]));
+  return m && m !== 'no-network' && m.trails.length ? trailSegments(points, m.trails) : null;
 }
 
 /** Giri ad anello dalla partenza (services/loopGenerator.ts). 'no-network': la rete dei sentieri non è scaricata. */

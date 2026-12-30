@@ -3,9 +3,13 @@ import { getDistance } from '../utils/geo';
 import { useEffect, useRef, useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { LoopAnswer, LoopProposal } from '../services/loopGenerator.ts';
+import type { ComputedTourRoute } from '../services/osmService.ts';
+import { useRoutePlaces, useRoutePoints } from '../hooks/useRoutePlaces.ts';
+import type { POI } from '../types.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { loadLoopForm, LOOP_GOALS, saveLoopForm, toggleGoal, type LoopForm } from '../utils/loopForm.ts';
 import { Choice, SECTION_TITLE } from './PanelUi.tsx';
+import RouteProfile, { type ProfilePoint } from './RouteProfile.tsx';
 import SafeRange from './SafeRange.tsx';
 
 export interface LoopFinderProps {
@@ -23,7 +27,15 @@ export interface LoopFinderProps {
   /** Disegna i giri sulla mappa, quello scelto in evidenza; lista vuota: li toglie */
   onPreview: (loops: LoopProposal[], selected: number) => void;
   onUse: (loop: LoopProposal) => void;
+  /** Per segnare cime, rifugi e acqua sul profilo del giro scelto */
+  pois?: POI[];
+  favorites?: Set<string>;
+  onProfilePoint?: (p: ProfilePoint | null) => void;
 }
+
+/** Giro con il percorso già rifatto dal pianificatore: da lì viene il profilo */
+export type ShownLoop = LoopProposal & { route?: ComputedTourRoute };
+const NO_POIS: POI[] = [];
 
 const GRADES = [[1, 'T1'], [2, 'T2'], [3, 'T3'], [4, 'T4'], [6, 'T5–T6']] as const;
 const ROADS = [['few', 'Poche'], ['some', 'Qualcuna'], ['any', 'Indifferente']] as const;
@@ -58,7 +70,7 @@ export function loopNotes(l: LoopProposal, start?: { lat: number; lng: number })
   ].filter(Boolean);
 }
 
-export default function LoopFinder({ from, start, through, dropped = 0, onSearch, onPreview, onUse }: LoopFinderProps) {
+export default function LoopFinder({ from, start, through, dropped = 0, onSearch, onPreview, onUse, pois = NO_POIS, favorites, onProfilePoint }: LoopFinderProps) {
   const [form, setForm] = useState<LoopForm>(loadLoopForm);
   const [answer, setAnswer] = useState<LoopAnswer | null | undefined>(undefined);
   const [selected, setSelected] = useState(0);
@@ -71,7 +83,8 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
 
   const preview = useRef(onPreview);
   preview.current = onPreview;
-  const loops = answer?.loops ?? [];
+  const loops: ShownLoop[] = answer?.loops ?? [];
+  const shown = loops[Math.min(selected, loops.length - 1)]?.route, points = useRoutePoints(shown), places = useRoutePlaces(points, pois);
   useEffect(() => { preview.current(loops, selected); }, [answer, selected]);
   useEffect(() => () => { turn.current++; preview.current([], 0); }, []);
 
@@ -106,6 +119,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
             );
           })}
         </div>
+        {shown && <div data-loop-profile className="mt-2"><RouteProfile key={loops[selected]?.key} points={shown.points} segments={shown.segments} totalSeconds={shown.stats.totalTimeSeconds} heightClass="h-24" onHover={onProfilePoint} places={places} favorites={favorites} /></div>}
         {noMore ? <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">Non ce ne sono altri così da qui.</p> : loops.length < 3 && <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">{seen.current.length > loops.length ? 'Altri così da qui non ce ne sono. Con «Cambia» e una nuova ricerca tornano i primi.' : <>{loops.length === 1 ? 'Da qui trovo solo questo' : 'Da qui trovo solo questi'}: per averne altri cambia misura, difficoltà o partenza.</>}</p>}
         <div className="mt-2 grid grid-cols-3 gap-2 pb-1">
           <Choice role="switch" label="Cambia" on={false} onPick={() => { turn.current++; setBusy(false); setAnswer(undefined); }} />

@@ -7,6 +7,7 @@ export interface Stop {
   id: string; name: string; lat: number; lng: number;
   straight?: boolean;
   via?: [number, number][];
+  night?: string;
 }
 
 export const MAX_STOPS = 30;
@@ -58,9 +59,9 @@ export function moveStop<T extends Stop>(stops: T[], from: number, to: number): 
   return relink(stops, out);
 }
 
-/** Tappa trascinata in un altro posto: il nome del luogo di prima non vale più (restava «Rifugio …» in mezzo al bosco) */
+/** Tappa trascinata in un altro posto: nome e notte del luogo di prima non valgono più (restava «Rifugio …» in mezzo al bosco) */
 export function placeStop<T extends Stop & { altitude: number | null }>(stops: T[], index: number, lat: number, lng: number, id: string): T[] {
-  return stops.map((s, i) => (i === index ? { ...s, id, name: AUTO.test(s.name) ? s.name : `Punto ${i + 1}`, lat, lng, altitude: null } : s));
+  return stops.map((s, i) => (i === index ? { ...s, id, name: AUTO.test(s.name) ? s.name : `Punto ${i + 1}`, lat, lng, altitude: null, night: undefined } : s));
 }
 
 /** Toglie una tappa. Le due vicine si uniscono in linea retta solo se erano già così tutti e due i tratti */
@@ -92,7 +93,7 @@ export function outAndBack<T extends Stop>(stops: T[]): T[] | null {
   // Il ritorno verso la tappa j ripete il tratto j→j+1 dell'andata
   const back = stops.slice(0, -1).reverse().map((s, k) => {
     const leg = stops[n - 1 - k];
-    return { ...s, id: `${s.id}-rit-${stamp}-${k}`, straight: !!leg.straight, via: leg.via ? [...leg.via].reverse() : undefined };
+    return { ...s, id: `${s.id}-rit-${stamp}-${k}`, straight: !!leg.straight, night: undefined, via: leg.via ? [...leg.via].reverse() : undefined };
   });
   return [...stops, ...back];
 }

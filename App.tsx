@@ -232,8 +232,10 @@ import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
 import PoiList from './components/PoiList.tsx';
 import { mapView } from './utils/mapView.ts';
-import { hourSky } from './utils/weatherText.ts';
-import { FORECAST_DAYS, forecastHour, forecastHourEnd, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
+import { canSleepAt, hutAt, legMarks, MORNING, nightAt, sameLine, setNight, trackMarks, trackNight, tripChecks, tripDays, walkClock } from './utils/tripPlan.ts';
+import { freezingLevel, weatherAlerts, weatherAlong } from './services/routeWeather.ts';
+import type { ProfilePlace } from './services/profilePlaces.ts';
+import { forecastIsOld, hourMin, isoDay, plannedDeparture, tripSeconds } from './services/departure.ts';
 import { MAX_STOPS, followTrails, moveStop, placeStop, removeStop, nameStops, outAndBack, reverseStops } from './utils/tourStops.ts';
 import { kmMarks, legsAround, lineKey } from './utils/routeMarks.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
@@ -282,7 +284,7 @@ import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CE
 import { createCustomIcon, createClusterIcon, createSelectedPin, countByType, groupZoom, type TypeCounts } from './services/mapIcons.ts';
 import { cardWeather, mapIdsOf, poiIdOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon } from './components/weatherIcons.tsx';
-import { TrackPoint, TrackStats, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
+import { TrackPoint, TrackStats, LoadedTrack, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
 // --- [LOCKED FEATURE] UTILS & GEOMETRY ---
 // DO NOT MODIFY GEOMETRY FUNCTIONS WITHOUT PERMISSION
@@ -859,6 +861,12 @@ export default function App() {
     return v === 1.25 || v === 0.8 ? v : 1;
   });
   useEffect(() => { localStorage.setItem('proexplorer_tour_pace_v1', String(tourPace)); }, [tourPace]);
+  // Partenza del percorso che si disegna: di solito è per domani mattina, non per adesso
+  const [planDeparture, setPlanDeparture] = useState(() => ({ ...plannedDeparture(new Date()), chosen: false }));
+  useEffect(() => {
+    // Riaperto dopo ore: una partenza mai scelta, o di un giorno passato, si rifà
+    if (isDrawingTour) setPlanDeparture(d => (d.chosen && d.date >= isoDay(new Date()) ? d : { ...plannedDeparture(new Date()), chosen: false }));
+  }, [isDrawingTour]);
   const drawStraightRef = useRef(false);
   drawStraightRef.current = drawStraight;
 
@@ -1133,9 +1141,13 @@ export default function App() {
     });
     let leg = br.length - 2;
     for (let i = 0; i < br.length - 1; i++) if (best < br[i + 1]) { leg = i; break; }
+    putStopOnLeg(leg, named ?? { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null });
+    return true;
+  };
+  /** Tappa nuova in mezzo al tratto `leg` del percorso */
+  const putStopOnLeg = (leg: number, at: TourWaypoint) => {
     setTourWaypoints(prev => {
       if (prev.length >= MAX_STOPS) { showToast(`Massimo ${MAX_STOPS} tappe per percorso`); return prev; }
-      const at = named ?? { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null };
       if (leg >= prev.length - 1) {
         // tratto di rientro dell'anello: la tappa va in fondo
         return [...prev, { ...at, straight: prev[0].straight }];
@@ -1146,7 +1158,7 @@ export default function App() {
         // Tratto da traccia GPX: i punti intermedi si dividono nel punto più vicino al tocco
         let cut = 0, cutD = Infinity;
         next.via.forEach(([la, ln], k) => {
-          const d = (la - tap.lat) ** 2 + ((ln - tap.lng) * Math.cos((tap.lat * Math.PI) / 180)) ** 2;
+          const d = (la - at.lat) ** 2 + ((ln - at.lng) * Math.cos((at.lat * Math.PI) / 180)) ** 2;
           if (d < cutD) { cutD = d; cut = k; }
         });
         wp.via = next.via.slice(0, cut + 1);
@@ -1154,7 +1166,22 @@ export default function App() {
       }
       return [...prev.slice(0, leg + 1), wp, ...prev.slice(leg + 1)];
     });
-    return true;
+  };
+  // Notte in un rifugio o bivacco (utils/tripPlan.ts). Quello lungo il percorso che non è ancora una tappa lo diventa
+  const sleepAtStop = (index: number | null) => setTourWaypoints(prev => setNight(prev, index, prev.find(s => s.night)?.night));
+  const sleepAtHut = (hut: ProfilePlace | null) => {
+    if (!hut) { sleepAtStop(null); return; }
+    const at = tourWaypoints.findIndex((s, i) => canSleepAt(tourWaypoints.length, tourLoopBack, i) && !!hutAt(s, [hut.poi]));
+    if (at > 0) { sleepAtStop(at); return; }
+    const r = computedTourRouteRef.current, br = r?.legBreaks;
+    if (!r || !br || tourWaypoints.length >= MAX_STOPS) { showToast(`Massimo ${MAX_STOPS} tappe per percorso`); return; }
+    let leg = 0;
+    while (leg < br.length - 2 && r.points[br[leg + 1]].dist < hut.dist) leg++;
+    const morning = tourWaypoints.find(s => s.night)?.night ?? MORNING;
+    const { lat, lng } = hut.poi.coordinates;
+    setTourWaypoints(prev => setNight(prev, null));
+    putStopOnLeg(leg, { id: newTapId(), name: hut.name, lat, lng, altitude: hut.poi.altitude > 0 ? hut.poi.altitude : null, night: morning });
+    showToast(`Notte a ${hut.name}: aggiunta come tappa`);
   };
 
   /** «Punta» su un punto dell'elenco: direzione e distanza dalla mia posizione. Un altro tocco la toglie. */
@@ -2815,8 +2842,12 @@ export default function App() {
   };
 
   // --- [MODULAR FEATURE 1.3] CALCOLO AUTOMATICO PERCORSO MULTI-TAPPA & RENDERING MAPPA ---
+  // Scegliere dove si dorme non cambia la linea: niente ricalcolo
+  const routeStopsRef = useRef(tourWaypoints);
+  if (!sameLine(routeStopsRef.current, tourWaypoints)) routeStopsRef.current = tourWaypoints;
+  const routeStops = routeStopsRef.current;
   useEffect(() => {
-    if (tourWaypoints.length < 2) {
+    if (routeStops.length < 2) {
       dragLinesRef.current = null;
       setComputedTourRoute(null);
       setIsComputingTour(false);
@@ -2826,7 +2857,7 @@ export default function App() {
     let cancelled = false;
     setIsComputingTour(true);
 
-    computeHikingTourRoute(tourWaypoints, tourLoopBack, tourProfile, tourPace)
+    computeHikingTourRoute(routeStops, tourLoopBack, tourProfile, tourPace)
       .then(res => {
         if (cancelled) return;
         setComputedTourRoute(res);
@@ -2843,7 +2874,7 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [tourWaypoints, tourLoopBack, tourProfile, tourPace]);
+  }, [routeStops, tourLoopBack, tourProfile, tourPace]);
 
   const updateTourPlannerLayer = useCallback(() => {
     const map = mapRef.current;
@@ -2873,6 +2904,7 @@ export default function App() {
     setOverlayData(map, OVERLAY.tour, featureCollection([...lines, ...marks.map(m => ({ type: 'Feature' as const, properties: { kind: 'km', label: `${m.km} km` }, geometry: { type: 'Point' as const, coordinates: [m.lng, m.lat] } }))]));
 
     // 2. Marker numerati per ciascuna tappa (1, 2, 3...)
+    const night = nightAt(tourWaypoints, tourLoopBack);
     tourWaypoints.forEach((wp, idx) => {
       const isStart = idx === 0;
       const isEnd = idx === tourWaypoints.length - 1 && tourWaypoints.length > 1 && !tourLoopBack;
@@ -2890,7 +2922,7 @@ export default function App() {
               ${idx + 1}
             </div>
             <div class="mt-0.5 px-1.5 py-0.2 rounded bg-zinc-950/90 border border-zinc-700 text-[9px] font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">
-              ${escapeHtml(wp.name)}
+              ${idx === night ? 'Notte · ' : ''}${escapeHtml(wp.name)}
             </div>
           </div>
         `,
@@ -2937,11 +2969,13 @@ export default function App() {
       points: computedTourRoute.points,
       stats: { ...computedTourRoute.stats, profileUnknown: computedTourRoute.profileUnknown },
       color: TRACK_COLORS[tracks.length % TRACK_COLORS.length],
-      plan: { stops: tourWaypoints, loop: tourLoopBack, key: lineKey(computedTourRoute.latlngs) },
+      plan: { stops: tourWaypoints, loop: tourLoopBack, key: lineKey(computedTourRoute.latlngs), marks: legMarks(computedTourRoute.points, computedTourRoute.legBreaks, computedTourRoute.legs) ?? undefined, segments: computedTourRoute.segments },
     };
 
     setTracks(prev => [...prev, newTrack]);
     setFocusedTrackId(newTrack.id);
+    // Stessa partenza scelta nel pianificatore: meteo e tramonto restano quelli
+    if (planDeparture.chosen) { setGpxWeatherDepartureDate(planDeparture.date); setGpxWeatherDepartureTime(planDeparture.time); }
     // Le tappe sono salvate con la traccia («Modifica i punti» le riapre): il pianificatore torna vuoto
     closePlanner();
     setTourWaypoints([]);
@@ -2952,7 +2986,7 @@ export default function App() {
     setIsDetailPanelOpen(false);
     centerOnTrack(newTrack, true);
     showToast('Salvato in «I miei percorsi»');
-  }, [computedTourRoute, tourWaypoints, tourLoopBack, tracks.length]);
+  }, [computedTourRoute, tourWaypoints, tourLoopBack, tracks.length, planDeparture]);
 
   // Esporta il percorso pianificato (Tappe + Tracciato completo sui sentieri con quote DEM) in un file .GPX standard
   const exportPlannedTourToGpx = useCallback(() => {
@@ -3365,7 +3399,6 @@ export default function App() {
   }, [selectedExposures, allPois, isOffline, outdoorInfo]);
 
   const passesFilters = useCallback((p: POI, types: POIType[]) => {
-    if (showFavoritesOnly && !favorites.has(p.id)) return false;
     if (!withinHome(p.coordinates, home, homeMaxKm)) return false;
     if (filterByTrack && tracks.length > 0) { 
       const { lat, lng } = p.coordinates;
@@ -3376,7 +3409,7 @@ export default function App() {
     } 
     return matchesPoiFilter(p, {
       types, minAltitude, maxAltitude, exposures: selectedExposures, aspects,
-      water: waterNear, drinkable: filterDrinkable, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
+      water: waterNear, drinkable: filterDrinkable, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen, onlyFavorites: showFavoritesOnly,
     }, favorites.has(p.id));
   }, [home, homeMaxKm, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterDrinkable, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
   // Il punto scelto dalla ricerca si vede anche fuori dai filtri
@@ -4378,7 +4411,6 @@ export default function App() {
   };
 
   // --- [MODULAR FEATURE 1.1] KOMOOT-STYLE SLOPE-COLORED ELEVATION PROFILE ---
-  const [colorChartBySlope, setColorChartBySlope] = useState(true);
 
 
   const nearestWaterSources = useMemo(() => {
@@ -4483,6 +4515,8 @@ export default function App() {
   }, [tracks, userSettings.horizSpeedKmh, userSettings.ascentSpeedMh]);
   const walkSpeeds = { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 };
   const trackTripSec = currentStatsTrack ? Math.round(tripSeconds(currentStatsTrack.stats, walkSpeeds)) : 0;
+  const trackNightNow = currentStatsTrack ? trackNight(currentStatsTrack, trackTripSec) : null;
+  const nightKey = trackNightNow ? `${trackNightNow.km.toFixed(2)} ${trackNightNow.morning}` : undefined;
   // App rimasta aperta da ieri: la partenza scelta è passata, si torna ad adesso
   useEffect(() => {
     const now = new Date();
@@ -4499,155 +4533,35 @@ export default function App() {
       existing.departureDate === gpxWeatherDepartureDate &&
       existing.departureTime === gpxWeatherDepartureTime &&
       existing.tripSeconds === trackTripSec &&
+      existing.night === nightKey &&
       !forecastIsOld(existing.savedAt, Date.now())
     ) {
       return;
     }
 
-    const pts = currentStatsTrack.points;
-    const startIdx = 0;
-    const endIdx = pts.length - 1;
-    let peakIdx = 0;
-    let maxE = -Infinity;
-    pts.forEach((p, idx) => {
-      if (p.ele > maxE) {
-        maxE = p.ele;
-        peakIdx = idx;
-      }
-    });
-
-    // Calcolo tempi di percorrenza progressivi (Partenza -> Quota Max -> Arrivo)
-    const totalDurationSec = trackTripSec;
-
-    const toPeak = pts.slice(0, peakIdx + 1);
-    const gainToPeak = climbAlong(toPeak.map(p => p.ele), toPeak.map(p => p.dist)).up;
-    const munterPeakSec = Math.round((pts[peakIdx].dist / 4) * 3600 + (gainToPeak / 550) * 3600);
-    const munterTotalSec = Math.max(
-      1,
-      Math.round((pts[endIdx].dist / 4) * 3600 + (currentStatsTrack.stats.elevationGain / 550) * 3600)
-    );
-    const peakRatio = Math.min(0.95, Math.max(0.05, munterPeakSec / munterTotalSec));
-    const peakOffsetSec = Math.round(totalDurationSec * peakRatio);
-
-    // Costruzione timestamp di partenza scelto dall'utente
-    const [yr, mo, dy] = gpxWeatherDepartureDate.split('-').map(Number);
-    const [hr, mn] = gpxWeatherDepartureTime.split(':').map(Number);
-    const baseNow = new Date();
-    const startDateObj = new Date(
-      yr || baseNow.getFullYear(),
-      (mo || baseNow.getMonth() + 1) - 1,
-      dy || baseNow.getDate(),
-      Number.isFinite(hr) ? hr : baseNow.getHours(),
-      Number.isFinite(mn) ? mn : 0,
-      0
-    );
-
-    const sampleIndices = [
-      { label: 'Partenza' as const, idx: startIdx, offsetSec: 0 },
-      { label: 'Quota Max' as const, idx: peakIdx, offsetSec: peakOffsetSec },
-      { label: 'Arrivo' as const, idx: endIdx, offsetSec: totalDurationSec },
-    ];
+    const noEle = elesUnknown(currentStatsTrack), pts = noEle ? currentStatsTrack.points.map(p => ({ ...p, ele: NaN })) : currentStatsTrack.points;
+    // Ore di passaggio: lo stesso calcolo del pianificatore, notte compresa
+    const clock = walkClock(pts, trackMarks(currentStatsTrack, trackTripSec));
+    const checks = tripChecks(pts, clock, tripDays(pts[pts.length - 1].dist, trackTripSec, trackNightNow, gpxWeatherDepartureDate, gpxWeatherDepartureTime));
 
     let cancelled = false;
     setIsLoadingGpxWeather(true);
 
-    Promise.all(
-      sampleIndices.map(async s => {
-        const pt = pts[s.idx];
-        const targetDate = new Date(startDateObj.getTime() + s.offsetSec * 1000);
-        const passageTime = `${String(targetDate.getHours()).padStart(2, '0')}:${String(targetDate.getMinutes()).padStart(2, '0')}`;
-
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${pt.lat.toFixed(4)}&longitude=${pt.lng.toFixed(4)}&current=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation&hourly=temperature_2m,weather_code,wind_speed_10m,wind_gusts_10m,precipitation_probability,freezing_level_height&forecast_days=${FORECAST_DAYS}&timezone=auto`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const data = await res.json();
-
-        // Solo dati veri di quell'ora: senza, si dice che mancano
-        const times = Array.isArray(data?.hourly?.time) ? data.hourly.time : [];
-        const hourIdx = forecastHour(times, targetDate), endIdx = forecastHourEnd(times, targetDate);
-        const at = (key: string, idx = hourIdx): number => {
-          const v = data?.hourly?.[key]?.[idx];
-          if (typeof v !== 'number') throw new Error(`meteo senza ${key}`);
-          return v;
-        };
-        const precipProb = data?.hourly?.precipitation_probability?.[endIdx] ?? 0;
-        const freezingLvl = at('freezing_level_height'), rawTemp = at('temperature_2m'), weatherCode = hourSky(at('weather_code'), data.hourly.weather_code[endIdx])!;
-        const windSpeed = at('wind_speed_10m'), windGusts = at('wind_gusts_10m', endIdx);
-
-        // Correzione termica standard (-0.65°C / 100m) rispetto all'elevazione modello se disponibile
-        const modelEle = typeof data?.elevation === 'number' ? data.elevation : pt.ele;
-        const adjustedTemp = Math.round(rawTemp - (pt.ele - modelEle) * 0.0065);
-
-        return {
-          checkpoint: {
-            label: s.label,
-            pointIndex: s.idx,
-            lat: pt.lat,
-            lng: pt.lng,
-            ele: Math.round(pt.ele),
-            temp: adjustedTemp,
-            windSpeed: Math.round(windSpeed),
-            windGusts: Math.round(windGusts),
-            weatherCode,
-            night: isNightAt(pt.lat, pt.lng, targetDate),
-            precipProb: Math.round(precipProb),
-            passageTime,
-          } as GpxWeatherCheckpoint,
-          freezingLvl: Math.round(freezingLvl),
-        };
-      })
-    )
-      .then(results => {
+    weatherAlong(pts, checks)
+      .then(({ checks: checkpoints, savedAt }) => {
         if (cancelled) return;
-        const checkpoints = results.map(r => r.checkpoint);
-        const freezingLevel = results[1].freezingLvl;
-        const alerts: { level: 'danger' | 'warn' | 'ok'; message: string }[] = [];
-
-        const maxGusts = Math.max(...checkpoints.map(c => c.windGusts));
-        const maxPrecipProb = Math.max(...checkpoints.map(c => c.precipProb));
-        const hasStormCode = checkpoints.some(c => c.weatherCode >= 95);
-        const hasRainSnowCode = checkpoints.some(c => c.weatherCode >= 51);
-        const peakEle = checkpoints[1].ele;
-
-        if (hasStormCode) {
-          alerts.push({ level: 'danger', message: 'Allerta Temporali prevista nella fascia oraria di passaggio' });
-        }
-        if (maxGusts >= 45) {
-          alerts.push({
-            level: maxGusts >= 65 ? 'danger' : 'warn',
-            message: `Vento forte in quota: raffiche fino a ${maxGusts} km/h`,
-          });
-        }
-        if (peakEle > freezingLevel) {
-          alerts.push({
-            level: 'warn',
-            message: `Zero termico (${freezingLevel} m) sotto la Quota Max (${peakEle} m) — possibile ghiaccio`,
-          });
-        }
-        if (maxPrecipProb >= 50 || hasRainSnowCode) {
-          alerts.push({
-            level: 'warn',
-            message: `Rischio precipitazioni negli orari di passaggio (prob. max ${maxPrecipProb}%)`,
-          });
-        }
-        if (alerts.length === 0) {
-          alerts.push({
-            level: 'ok',
-            message: 'Condizioni meteo favorevoli negli orari stimati di passaggio',
-          });
-        }
-
         setGpxWeatherWatch(prev => ({
           ...prev,
           [currentStatsTrack.id]: {
             trackId: currentStatsTrack.id,
-            freezingLevel,
+            freezingLevel: freezingLevel(checkpoints),
             departureDate: gpxWeatherDepartureDate,
             departureTime: gpxWeatherDepartureTime,
             tripSeconds: trackTripSec,
-            savedAt: Date.now(),
+            night: nightKey,
+            savedAt,
             checkpoints,
-            alerts,
+            alerts: weatherAlerts(checkpoints),
           },
         }));
       })
@@ -4664,7 +4578,7 @@ export default function App() {
       setIsLoadingGpxWeather(false); // tornando a una partenza già calcolata restava «Calcolo meteo…»
     };
     // isTrackPanelOpen: riaprendo la traccia una previsione vecchia si rifà
-  }, [currentStatsTrack?.id, isTrackPanelOpen, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec]);
+  }, [currentStatsTrack?.id, isTrackPanelOpen, isOffline, gpxWeatherDepartureDate, gpxWeatherDepartureTime, trackTripSec, nightKey]);
 
   // --- [MODULAR FEATURE 1.2 & PEAK CALIBRATION] ANALISI AUTOMATICA SENTIERO, FONDO, DIFFICOLTÀ SAC & QUOTA CIMA OSM ---
   const elesTriedRef = useRef(new Set<string>());
@@ -5548,7 +5462,7 @@ export default function App() {
           loopFinder={loopStart && (() => {
             // La partenza è la prima tappa com'è adesso: si può spostare anche col pannello aperto; cambiate le tappe si ricomincia
             const { via, dropped } = loopVia(tourWaypoints), start = tourWaypoints[0] ?? loopStart;
-            return <LoopFinder key={tourWaypoints.map(w => `${w.id}:${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join('|')} from={start.name} start={start} through={via.map(w => w.name)} dropped={dropped}
+            return <LoopFinder key={tourWaypoints.map(w => `${w.id}:${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join('|')} pois={allPois} favorites={favorites} onProfilePoint={showProfilePointOnMap} from={start.name} start={start} through={via.map(w => w.name)} dropped={dropped}
               onPreview={(loops, selected) => setLoopShown({ loops, selected })}
               onSearch={async (form, skip) => {
                 const prefer = await loopWishes(start, form.peaks, form.huts);
@@ -5557,7 +5471,7 @@ export default function App() {
                 // Stesso calcolo del pianificatore: i numeri qui sono quelli che si ritrovano dopo «Usa questo»
                 const loops = await Promise.all(a.loops.map(async l => {
                   const r = await computeHikingTourRoute(loopStops(l, tourWaypoints, s => ({ ...s, altitude: null }), 'prova'), true, l.profile, tourPace).catch(() => null);
-                  return r?.routingSource === 'offline_trails' ? asPlanned(l, form, r.stats) : l;
+                  return r?.routingSource === 'offline_trails' ? { ...asPlanned(l, form, r.stats), route: r } : l;
                 }));
                 return { ...a, loops };
               }}
@@ -5574,6 +5488,13 @@ export default function App() {
           onMove={moveTourWaypoint} onRemove={removeTourWaypointAt} onToggleStraight={toggleLegStraight}
           onShow={w => { viewBeforeSheetRef.current = null; setPlannerView('bar'); centerAtCrossRef.current(w.lat, w.lng, toMapZoom(14)); }}
           onProfilePoint={showProfilePointOnMap}
+          onNight={sleepAtStop} pois={allPois} favorites={favorites}
+          details={{
+            date: planDeparture.date, time: planDeparture.time, offline: isOffline,
+            onDate: date => setPlanDeparture(d => ({ ...d, date, chosen: true })), onTime: time => setPlanDeparture(d => ({ ...d, time, chosen: true })),
+            onSleep: sleepAtHut, onMorning: time => setTourWaypoints(prev => prev.map(s => (s.night ? { ...s, night: time } : s))),
+            onShowPlace: at => { viewBeforeSheetRef.current = null; setPlannerView('bar'); centerAtCrossRef.current(at.lat, at.lng, toMapZoom(14)); },
+          }}
         />
       )}
 
@@ -5681,7 +5602,7 @@ export default function App() {
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel selectedPoiId={selectedPoi?.id} recorder={recorder} {...{ walkSpeeds, gpxWeatherError, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks }} />
+      <TrackPanel selectedPoiId={selectedPoi?.id} recorder={recorder} {...{ walkSpeeds, gpxWeatherError, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, endCompare, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}

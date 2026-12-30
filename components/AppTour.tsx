@@ -45,6 +45,7 @@ const V39 = '1.9.39';
 const V40 = '1.9.40';
 const V41 = '1.10.0';
 const V42 = '1.11.0';
+const V43 = '1.12.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -153,8 +154,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   planner: [
     { id: 'planner.reorder', since: V41, title: 'Tappe e profilo',
       text: 'Trascina i puntini a sinistra di una tappa per cambiare l\'ordine, la X la toglie. Tra due tappe scegli se seguire i sentieri o andare in linea retta. Un tocco sul nome la mostra sulla mappa.' },
-    { id: 'planner.profile-tab', since: V41, target: 'text:Profilo', title: 'Profilo',
-      text: 'Profilo con le pendenze, difficoltà massima, quote e andatura. Tieni premuto sul profilo e scorri: un pallino rosso ti mostra il punto sulla mappa.' },
+    { id: 'planner.profile-tab', since: V43, target: 'text:Profilo', title: 'Profilo',
+      text: 'Profilo con rifugi, cime e acqua lungo il percorso. Sotto scegli i colori: «Pendenza» o «Fondo» (asfalto, sterrato, roccia). Tieni premuto e scorri: un pallino rosso ti mostra il punto sulla mappa.' },
+    { id: 'planner.details', since: V43, target: 'text:Dettagli', title: 'Dettagli',
+      text: 'Scegli quando parti: leggi l\'arrivo rispetto al tramonto, il meteo quando passi, acqua e rifugi con l\'ora, e il fondo. «Dormi qui» accanto a un rifugio divide il percorso in due giorni.' },
   ],
   card: [
     { id: 'card.drag', since: V, title: 'Scheda del punto',
@@ -189,6 +192,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   track: [
     { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',
       text: 'Accende due punti sul profilo, da trascinare: sotto leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
+    { id: 'track.colors', since: V43, target: 'profile-colors', title: 'Tipo di profilo',
+      text: '«Pendenza» colora il profilo per quanto è ripido, «Fondo» per asfalto, sterrato o roccia. Il fondo viene dai sentieri della mappa Montagna scaricata: dove non è segnato resta grigio.' },
     { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
       text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
     { id: 'track.follow', since: V37, target: 'track-follow', title: 'Segui un percorso',

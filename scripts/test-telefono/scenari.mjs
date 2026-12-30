@@ -293,6 +293,54 @@ const S = {
       return `${giri.join(' | ')}; in ${ms} ms, ${w.length} tappe, stessi km (${poi})`;
     } finally { await vuoto(); await p.js(`localStorage.removeItem('proexplorer_loop_form_v1')`); await p.reload(); }
   },
+  /** «Dettagli» del pianificatore: acqua e rifugi con l'ora, notte in un rifugio trovato lungo il percorso, meteo, fondo; la notte resta dopo «Salva» */
+  async giornata(p) {
+    const T = k => `[data-tour="${k}"]`, foto = process.env.FOTO, scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), metti = w => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:${JSON.stringify(w)},updatedAt:Date.now()}));await q(st('readwrite').put({key:'tour_loop_v1',value:false,updatedAt:Date.now()}))`));
+    const tracce = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`)), testo = k => p.js(`return document.querySelector('${k}')?.innerText.replace(/\\s+/g,' ')||''`);
+    const pronto = m => p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')&&!document.querySelector('${T('draw-bar')} .animate-spin')`, 20000, m);
+    const scheda = n => p.js(`[...document.querySelectorAll('[data-planner-sheet] [role="tablist"] button')].find(b=>b.innerText.startsWith('${n}')).click()`);
+    try {
+      await p.js(setTracks([])); await p.js(`localStorage.removeItem('proexplorer_profile_colors_v1')`);
+      await metti([{ id: 'g1', name: 'Partenza', lat: 46.4878, lng: 11.8122, altitude: null }, { id: 'g2', name: 'Arrivo', lat: 46.4590, lng: 11.8625, altitude: null }]);
+      await p.reload(); await go(p, [11.835, 46.475], 13); await p.until(`document.querySelector('${T('tour-header')} button')`, 8000, 'percorso in sospeso'); await sleep(1500); await p.tap(`${T('tour-header')} button.flex-1`); await sleep(900); scatta('giornata-apri'); await p.until(`document.querySelector('${T('draw-done')}')`, 5000, 'pianificatore'); await pronto('percorso');
+      const km = await testo('[data-planner-stats]');
+      await p.tap('[data-planner-head]'); await sleep(500); await scheda('Profilo'); await p.until('document.querySelector("[data-planner-sheet] [data-profile-place]")', 6000, 'punti sul profilo'); await sleep(400); scatta('giornata-profilo');
+      const colori = () => p.js(`return [...new Set([...document.querySelectorAll('[data-planner-sheet] [data-profile] svg path[stroke]')].map(e=>e.getAttribute('stroke')).filter(c=>c.startsWith('#')))].join()`), pend = await colori();
+      await p.js(`[...document.querySelectorAll('[data-profile-colors] button')].find(b=>b.innerText==='Fondo').click()`); await sleep(400); ok(await p.js('return !!document.querySelector("[data-floor-legend]")') && await colori() !== pend, 'il profilo non cambia colori per fondo'); scatta('giornata-fondo');
+      await scheda('Dettagli'); await p.until('document.querySelector("[data-planner-details] [data-sleep]")', 8000, 'rifugi lungo il percorso'); await sleep(500); scatta('giornata-uno');
+      ok(/Arrivo circa alle \d\d:\d\d/.test(await testo('[data-trip-day="1"]')), `arrivo: ${await testo('[data-trip-day="1"]')}`); ok(/%/.test(await testo('[data-floor]')), 'fondo assente');
+      await p.until('document.querySelectorAll("[data-planner-weather] [data-weather-day] button, [data-planner-weather] .grid button").length===3', 20000, 'meteo in tre punti');
+      const hut = await p.js('return document.querySelector("[data-sleep]").dataset.sleep'); await p.js('const b=document.querySelector("[data-sleep]");b.scrollIntoView({block:"center"})'); await sleep(300); scatta('giornata-acqua'); await p.tap('[data-sleep]');
+      await p.until('document.querySelector("[data-trip-day=\\"2\\"]")', 15000, 'due giorni'); await pronto('percorso con la notte'); let w = await wps(); ok(w.length === 3 && w[1].name === hut && w[1].night, `tappe: ${w.map(x => x.name + (x.night ? ' notte' : ''))}`);
+      await p.until('document.querySelectorAll("[data-planner-weather] [data-weather-day]").length===2', 20000, 'meteo dei due giorni'); await p.js('document.querySelector("[data-planner-scroll]").scrollTop=0'); await sleep(500); scatta('giornata-due'); const due = await testo('[data-trip-day="2"]');
+      await scheda('Tappe'); await sleep(500); scatta('giornata-tappe'); ok(await p.js('return document.querySelectorAll("[data-day-start]").length') === 2, 'l\'elenco non divide i giorni'); ok(await p.js('return document.querySelector("[data-stop-night]")?.getAttribute("aria-pressed")') === 'true', 'luna spenta nell\'elenco');
+      // La notte si toglie e si rimette dall'elenco, senza rifare il percorso
+      await p.tap('[data-stop-night]'); await sleep(500); ok(!(await wps()).some(x => x.night), 'notte non tolta'); ok(!await p.js(`return !!document.querySelector('${T('draw-bar')} .animate-spin')`), 'togliere la notte ricalcola il percorso'); await p.tap('[data-stop-night]'); await sleep(500); ok((await wps())[1].night, 'notte non rimessa');
+      await p.tap(T('draw-done')); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda del percorso'); await sleep(900); const [t] = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`)); ok(t?.plan?.marks?.length === 3 && t.plan.stops[1].night, 'notte persa nel percorso salvato');
+      await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(900); scatta('giornata-salvata');
+      await p.until('/Arrivo, giorno 2/.test(document.querySelector("[data-track-facts]")?.innerText||"")', 8000, 'due arrivi nel percorso salvato');
+      ok(!p.errors.length, p.errors[0]);
+      // Senza rete: ore, rifugi, notte e fondo ci sono, il meteo dice che serve la rete
+      await p.js(setTracks([])); await metti(w); await p.reload(SENZA_RETE); await go(p, [11.835, 46.475], 13); await p.until(`document.querySelector('${T('tour-header')} button')`, 8000, 'percorso in sospeso senza rete'); await sleep(1500); await p.tap(`${T('tour-header')} button.flex-1`); await p.until(`document.querySelector('${T('draw-done')}')`, 5000, 'pianificatore senza rete'); await pronto('percorso senza rete');
+      await p.tap('[data-planner-head]'); await sleep(500); await scheda('Dettagli'); await p.until('document.querySelector("[data-planner-details] [data-sleep]")', 8000, 'rifugi senza rete'); await sleep(500); scatta('giornata-senza-rete');
+      const solo = await testo('[data-planner-details]'); ok(/Due giorni/.test(solo) && /rete/i.test(await testo('[data-planner-weather]')) && /%/.test(await testo('[data-floor]')), `senza rete: ${solo.slice(0, 300)}`);
+      return `${km}; notte a ${hut}; ${due}`;
+    } finally { await metti([]); await p.js(`localStorage.removeItem('proexplorer_profile_colors_v1')`); await p.js(setTracks(tracce)); await p.reload(); }
+  },
+  /** Difetto 217: «Solo i miei preferiti» senza tipi scelti svuotava la mappa */
+  async preferiti(p) {
+    const F = 'mountpro_startup_filters_v1', V = 'mountpro_favorites', prima = await p.js(`return [localStorage.getItem('${F}'),localStorage.getItem('${V}')]`), base = JSON.parse(prima[0] || '{}');
+    const con = async tipi => {
+      await p.js(`localStorage.setItem('${V}','["osm-95420781","osm-26863949"]');localStorage.setItem('${F}',${JSON.stringify(JSON.stringify({ ...base, selectedTypes: tipi, selectedExposures: [], showFavoritesOnly: true, homeMaxKm: null }))})`);
+      await p.reload(); await sleep(1500); await p.tap('[data-tour="filters"]'); await p.until(`document.querySelector('[data-show-points]')`, 8000, 'menu Filtri'); await sleep(500); return p.js(SHOWN);
+    };
+    try {
+      const nessuno = await con([]), rifugi = await con(['Rifugio']);
+      ok(nessuno === 2 && rifugi === 1, `un rifugio e un belvedere preferiti: ${nessuno} senza tipi, ${rifugi} con Rifugio`);
+      return `${nessuno} preferiti su 2 sulla mappa`;
+    } finally { await p.js(`const [f,v]=${JSON.stringify(prima)};f===null?localStorage.removeItem('${F}'):localStorage.setItem('${F}',f);v===null?localStorage.removeItem('${V}'):localStorage.setItem('${V}',v)`); await p.reload(); }
+  },
   /** Difetto 162: senza la rete dei sentieri nel telefono il percorso viene da un servizio in rete, che ignora «Escursionismo» */
   async 'disegno-avviso'(p) {
     const F = 'sentieri-nordest.bin.gz', avviso = () => p.js(`return document.querySelector('[data-profile-ignored]')?.innerText||''`);
@@ -364,6 +412,9 @@ const S = {
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700);
     const under = await p.js(`${FINGER}const b=document.querySelector('[data-profile]').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-tour="track-compare"] button,[data-tour="track-places"] button')].map(e=>{const h=finger(e).h,r=e.getBoundingClientRect();return {sotto:r.top>=b,h}})`);
     ok(under.length === 2 && under.every(b => b.sotto && b.h >= 43), `pulsanti non sotto il profilo o troppo piccoli: ${JSON.stringify(under)}`);
+    // Tipo di profilo al posto di «Colori: sì/no» (30/12/2026): il fondo si trova anche in un GPX importato
+    await p.js(`[...document.querySelectorAll('[data-profile-colors] button')].find(b=>b.innerText==='Fondo').click()`); await p.until(`document.querySelector('[data-floor-legend]')||/Fondo non trovato/.test(document.querySelector('[data-floor-note]')?.innerText)`, 15000, 'fondo della traccia importata');
+    await p.js(`[...document.querySelectorAll('[data-profile-colors] button')].find(b=>b.innerText==='Pendenza').click()`); ok(await p.js(`return !!document.querySelector('[data-slope-legend]')`), 'tornando a Pendenza manca la legenda');
     await p.tap('Confronta due punti'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
     await drag([0.75, 0.999]); await drag([0.5, 0.001]); t = await span(); ok(/^6,0 km \+(29|30)\d m -(29|30)\d m .*media 0%/.test(t), `scheda intera: ${t}`);
     const over = await p.js(`return [...document.querySelector('[data-slope-legend]').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
@@ -464,7 +515,9 @@ const S = {
     await imposta('Data', iso(giorno(2))); await imposta('Ora', '08:10'); ok(await gradi() === 208, `meteo di un'altra ora: ${await gradi()} invece di 208`);
     await imposta('Data', iso(giorno(13))); ok(await gradi() === 1308, `ultimo giorno: ${await gradi()}`); ok(/solo indicativa/.test(await p.text()), 'manca l\'avviso oltre 7 giorni');
     // Andata e ritorno veloce: non resta «Calcolo meteo…»; servizio guasto: lo dice e non inventa gradi
-    await p.js('window.__guasto=true'); await imposta('Ora', '09:00'); await p.until(`document.querySelector('[data-weather-error]')`, 6000, 'avviso di meteo mancante'); ok(await p.js(`return /alle 08:10/.test(document.querySelector('[data-weather-saved]')?.innerText)`), 'la previsione vecchia non dice di quando è');
+    await p.js('window.__guasto=true'); await imposta('Ora', '09:00'); ok(await gradi() === 1309, `previsione già scaricata: ${await gradi()} invece di 1309`);
+    // Dopo due ore la previsione è vecchia e si richiede: qui il servizio guasto si vede
+    await p.js('window.__ora=Date.now;Date.now=()=>window.__ora.call(Date)+3*3600e3'); await imposta('Ora', '10:00'); await p.until(`document.querySelector('[data-weather-error]')`, 6000, 'avviso di meteo mancante'); ok(await p.js(`return /alle 09:00/.test(document.querySelector('[data-weather-saved]')?.innerText)`), 'la previsione vecchia non dice di quando è');
     // Difetto 158: con la stessa partenza una previsione vecchia si rifà riaprendo la traccia, una fresca no
     await p.js(`window.__guasto=false`); await imposta('Ora', '08:10'); await gradi(); ok(/scaricata/.test(await p.js(`return document.querySelector('[data-weather-age]')?.innerText`)), 'non dice quando è stata scaricata');
     await p.js(`window.__scarichi=0;const f=window.fetch;window.fetch=(u,o)=>{if(/freezing_level_height/.test(String(u?.url??u)))window.__scarichi++;return f.call(window,u,o)}`);

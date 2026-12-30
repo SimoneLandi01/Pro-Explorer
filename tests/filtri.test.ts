@@ -26,6 +26,14 @@ describe('filtri dei punti', () => {
     expect(matchesPoiFilter({ ...hotel, userNote: 'x' }, f)).toBe(true);
     expect(matchesPoiFilter(poi({ type: POIType.VIEWPOINT }), f)).toBe(true);
   });
+  it('solo i miei preferiti: senza tipi scelti si vedono tutti, e una cima si vede sempre (difetto 217)', () => {
+    const f = { ...all, types: [], onlyFavorites: true }, cima = poi({ id: 'nam-peak-1', type: POIType.VIEWPOINT, categoryLabel: 'Picco montuoso' });
+    expect(matchesPoiFilter(poi(), f, true)).toBe(true);
+    expect(matchesPoiFilter(poi(), f)).toBe(false);
+    expect(matchesPoiFilter(cima, f, true)).toBe(true);
+    expect(matchesPoiFilter(cima, { ...f, types: [POIType.REFUGE] }, true)).toBe(true);
+    expect(matchesPoiFilter(poi(), { ...f, types: [POIType.REFUGE] }, true)).toBe(false);
+  });
   it('quota: estremi compresi', () => {
     expect(ok({ altitude: 2500 }, { minAltitude: 2500, maxAltitude: 2500 })).toBe(true);
     expect(ok({ altitude: 2499 }, { minAltitude: 2500 })).toBe(false);

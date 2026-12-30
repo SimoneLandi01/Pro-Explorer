@@ -6,13 +6,17 @@ import type { ComputedTourRoute, TourWaypoint } from '../services/osmService.ts'
 import { attrKind, attrSac, type TrailProfile } from '../services/trailGraph.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { repeatedKm } from '../utils/routeMarks.ts';
+import { hutAt } from '../utils/tripPlan.ts';
+import { useRoutePlaces, useRoutePoints } from '../hooks/useRoutePlaces.ts';
+import { POIType, type POI } from '../types.ts';
 import { Choice, CloseButton, ICON_BUTTON, InfoButton, SECTION_TITLE, SheetHandle } from './PanelUi.tsx';
 import RouteProfile, { type ProfilePoint } from './RouteProfile.tsx';
+import PlannerDetails, { type PlannerDetailsProps } from './PlannerDetails.tsx';
 import StopList from './StopList.tsx';
 
-/** bar: solo la barra; menu: i tre puntini; stops, profile e loop (proponi un giro): pannello tirato su */
-export type PlannerView = 'bar' | 'menu' | 'stops' | 'profile' | 'loop';
-export const isPlannerSheet = (v: PlannerView) => v === 'stops' || v === 'profile' || v === 'loop';
+/** bar: solo la barra; menu: i tre puntini; stops, profile, details e loop (proponi un giro): pannello tirato su */
+export type PlannerView = 'bar' | 'menu' | 'stops' | 'profile' | 'details' | 'loop';
+export const isPlannerSheet = (v: PlannerView) => v === 'stops' || v === 'profile' || v === 'details' || v === 'loop';
 
 export interface PlannerBarProps {
   view: PlannerView;
@@ -54,6 +58,11 @@ export interface PlannerBarProps {
   onToggleStraight: (index: number) => void;
   onShow: (stop: TourWaypoint) => void;
   onProfilePoint: (p: ProfilePoint | null) => void;
+  onNight: (index: number | null) => void;
+  /** «Dettagli»: partenza, meteo, acqua, rifugi e notte */
+  details: Omit<PlannerDetailsProps, 'route' | 'stops' | 'loop' | 'places' | 'points'>;
+  pois: POI[];
+  favorites?: Set<string>;
 }
 
 const PACES = [[1.25, 'Lenta'], [1, 'Normale'], [0.8, 'Veloce']] as const;
@@ -87,6 +96,15 @@ export default function PlannerBar(props: PlannerBarProps) {
   const held = picked === null ? null : stops[picked];
   const st = route && stops.length >= 2 ? route.stats : null;
   const ready = !!st && !computing, two = stops.length >= 2, sheet = isPlannerSheet(view), note = warning(props, twice);
+  const huts = useMemo(() => {
+    const all = sheet ? props.pois.filter(p => p.type === POIType.REFUGE || p.type === POIType.BIVOUAC) : [];
+    return stops.map(s => !!hutAt(s, all));
+  }, [sheet, stops, props.pois]);
+  /** Ultimo percorso finito con le sue tappe: durante un ricalcolo «Dettagli» resta fermo invece di sparire e tornare in cima */
+  const settled = useRef<{ route: ComputedTourRoute; stops: TourWaypoint[]; loop: boolean } | null>(null);
+  if (!two) settled.current = null;
+  else if (route && !computing && route.legs.length === stops.length - (loop ? 0 : 1)) settled.current = { route, stops, loop };
+  const shownRoute = sheet && view !== 'loop' ? settled.current?.route : null, points = useRoutePoints(shownRoute), places = useRoutePlaces(points, props.pois);
   const swipe = useRef<number | null>(null);
   /** Tirata su o giù. Il tocco semplice è un click: aperto al rilascio, il click cadeva su ciò che compariva sotto il dito */
   const lift = (dy: number) => { if (Math.abs(dy) >= 12) setView(dy > 0 ? 'bar' : sheet ? view : 'stops'); };
@@ -153,7 +171,7 @@ export default function PlannerBar(props: PlannerBarProps) {
         )}
 
         <div className="flex h-14 items-center">
-          <button type="button" data-planner-head aria-expanded={sheet} aria-label={sheet ? 'Chiudi tappe e profilo' : 'Tappe e profilo'} disabled={!stops.length && !sheet}
+          <button type="button" data-planner-head aria-expanded={sheet} aria-label={sheet ? 'Chiudi tappe, profilo e dettagli' : 'Tappe, profilo e dettagli'} disabled={!stops.length && !sheet}
             className="flex h-full min-w-0 flex-1 touch-none flex-col justify-center gap-1.5 text-left"
             onPointerDown={e => { swipe.current = e.clientY; e.currentTarget.setPointerCapture(e.pointerId); }}
             onPointerUp={e => { if (swipe.current !== null) lift(e.clientY - swipe.current); swipe.current = null; }}
@@ -179,17 +197,22 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         {sheet && (
           <div data-planner-sheet>
-            {view !== 'loop' && <div role="tablist" className="mb-2 grid grid-cols-2 gap-2">
+            {view !== 'loop' && <div role="tablist" className="mb-2 grid grid-cols-3 gap-2">
               <Choice label={`Tappe (${stops.length})`} on={view === 'stops'} onPick={() => setView('stops')} />
               <Choice label="Profilo" on={view === 'profile'} onPick={() => setView('profile')} />
+              <Choice label="Dettagli" on={view === 'details'} onPick={() => setView('details')} />
             </div>}
             <div data-planner-scroll className="mb-2 h-[44vh] overflow-y-auto overscroll-contain">
               {view === 'loop' ? props.loopFinder : view === 'stops' ? (
-                <StopList stops={stops} loop={loop} route={computing ? null : route} onMove={props.onMove} onRemove={props.onRemove} onToggleStraight={props.onToggleStraight} onShow={props.onShow} onSearch={props.onSearch} />
+                <StopList stops={stops} loop={loop} route={computing ? null : route} onMove={props.onMove} onRemove={props.onRemove} onToggleStraight={props.onToggleStraight} onShow={props.onShow} onSearch={props.onSearch} huts={huts} onNight={props.onNight} />
+              ) : view === 'details' ? (
+                settled.current && settled.current.route.points.length >= 2
+                  ? <div className={computing ? 'opacity-50' : ''}><PlannerDetails {...props.details} {...settled.current} points={points} places={places} /></div>
+                  : <p className="py-6 text-center text-sm text-zinc-400">{two ? 'Cerco i sentieri…' : 'I dettagli compaiono con due tappe.'}</p>
               ) : st && route && route.points.length >= 2 ? (
                 <div className={computing ? 'opacity-50' : ''}>
                   <div data-tour="planner-profile">
-                    <RouteProfile points={route.points} segments={route.segments} totalSeconds={st.totalTimeSeconds} heightClass="h-28" onHover={props.onProfilePoint} />
+                    <RouteProfile points={route.points} segments={route.segments} totalSeconds={st.totalTimeSeconds} heightClass="h-28" onHover={props.onProfilePoint} places={shownRoute === route ? places : undefined} favorites={props.favorites} />
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-x-3">
                     <div><dt className="text-xs text-zinc-400">Quota</dt><dd className="text-sm font-bold text-zinc-100">{route.profileUnknown ? '–' : `${st.minElevation}–${st.maxElevation} m`}</dd></div>

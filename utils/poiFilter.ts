@@ -22,12 +22,15 @@ export interface PoiFilter {
   fee: boolean;
   /** nasconde quelli ad accesso chiuso; senza dato restano */
   open: boolean;
+  /** «Solo i miei preferiti»: senza tipi scelti valgono tutti; cime, passi e paesi, che non hanno un tipo da scegliere, si vedono sempre */
+  onlyFavorites?: boolean;
 }
 
 /** `favorite`: un luogo della ricerca messo tra i preferiti resta visibile, come uno con una nota */
 export const matchesPoiFilter = (p: POI, f: PoiFilter, favorite = false): boolean => {
-  // Se nessun tipo è selezionato, nessun punto corrisponde ("come nessuno")
-  if (!f.types.includes(p.type)) return false;
+  if (f.onlyFavorites && !favorite) return false;
+  // Se nessun tipo è selezionato, nessun punto corrisponde ("come nessuno"); con i soli preferiti invece tutti (difetto 217)
+  if (!f.types.includes(p.type) && !(f.onlyFavorites && (!f.types.length || placeKind(p)))) return false;
   // Cime, paesi, alberghi cercati: in memoria hanno il tipo «Punto Panoramico», ma non lo sono (difetto 112)
   if (!favorite && !p.userNote && placeKind(p)) return false;
   // Da 0 vuol dire «senza limite»: in laguna e nel Polesine ci sono punti sotto il livello del mare

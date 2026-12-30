@@ -1,12 +1,14 @@
 // Profilo altimetrico colorato per pendenza, uguale in tutta l'app: visualizzatore GPX, disegno del percorso
 // e pianificatore (scelta del proprietario, 23/12/2026: aspetto del visualizzatore GPX). Tenendo il dito sopra
 // si leggono quota, km, pendenza, tempo dalla partenza e tipo di sentiero; il punto si vede anche sulla mappa.
-import { useId, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
-import { profileData, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
+import { profileData, FLOORS, floorRuns, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
 import { thinPlaces, type ProfilePlace } from '../services/profilePlaces.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import { percents, surfaceKm } from '../utils/tripPlan.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
+import { Choice } from './PanelUi.tsx';
 
 export type { ProfilePoint };
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -17,8 +19,8 @@ interface Props {
   totalSeconds: number;
   /** Altezza del grafico (classe Tailwind). */
   heightClass?: string;
-  /** false: un colore solo, senza classi di pendenza. */
-  colored?: boolean;
+  /** Traccia senza `segments`: cerca i sentieri che percorre, solo quando si sceglie «Fondo». Funzione stabile (useCallback). */
+  findSegments?: () => Promise<ProfileSegment[] | null>;
   /** Punto scelto, se lo tiene chi usa il profilo: resta anche a dito staccato (serve a «Taglia»). */
   index?: number | null;
   onIndex?: (i: number | null) => void;
@@ -33,12 +35,13 @@ interface Props {
   /** Cime, rifugi, acqua... da segnare sopra la linea. */
   places?: ProfilePlace[];
   favorites?: Set<string>;
+  key?: string;
   /** Scheda ridotta: niente legenda; un dito da solo chiude il confronto invece di spostare il punto più vicino. */
   compact?: boolean;
 }
 
 const W = 1000, H = 200;
-const PLAIN = '#ea580c';
+const COLORS_KEY = 'proexplorer_profile_colors_v1';
 /** Larghezza di un simbolo rispetto al grafico: più vicini si coprirebbero. */
 const PLACE_GAP = 0.075;
 const fmtKm = (km: number) => (km < 1 ? `${Math.round(km * 1000)} m` : `${fmtNum(km, 1)} km`);
@@ -52,7 +55,7 @@ const eleAt = (points: ProfilePoint[], km: number) => {
   return len > 0 ? a.ele + ((km - a.dist) / len) * (b.ele - a.ele) : b.ele;
 };
 
-export default function RouteProfile({ points, segments, totalSeconds, heightClass = 'h-20', colored = true, index, onIndex, onHover, pair, onPair, climb, places, favorites, compact = false }: Props) {
+export default function RouteProfile({ points, segments: known, findSegments, totalSeconds, heightClass = 'h-20', index, onIndex, onHover, pair, onPair, climb, places, favorites, compact = false }: Props) {
   const gradId = useId().replace(/\W/g, '');
   const [ownIdx, setOwnIdx] = useState<number | null>(null);
   const [touching, setTouching] = useState(0); // dita sul profilo
@@ -60,19 +63,34 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
   const moving = useRef<'index' | 'pair'>('index');
   const controlled = index !== undefined;
   const idx = controlled ? index : ownIdx;
+  // Colori per pendenza o per fondo: la scelta vale per tutti i profili che conoscono il fondo
+  const [found, setFound] = useState<{ by: unknown; segments: ProfileSegment[] | null } | null>(null);
+  const segments = known ?? (found?.by === findSegments ? found?.segments ?? undefined : undefined);
+  const hasFloor = !compact && (!!findSegments || !!segments?.some(s => attrSurface(s.attr) > 0));
+  const [byFloor, setByFloor] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(COLORS_KEY) === 'fondo');
+  const floor = hasFloor && byFloor, bands: readonly { color: string }[] = floor ? FLOORS : SLOPE_BANDS;
+  const missing = floor && !known, searching = missing && found?.by !== findSegments;
+  useEffect(() => {
+    if (!searching || !findSegments) return;
+    let off = false;
+    findSegments().catch(() => null).then(s => { if (!off) setFound({ by: findSegments, segments: s }); });
+    return () => { off = true; };
+  }, [searching, findSegments]);
+  const pickColors = (on: boolean) => { setByFloor(on); localStorage.setItem(COLORS_KEY, on ? 'fondo' : 'pendenza'); };
 
   const data = useMemo(() => profileData(points, totalSeconds), [points, totalSeconds]);
   const shapes = useMemo(() => {
     if (!data) return [];
     const x = (i: number) => ((points[i].dist / data.total) * W).toFixed(1);
     const y = (i: number) => (H - ((points[i].ele - data.lo) / (data.hi - data.lo)) * H).toFixed(1);
-    const runs = colored ? data.runs : [{ band: -1, from: 0, to: points.length - 1 }];
+    const runs = floor ? floorRuns(points, segments ?? []) : data.runs;
     return runs.map(({ band, from, to }) => {
       let line = '';
       for (let i = from; i <= to; i++) line += `${i === from ? 'M' : 'L'}${x(i)},${y(i)}`;
       return { band, line, area: `${line}L${x(to)},${H}L${x(from)},${H}Z` };
     });
-  }, [data, points, colored]);
+  }, [data, points, floor, segments]);
+  const floorPct = useMemo(() => { const f = floor && data ? surfaceKm(segments, data.total) : null; return f && percents([f.unknown, f.paved, f.dirt, f.rock]); }, [floor, segments, data]);
 
   const shown = useMemo(() => (data && places?.length ? thinPlaces(places, data.total * PLACE_GAP) : []), [data, places]);
 
@@ -160,7 +178,7 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
       >
         <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
           <defs>
-            {[...SLOPE_BANDS.map(b => b.color), PLAIN].map((c, i) => (
+            {bands.map(({ color: c }, i) => (
               <linearGradient key={c} id={`${gradId}${i}`} x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor={c} stopOpacity="0.5" />
                 <stop offset="100%" stopColor={c} stopOpacity="0.04" />
@@ -169,8 +187,8 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
           </defs>
           {shapes.map((s, i) => (
             <g key={i}>
-              <path d={s.area} fill={`url(#${gradId}${s.band < 0 ? SLOPE_BANDS.length : s.band})`} />
-              <path d={s.line} fill="none" stroke={s.band < 0 ? PLAIN : SLOPE_BANDS[s.band].color} strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+              <path d={s.area} fill={`url(#${gradId}${s.band})`} />
+              <path d={s.line} fill="none" stroke={bands[s.band].color} strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
             </g>
           ))}
         </svg>
@@ -196,7 +214,7 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
             {!second && <>
             <div style={{ left: `${left}%` }} className="pointer-events-none absolute inset-y-0 w-px border-l border-dashed border-white/85" />
             <div
-              style={{ left: `${left}%`, top: `${top}%`, backgroundColor: colored ? gradeColor : '#3b82f6' }}
+              style={{ left: `${left}%`, top: `${top}%`, backgroundColor: gradeColor }}
               className="pointer-events-none absolute h-3.5 w-3.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white shadow-lg"
             />
             </>}
@@ -239,7 +257,26 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
         <div className="mt-1 h-5 text-center text-xs text-zinc-400">Un dito: dati del punto{onPair ? ' · due dita: confronto' : ''}</div>
       )}
 
-      {colored && !compact && (
+      {hasFloor && (
+        <div data-profile-colors data-tour="profile-colors" role="radiogroup" aria-label="Colori del profilo" className="mt-2 grid grid-cols-2 gap-2">
+          <Choice label="Pendenza" on={!floor} onPick={() => pickColors(false)} />
+          <Choice label="Fondo" on={floor} onPick={() => pickColors(true)} />
+        </div>
+      )}
+      {missing && !floorPct && (
+        <div data-floor-note role="status" className="mt-1 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Fondo non trovato: qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
+      )}
+      {floorPct && (
+        <div data-floor-legend className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-zinc-400">
+          {[1, 2, 3, 0].filter(i => floorPct[i] > 0).map(i => (
+            <div key={i} className="flex items-center gap-1 whitespace-nowrap">
+              <span style={{ backgroundColor: FLOORS[i].color }} className="h-2 w-2 shrink-0 rounded-full" />
+              {FLOORS[i].label}<span className="text-zinc-500">{floorPct[i]}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {!compact && !floor && (
         <div data-slope-legend className="mt-1 flex flex-wrap justify-between gap-x-2 text-[11px] text-zinc-400">
           {SLOPE_BANDS.map((b, i) => (
             <div key={b.label} className="flex items-center gap-1 whitespace-nowrap">

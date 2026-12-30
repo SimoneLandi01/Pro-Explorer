@@ -18,6 +18,8 @@ export const hourMin = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}
 const plusDays = (d: Date, days: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + days);
 
 export const departureRange = (now: Date) => ({ min: isoDay(now), max: isoDay(plusDays(now, DEPARTURE_DAYS - 1)) });
+/** Partenza proposta per un percorso che si sta disegnando: le 8 di oggi se devono ancora venire, se no di domani */
+export const plannedDeparture = (now: Date) => ({ date: isoDay(now.getHours() < 8 ? now : plusDays(now, 1)), time: '08:00' });
 /** Data scelta, tenuta tra oggi e l'ultimo giorno. null: campo svuotato («Cancella» nel calendario), resta quella di prima. */
 export const pickedDay = (value: string, now: Date): string | null => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return null;

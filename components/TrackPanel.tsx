@@ -1,9 +1,9 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun, Navigation } from 'lucide-react';
-import { getWeatherIcon } from './weatherIcons.tsx';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, TrendingUp, CloudSun, Navigation } from 'lucide-react';
+import WeatherPassages from './WeatherPassages.tsx';
 import { CloseButton, GRID, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
@@ -11,8 +11,10 @@ import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypo
 import { ProMarker } from '../services/mainMap.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
 import { distsOf, elesUnknown, fullPoints, measuredVam } from '../services/trackEdit.ts';
+import { segmentsOnTrailGraph } from '../services/trailRouting.ts';
 import { gradeSourceNote } from '../utils/gradeNote.ts';
 import { climbBetween } from '../utils/climb.ts';
+import { lineKey } from '../utils/routeMarks.ts';
 import type { POI } from '../types.ts';
 import TrackFacts from './TrackFacts.tsx';
 import { steepestStretch } from '../services/trackFacts.ts';
@@ -42,7 +44,6 @@ export interface TrackPanelProps {
   setPairTrackIndex: (i: number | null) => void;
   trackEditBar: any;
   centerOnTrack: (track: LoadedTrack, withOffset?: boolean) => void;
-  colorChartBySlope: any;
   currentStatsTrack: any;
   fileInputRef: any;
   focusedTrackId: any;
@@ -57,7 +58,6 @@ export interface TrackPanelProps {
   isTrackPanelOpen: any;
   mapRef: any;
   runGpxTrailAnalysis: any;
-  setColorChartBySlope: any;
   setFocusedTrackId: any;
   setGpxWeatherDepartureDate: any;
   setGpxWeatherDepartureTime: any;
@@ -73,7 +73,7 @@ const PLACES_KEY = 'proexplorer_profile_places_v1';
 const NO_PLACES: ProfilePlace[] = [];
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { walkSpeeds, recorder, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
+  const { walkSpeeds, recorder, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
   const track: LoadedTrack | null = currentStatsTrack;
   const following = !!track && recorder.status.route?.id === track.id;
   const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
@@ -95,6 +95,7 @@ export default function TrackPanel(props: TrackPanelProps) {
     const scale = Math.abs(k - 1) < 1e-6 ? 1 : k;
     return full.map((p, i) => ({ lat: p.lat, lng: p.lng, ele: noEle ? NaN : p.ele, dist: dists[i] * scale }));
   }, [needLine, noEle, track?.latlngs, track?.eles, track?.eles ? null : track?.points]);
+  const findSegments = useCallback(() => segmentsOnTrailGraph(line ?? []), [line]);
   const climb = useMemo(() => (pairing && line && !noEle ? climbBetween(line.map(p => p.ele), line.map(p => p.dist)) : undefined), [pairing, line, noEle]);
 
   const watch = track ? gpxWeatherWatch[track.id] : undefined;
@@ -303,18 +304,6 @@ export default function TrackPanel(props: TrackPanelProps) {
                      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
                        <TrendingUp size={12} className="text-orange-500" /> Profilo altimetrico
                      </span>
-                     <button
-                       type="button"
-                       onClick={() => setColorChartBySlope(prev => !prev)}
-                       className={`px-2 py-0.5 rounded-md text-[10px] font-bold border transition-colors cursor-pointer ${
-                         colorChartBySlope
-                           ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                           : 'bg-zinc-800 border-zinc-700 text-zinc-400 hover:text-zinc-200'
-                       }`}
-                       title="Attiva/Disattiva colorazione per pendenza in stile Komoot"
-                     >
-                       {colorChartBySlope ? 'Colori: sì' : 'Colori: no'}
-                     </button>
                    </div>}
 
                    {/* Dito sul profilo: i pulsanti a destra spariscono e tornano quando si stacca (docs/regole-interazione.md).
@@ -324,7 +313,8 @@ export default function TrackPanel(props: TrackPanelProps) {
                      totalSeconds={currentStatsTrack.stats.totalTimeSeconds || 0}
                      heightClass={isTrackPanelExpanded ? 'h-48' : 'h-[7.75rem]'}
                      compact={!isTrackPanelExpanded}
-                     colored={colorChartBySlope}
+                     segments={track?.plan?.key === lineKey(currentStatsTrack.latlngs) ? track.plan.segments : undefined}
+                     findSegments={findSegments}
                      index={hoveredTrackIndex}
                      onIndex={setHoveredTrackIndex}
                      onHover={p => setProfileTouching(!!p)}
@@ -638,62 +628,10 @@ export default function TrackPanel(props: TrackPanelProps) {
                        </div>
                      ) : watch ? (
                        <>
-                         {/* Alert Badges */}
-                         <div className="space-y-1">
-                           {watch.alerts.map((al, i) => (
-                             <div
-                               key={i}
-                               className={`px-2.5 py-1.5 rounded-xl border text-[11px] font-semibold flex items-center gap-2 ${
-                                 al.level === 'danger'
-                                   ? 'bg-red-950/50 border-red-500/50 text-red-300'
-                                   : al.level === 'warn'
-                                   ? 'bg-amber-950/40 border-amber-500/40 text-amber-300'
-                                   : 'bg-emerald-950/40 border-emerald-500/30 text-emerald-300'
-                               }`}
-                             >
-                               <AlertCircle size={13} className="shrink-0" />
-                               <span>{al.message}</span>
-                             </div>
-                           ))}
-                         </div>
-
-                         {/* 3 Key Checkpoints con Orario Stimato di Passaggio */}
-                         <div className="grid grid-cols-3 gap-2">
-                           {watch.checkpoints.map((cp, idx) => (
-                             <button
-                               key={idx}
-                               onClick={() => {
-                                 setHoveredTrackIndex(cp.pointIndex);
-                                 if (mapRef.current) {
-                                   mapRef.current.panTo([cp.lng, cp.lat]);
-                                 }
-                               }}
-                               className="bg-zinc-900 hover:bg-zinc-800/90 border border-zinc-800 rounded-xl p-2 text-left transition-colors cursor-pointer"
-                               title="Tocca per evidenziare questo punto sulla mappa e sul grafico"
-                             >
-                               <div className="flex items-center justify-between gap-1 mb-0.5">
-                                 <span className="text-xs font-bold text-zinc-400 truncate">
-                                   {cp.label}
-                                 </span>
-                                 <span className="text-[9px] font-mono text-orange-400">{cp.ele} m</span>
-                               </div>
-                               {cp.passageTime && (
-                                 <div className="text-[9px] font-mono text-emerald-400/90 mb-1 flex items-center gap-1">
-                                   <Clock size={9} className="shrink-0" />
-                                   <span>ore {cp.passageTime}</span>
-                                 </div>
-                               )}
-                               <div className="flex items-center gap-1.5">
-                                 {getWeatherIcon(cp.weatherCode, cp.night)}
-                                 <span className="text-xs font-bold text-white">{cp.temp}°C</span>
-                               </div>
-                               <div className="text-[9px] font-mono text-zinc-400 mt-1 flex items-center justify-between">
-                                 <span>Vento {cp.windGusts} km/h</span>
-                                 {cp.precipProb > 0 && <span className="text-blue-400">{cp.precipProb}%</span>}
-                               </div>
-                             </button>
-                           ))}
-                         </div>
+                         <WeatherPassages checkpoints={watch.checkpoints} alerts={watch.alerts} onPick={cp => {
+                           setHoveredTrackIndex(cp.pointIndex);
+                           mapRef.current?.panTo([cp.lng, cp.lat]);
+                         }} />
                        </>
                      ) : null}
                      </>}

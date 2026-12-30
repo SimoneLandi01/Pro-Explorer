@@ -11,6 +11,33 @@ export const SLOPE_BANDS = [
   { max: Infinity, color: '#ef4444', label: '>30%' },
 ] as const;
 
+/** Fondo, nell'ordine di attrSurface (services/trailGraph.ts): stessi colori nel profilo e in «Dettagli» */
+export const FLOORS = [
+  { label: 'Non indicato', color: '#71717a' },
+  { label: 'Asfalto', color: '#818cf8' },
+  { label: 'Sterrato o terra', color: '#10b981' },
+  { label: 'Roccia o ghiaione', color: '#f43f5e' },
+] as const;
+
+/** Sentieri riconosciuti sotto una traccia (services/trackMatch.ts), dagli indici dei punti ai km del profilo */
+export function trailSegments(points: ProfilePoint[], trails: { from: number; to: number; attr: number; ref: string }[]) {
+  const km = (x: number) => { const i = Math.min(Math.floor(x), points.length - 1), next = points[i + 1]; return points[i].dist + (next ? (next.dist - points[i].dist) * (x - i) : 0); };
+  return trails.map(t => ({ fromKm: km(t.from), toKm: km(t.to), attr: t.attr, ref: t.ref }));
+}
+
+/** Tratti di profilo con lo stesso fondo (band: indice di FLOORS). Dove la mappa non dice niente: 0 */
+export function floorRuns(points: ProfilePoint[], segments: { fromKm: number; toKm: number; attr: number }[]): { band: number; from: number; to: number }[] {
+  const runs: { band: number; from: number; to: number }[] = [];
+  for (let i = 1, k = 0; i < points.length; i++) {
+    const km = (points[i - 1].dist + points[i].dist) / 2;
+    while (k < segments.length && segments[k].toKm < km) k++;
+    const s = segments[k], band = s && s.fromKm <= km ? (s.attr >> 6) & 3 : 0, last = runs[runs.length - 1];
+    if (last?.band === band) last.to = i;
+    else runs.push({ band, from: i - 1, to: i });
+  }
+  return runs;
+}
+
 /** Classe (indice di SLOPE_BANDS) di una pendenza in %, in salita o in discesa. */
 export const slopeBand = (grade: number): number => SLOPE_BANDS.findIndex(b => Math.abs(grade) < b.max);
 

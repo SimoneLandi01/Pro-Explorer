@@ -51,8 +51,14 @@ Scheda preparata il 30/12/2026, prima di iniziare. Com'è fatto oggi: `docs/pian
    - Per due giorni il giro deve passare da un posto dove dormire scelto prima: a caso capita in meno di metà dei giri.
    - Le misure si rifanno con `scripts/misura-lungo-giri.mjs`.
    - **Scelta del proprietario (30/12/2026): prima la «Completa», poi il resto di «Tutto».** Ogni parte si prova e si pubblica da sola:
-     1. **Completa, da qui si riparte:** acqua, rifugi e fondo lungo il percorso già nel pianificatore; meteo all'ora di passaggio; arrivo rispetto al tramonto; una notte in un rifugio o bivacco scelto dall'utente, con le tappe divise per giorno.
-     2. **Resto di «Tutto»:** quota massima come limite nella ricerca dei giri, fino a cinque giorni, giri di più giorni proposti dall'app.
+     1. **Completa, fatta con la 1.12.0** (31/12/2026): acqua, rifugi e fondo lungo il percorso già nel pianificatore; meteo all'ora di passaggio; arrivo rispetto al tramonto; una notte in un rifugio o bivacco scelto dall'utente, con le tappe divise per giorno. Com'è fatta:
+        - Terza linguetta «Dettagli» nel pannello del pianificatore: `components/PlannerDetails.tsx`. Partenza proposta: le 8 di oggi se devono ancora venire, se no di domani.
+        - La notte è il campo `night` della tappa: contiene l'ora di ripartenza. Una sola per percorso, mai alla partenza o all'arrivo (nell'anello va bene l'ultima tappa). Si sceglie con «Dormi qui» o con la luna nell'elenco; non fa ricalcolare il percorso. Conti in `utils/tripPlan.ts`: va bene qualunque tappa, quindi anche la tenda.
+        - Ore di passaggio: `walkClock`, distribuite tra una tappa e l'altra, uguali a quelle dell'elenco. La traccia salvata tiene `plan.marks` e `plan.segments`: orari, notte e fondo restano dopo «Salva», finché la linea non viene tagliata, invertita o riparata.
+        - Meteo: `services/routeWeather.ts`, lo stesso per tracce e pianificatore: partenza, quota massima e arrivo di ogni giorno.
+        - Tipo di profilo (`components/RouteProfile.tsx`): «Pendenza» o «Fondo», scelta unica per tutta l'app. Per un GPX importato il fondo si trova riconoscendo i sentieri sotto la traccia (`matchTrack`), solo quando si tocca «Fondo»; serve la rete dei sentieri scaricata.
+        - Prove: `tests/giornata.test.tsx`, `tests/ripara.test.ts`, scenario `giornata`, e il tipo di profilo in `scheda-traccia`.
+     2. **Da qui si riparte. Resto di «Tutto»:** quota massima come limite nella ricerca dei giri, fino a cinque giorni, giri di più giorni proposti dall'app.
    - Dopo viene la tenda (richiesta 48, `docs/gruppo-8-tenda.md`). Nel dividere i giorni tenere conto che il posto dove si dorme potrà essere anche un punto qualunque sulla mappa, non solo un rifugio.
 
 ## Ordine

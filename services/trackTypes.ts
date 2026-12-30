@@ -1,6 +1,7 @@
 // Tipi delle tracce GPX caricate e dei loro dati.
 import type { POI } from '../types.ts';
-import type { TourWaypoint } from './osmService.ts';
+import type { ComputedTourRoute, TourWaypoint } from './osmService.ts';
+import type { Marks } from '../utils/tripPlan.ts';
 
 export interface TrackPoint {
   lat: number;
@@ -64,8 +65,9 @@ export interface LoadedTrack {
   waypoints?: POI[];
   /** Quello che il file dice del percorso */
   info?: GpxInfo;
-  /** Tappe del pianificatore da cui è nata: valgono finché la linea è quella (`key`, utils/routeMarks.ts) */
-  plan?: { stops: TourWaypoint[]; loop: boolean; key: string };
+  /** Tappe del pianificatore da cui è nata: valgono finché la linea è quella (`key`, utils/routeMarks.ts).
+   *  marks: km e secondi a ogni tappa, per le ore di passaggio e la notte. segments: fondo e difficoltà, per i colori del profilo */
+  plan?: { stops: TourWaypoint[]; loop: boolean; key: string; marks?: Marks; segments?: ComputedTourRoute['segments'] };
 }
 
 /** desc: testo semplice; type: attività com'è scritta nel file; link: pagina del percorso */
@@ -74,6 +76,8 @@ export interface GpxInfo { desc?: string; type?: string; link?: string }
 // --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---
 export interface GpxWeatherCheckpoint {
   label: 'Partenza' | 'Quota Max' | 'Arrivo';
+  /** Solo con una notte in mezzo: primo o secondo giorno */
+  day?: number;
   pointIndex: number;
   lat: number;
   lng: number;
@@ -94,6 +98,8 @@ export interface GpxWeatherWatchData {
   departureTime: string;
   /** Durata usata per gli orari di passaggio: se la traccia o l'andatura cambia si rifà */
   tripSeconds?: number;
+  /** Notte usata per gli orari: tolta o spostata, si rifà */
+  night?: string;
   /** Quando è stata scaricata (ms) */
   savedAt?: number;
   checkpoints: GpxWeatherCheckpoint[];

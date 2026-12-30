@@ -1,4 +1,13 @@
 [
+  { "version": "1.12.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Nel pianificatore c'è «Dettagli»: ora di arrivo rispetto al tramonto, meteo quando passi, acqua e rifugi lungo il percorso con l'ora, e il fondo."],
+    ["nuovo", "Percorsi di due giorni: tocca «Dormi qui» accanto a un rifugio o a un bivacco. Tappe, ore e meteo si dividono per giorno."],
+    ["nuovo", "Il profilo si può colorare per pendenza o per fondo: asfalto, sterrato, roccia. Vale anche per i file GPX e prende il posto di «Colori: sì/no»."],
+    ["nuovo", "Rifugi, cime e acqua si vedono sul profilo anche nel pianificatore e nei giri proposti."],
+    ["corretto", "«Solo i miei preferiti» mostra i tuoi preferiti anche se non hai scelto nessun tipo di punto."],
+    ["corretto", "Nel meteo sul percorso, se la quota non è conosciuta la temperatura non esce più troppo alta."],
+    ["corretto", "Una fonte segnata non potabile non conta più come acqua nei tratti senza acqua."]
+  ] },
   { "version": "1.11.0", "date": "2026-12-30", "changes": [
     ["nuovo", "«Proponi un giro», nei tre puntini del pianificatore: scegli chilometri, salita o ore e l'app cerca fino a tre giri ad anello, anche senza rete."],
     ["nuovo", "Per i giri puoi scegliere difficoltà massima, direzione, quanta strada accettare, cime e rifugi da toccare. Le tappe che hai già messo restano nel giro."],

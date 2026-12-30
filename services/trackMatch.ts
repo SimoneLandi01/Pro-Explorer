@@ -14,6 +14,8 @@ export interface MatchResult {
   onM: number; offM: number;
   /** spostamento dei punti riportati su un sentiero, in metri */
   medianShift: number; maxShift: number;
+  /** Sentieri percorsi, da un punto originale all'altro (indici con decimali): fondo e difficoltà della traccia com'è */
+  trails: { from: number; to: number; attr: number; ref: string }[];
 }
 
 const STEP = 10;         // metri tra due osservazioni
@@ -205,6 +207,15 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
     for (let k = a; k <= b; k++) if (k < i || k > j || alone) state[k] = 0;
   }
 
+  const trails: MatchResult['trails'] = [];
+  for (let k = 1; k < obs.length; k++) {
+    const a = at(k - 1), b = at(k);
+    if (!a || !b) continue;
+    const attr = g.attr[b.edge], ref = g.refs[g.ref[b.edge]] ?? '', last = trails[trails.length - 1];
+    if (last && last.to === obs[k - 1].src && last.attr === attr && last.ref === ref) last.to = obs[k].src;
+    else trails.push({ from: obs[k - 1].src, to: obs[k].src, attr, ref });
+  }
+
   // Dalla sequenza alla linea: pezzi continui sui sentieri, senza i va e vieni del rumore
   const points: MatchedPoint[] = [], shifts: number[] = [];
   let onM = 0, offM = 0, k = 0, doneSrc = -1;
@@ -263,5 +274,5 @@ export function matchTrack(g: TrailGraph, track: LL[]): MatchResult | null {
     k++;
   }
   shifts.sort((a, b) => a - b);
-  return { points, onM, offM, medianShift: shifts[Math.floor(shifts.length / 2)] ?? 0, maxShift: shifts[shifts.length - 1] ?? 0 };
+  return { points, onM, offM, medianShift: shifts[Math.floor(shifts.length / 2)] ?? 0, maxShift: shifts[shifts.length - 1] ?? 0, trails };
 }

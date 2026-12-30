@@ -2,6 +2,7 @@
 // o appoggio, arrivo e tramonto (richiesta 35). Solo calcoli da posizione e quote: vale anche senza rete.
 import { getDistance, computeSolarTimes } from '../utils/geo.ts';
 import { smoothAlong } from '../utils/climb.ts';
+import { fmtDuration } from '../utils/poiText.ts';
 import type { SignalLevel } from './signalModel.ts';
 
 /** Punto della traccia intera; ele è NaN se la quota non si sa. */
@@ -119,6 +120,15 @@ export function arrivalAndSunset(end: { lat: number; lng: number }, date: string
   return {
     arrival: `${String(arrival.getHours()).padStart(2, '0')}:${String(arrival.getMinutes()).padStart(2, '0')}`, sunrise, sunset,
     days: Math.round((noon(arrival) - noon(start)) / 86400000), beforeSunrise: at < min(sunrise), marginMin: min(sunset) - at,
+  };
+}
+
+/** Arrivo in parole, con il tono: col buio, meno di un'ora di luce, tutto bene */
+export function arrivalText(sun: NonNullable<ReturnType<typeof arrivalAndSunset>>): { when: string; light: string; tone: 'dark' | 'late' | 'ok' } {
+  return {
+    when: `circa alle ${sun.arrival}${sun.days ? (sun.days === 1 ? ' del giorno dopo' : `, ${sun.days} giorni dopo`) : ''}`,
+    light: sun.beforeSunrise ? `col buio, prima dell'alba (${sun.sunrise})` : `${fmtDuration(Math.abs(sun.marginMin))} ${sun.marginMin < 0 ? 'dopo il' : 'prima del'} tramonto (${sun.sunset})`,
+    tone: sun.beforeSunrise || sun.marginMin < 0 ? 'dark' : sun.marginMin < 60 ? 'late' : 'ok',
   };
 }
 
