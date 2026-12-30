@@ -15,6 +15,9 @@ args:
   piste_path:
     description: Itinerari invernali preparati da build-piste.mjs (vie e relazioni)
     default: data/piste.geojson
+  sentieri_path:
+    description: Numeri e nomi dei sentieri preparati da build-sentieri.mjs (vie e relazioni)
+    default: data/sentieri.geojson
 sources:
   osm:
     type: osm
@@ -22,6 +25,9 @@ sources:
   piste:
     type: geojson
     local_path: '${ args.piste_path }'
+  sentieri:
+    type: geojson
+    local_path: '${ args.sentieri_path }'
 
 definitions:
   attributes:
@@ -271,9 +277,12 @@ layers:
     - key: visibility
       min_zoom: 13
       tag_value: trail_visibility
+    # Il numero dei sentieri sta nello strato trails (quasi sempre viene dalla relazione, non dalla via)
     - key: ref
       min_zoom: 13
       tag_value: ref
+      exclude_when:
+        highway: [ path, bridleway, via_ferrata ]
     - key: name
       min_zoom: 13
     - key: tunnel
@@ -290,6 +299,24 @@ layers:
       exclude_when:
         bridge: no
       else: false
+
+# Sentieri con numero o nome: ids per evidenziarne uno intero, info per la scheda (vedi maps-build/sentieri.mjs)
+- id: trails
+  features:
+  - source: sentieri
+    geometry: line
+    min_zoom: 10
+    min_size: 0
+    attributes:
+    - key: ids
+    - key: sign
+      min_zoom: 12
+    - key: sac
+      min_zoom: 12
+    - key: ferrata
+      min_zoom: 12
+    - key: info
+      min_zoom: 12
 
 - id: rail
   features:
@@ -456,8 +483,18 @@ layers:
       value:
         default_value: ''
         overrides:
-          water:
-            amenity: [ drinking_water, fountain ]
+          # Nelle mappe fino al 24/12/2026 erano un tipo solo, water (difetto 150)
+          drinking:
+            __any__:
+              amenity: drinking_water
+              __all__:
+                amenity: fountain
+                drinking_water: yes
+          fountain:
+            __all__:
+              amenity: fountain
+              __not__:
+                drinking_water: yes
           spring:
             natural: spring
           valley:

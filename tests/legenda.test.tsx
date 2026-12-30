@@ -26,14 +26,15 @@ describe('legenda', () => {
     expect(drawn.length).toBeGreaterThan(20);
     for (const m of MAPS) {
       const kinds = items(m).flatMap(i => (i.sample.type === 'icon' ? [i.sample.kind] : []));
-      expect(drawn.filter(k => !kinds.includes(k)), m).toEqual([]);
+      // water: solo nelle mappe vecchie, stesso rubinetto di drinking; la nota della voce lo dice
+      expect(drawn.filter(k => !kinds.includes(k) && k !== 'water'), m).toEqual([]);
       expect(kinds).toEqual(expect.arrayContaining(['rifugio', 'bivacco']));
     }
   });
   it('ogni linea che si può accendere nel menu Mappe ha la sua voce', () => {
     const source = fs.readFileSync('services/mapLegend.ts', 'utf8');
     const lines = [...Object.values(CONTENT_LAYERS).flat(), ...WINTER_LAYERS.pistes, ...WINTER_LAYERS.hike].filter(id => !/^(label-|sat-|poi-|ov-)|-label$/.test(id));
-    expect(lines.filter(id => !source.includes(`'${id}'`))).toEqual([]);
+    expect(lines.filter(id => !source.includes(`'${id}'`) && id !== 'trail-hit')).toEqual([]);
   });
   it('colori e tratteggi sono quelli dello stile', () => {
     const t1 = layers.find(l => l.id === 'path-t1').paint;

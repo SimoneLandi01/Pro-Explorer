@@ -1,6 +1,6 @@
 // Costanti e tipi condivisi tra App.tsx e i suoi pannelli (spostati da App.tsx il 20/12/2026)
 import type { OfflineArchiveInfo, OfflineArchiveKind } from './offlineVectorStore.ts';
-import type { InspectFact } from './mapInspect.ts';
+import type { InspectFact, TrailSummary } from './mapInspect.ts';
 
 // Indirizzi da cui scaricare il pacchetto "OSM Montagna" (file generati con npm run maps:build).
 // Pubblicati come release GitHub del progetto; per aggiornarli: nuova release e nuovi indirizzi qui.
@@ -23,14 +23,14 @@ export const OUTDOOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/re
 export const TERRAIN_BASE = { release: 'mappe-2026-12-24', bytes: 122351824 };
 // Rilievo fine, 6,6 m sui monti (docs/rilievo-quote.md): pubblicare questa release PRIMA dell'app
 export const OUTDOOR_TERRAIN_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-24-fine';
-// Mappa Montagna del 24/12/2026: cime rimesse sulla cima vera del terreno (maps-build/cime.py)
-export const OUTDOOR_VECTOR_RELEASE = OUTDOOR_TERRAIN_RELEASE;
+// Mappa Montagna del 29/12/2026: numeri e nomi dei sentieri, acqua potabile separata dalle fontane (docs/gruppo-4-sentieri.md): pubblicare questa release PRIMA dell'app
+export const OUTDOOR_VECTOR_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-29-sentieri';
 // Foto Sentinel-2 dell'estate, 10 m (maps-build/satellite.py), e foto aeree a 1,6 m delle due Province (satellite-dettaglio.py): pubblicare questa release PRIMA dell'app
 export const SATELLITE_RELEASE = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/download/mappe-2026-12-28-satellite';
 // Dimensione dei file pubblicati: se il file sul telefono è diverso, c'è una versione nuova da scaricare.
 // Va aggiornata insieme agli indirizzi quando si pubblica una mappa nuova.
 export const OUTDOOR_LATEST_SIZES: Record<OfflineArchiveKind, number> = {
-  vector: 319510144,
+  vector: 345244135,
   terrain: 794196966,
   trails: 69745967,
   satellite: 236510432,
@@ -69,7 +69,9 @@ export interface MapPointInfo {
   /** Tipo del punto toccato (bench, water, peak...): sulla mappa diventa una goccia grande */
   pinKind?: string;
   mapId?: number;
-  /** true se l'elemento è già evidenziato sulla mappa (goccia, tratto rosso) */
+  /** Sentiero intero: segnavia, salita, discesa, profilo */
+  trail?: TrailSummary;
+  /** true se l'elemento è già evidenziato sulla mappa (goccia, linea colorata) */
   highlighted?: boolean;
 }
 

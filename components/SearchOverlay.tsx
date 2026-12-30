@@ -5,7 +5,7 @@ import PoiRow, { ROW_BUTTON } from './PoiRow.tsx';
 import * as maplibregl from 'maplibre-gl';
 import { ICON_BUTTON } from './PanelUi.tsx';
 import StayWhileKeyboardCloses from './StayWhileKeyboardCloses.tsx';
-import { OVERLAY, setOverlayData, featureCollection } from '../services/mainMap.ts';
+import { setHighlight } from '../services/mainMap.ts';
 import { POI, POIType } from '../types.ts';
 import { getDistance } from '../utils/geo.ts';
 
@@ -317,12 +317,10 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                          const pts = displayList.slice(0, 200);
                          setShowSuggestions(false);
                          setViewMode('map');
-                         if (map.getSource(OVERLAY.highlight)) {
-                           setOverlayData(map, OVERLAY.highlight, featureCollection(pts.map(p => ({
-                             type: 'Feature' as const, properties: { spot: true },
-                             geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
-                           }))));
-                         }
+                         setHighlight(map, pts.map(p => ({
+                           type: 'Feature' as const, properties: { spot: true },
+                           geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
+                         })));
                          const b = new maplibregl.LngLatBounds();
                          pts.forEach(p => b.extend([p.coordinates.lng, p.coordinates.lat]));
                          map.fitBounds(b, { padding: { top: 140, bottom: 140, left: 50, right: 70 }, maxZoom: 15, duration: 700 });

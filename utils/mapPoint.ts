@@ -1,7 +1,7 @@
 // Dati della scheda in basso, uguale per tutti i punti (docs/regole-interazione.md): un punto dell'elenco
 // (rifugio, bivacco, fontana...) prende la stessa forma di un punto toccato sulla mappa.
 import type { GeoAnalysis } from '../services/analysisService.ts';
-import type { InspectFact } from '../services/mapInspect.ts';
+import type { InspectFact, TrailSummary } from '../services/mapInspect.ts';
 import { Exposure, POIType, type POI } from '../types.ts';
 import { equipmentText } from './pointInfo.ts';
 import { cleanDescription } from './poiText.ts';
@@ -18,6 +18,8 @@ export interface CardPoint {
   mapId?: number;
   /** Righe della scheda: grado, numero, posti letto, orari... */
   facts?: InspectFact[];
+  /** Sentiero intero: segnavia, salita, discesa, profilo */
+  trail?: TrailSummary;
   altitude: number | null;
   isLoadingAltitude: boolean;
   weather: {

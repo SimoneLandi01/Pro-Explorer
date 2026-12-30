@@ -9,6 +9,15 @@ const SHOWN = `return +document.querySelector('[data-show-points]').dataset.show
 /** Quanto prende davvero il dito, in pixel: dal centro del pulsante verso fuori finché risponde lui (bassi da vedere, 29/12/2026) */
 const FINGER = `const finger=e=>{const at=(x,y)=>document.elementFromPoint(x,y)?.closest('button,a,[role=link]')===e;let r=e.getBoundingClientRect();const back=[];if(r.top<80||r.bottom>innerHeight-80){for(let q=e.parentElement;q;q=q.parentElement)back.push([q,q.scrollTop,q.scrollLeft]);e.scrollIntoView({block:'center'});r=e.getBoundingClientRect()}const done=v=>{for(const[q,a,b]of back){q.scrollTop=a;q.scrollLeft=b}return v};const x=r.left+r.width/2,y=r.top+r.height/2;if(!at(x,y))return done({h:0,w:0});let u=0,d=0,l=0,k=0;while(u<80&&at(x,y-u-1))u++;while(d<80&&at(x,y+d+1))d++;while(l<80&&at(x-l-1,y))l++;while(k<80&&at(x+k+1,y))k++;return done({h:u+d+1,w:l+k+1})};`;
 const CANAZEI = [11.7706, 46.4769], PORDOI = [11.8117, 46.4878];
+/** Scheda ridotta di un punto (proprietario, 30/12/2026): larga come la barra in alto, nessun pulsante della mappa coperto o sotto la barra */
+async function wideCard(p) {
+  await sleep(500);
+  const r = await p.js(`const b=e=>e.getBoundingClientRect(),c=b(document.querySelector('[data-point-card]')),h=b(document.querySelector('header'));
+    const bad=[...document.querySelectorAll('[data-map-side] button,[data-map-left] button')].filter(e=>{const r=b(e);if(!r.width)return false;const t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return r.bottom>c.top||r.top<h.bottom||!t||!e.contains(t)}).map(e=>e.title||e.ariaLabel||e.innerText);
+    return{side:[c.left,innerWidth-c.right,h.left],bad,sos:!!b(document.querySelector('[data-tour="sos"]')).width}`);
+  ok(Math.abs(r.side[0] - r.side[2]) < 2 && Math.abs(r.side[1] - r.side[2]) < 2, `scheda non larga come lo schermo: ${r.side}`);
+  ok(!r.bad.length && r.sos, `pulsanti coperti con la scheda aperta: ${r.bad}`);
+}
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
   if(/^https?:/.test(s)&&new URL(s).hostname!=='localhost'){ window.__bloccate.push(s); return Promise.reject(new TypeError('Failed to fetch')); } return f.call(window,u,o); }; }`;
@@ -176,7 +185,7 @@ const S = {
     const [t] = (await p.js(getTracks)).filter(t => t.name === 'valida');
     ok(t?.n === 3000 && Object.values(t.stats).every(v => typeof v !== 'number' || Number.isFinite(v)), JSON.stringify(t));
     // Scheda a metà: solo dati e profilo; i pulsanti di modifica arrivano a scheda aperta del tutto (25/12/2026)
-    const edit = () => p.js(`return [...document.querySelectorAll('[data-tour="track-edit"] button')].map(b=>b.innerText.trim())`);
+    const edit = () => p.js(`return [...document.querySelectorAll('[data-tour="track-edit"] button')].map(b=>b.innerText.trim()).filter(Boolean)`); // senza le «i»
     const toggle = async () => { await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600); };
     await p.until(`document.querySelector('[aria-label="Chiudi traccia"]')?.getBoundingClientRect().top<innerHeight`, 5000, 'scheda della traccia');
     let b = await edit(); ok(!b.length, `scheda a metà con i pulsanti ${b}`);
@@ -221,7 +230,7 @@ const S = {
     ok(under.length === 2 && under.every(b => b.sotto && b.h >= 43), `pulsanti non sotto il profilo o troppo piccoli: ${JSON.stringify(under)}`);
     await p.tap('Confronta due punti'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
     await drag([0.75, 0.999]); await drag([0.5, 0.001]); t = await span(); ok(/^6,0 km \+(29|30)\d m -(29|30)\d m .*media 0%/.test(t), `scheda intera: ${t}`);
-    const over = await p.js(`return [...document.querySelector('[data-profile] .grid').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
+    const over = await p.js(`return [...document.querySelector('[data-slope-legend]').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
     // «Taglia» non deve prendere un punto messo dal confronto
     await p.tap('Taglia'); await sleep(500); ok(!await p.js(`return /Taglio a/.test(document.body.innerText)`) && !await span() && await marks() === 0, '«Taglia» usa il punto del confronto');
     await p.tap('Taglia'); await sleep(300);
@@ -817,7 +826,7 @@ const S = {
       await p.js(`localStorage.setItem('${KEY}', JSON.stringify({ ...JSON.parse(localStorage.getItem('${KEY}') || '{}'), mobileOperator: 'iliad' }))`);
       await clear(); await p.reload(); p.errors.length = 0;
       await onlyHuts(p);
-      await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(900);
+      await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda in basso'); await sleep(900); await wideCard(p);
       ok(await p.js('return document.querySelectorAll("[data-point-card]").length') === 1, 'più di una scheda');
       const acts = await p.js(FINGER + 'return [...document.querySelectorAll("[data-point-card] [data-card-action]")].map(e=>{const r=e.getBoundingClientRect();return {t:e.innerText.trim(),h:finger(e).h,w:Math.round(r.width),y:Math.round(r.y),cut:e.scrollWidth>e.clientWidth+1}})');
       ok(acts.length === 4 && acts.every(a => a.h >= 43 && !a.cut && a.y === acts[0].y && Math.abs(a.w - acts[0].w) <= 1), `pulsanti della scheda: ${JSON.stringify(acts)}`);
@@ -825,7 +834,7 @@ const S = {
       ok(await p.js(`const m=document.querySelector("[data-selected-poi]").getBoundingClientRect(), c=${card}.getBoundingClientRect(); return m.bottom<=c.top`), 'la scheda copre il segnaposto');
       back(); await p.until(`!${card}`, 4000, 'Indietro chiude la scheda');
       await p.tapXY(...await hut(p)); await p.until(card, 4000, 'scheda riaperta'); await sleep(600);
-      await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'la X chiude la scheda');
+      await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'la X chiude la scheda'); await sleep(500); // i pulsanti tornano in basso in 0,3 s
       await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'barra di disegno'); await sleep(900);
       await p.tapXY(...await hut(p)); await sleep(1200);
       const names = await wps(); ok(names.length === 1, `tappe dopo il tocco sul rifugio: ${names}`); ok(!await p.js(`return !!${card}`), 'scheda aperta mentre si disegna');
@@ -983,7 +992,7 @@ const S = {
     const kinds = await p.js(`const m=__mlMap, ids=m.getStyle().layers.filter(l=>/^poi-/.test(l.id)).map(l=>l.id); const fs=m.queryRenderedFeatures({layers:ids}).filter(f=>f.properties.kind&&f.geometry.type==='Point').map(f=>({k:f.properties.kind,c:f.geometry.coordinates,q:m.project(f.geometry.coordinates)}));
       const alone=fs.filter(f=>!fs.some(g=>(g.k!==f.k||g.c.join()!==f.c.join())&&Math.hypot(g.q.x-f.q.x,g.q.y-f.q.y)<45)); const out={}; for(const f of alone) out[f.k]??=f.c; return out`);
     const picked = c => p.js(`const f=__mlMap.querySourceFeatures('outdoor',{sourceLayer:'pois'}).find(f=>f.geometry.type==='Point'&&Math.hypot(f.geometry.coordinates[0]-${c[0]},f.geometry.coordinates[1]-${c[1]})<2e-6); return f ? !!__mlMap.getFeatureState({source:'outdoor',sourceLayer:'pois',id:f.id}).picked : null`);
-    const want = [...['bench', 'guidepost', 'parking', 'toilets', 'water'].filter(k => kinds[k]), ...Object.keys(kinds)].filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
+    const want = [...['bench', 'guidepost', 'parking', 'toilets', 'drinking', 'fountain', 'water'].filter(k => kinds[k]), ...Object.keys(kinds)].filter((k, i, a) => a.indexOf(k) === i).slice(0, 5);
     ok(want.length >= 3, `pochi punti isolati a Canazei: ${Object.keys(kinds)}`);
     for (const k of want) {
       await go(p, kinds[k], 16.8); await sleep(1300);
@@ -1543,6 +1552,62 @@ const S = {
     ok(!p.errors.length, `errori: ${p.errors.slice(0, 2)}`);
     return `${seen.size} spiegazioni aperte e chiuse con X, tocco fuori e Indietro`;
     } finally { await p.js(`${JSON.stringify(MAPPA)}.forEach((k,i)=>{const v=${JSON.stringify(prime)}[i];v===null?localStorage.removeItem(k):localStorage.setItem(k,v)})`); }
+  },
+  /** Richiesta 27: segnavia sulla mappa, sentiero tutto intero col dito con salita e profilo, scelta quando ne passano più d'uno. Senza rete */
+  async sentieri(p) {
+    const VIEL = [11.8255, 46.481], card = 'document.querySelector("[data-point-card]")';
+    // Dito vero di Android: col tocco simulato, alzandolo, si sceglie da sola la riga della lista comparsa sotto
+    const dpr = await p.js('return devicePixelRatio'), hold = async (x, y) => { ok(inFront(), 'app di prova non in primo piano'); const q = [x, y, x, y].map(v => String(Math.round(v * dpr))); adb('shell', 'input', 'swipe', ...q, '900'); };
+    await p.reload(SENZA_RETE); p.errors.length = 0;
+    await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450);
+    const lit = () => p.js(`return __mlMap.queryRenderedFeatures({layers:['ov-highlight-trail']}).map(f=>f.properties.ids)`);
+    const shut = async () => { await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'scheda chiusa'); await sleep(500); ok(!(await lit()).length, 'chiusa la scheda il sentiero resta colorato'); };
+    // Un punto di un sentiero lontano dalle altre linee e dai punti: n = quanti sentieri ci passano
+    const find = async (many) => {
+      await go(p, VIEL, 13.8); await p.until(`__mlMap.areTilesLoaded()&&__mlMap.queryRenderedFeatures({layers:['label-trail']}).length`, 15000, 'segnavia dei sentieri: serve la mappa del 29/12/2026 (mappe.sh)'); await sleep(800);
+      return p.js(`const m=__mlMap,R=m.getContainer().getBoundingClientRect(),pts=m.getStyle().layers.filter(l=>/^(poi-|peak|label-peak|ov-huts)/.test(l.id)).map(l=>l.id);
+        for(const f of m.queryRenderedFeatures({layers:['trail-hit']})){const info=JSON.parse(f.properties.info);if(${many ? 'info.length<2' : 'info.length!==1||!info[0].r||!info[0].p'})continue;
+          for(const l of f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates)for(const c of l){const q=m.project(c);if(q.x<60||q.x>R.width-90||q.y<160||q.y>R.height-330)continue;
+            const box=t=>[[q.x-t,q.y-t],[q.x+t,q.y+t]];if(m.queryRenderedFeatures(box(24),{layers:pts}).length)continue;
+            if(new Set(m.queryRenderedFeatures(box(16),{layers:['trail-hit']}).map(x=>x.properties.ids)).size!==1)continue;
+            if(document.elementFromPoint(q.x+R.x,q.y+R.y)?.tagName!=='CANVAS')continue;return{at:[q.x+R.x,q.y+R.y],info}}}return null`);
+    };
+    const one = await find(false); ok(one, 'nessun sentiero da solo da toccare');
+    // Se vicino c'è anche una strada si apre la lista: si sceglie il sentiero
+    const t = one.info[0], pick = async name => { await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(name)})).click()`); await p.until(card, 5000, 'scheda dopo la scelta'); await sleep(700); };
+    await hold(...one.at); await p.until(`${card}||/Quale vuoi aprire/.test(document.body.innerText)`, 5000, 'scheda del sentiero'); await sleep(700);
+    if (!await p.js(`return !!${card}`)) await pick(t.n || `Sentiero ${t.r}`);
+    const text = await p.js(`return ${card}.innerText`);
+    ok(text.includes(t.r) && /Distanza/.test(text), `scheda senza numero o distanza: ${text.slice(0, 80)}`);
+    // Come PeakVisor: segnavia accanto al nome, salita, discesa, tempo e profilo di tutto il sentiero
+    const stats = await p.js(`const c=${card};return{sign:!!c.querySelector('[data-trail-sign] svg'),stats:c.querySelector('[data-trail-stats]')?.innerText||'',profile:!!c.querySelector('[data-profile] svg path')}`);
+    ok(stats.sign === !!t.s && stats.profile && stats.stats.includes(`+${t.u}`) && stats.stats.includes(`-${t.d}`) && /Tempo/.test(stats.stats), `misure del sentiero: ${JSON.stringify(stats).slice(0, 160)}`);
+    // La fascia colorata sta sopra le strade (sotto spariva) e sotto sentieri e scritte
+    const order = await p.js(`const i=n=>__mlMap.getStyle().layers.findIndex(l=>l.id===n);return[i('road'),i('ov-highlight-trail'),i('path-town-casing'),i('label-trail')]`);
+    ok(order.every((v, i) => v >= 0 && (!i || v > order[i - 1])), `ordine dei livelli: ${order}`);
+    await wideCard(p);
+    // Scheda intera: le quattro percentuali del profilo non si sovrappongono
+    await p.js(`document.querySelector('[title="Espandi dettagli"]').click()`); await p.until(`document.querySelector('[data-slope-legend]')`, 4000, 'scheda intera col profilo'); await sleep(500);
+    ok(await p.js(`const e=[...document.querySelectorAll('[data-slope-legend]>div')].map(d=>{const g=document.createRange();g.selectNodeContents(d);return g.getBoundingClientRect()});return e.length===4&&e.every((a,i)=>e.every((b,j)=>i>=j||a.right<=b.left||a.bottom<=b.top))`), 'percentuali del profilo sovrapposte');
+    await p.js(`document.querySelector('[title="Riduci scheda"]').click()`); await sleep(500);
+    const near = await lit(); ok(near.length && near.every(i => i.includes(`,${t.i},`)), 'sentiero non colorato, o colorato quello sbagliato');
+    // Tutto intero: allontanandosi si vede il resto senza ritoccare, ed è lungo come dice la scheda
+    await go(p, VIEL, 11.5); await p.until(`__mlMap.areTilesLoaded()&&__mlMap.queryRenderedFeatures({layers:['ov-highlight-trail']}).length`, 10000, 'sentiero colorato da lontano'); await sleep(500);
+    ok((await lit()).every(i => i.includes(`,${t.i},`)), 'da lontano è colorato un altro sentiero'); await shut();
+    const two = await find(true); ok(two, 'nessun tratto con più sentieri');
+    await hold(...two.at); await p.until(`/Quale vuoi aprire/.test(document.body.innerText)`, 5000, 'lista dei sentieri'); await sleep(900);
+    const rows = await p.js(`return [...[...document.querySelectorAll('h2')].find(h=>/Quale vuoi aprire/.test(h.innerText)).parentElement.parentElement.children].slice(1).map(e=>e.innerText)`);
+    ok(two.info.slice(0, 6).every((x, i) => rows[i]?.startsWith(x.n || `Sentiero ${x.r}`)), `in cima alla lista mancano i sentieri: ${rows}`); // sotto, le strade vicine
+    // Difetto 193: la lista nasce sotto il dito. Si porta il sentiero dove compare il titolo e si preme lì
+    const word = await p.js(`const r=document.querySelector('[data-tap-choices] h2').getBoundingClientRect();document.querySelector('[data-tap-choices] [aria-label="Chiudi lista"]').click();return[r.left+r.width*.45,r.top+r.height/2]`); await sleep(500);
+    await p.js(`__mlMap.panBy([${two.at[0] - word[0]},${two.at[1] - word[1]}],{duration:0})`); await p.until('__mlMap.areTilesLoaded()', 8000, 'mappa spostata'); await sleep(500);
+    await hold(...word); await p.until(`document.querySelector('[data-tap-choices]')`, 5000, 'lista sotto il dito'); await sleep(900);
+    ok(!await p.js(`return getSelection().toString()`), 'il dito fermo seleziona il testo della lista e Android apre «Copia»');
+    const last = two.info[1], name = last.n || `Sentiero ${last.r}`;
+    await pick(name);
+    const chosen = await lit(); ok(chosen.length && chosen.every(i => i.includes(`,${last.i},`)), 'dalla lista si colora un altro sentiero'); await shut();
+    ok(!p.errors.length, p.errors[0]);
+    return `senza rete: sentiero ${t.r} colorato tutto intero da vicino e da lontano; ${two.info.length} sentieri sullo stesso tratto, scelti dalla lista`;
   },
   /** Legenda: dalla mappa accesa a tutte, anche senza rete; Indietro torna al menu Mappe o alle Impostazioni */
   async legenda(p) {

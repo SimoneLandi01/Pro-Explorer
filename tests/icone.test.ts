@@ -7,8 +7,8 @@ import { createCustomIcon } from '../services/mapIcons';
 
 // Difetto 118: cima, passo, valle e cresta avevano la stessa montagna; bivacco e campeggio la stessa tenda...
 describe('un tipo, un simbolo', () => {
-  // Lo stesso disegno solo dove il tipo è lo stesso: i punti dell'app usano i disegni della mappa
-  const SAME = [['spring', 'app-fountain'], ['picnic', 'app-picnic'], ['viewpoint', 'app-viewpoint']];
+  // Lo stesso disegno solo dove il tipo è lo stesso: i punti dell'app usano i disegni della mappa, l'acqua delle mappe vecchie il rubinetto
+  const SAME = [['drinking', 'water'], ['spring', 'app-fountain'], ['picnic', 'app-picnic'], ['viewpoint', 'app-viewpoint']];
   it('nessun tipo di punto usa il disegno di un altro', () => {
     const seen = new Map<string, string>(), twins: string[][] = [];
     for (const k of [...new Set([...GLYPH_KINDS, ...Object.keys(MAP_POI_LABELS)])]) {

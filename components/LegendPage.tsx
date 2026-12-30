@@ -36,7 +36,7 @@ function Drawing({ sample }: { sample: Sample }) {
     case 'icon': return <Marker html={mapIconSvg(sample.kind)} />;
     case 'name': return (
       <span aria-hidden="true" className={`flex flex-col items-center text-[11px] leading-none ${sample.italic ? 'italic' : 'font-bold'}`} style={{ color: sample.color, textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff' }}>
-        <span className="mb-1 h-1.5 w-1.5 rounded-full ring-1 ring-white" style={{ background: sample.dot }} />{sample.text}
+        {sample.dot && <span className="mb-1 h-1.5 w-1.5 rounded-full ring-1 ring-white" style={{ background: sample.dot }} />}{sample.text}
       </span>
     );
     case 'marks': return <>{sample.marks.map((m): ReactNode => {

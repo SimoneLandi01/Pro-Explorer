@@ -30,7 +30,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | fatto (1.9.24): in grigio con «Serve la rete», anche i link ai siti |
 | 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | da fare |
 | 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | da fare |
-| 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | da fare; poi aggiungere la riga nella legenda |
+| 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | fatto con la 1.9.33 e la mappa del 29/12/2026 (`docs/gruppo-4-sentieri.md`), riga nella legenda compresa |
 | 28 | Notifica quando il telefono è online o offline (configurabile) | 5 | da fare |
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
 | 30 | Widget dell'app | 5 | da fare |

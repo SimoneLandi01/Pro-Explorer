@@ -149,6 +149,7 @@ import {
   toMapZoom,
   getAppZoom,
   OVERLAY,
+  setHighlight,
   setOverlayData,
   featureCollection,
   lineFeature,
@@ -174,7 +175,7 @@ import { applySummits } from './services/summitCalibration';
 import { resetTrailRouter } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
 import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
-import { describeFeature, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
+import { describeFeature, describeTrails, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
 import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, mapIdOf, saveMapsPrefs, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
@@ -924,9 +925,7 @@ export default function App() {
     setProfileTouching(!!pt);
     const map = mapRef.current;
     if (!map) return;
-    setOverlayData(map, OVERLAY.highlight, featureCollection(pt
-      ? [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [pt.lng, pt.lat] } }]
-      : []));
+    setHighlight(map, pt ? [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [pt.lng, pt.lat] } }] : []);
   }, []);
   /** Il tratto che arriva alla tappa index passa da sentiero a linea retta e viceversa */
   const toggleLegStraight = useCallback((index: number) => {
@@ -1854,13 +1853,12 @@ export default function App() {
   // (stesso livello dei punti toccati: se c'è un punto ispezionato aperto, non si tocca)
   useEffect(() => {
     if (searchQuery !== '' || inspectedLocation) return;
-    const map = mapRef.current;
-    if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
+    if (mapRef.current) setHighlight(mapRef.current);
   }, [searchQuery]);
 
   const clearInspectedLocation = useCallback(() => {
     setInspectedLocation(null);
-    if (mapRef.current?.getSource(OVERLAY.highlight)) setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([]));
+    if (mapRef.current) setHighlight(mapRef.current);
     if (lineIdleRef.current) { mapRef.current?.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
   }, []);
   const markersRef = useRef<Map<string, ProMarker>>(new Map());
@@ -2357,6 +2355,16 @@ export default function App() {
   mapPoiTapRef.current = (hits, tap) => {
     const seen = new Set<string>();
     const choices: TapChoice[] = [];
+    const add = (item: InspectItem) => {
+      // Stessa linea in più pezzi o stesso punto in due livelli (icona e nome): una riga sola
+      const dedupe = item.line ? `${item.kind}|${item.title}|${item.facts.map(x => x.value).join('|')}` : item.key;
+      if (seen.has(dedupe)) return;
+      seen.add(dedupe);
+      const sub = [item.kindLabel, item.ele ? `${item.ele} m` : item.facts[0]?.value].filter(x => x && x !== item.title).join(' · ');
+      choices.push({ key: dedupe, kind: item.line && item.kind === 'lift' ? 'aerialway' : item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
+    };
+    const trails = describeTrails(hits, tap);
+    trails.items.forEach(add);
     for (const f of hits) {
       if (f.layer.id === 'ov-huts') {
         const props = f.properties || {};
@@ -2371,14 +2379,8 @@ export default function App() {
         });
         continue;
       }
-      const item = describeFeature(f, tap);
-      if (!item) continue;
-      // Stessa linea in più pezzi o stesso punto in due livelli (icona e nome): una riga sola
-      const dedupe = item.line ? `${item.kind}|${item.title}|${item.facts.map(x => x.value).join('|')}` : item.key;
-      if (seen.has(dedupe)) continue;
-      seen.add(dedupe);
-      const sub = [item.kindLabel, item.ele ? `${item.ele} m` : item.facts[0]?.value].filter(x => x && x !== item.title).join(' · ');
-      choices.push({ key: dedupe, kind: item.line && item.kind === 'lift' ? 'aerialway' : item.kind, label: item.title, sub, pick: () => openMapItemRef.current(item) });
+      const item = trails.covered.has(f) ? null : describeFeature(f, tap);
+      if (item) add(item);
     }
     if (choices.length === 0) return false;
     if (choices.length === 1) choices[0].pick();
@@ -2390,9 +2392,14 @@ export default function App() {
   openMapItemRef.current = (item) => {
     const map = mapRef.current;
     if (lineIdleRef.current && map) { map.off('idle', lineIdleRef.current); lineIdleRef.current = null; }
+    if (item.trailId && map) {
+      setHighlight(map, [], item.trailId);
+      handleSelectMapPointRef.current(item.lat, item.lng, { title: item.title, kindLabel: item.kindLabel, facts: item.facts, trail: item.trail, highlighted: true });
+      return;
+    }
     if (!item.line || !map) {
       // Punto scelto: diventa una goccia grande, come rifugi e bivacchi (effetto su inspectedLocation)
-      if (map?.getSource(OVERLAY.highlight)) setOverlayData(map, OVERLAY.highlight, featureCollection([]));
+      if (map) setHighlight(map);
       handleSelectMapPointRef.current(item.lat, item.lng, {
         title: item.title, kindLabel: item.title === item.kindLabel ? undefined : item.kindLabel, facts: item.facts, ele: item.ele, highlighted: true, pinKind: item.kind, mapId: item.mapId,
       });
@@ -2403,7 +2410,7 @@ export default function App() {
     // Ricostruisce il tratto con le tessere caricate; ritorna le righe della scheda
     const trace = () => {
       const traced = traceLine(map, line);
-      setOverlayData(map, OVERLAY.highlight, featureCollection(traced.lines.map(l => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: l } }))));
+      setHighlight(map, traced.lines.map(l => ({ type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: l } })));
       const facts = [...item.facts];
       if (traced.lengthM > 0) {
         facts.push({ label: 'Lunghezza', value: `${traced.partial ? 'oltre ' : ''}${formatLength(traced.lengthM)}` });
@@ -3239,6 +3246,7 @@ export default function App() {
       title: info?.title,
       kindLabel: info?.kindLabel,
       facts: info?.facts,
+      trail: info?.trail,
       pinKind: info?.pinKind,
       mapId: info?.mapId,
       altitude: info?.ele ?? null,
@@ -3250,11 +3258,7 @@ export default function App() {
     // Niente mirino: l'elemento toccato (icona, sentiero, impianto...) è già evidenziato da chi chiama;
     // per un punto vuoto della mappa basta un piccolo cerchio (livello ov-highlight-point)
     if (mapRef.current) {
-      if (!info?.highlighted && mapRef.current.getSource(OVERLAY.highlight)) {
-        setOverlayData(mapRef.current, OVERLAY.highlight, featureCollection([
-          { type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [lng, lat] } },
-        ]));
-      }
+      if (!info?.highlighted) setHighlight(mapRef.current, [{ type: 'Feature', properties: { spot: true }, geometry: { type: 'Point', coordinates: [lng, lat] } }]);
     }
 
     // Risoluzione altimetrica DEM puntuale + sincronizzazione automatica con Punta / Target Lock.
@@ -4569,6 +4573,8 @@ export default function App() {
   /** Punto della scheda in basso, che venga dall'elenco o dalla mappa. null: scheda chiusa. */
   const cardPoint = viewMode !== 'map' || isTrackPanelOpen || showSuggestions || isDrawingTour || isDetailOverlayOpen ? null
     : selectedPoi ? poiToPoint(selectedPoi, geoAnalysis, isLoadingAnalysis) : inspectedLocation;
+  // Scheda ridotta larga come lo schermo: i pulsanti della mappa le stanno sopra. Su schermi larghi resta a sinistra e non li tocca
+  const aboveCard = !cardPoint || isInspectedExpanded ? '' : weatherOverlayActive ? 'bottom-[calc(var(--scheda-punto,0px)+148px)] sm:bottom-[190px]' : 'bottom-[calc(var(--scheda-punto,0px)+24px)] sm:bottom-6';
   // Goccia sul punto della mappa scelto: c'è finché c'è la sua scheda
   const pinKind = cardPoint?.pinKind, pinLat = cardPoint?.lat, pinLng = cardPoint?.lng;
   useEffect(() => {
@@ -4998,7 +5004,7 @@ export default function App() {
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+                 <div data-map-left className={`absolute left-2.5 sm:left-4 z-[1500] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${mapWork ? 'opacity-0 invisible' : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
                    {/* Bussola, sopra il meteo (richiesta del 22/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5060,7 +5066,7 @@ export default function App() {
              )}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
-             <InspectedPointCard {...{ gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, toggleWaypointInTour, weatherOverlayActive }}
+             <InspectedPointCard {...{ walkSpeeds, gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, toggleWaypointInTour, weatherOverlayActive }}
                onClose={() => { setPickingTargetOrigin(null); clearInspectedLocation(); setSelectedPoi(null); }}
                openDetails={() => setIsDetailPanelOpen(true)}
                isFavorite={!!selectedPoi && favorites.has(selectedPoi.id)}
@@ -5099,7 +5105,7 @@ export default function App() {
         <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6'}`}>
+          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              <button
@@ -5244,14 +5250,15 @@ export default function App() {
 
       {tapChoices && (
         <div className="fixed inset-0 z-[3000] flex items-center justify-center bg-black/40 px-6" onClick={() => setTapChoices(null)}>
-          <div className="w-full max-w-sm overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
+          {/* select-none: la lista nasce sotto il dito che tiene premuto, e Android selezionerebbe la parola aprendo «Copia» */}
+          <div data-tap-choices className="w-full max-w-sm select-none overflow-hidden rounded-2xl border border-zinc-700 bg-zinc-900 shadow-2xl" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between border-b border-zinc-800 pl-4 pr-1">
               <h2 className={PANEL_TITLE}>Quale vuoi aprire?</h2>
               <CloseButton label="Chiudi lista" onClick={() => setTapChoices(null)} />
             </div>
             {tapChoices.map(c => {
               const color = c.kind === 'rifugio' ? 'text-red-400' : c.kind === 'bivacco' ? 'text-orange-400'
-                : c.kind === 'water' || c.kind === 'spring' ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400'
+                : ['drinking', 'fountain', 'water', 'spring'].includes(c.kind) ? 'text-sky-400' : c.kind === 'camp' ? 'text-emerald-400'
                 : c.kind === 'path' || c.kind === 'ferrata' ? 'text-rose-400' : c.kind === 'peak' || c.kind === 'saddle' ? 'text-amber-500' : 'text-zinc-400';
               return (
                 <button

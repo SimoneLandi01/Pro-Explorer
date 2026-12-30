@@ -21,7 +21,7 @@ const KINDS = ['peak', 'saddle', 'city', 'town', 'village', 'hamlet', 'locality'
   'lake', 'valley', 'ridge', 'cliff', 'river', 'stream', 'canal', 'station', 'aerialway', 'ferrata', 'path',
   'spring', 'water', 'cave', 'camp', 'viewpoint', 'climbing', 'picnic', 'parking', 'shelter', 'cross',
   'church', 'hotel', 'restaurant', 'cafe', 'bar', 'info', 'takeoff'];
-const POI_KIND = { lift: 'station' };
+const POI_KIND = { lift: 'station', drinking: 'water', fountain: 'water' };
 // Nomi usati da tutti ma assenti in OpenStreetMap
 const ALIASES = { 'peak|Punta Penia': 'Marmolada - Punta Penia' };
 

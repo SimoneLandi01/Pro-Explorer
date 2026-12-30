@@ -327,3 +327,8 @@ input,
   [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
   [data-cross-bar] [data-tour="draw-profile-chart"] { display: none; }
 }
+
+/* Scheda di un punto molto alta su uno schermo stretto: via + e −, così SOS e gli altri pulsanti restano visibili (InspectedPointCard) */
+@media (width < 40rem) {
+  [data-scheda-alta] [data-zoom] { display: none; }
+}

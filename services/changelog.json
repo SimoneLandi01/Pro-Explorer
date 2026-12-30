@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.33", "date": "2026-12-30", "changes": [
+    ["nuovo", "I sentieri segnati hanno sulla mappa il loro segnavia, come lo trovi sul posto. Serve la mappa Montagna aggiornata: l'app ti propone di scaricarla."],
+    ["nuovo", "Tieni premuto su un sentiero: si colora tutto intero, con numero, salita, discesa, tempo e profilo. Se ne passano più d'uno, scegli dalla lista."],
+    ["migliorato", "La scheda di sentieri e punti è larga come lo schermo, e i pulsanti della mappa le stanno sopra."],
+    ["migliorato", "Con la mappa nuova l'acqua potabile è separata dalle fontane, dove non è garantito che si possa bere."]
+  ] },
   { "version": "1.9.32", "date": "2026-12-29", "changes": [
     ["migliorato", "Pulsanti più bassi in schede dei punti, Meteo, Lista, Impostazioni e nelle finestre collegate: più spazio, stesso comodo tocco."],
     ["corretto", "Scegliere un luogo dalla ricerca non rallenta più l'avvio successivo: prima l'app risalvava tutti i punti."]

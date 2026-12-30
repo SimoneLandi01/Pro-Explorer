@@ -15,7 +15,7 @@ Richiesta del proprietario (21/12/2026): «molta coerenza». Queste regole valgo
 I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, meteo in basso a sinistra.
 
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
-2. **Si apre una scheda** (pressione lunga): anche la colonna a destra resta visibile.
+2. **Si apre una scheda** (pressione lunga): la scheda è larga come lo schermo e i pulsanti le salgono sopra, come con la scheda della traccia (proprietario, 30/12/2026; prima la scheda lasciava libera la colonna). Se manca il posto spariscono solo + e −. Con la scheda allargata i pulsanti restano sotto: si riduce o si chiude la scheda.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
 4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, omino), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
    **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
@@ -44,7 +44,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 
 | Cosa | Regola | Dove sta |
 |---|---|---|
-| Scheda di un punto | sempre in basso; quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito); meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
+| Scheda di un punto | sempre in basso, larga come la barra in alto (`--scheda-punto` alza i pulsanti della mappa); quattro pulsanti uguali (Dettagli, Percorso, Punta, Preferito); meteo e segnale della sola rete scelta nel profilo | `components/InspectedPointCard.tsx`, `utils/mapPoint.ts` |
 | Scheda completa | nome e quota nella testata; quattro pulsanti uguali a quelli della scheda in basso (Mappa, Percorso, Punta, Preferito), poi dati, meteo, luce, acqua, segnale, note, «Altro». Mai un riquadro dentro un altro; testi da 12, pulsanti da 44 | `components/PoiDetailPanel.tsx`, `Action` in `components/PanelUi.tsx` |
 | Riga di un punto in un elenco | simbolo e distanza con freccia a sinistra, nome e quota, poi tipo e comune; a destra un solo pulsante. Uguale nella Lista e nella ricerca | `components/PoiRow.tsx` |
 | Meteo di un posto | stessi riquadri e stesse parole della scheda completa; prima adesso e le ore, poi gli altri valori. Parole intere, mai sigle; accanto a un indice (UV, aria) la parola che lo spiega | `components/WeatherPanel.tsx`, `components/WeatherNow.tsx`, `utils/weatherText.ts` |

@@ -155,7 +155,7 @@ describe('lettura GPX', () => {
     const w = (n: string, x: string) => `<wpt lat="46.00${n}" lon="11"><name>${n}</name>${x}</wpt>`;
     const a = read(withWpts(w('1', '<sym>Drinking Water</sym><type>user</type>') + w('2', '<sym>Summit</sym>') + w('3', '<type>Sorgente</type>') + w('4', '<type>Acqua potabile</type>'))).track;
     const kinds = (t: LoadedTrack) => t.waypoints!.map(p => [p.type, p.mapKind]);
-    expect(kinds(a)).toEqual([['Fontana', undefined], ['Punto Panoramico', 'peak'], ['Fontana', 'spring'], ['Fontana', 'water']]);
+    expect(kinds(a)).toEqual([['Fontana', undefined], ['Punto Panoramico', 'peak'], ['Fontana', 'spring'], ['Fontana', 'drinking']]);
     expect(kinds(read(trackToGpx(a)).track)).toEqual(kinds(a));
   });
   it('accenti e apostrofi scritti in codice si leggono normali', () => {

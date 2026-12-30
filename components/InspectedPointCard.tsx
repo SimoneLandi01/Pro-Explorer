@@ -11,7 +11,12 @@ import SignalBox, { OperatorSignal } from './SignalBox';
 import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { ACTION, ACTION_LOOK, Action, CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import RouteProfile from './RouteProfile.tsx';
 import SiteLink from './SiteLink.tsx';
+import { trailSignSvg } from '../services/trailSign.ts';
+import { walkSeconds } from '../services/trackEdit.ts';
+import { fmtDuration, fmtNum } from '../utils/poiText.ts';
+import type { TrailSummary } from '../services/mapInspect.ts';
 import type { WeatherTarget } from '../services/weatherPlaces.ts';
 
 export interface InspectedPointCardProps {
@@ -44,10 +49,50 @@ export interface InspectedPointCardProps {
   showToast: (msg: string) => void;
   toggleWaypointInTour: any;
   weatherOverlayActive: any;
+  /** Andatura del profilo, per il tempo dei sentieri */
+  walkSpeeds: { horizKmh: number; ascentMh: number };
 }
 
+/** Misure di un sentiero intero: stesso aspetto e stesso profilo della scheda dei GPX ridotta. */
+function TrailStats({ trail, speeds, expanded }: { trail: TrailSummary; speeds: InspectedPointCardProps['walkSpeeds']; expanded: boolean }) {
+  const { km, climb } = trail;
+  const seconds = climb ? walkSeconds({ totalDistance: km, elevationGain: climb.up }, speeds) : 0;
+  const cells: [string, string, string, string?][] = [['Distanza', fmtNum(km), 'km']];
+  if (climb) cells.push(['Salita', `+${climb.up}`, 'm', 'text-orange-400'], ['Discesa', `-${climb.down}`, 'm', 'text-sky-400'], ['Tempo', fmtDuration(seconds / 60), '']);
+  return (
+    <div data-trail-stats className="mt-2 space-y-1.5">
+      <div className="flex">
+        {cells.map(([label, value, unit, color = 'text-white']) => (
+          <div key={label} className="flex flex-1 flex-col items-center border-r border-zinc-800/50 p-0.5 last:border-0">
+            <span className="whitespace-nowrap text-[11px] font-bold text-zinc-500">{label}</span>
+            <span className={`whitespace-nowrap text-xs font-bold ${color}`}>{value}{unit && <span className="ml-0.5 text-[9px] font-normal text-zinc-500">{unit}</span>}</span>
+          </div>
+        ))}
+      </div>
+      {climb && <RouteProfile points={climb.profile} totalSeconds={seconds} heightClass={expanded ? 'h-24' : 'h-16'} compact={!expanded} />}
+    </div>
+  );
+}
+
+/** Altezza di tutta la colonna dei pulsanti a destra, + e − compresi */
+const SIDE_BUTTONS = 350;
+/** La scheda è larga come lo schermo: i pulsanti della mappa le salgono sopra (--scheda-punto, letta in App.tsx).
+ *  Se non c'è posto per tutti spariscono + e −: si zooma con due dita. */
+const measureCard = (card: HTMLDivElement) => {
+  const root = document.documentElement, bar = document.querySelector('header');
+  const set = () => {
+    root.style.setProperty('--scheda-punto', `${card.offsetHeight}px`);
+    root.toggleAttribute('data-scheda-alta', card.offsetTop - 12 - SIDE_BUTTONS < (bar ? bar.offsetTop + bar.offsetHeight : 0) + 4);
+  };
+  const watch = new ResizeObserver(set);
+  watch.observe(card);
+  if (bar) watch.observe(bar); // i filtri accesi aggiungono una riga alla barra
+  set();
+  return () => { watch.disconnect(); root.style.removeProperty('--scheda-punto'); root.removeAttribute('data-scheda-alta'); };
+};
+
 export default function InspectedPointCard(props: InspectedPointCardProps) {
-  const { gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
+  const { walkSpeeds, gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
   if (!point) return null;
   const { lat, lng, weather } = point;
   // Senza nome il titolo è solo il tipo: «Cima», oppure «Passo» per «Passo o forcella»
@@ -59,6 +104,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
   return (
     <div
       data-point-card
+      ref={measureCard}
       onTouchStart={e => { inspectedSwipeRef.current = e.touches[0].clientY; }}
       onTouchEnd={e => {
         // Trascina in su per allargare la scheda, in giù per ridurla (come Mapy)
@@ -69,13 +115,16 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         if (dy < -40 && !isInspectedExpanded) setIsInspectedExpanded(true);
         else if (dy > 40 && isInspectedExpanded && e.currentTarget.scrollTop <= 0) setIsInspectedExpanded(false);
       }}
-      className={`absolute left-2.5 right-[62px] sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
+      className={`absolute left-2.5 right-2.5 sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-88 max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
     >
       {/* Maniglia: trascinando si allarga o riduce la scheda */}
       <SheetHandle className="-mt-1 mb-1.5" />
       <div className="flex items-start justify-between gap-1">
         <div className="min-w-0 flex-1">
-          <h2 className={`${PANEL_TITLE} line-clamp-2 leading-snug`}>{point.title || 'Punto sulla mappa'}</h2>
+          <h2 className={`${PANEL_TITLE} line-clamp-2 leading-snug`}>
+            {point.trail?.sign && <span aria-hidden="true" data-trail-sign className="mr-1.5 inline-block align-[-2px]" dangerouslySetInnerHTML={{ __html: trailSignSvg(point.trail.sign, 1.15) }} />}
+            {point.title || 'Punto sulla mappa'}
+          </h2>
           <div className="text-xs text-zinc-300">
             {point.kindLabel && <>{point.kindLabel} · </>}<b className="text-zinc-100">{altText}</b>
           </div>
@@ -126,10 +175,12 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         </button>
       )}
 
-      {/* Dati dell'elemento: grado, numero, posti letto, orari... (ridotta: le prime 4 righe) */}
+      {point.trail && point.trail.km > 0 && <TrailStats trail={point.trail} speeds={walkSpeeds} expanded={isInspectedExpanded} />}
+
+      {/* Dati dell'elemento: grado, numero, posti letto, orari... (ridotta: le prime 4 righe; 2 sotto il profilo di un sentiero) */}
       {point.facts && point.facts.length > 0 && (
         <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
-          {(isInspectedExpanded ? point.facts : point.facts.slice(0, 4)).map(f => (
+          {(isInspectedExpanded ? point.facts : point.facts.slice(0, point.trail?.climb ? 2 : 4)).map(f => (
             <React.Fragment key={f.label}>
               <dt className="text-zinc-400">{f.label}</dt>
               <dd className={`text-zinc-100 font-medium ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>

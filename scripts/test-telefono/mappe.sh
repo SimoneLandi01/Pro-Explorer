@@ -9,7 +9,7 @@ ADB="$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe"; PKG=it.mountpro.explorer
 OUT="$(cygpath -m ../../maps-build/out)"
 a(){ "$ADB" -d "$@"; }
 [ "$(node cdp.mjs "return (await Capacitor.Plugins.App.getInfo()).id")" = "$PKG" ] || { echo "La porta 9333 non è sull'app di prova"; exit 1; }
-[ $# -gt 0 ] || set -- "$OUT/cime/montagna-nordest.pmtiles" "$OUT/rilievo/rilievo-nordest.pmtiles" "$OUT/rilievo/sentieri-nordest.bin.gz"
+[ $# -gt 0 ] || set -- "$OUT/sentieri/montagna-nordest.pmtiles" "$OUT/rilievo/rilievo-nordest.pmtiles" "$OUT/rilievo/sentieri-nordest.bin.gz"
 for f in "$@"; do
   n=$(basename "$f")
   # Sotto i 2 GB liberi la WebView cancella tutti i dati delle app web, mappe comprese (docs/rilievo-quote.md)

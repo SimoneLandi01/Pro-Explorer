@@ -2,6 +2,7 @@
 // Sorgenti: "outdoor" (vettoriale, protocollo pmtiles-local://) e "dem" (rilievo Terrarium,
 // protocollo dem-local://), entrambe lette dai file salvati nel telefono: vedi maplibreProtocols.ts.
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
+import { SIGN_PREFIX } from './trailSign.ts';
 
 /** Tipo di un punto per l'icona: le malghe segnate «caffè» o «bar» sono un ristoro. Stessa regola di foodKind (utils/placeKind.ts). */
 const POI_NAME = ['coalesce', ['get', 'name'], ''];
@@ -329,6 +330,7 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         paint: { 'text-color': '#333333', ...halo },
       },
       {
+        // Mappe fino al 24/12/2026: solo il numero scritto sul singolo tratto. Quelle nuove non ce l'hanno: c'è label-trail
         id: 'label-path-ref', type: 'symbol', source: src, 'source-layer': 'roads', minzoom: 14,
         filter: ['any', isPath, ['==', ['get', 'kind'], 'ferrata']],
         layout: {
@@ -336,6 +338,20 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
           'text-field': ['coalesce', ['get', 'ref'], ''], 'text-font': MED, 'text-size': 10,
         },
         paint: { 'text-color': '#b0001a', ...halo },
+      },
+      // Sentieri con numero o nome (maps-build/sentieri.mjs). trail-hit non si vede: dice quali sentieri passano sotto il dito
+      {
+        id: 'trail-hit', type: 'line', source: src, 'source-layer': 'trails', minzoom: 12,
+        paint: { 'line-opacity': 0, 'line-width': 2 },
+      },
+      {
+        // Segnavia dipinto sul posto, piccolo e ripetuto lungo il sentiero, come PeakVisor (30/12/2026): niente numero né nome,
+        // si leggono nella scheda. Le immagini le disegna mapImages.ts quando servono
+        id: 'label-trail', type: 'symbol', source: src, 'source-layer': 'trails', minzoom: 12, filter: ['has', 'sign'],
+        layout: {
+          'symbol-placement': 'line', 'symbol-spacing': 130, 'icon-image': ['concat', SIGN_PREFIX, ['get', 'sign']],
+          'icon-rotation-alignment': 'viewport', 'icon-padding': 10,
+        },
       },
       // --- Punti utili: sopra i nomi di strade, sentieri e impianti, sotto cime e paesi ---
       // I punti minori stanno sotto i principali: nella gara per lo spazio vince il livello più in alto,
@@ -373,13 +389,13 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
       },
       {
         id: 'poi-main', type: 'symbol', source: src, 'source-layer': 'pois', minzoom: 14,
-        filter: kind('water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter', 'sos'),
+        filter: kind('drinking', 'fountain', 'water', 'spring', 'camp', 'viewpoint', 'lift', 'cave', 'guidepost', 'climbing', 'takeoff', 'shelter', 'sos'),
         layout: {
           'icon-image': ['concat', 'poi-', ['get', 'kind']],
           'icon-size': lin([[14, 0.75], [17, 1]]),
           'icon-padding': 1,
           // A parità di spazio: prima acqua e sorgenti, poi gli altri
-          'symbol-sort-key': ['match', ['get', 'kind'], ['water', 'spring', 'sos'], 0, ['guidepost', 'shelter'], 1, 2],
+          'symbol-sort-key': ['match', ['get', 'kind'], ['drinking', 'water', 'spring', 'sos'], 0, ['fountain', 'guidepost', 'shelter'], 1, 2],
           // Nomi delle stazioni degli impianti già da zoom 14 (app 15), come Mapy; gli altri nomi da 16
           'text-field': ['step', ['zoom'], '',
             14, ['case', ['==', ['get', 'kind'], 'lift'], ['coalesce', ['get', 'name'], ''], ''],

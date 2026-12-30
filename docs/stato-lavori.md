@@ -1,6 +1,6 @@
 # Stato dei lavori (per ripartire in una chat nuova)
 
-Aggiornato: 29 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: piano, stato attuale, regole e comandi, decisioni. I lavori già chiusi stanno in `docs/storia-lavori.md`.
+Aggiornato: 30 dicembre 2026. Leggere questo file prima di iniziare. Va aggiornato dopo ogni passo, così una chat nuova non perde il contesto. Ordine: piano, stato attuale, regole e comandi, decisioni. I lavori già chiusi stanno in `docs/storia-lavori.md`.
 
 ## Piano del 27/12/2026 (richieste del proprietario, da qui si riparte)
 
@@ -11,8 +11,8 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
    - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
 3. **Menu e profilo**, finito (`docs/gruppo-3-menu-profilo.md`). Fatti: senza rete in grigio (24, 1.9.24), posti del meteo (13, 1.9.25), vibrazione (36, 1.9.26), schermate deboli (44, da 1.9.27 a 1.9.32). Pulsanti «i» fatti con la 1.9.22. Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Con la 1.9.19: legenda della mappa. Resta:
    - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
-4. **Nomi e numeri dei sentieri**, **prossimo: richiesta 27** (`docs/gruppo-4-sentieri.md`): come PeakVisor («512», T3); toccando un sentiero si evidenzia **tutto il sentiero** (scelta del proprietario). Serve una mappa nuova, dove separare acqua potabile e fontane (150).
-5. **Un solo APK nuovo:** navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e, a scelta per ogni posto, l'elenco del meteo della richiesta 13) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta ancora da fare). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
+4. **Nomi e numeri dei sentieri**, finito con la 1.9.33 e la mappa `mappe-2026-12-29-sentieri` (`docs/gruppo-4-sentieri.md`): segnavia piccolo; toccando un sentiero si evidenzia **tutto il sentiero**, con salita, tempo e profilo nella scheda; schede dei punti larghe come lo schermo; acqua potabile separata dalle fontane (150).
+5. **Un solo APK nuovo**, **prossimo: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** (`docs/gruppo-5-apk-nuovo.md`): navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e, a scelta per ogni posto, l'elenco del meteo della richiesta 13) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta ancora da fare). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
 6. **Pianificatore:** difetti noti e studio di Komoot, poi generatore di giri da partenza, dislivello, distanza, tempo, difficoltà e punti di passaggio.
 7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
 8. **Alla fine:** armadio virtuale e controllo di tutto il codice.
@@ -21,9 +21,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.32** (29/12/2026), APK 1.1.7 (versionCode 9). Novità: pulsanti più bassi ovunque. Tutto su `main`, niente lasciato a metà. Sul telefono «Pro Explorer Test» ha la stessa 1.9.32. Blocchi di 20 s nelle prove del 29/12: era il cavo che si staccava (orari uguali nel registro del telefono), non l'app; quelli del 28/12 forse lo stesso. Ora lo scenario lo riconosce e si ripete da solo. Il 29/12 cambiata la porta USB del PC.
+- **Versione pubblicata: web 1.9.33** (30/12/2026), APK 1.1.7 (versionCode 9). «Pro Explorer Test» ha la stessa 1.9.33, con la mappa nuova. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richiesta 27** in `docs/gruppo-4-sentieri.md` (nomi e numeri dei sentieri). Pulsanti bassi ma facili da toccare in tutti i pannelli (1.9.32, regola in `docs/regole-interazione.md`). Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Del 162 il caso «la mappa Montagna non unisce tutte le tappe» è provato solo con il test automatico, non sul telefono.
+- **Prossimo lavoro: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** in `docs/gruppo-5-apk-nuovo.md`: prima le decisioni del proprietario scritte lì. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -142,7 +142,7 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
-| `docs/gruppo-4-sentieri.md` | Schede dei prossimi lavori, in ordine |
+| `docs/gruppo-5-apk-nuovo.md` | Schede dei prossimi lavori, in ordine |
 | `services/gpxFile.ts`, `services/trackWaypoints.ts`, `services/trackFacts.ts` | GPX: leggere ed esportare, punti aggiunti, percorso in breve (`docs/gruppo-2bis-gpx-punti-e-dati.md`) |
 | `services/trackMatch.ts`, `services/trailGraph.ts`, `maps-build/build-trails.mjs` | «Ripara», rete dei sentieri e come si rigenera |
 | `services/profilePlaces.ts`, `docs/gruppo-2-scheda-gpx.md` | Punti sul percorso; com'è fatta la scheda GPX |

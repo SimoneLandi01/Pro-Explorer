@@ -240,7 +240,7 @@ export default function RouteProfile({ points, segments, totalSeconds, heightCla
       )}
 
       {colored && !compact && (
-        <div className="mt-1 grid grid-cols-4 gap-1 text-[11px] text-zinc-400">
+        <div data-slope-legend className="mt-1 flex flex-wrap justify-between gap-x-2 text-[11px] text-zinc-400">
           {SLOPE_BANDS.map((b, i) => (
             <div key={b.label} className="flex items-center gap-1 whitespace-nowrap">
               <span style={{ backgroundColor: b.color }} className="h-2 w-2 shrink-0 rounded-full" />

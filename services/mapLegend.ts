@@ -124,7 +124,6 @@ function build(theme: MapTheme) {
 
   const sections: SectionDef[] = [
     {
-      // Nomi e numeri dei sentieri: la riga si aggiunge quando saranno sulla mappa (gruppo 4 del piano)
       id: 'sentieri', oneColumn: true, title: 'Sentieri e ferrate', note: 'T1–T6 è la scala svizzera, usata da OpenStreetMap. Non è quella del CAI (T, E, EE).',
       defs: [
         line('T1 · turistico', ['path-t1'], {}, path),
@@ -132,6 +131,10 @@ function build(theme: MapTheme) {
         line('T4 e oltre · alpinistico', ['path-t4'], {}, { ...path, note: 'Solo per esperti' }),
         line('Difficoltà non indicata', ['path-unknown'], {}, { ...path, note: 'Può essere facile o difficile: informati prima' }),
         line('Via ferrata', ['ferrata'], {}, path),
+        {
+          label: 'Segnavia del sentiero', note: 'Lo stesso dipinto sul posto. Tieni premuto sulla linea: si colora tutto il sentiero e leggi numero, salita, tempo e profilo', maps: ALL,
+          sample: () => ({ type: 'icon', kind: 'trail-sign' }),
+        },
         line('Stradina, marciapiede o ciclabile', ['path-town-casing', 'path-town']),
         line('Scalinata', ['path-town-casing', 'path-town', 'path-town-steps']),
       ],
@@ -168,8 +171,8 @@ function build(theme: MapTheme) {
       defs: [
         icon('rifugio', 'Rifugio'), icon('bivacco', 'Bivacco'),
         // il lago sta con le acque
-        ...Object.entries(MAP_POI_LABELS).filter(([k]) => k !== 'lake')
-          .map(([k, label]) => (k === 'water' ? icon(k, label, 'Non sempre è segnato se si può bere') : k === 'food' ? icon(k, label, 'Malghe con caffè o bar') : icon(k, label))),
+        ...Object.entries(MAP_POI_LABELS).filter(([k]) => k !== 'lake' && k !== 'water')
+          .map(([k, label]) => (k === 'drinking' ? icon(k, label, 'Con la mappa vecchia può essere una fontana qualsiasi') : k === 'food' ? icon(k, label, 'Malghe con caffè o bar') : icon(k, label))),
       ],
     },
     {

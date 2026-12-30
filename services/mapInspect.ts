@@ -16,7 +16,7 @@ export const INSPECT_POINT_LAYERS = [...HUT_LAYERS, ...BASE_POI_LAYERS, 'peak-do
 /** Linee toccabili: si cercano solo se il dito non è su un punto. */
 export const INSPECT_LINE_LAYERS = [
   'ferrata', 'path-t4', 'path-t2-3', 'path-t1', 'path-unknown',
-  'track-grade1', 'track-grade2', 'track', 'aerialway', 'win-piste', 'win-skitour', 'win-nordic', 'win-hike', 'piste',
+  'track-grade1', 'track-grade2', 'track', 'aerialway', 'win-piste', 'win-skitour', 'win-nordic', 'win-hike', 'piste', 'trail-hit',
 ];
 
 export interface InspectFact {
@@ -43,6 +43,36 @@ export interface InspectItem {
   mapId?: number;
   /** Solo per le linee: l'elemento da cui ricostruire il tratto */
   line?: maplibregl.MapGeoJSONFeature;
+  /** Solo per i sentieri con numero o nome: quale evidenziare, tutto intero (setHighlight in mainMap.ts) */
+  trailId?: string;
+  /** Solo per i sentieri con numero o nome: segnavia e misure di tutto il sentiero */
+  trail?: TrailSummary;
+}
+
+/** Misure di un sentiero intero, dalla partenza all'arrivo. Senza `climb` la linea ha rami o pezzi mancanti. */
+export interface TrailSummary {
+  sign: string;
+  km: number;
+  climb?: { up: number; down: number; profile: { dist: number; ele: number; lat: number; lng: number }[] };
+}
+
+/** Un sentiero come lo scrive maps-build/sentieri.mjs: numero, nome, metri, grado CAI, da, a, segnavia, grado del tratto
+ *  più difficile, salita, discesa, quota minima e massima, profilo. */
+interface TrailInfo { i: string; r?: string; n?: string; m: number; c?: string; f?: string; t?: string; s?: string; g?: string; u?: number; d?: number; lo?: number; hi?: number; p?: string }
+
+const DIGITS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_';
+/** Quote del profilo scritte da packEles (maps-build/sentieri.mjs): due caratteri l'una, a distanze uguali. */
+export function trailProfile(packed: string, km: number, lo?: number, hi?: number) {
+  const n = packed.length >> 1;
+  const points = Array.from({ length: n }, (_, i) => ({
+    dist: (km * i) / (n - 1), ele: DIGITS.indexOf(packed[2 * i]) * 64 + DIGITS.indexOf(packed[2 * i + 1]), lat: 0, lng: 0,
+  }));
+  // Il punto più alto e il più basso possono cadere tra due campioni: il grafico deve dire le stesse quote della scheda
+  if (lo != null && hi != null && n) {
+    points.reduce((a, b) => (b.ele < a.ele ? b : a)).ele = lo;
+    points.reduce((a, b) => (b.ele > a.ele ? b : a)).ele = hi;
+  }
+  return points;
 }
 
 const LIFT_LABELS: Record<string, string> = {
@@ -54,6 +84,10 @@ const LIFT_LABELS: Record<string, string> = {
 const SAC_LABELS: Record<string, string> = {
   T1: 'T1 · turistico', T2: 'T2 · escursionistico', T3: 'T3 · escursionistico impegnativo',
   T4: 'T4 · alpinistico', T5: 'T5 · alpinistico impegnativo', T6: 'T6 · alpinistico difficile',
+};
+
+const CAI_LABELS: Record<string, string> = {
+  T: 'T · turistico', E: 'E · escursionistico', EE: 'EE · escursionisti esperti', EEA: 'EEA · con attrezzatura',
 };
 
 const VISIBILITY_LABELS: Record<string, string> = {
@@ -168,6 +202,59 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
   return null;
 }
 
+/** Punto della linea più vicino a c e la sua distanza in metri. */
+function nearestOn(g: GeoJSON.Geometry, c: number[]) {
+  let at = c, d = Infinity;
+  for (const l of linesOf(g)) for (let i = 1; i < l.length; i++) {
+    const { t, d: m } = onSeg(c, l[i - 1], l[i]);
+    const p = [l[i - 1][0] + t * (l[i][0] - l[i - 1][0]), l[i - 1][1] + t * (l[i][1] - l[i - 1][1])];
+    if (m < d) { d = m; at = p; }
+  }
+  return { at, d };
+}
+
+/**
+ * Sentieri con numero o nome sotto il dito, dal più vicino: una voce per sentiero, anche se passano sulla stessa linea.
+ * covered: le linee della mappa su cui passano, da non proporre una seconda volta. Con le mappe vecchie è tutto vuoto.
+ */
+export function describeTrails(hits: maplibregl.MapGeoJSONFeature[], tap: { lat: number; lng: number }) {
+  const c = [tap.lng, tap.lat];
+  const byDistance = (list: maplibregl.MapGeoJSONFeature[]) => list.map(f => ({ f, ...nearestOn(f.geometry, c) })).sort((a, b) => a.d - b.d);
+  const trails = byDistance(hits.filter(f => f.sourceLayer === 'trails'));
+  const roads = byDistance(hits.filter(f => f.sourceLayer === 'roads'));
+  const covered = new Set<maplibregl.MapGeoJSONFeature>();
+  const items = new Map<string, InspectItem>();
+  for (const { f, at } of trails) {
+    const p = f.properties || {};
+    // Stessa linea nei due strati: disegnata uguale, a meno di qualche metro di semplificazione
+    let list: TrailInfo[] = [];
+    try { list = JSON.parse(str(p.info)); } catch { /* mappa rovinata: resta la linea della strada */ }
+    if (!list.length) continue;
+    const under = roads.filter(r => nearestOn(r.f.geometry, at).d < 4);
+    for (const r of under) if (nearestOn(f.geometry, r.at).d < 4) covered.add(r.f);
+    const road = under[0]?.f, ferrata = Boolean(p.ferrata);
+    // Fondo, traccia e grado della ferrata stanno sulla linea della strada; numero e difficoltà si leggono qui
+    const extra = (road && describeFeature(road, tap as maplibregl.LngLat)?.facts || []).filter(x => !['Numero', 'Difficoltà'].includes(x.label));
+    for (const t of list) {
+      if (items.has(t.i)) continue;
+      const kindLabel = ferrata ? 'Via ferrata' : 'Sentiero';
+      const facts: InspectFact[] = [];
+      // Il numero è già nel titolo dei sentieri senza nome; lunghezza, salita e tempo sono nella riga delle misure
+      if (t.r && t.n) facts.push({ label: 'Numero', value: t.r });
+      if (t.g) facts.push({ label: 'Difficoltà', value: t.g === 'F' ? 'Con tratti di via ferrata' : SAC_LABELS[t.g] || t.g });
+      // Dove si è premuto, solo se è diverso dal tratto più difficile
+      if (p.sac && p.sac !== t.g) facts.push({ label: 'Qui', value: SAC_LABELS[str(p.sac)] || str(p.sac) });
+      if (t.lo != null && t.hi != null) facts.push({ label: 'Quote', value: `${t.lo}–${t.hi} m` });
+      if (t.c) facts.push({ label: 'Grado CAI', value: CAI_LABELS[t.c] || t.c.replace(':', ' · ') });
+      if (t.f) facts.push({ label: 'Da', value: t.f });
+      if (t.t) facts.push({ label: 'A', value: t.t });
+      items.set(t.i, { key: `trail-${t.i}`, kind: ferrata ? 'ferrata' : 'path', title: t.n || `${kindLabel} ${t.r}`, kindLabel, lat: tap.lat, lng: tap.lng, facts: [...facts, ...extra], trailId: t.i,
+        trail: { sign: t.s || '', km: t.m / 1000, ...(t.p && t.m > 0 && { climb: { up: t.u ?? 0, down: t.d ?? 0, profile: trailProfile(t.p, t.m / 1000, t.lo, t.hi) } }) } });
+    }
+  }
+  return { items: [...items.values()], covered };
+}
+
 // --- Tratto intero di una linea ---
 
 const R = 6371008.8;
@@ -191,16 +278,17 @@ export interface TracedLine {
   ends: [number[], number[]] | null;
 }
 
-/** Distanza in metri tra il punto c e il segmento a-b (piano locale, va bene per pochi km). */
-function pointSegMeters(c: number[], a: number[], b: number[]) {
+/** Il punto c visto dal segmento a-b, in metri (piano locale, va bene per pochi km). */
+function onSeg(c: number[], a: number[], b: number[]) {
   const k = Math.cos(rad(c[1])) * 111320;
   const ax = (a[0] - c[0]) * k, ay = (a[1] - c[1]) * 110540;
   const bx = (b[0] - c[0]) * k, by = (b[1] - c[1]) * 110540;
   const dx = bx - ax, dy = by - ay;
   const len2 = dx * dx + dy * dy;
   const t = len2 > 0 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
-  return Math.hypot(ax + t * dx, ay + t * dy);
+  return { t, d: Math.hypot(ax + t * dx, ay + t * dy) };
 }
+const pointSegMeters = (c: number[], a: number[], b: number[]) => onSeg(c, a, b).d;
 
 interface Piece { coords: number[][]; name: string; bbox: [number, number, number, number] }
 

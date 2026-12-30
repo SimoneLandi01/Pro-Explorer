@@ -173,6 +173,18 @@ export function setOverlayData(map: maplibregl.Map, id: string, data: GeoJSON.Fe
   else map.addSource(id, { type: 'geojson', data });
 }
 
+/** Fascia turchese larga, sotto la linea: tratteggio e difficoltà restano leggibili (rosso su rosso si confondevano). Colore nostro,
+ *  non quello di un'altra app (proprietario, 30/12/2026); l'arancione si perdeva su strade e sentieri rossi */
+const HIGHLIGHT_LINE = { 'line-color': '#00b4d8', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 5, 15, 10, 17, 14] as ExpressionSpecification, 'line-opacity': 0.6 };
+/** Tratti di un sentiero: `ids` è «,123,456,». Senza numero, nessuno */
+export const trailFilter = (id = ''): ExpressionSpecification => (id ? ['in', `,${id},`, ['get', 'ids']] : ['==', ['get', 'ids'], '']);
+/** Evidenzia un elemento toccato: punti o linee disegnati qui, oppure un sentiero intero della mappa. Toglie quello di prima. */
+export function setHighlight(map: maplibregl.Map, features: Feature[] = [], trailId = '') {
+  if (!map.getSource(OVERLAY.highlight)) return;
+  setOverlayData(map, OVERLAY.highlight, featureCollection(features));
+  if (map.getLayer('ov-highlight-trail')) map.setFilter('ov-highlight-trail', trailFilter(trailId));
+}
+
 /** Livelli e sorgenti dello stile; vuoti durante un cambio di stile (getStyle() non c'è ancora). */
 const styleLayers = (map: maplibregl.Map) => map.getStyle()?.layers ?? [];
 const styleSources = (map: maplibregl.Map) => map.getStyle()?.sources ?? {};
@@ -202,12 +214,18 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
     id: 'ov-offline-line', type: 'line', source: OVERLAY.offline,
     paint: { 'line-color': '#10b981', 'line-width': 1.75, 'line-opacity': 0.75, 'line-dasharray': [3.4, 3.4] },
   }, labels);
-  // Tratto toccato (sentiero, ferrata, impianto...): rosso sotto le scritte, come in Mapy
+  // Tratto toccato (sentiero, ferrata, impianto...): sopra le strade, che altrimenti lo coprono, e sotto sentieri e scritte
+  const paths = map.getLayer('path-town-casing') ? 'path-town-casing' : labels;
   add({
     id: 'ov-highlight-line', type: 'line', source: OVERLAY.highlight, layout: round,
     filter: ['==', ['geometry-type'], 'LineString'],
-    paint: { 'line-color': '#e11d48', 'line-width': ['interpolate', ['linear'], ['zoom'], 11, 3, 15, 6, 17, 9], 'line-opacity': 0.55 },
-  }, labels);
+    paint: HIGHLIGHT_LINE,
+  }, paths);
+  // Sentiero scelto, tutto intero: il filtro lo mette setHighlight. I dati sono nella mappa, quindi continua spostandola
+  if (map.getSource('outdoor')) add({
+    id: 'ov-highlight-trail', type: 'line', source: 'outdoor', 'source-layer': 'trails', layout: round, filter: trailFilter(),
+    paint: HIGHLIGHT_LINE,
+  }, paths);
   // Icona scelta: alone rosso sotto l'icona; punto vuoto della mappa: piccolo cerchio pieno
   add({
     id: 'ov-highlight-point', type: 'circle', source: OVERLAY.highlight,

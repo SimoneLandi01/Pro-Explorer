@@ -5,6 +5,7 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
+import { COMMON_SIGN, SIGN_PREFIX, trailSignSvg } from './trailSign.ts';
 
 type ImageSource = HTMLImageElement | ImageData;
 
@@ -34,9 +35,12 @@ const POI_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
 };
 
 // Simboli disegnati a mano (lucide non li ha): stile come Mapy
+// Acqua potabile: rubinetto (la goccia si confondeva con le gocce della sorgente)
+const TAP = { color: '#1e88e5', paths: '<path d="M2 8h11a5 5 0 0 1 5 5v2h-5v-1.5a.5.5 0 0 0-.5-.5H2Z"/><path d="M8 8V4"/><path d="M4.5 4h7"/><path d="M15.5 18.5V21"/>' };
 const POI_GLYPHS: Record<string, { color: string; paths: string }> = {
-  // Acqua potabile: rubinetto (la goccia si confondeva con le gocce della sorgente)
-  'poi-water': { color: '#1e88e5', paths: '<path d="M2 8h11a5 5 0 0 1 5 5v2h-5v-1.5a.5.5 0 0 0-.5-.5H2Z"/><path d="M8 8V4"/><path d="M4.5 4h7"/><path d="M15.5 18.5V21"/>' },
+  'poi-drinking': TAP, 'poi-water': TAP, // water: le mappe vecchie non distinguono (mapPoiLabels.ts)
+  // Fontana: vasca con lo zampillo
+  'poi-fountain': { color: '#1e88e5', paths: '<path d="M12 5v9"/><path d="M12 7c-1.2-3-5-3-5.5.5"/><path d="M12 7c1.2-3 5-3 5.5.5"/><path d="M3 14h18"/><path d="M5 14c0 4 2.5 6 7 6s7-2 7-6"/>' },
   // Tavolo da picnic: piano, gambe a A, panca
   'poi-picnic': { color: '#6d8b2f', paths: '<path d="M6 5h12"/><path d="M9.5 5 6 20"/><path d="m14.5 5 3.5 15"/><path d="M2 12.5h20"/>' },
   // Panchina: schienale, seduta, gambe
@@ -136,7 +140,7 @@ export const poiGlyph = (kind: string): { color: string; paths: string } => {
 export const GLYPH_KINDS = [...new Set([...Object.keys(HUT_KINDS), ...[...Object.keys(POI_ICONS), ...Object.keys(POI_GLYPHS)].map(k => k.slice(4)), ...Object.keys(PLACE_ICONS), ...Object.keys(PLACE_GLYPHS), ...Object.keys(APP_KINDS)])];
 
 /** L'icona come sta sulla mappa, col bordo bianco: per la Legenda */
-export const mapIconSvg = (kind: string) => { if (kind === 'lake') return LAKE_ICON; const { color, paths } = poiGlyph(kind); return glyphIcon(paths, color); };
+export const mapIconSvg = (kind: string) => { if (kind === 'lake') return LAKE_ICON; if (kind === 'trail-sign') return trailSignSvg(COMMON_SIGN); const { color, paths } = poiGlyph(kind); return glyphIcon(paths, color); };
 const svgIcon = (icon: typeof Droplet, color: string) => glyphIcon(lucideInner(icon), color);
 
 // Lago o laghetto, come Mapy: tondo blu con onde bianche, si vede anche sopra l acqua
@@ -148,7 +152,7 @@ const LAKE_ICON =
 
 const loadSvg = (svg: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
-    const img = new Image(40, 40);
+    const img = new Image();
     img.onload = () => resolve(img);
     img.onerror = reject;
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
@@ -214,6 +218,9 @@ export const textureUrl = (id: string): string => {
   return c.toDataURL();
 };
 
+/** Nitido su schermi 3x; 10,5 px di lato come PeakVisor (29/12/2026) */
+const SIGN_SCALE = 3, SIGN_SIZE = 0.75;
+
 /** Aggiunge le immagini alla mappa e le rimette se uno stile nuovo le chiede. */
 export const attachMapImages = (map: MlMap) => {
   const add = (id: string) => {
@@ -221,7 +228,13 @@ export const attachMapImages = (map: MlMap) => {
     if (!img || map.hasImage(id)) return;
     map.addImage(id, img as any, { pixelRatio: id.startsWith('poi-') ? 2 : 1 });
   };
-  map.on('styleimagemissing', e => add(e.id));
+  // Segnavia: sono centinaia, si disegnano solo quelli che la mappa incontra
+  const addSign = async (id: string) => {
+    const svg = trailSignSvg(id.slice(SIGN_PREFIX.length), SIGN_SCALE);
+    const img = svg && await loadSvg(svg).catch(() => null);
+    if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: SIGN_SCALE / SIGN_SIZE });
+  };
+  map.on('styleimagemissing', e => (e.id.startsWith(SIGN_PREFIX) ? void addSign(e.id) : add(e.id)));
   const addAll = () => cache.forEach((_, id) => add(id));
   map.on('style.load', addAll);
   if (map.isStyleLoaded()) addAll();

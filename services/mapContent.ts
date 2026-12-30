@@ -45,7 +45,7 @@ export const WINTER_CONTENT_ITEMS: { id: keyof WinterContent; label: string }[] 
 export const CONTENT_LAYERS: Record<Exclude<MapContentKey, 'contours'>, string[]> = {
   trails: [
     'sat-path-casing', 'path-town-casing', 'path-town', 'path-town-steps', 'path-unknown', 'path-t1', 'path-t2-3',
-    'path-t4', 'ferrata', 'label-path-ref',
+    'path-t4', 'ferrata', 'label-path-ref', 'trail-hit', 'label-trail',
   ],
   points: ['poi-detail', 'poi-minor', 'poi-main', 'ov-huts'],
   roads: [
