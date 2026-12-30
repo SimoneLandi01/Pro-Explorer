@@ -48,8 +48,30 @@ Il rilievo a 26 m di prima pesa 122 MB in tutto.
 - **Con la rete, «Completa»:** dettaglio massimo ovunque anche senza scaricare, mappa del mondo fuori zona, più webcam, valanghe e pioggia che si accendono sulla stessa mappa.
 - **Dati mobili:** sì, la mappa si legge dalla rete anche lì; le parti già viste restano in memoria. Misurare il consumo e dirglielo.
 
-## Ordine proposto
+## Prossimo lavoro: Montagna divisa per zone (richiesta 47)
 
-1. Download con notifica (APK nuovo).
-2. Mappa online uguale all'offline, letta a pezzi; fuori zona resta OpenStreetMap.
-3. Mappa divisa: file nuovi da pubblicare, quindi con il suo consenso.
+I passi 1 e 2 (richieste 45 e 46) sono pubblicati con la 1.9.39. Resta questo.
+
+**Proposta tecnica: nessun file nuovo da pubblicare.** Si scaricano solo i pezzi della zona dallo stesso file già su GitHub, come fa già la mappa online. Il file è ordinato, quindi una zona sta in poche decine di pezzi contigui. Misurato il 30/12/2026 con `maps-build/misura-zone.mjs`, unendo i buchi fino a 64 KB. Riquadri approssimati che si sovrappongono, per questo pesano più della stima sopra:
+
+| Zona | Mappa | Rilievo leggero (zoom 12) | Rilievo medio (zoom 13) | Rilievo fine (zoom 14) |
+|---|---|---|---|---|
+| Alto Adige | 85 MB, 30 pezzi | 46 MB, 35 pezzi | 97 MB, 53 pezzi | 294 MB, 97 pezzi |
+| Trentino | 100 MB, 56 pezzi | 35 MB, 27 pezzi | 70 MB, 53 pezzi | 200 MB, 128 pezzi |
+| Belluno | 66 MB, 78 pezzi | 26 MB, 26 pezzi | 49 MB, 55 pezzi | 133 MB, 113 pezzi |
+
+La mappa di una zona comprende la vista generale (zoom 0-9). La rete per i percorsi (70 MB) resta un file unico: i giri passano da una zona all'altra.
+
+**Come farlo (da verificare, niente è ancora scritto):**
+
+1. Dal file pubblicato leggere intestazione e indice (0,06 MB), scegliere le tessere della zona e unirle in pezzi.
+2. Salvarli in un file compatto con l'elenco «posto nel file originale, lunghezza, posto nel file salvato». Una `Source` di pmtiles legge da lì; quello che manca lo chiede a `RangeSource` (`services/onlineArchive.ts`). Così zona salvata e resto online sono la stessa mappa, senza bordi.
+3. `DownloadQueue.java` oggi taglia un file intero in pezzi da 8 MB: deve accettare un elenco di tratti. Quindi APK nuovo; con l'APK vecchio lasciare solo «tutta la Montagna».
+4. Aggiungere o togliere una zona non deve rovinare le altre: le tessere in comune si tengono finché servono a una zona.
+5. Chi ha già il file intero resta com'è e non riscarica niente.
+6. Se esce una mappa nuova, i tratti cambiano: la zona salvata vale solo per la versione da cui viene, e va riproposta come oggi (`outdoorStale`).
+7. Senza rete e fuori dalle zone salvate: dirlo, non lasciare vuoto senza spiegazione. Controllare anche quote (`fetchAltitudes`), Neve, Satellite e copertura, che usano la Montagna o il rilievo.
+
+**Da chiedere al proprietario prima di scrivere codice:** quali zone proporre (Alto Adige, Trentino, Belluno, resto; oppure più piccole) e se bastano due dettagli, leggero e fine, come ha scelto, visto che esiste anche quello medio. Mostrare i pesi della tabella.
+
+**Prove:** tutti gli scenari (cambia la memoria delle mappe), più uno nuovo: zona salvata, modalità aereo vera, disegno identico al file intero dentro la zona, avviso fuori.

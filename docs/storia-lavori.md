@@ -156,3 +156,8 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 - Fino all'APK 1.1.7 l'icona era quella predefinita di Capacitor.
 - Quattro proposte in `docs/icona/` (`proposte.png`; si rigenerano con `node genera.mjs`): A tre torri, B curve di livello, C sentiero in cima (consigliata), D segnavia. Il proprietario preferisce la C ma più moderna e digitale: quattro varianti C1-C4 in `proposte-c.png` (`bash docs/icona/foto.sh` le rigenera), consigliata C4. Poi il proprietario ha portato un'immagine fatta con Gemini (`riferimento-gemini.webp`: montagna verde scuro, traccia arancione accesa): tre icone ricavate da lì, G1-G3 in `proposte-g.png` (`bash docs/icona/foto.sh g`), consigliata G2. Infine riferimenti da Pinterest (emblemi piatti, spigolosi, a due colori): quattro emblemi originali P1-P4 in `proposte-p.png` (`bash docs/icona/foto.sh p`), consigliata P1. I loghi di Pinterest sono di altri: prendere solo lo stile, mai le forme. **Scelta del proprietario (30/12/2026): G1**, da mettere nell'APK del gruppo 5.
 - Dopo la scelta: icona adattiva, versione a tema, favicon, sfondo diverso per l'app di prova, APK nuovo.
+
+## Gruppo 7, passi 1 e 2 (1.9.39, 30/12/2026)
+
+- Download portati avanti da Android con notifica, mappa Montagna letta dalla rete, via la mappa scura a colori invertiti (difetti 199-201). Dettagli in `docs/gruppo-7-download-e-mappe.md`.
+- Prova in modalità aereo vera della 1.9.18 passata il 28/12/2026 (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`).

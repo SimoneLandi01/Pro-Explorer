@@ -112,11 +112,11 @@ Un passo alla volta, con l'app di prova; l'APK si pubblica una volta sola, alla 
 - **Che cosa è cambiato in mezzo: non si sa.** Il proprietario ha controllato: non aveva toccato niente. Il risparmio energetico risultava acceso in tutte e due le prove (`low_power` 1), ma nella seconda `Restrict power: false`. Quindi il blocco può comparire e sparire da solo: i download non devono dipendere dalla pagina aperta.
 - **Quindi:** il risparmio acceso non basta da solo a dire che la rete si ferma. Per questo l'avviso nell'app dice «può fermarsi».
 - **Non provato:** che il permesso «batteria senza restrizioni» sblocchi la rete quando il blocco c'è. Il blocco non si è più ripresentato.
-- **Conseguenze quando il blocco c'è (dal codice):** una mappa ritenta per circa due minuti di attese, poi ricomincia da capo. L'APK non ritenta.
+- **Superato con la 1.9.39 (APK 1.1.10):** mappe e APK li scarica un servizio di Android. Quasi 1 GB a schermo spento con il risparmio acceso e senza permesso (`docs/gruppo-7-download-e-mappe.md`). Restano legati al blocco solo avvisi meteo e widget.
 
 ## Permessi al primo avvio e avviso nei download (richiesta del proprietario, 30/12/2026)
 
 - **Primo avvio:** finestra «Permessi di Pro Explorer» prima di novità e guida, una volta sola e solo se manca qualcosa: posizione, notifiche, attività fisica, batteria senza restrizioni. «Consenti tutto» fa le domande di Android una dopo l'altra; «Più tardi» e si usa l'app lo stesso.
 - **Impostazioni › Permessi:** stesso elenco, più la pagina di Android.
-- **Avviso** in Mappe offline, aggiornamento dell'APK, Avvisi meteo e Widget: compare solo con il risparmio acceso e senza il permesso batteria. Pulsanti «Togli le restrizioni» e «Spegni il risparmio».
+- **Avviso** in Avvisi meteo e Widget (con l'APK vecchio anche in Mappe offline e aggiornamento dell'APK): compare solo con il risparmio acceso e senza il permesso batteria. Pulsanti «Togli le restrizioni» e «Spegni il risparmio».
 - **Codice:** `AppPermissionsPlugin.java`, `services/appPermissions.ts`, `hooks/usePermissions.ts`, `components/PermissionList.tsx`. Prove: `tests/permessi.test.ts`, scenario `permessi`.

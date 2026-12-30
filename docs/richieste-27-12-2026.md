@@ -66,7 +66,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - «Casa» col pulsante della posizione, mentre è a casa.
 - Ricerca in modalità aereo vera.
 - Come trova cime e curve con le mappe nuove.
-- In Wi-Fi: scaricare la mappa Montagna nuova (345 MB) dalla 1.9.33 e guardare segnavia e scheda di un sentiero.
+- Installare l'APK 1.1.10 da Impostazioni › Informazioni (dopo la 1.9.39), poi scaricare una mappa uscendo dall'app: guardare la notifica e, sui sentieri, segnavia e scheda.
 - Registrare una camminata vera, meglio seguendo un GPX: distanza, salita, avviso fuori percorso e batteria consumata.
 - Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
 - Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.
