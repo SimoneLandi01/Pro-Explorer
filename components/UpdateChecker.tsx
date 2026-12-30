@@ -4,6 +4,7 @@ import { isOnline } from '../services/network.ts';
 import React, { useEffect, useState } from 'react';
 import { Capacitor } from '@capacitor/core';
 import { RefreshCw } from 'lucide-react';
+import { BackgroundNote } from './PermissionList.tsx';
 import { applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isTestApp } from '../services/appUpdater.ts';
 
 type State =
@@ -92,6 +93,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
           </button>
         </div>
       )}
+      {st.kind === 'apk' && <BackgroundNote>A schermo spento il download può fermarsi: tieni lo schermo acceso, oppure togli le restrizioni.</BackgroundNote>}
       {st.kind === 'apk' && (
         <div className="flex items-center gap-2">
           <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.{st.onData ? ' Ora useresti i dati del telefono.' : ''}</p>

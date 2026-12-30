@@ -186,6 +186,8 @@ import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { fmtMax } from './utils/poiText.ts';
 import WhatsNew from './components/WhatsNew.tsx';
+import { PermissionWelcome } from './components/PermissionList.tsx';
+import { markPermissionsSeen, shouldAskAtStart } from './services/appPermissions.ts';
 import InfoSheet from './components/InfoSheet.tsx';
 import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
@@ -2269,16 +2271,24 @@ export default function App() {
   // Come per i punti della mappa: la scheda del punto prende il posto di quella della traccia
   useEffect(() => { if (selectedPoi && !isDetailPanelOpen) setIsTrackPanelOpen(false); }, [selectedPoi?.id, isDetailPanelOpen]);
 
+  const [permissionsOpen, setPermissionsOpen] = useState(false);
+  const startNews = () => {
+    const pending = pendingTourSteps();
+    const news = pendingNews(!pending.isNews);
+    if (news.length) setWhatsNew(news); else if (pending.steps.length) setTour(pending);
+  };
+  const closePermissions = () => { markPermissionsSeen(); setPermissionsOpen(false); startNews(); };
+
   // Avvio della guida: a mappa pronta, una volta per apertura, se ci sono passi da vedere
   const tourCheckedRef = useRef(false);
   useEffect(() => {
     if (!isMapReady || tourCheckedRef.current) return;
     tourCheckedRef.current = true;
-    const pending = pendingTourSteps();
-    const news = pendingNews(!pending.isNews);
-    if (!news.length && !pending.steps.length) return;
-    const t = window.setTimeout(() => { if (news.length) setWhatsNew(news); else setTour(pending); }, 1500);
+    // Prima i permessi (una volta sola), poi novità e guida: una finestra per volta
+    let t = 0;
+    void shouldAskAtStart().then(ask => { t = window.setTimeout(() => { if (ask) setPermissionsOpen(true); else startNews(); }, 1500); });
     return () => window.clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isMapReady]);
 
   // «Fammi vedere come funziona»: un menu alla volta, coi soli passi delle versioni nuove
@@ -2307,7 +2317,7 @@ export default function App() {
 
   // Guide dei menu: la prima volta che si apre un menu parte la sua guida (dopo la guida principale)
   const tourOpenRef = useRef(false);
-  tourOpenRef.current = !!tour || !!whatsNew;
+  tourOpenRef.current = !!tour || !!whatsNew || permissionsOpen;
   const sectionOpen: Partial<Record<TourSection, boolean>> = {
     filters: isSidebarOpen,
     list: viewMode === 'list',
@@ -4743,6 +4753,7 @@ export default function App() {
     // Scheda di un pulsante «i»: Indietro torna a quello che c'era sotto
     if (infoOpen) { closeInfo(); return true; }
     if (isSosOpen) { setIsSosOpen(false); return true; }
+    if (permissionsOpen) { closePermissions(); return true; }
     if (whatsNew) { closeWhatsNew(); return true; }
     if (isSportMenuOpen) { setIsSportMenuOpen(false); return true; }
     if (isListOrderOpen) { setIsListOrderOpen(false); return true; }
@@ -5335,6 +5346,7 @@ export default function App() {
 
       <DrawRouteBar {...{ drawPlace, addDrawPlace, clearDrawPlace: () => setDrawPlace(null), addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
 
+      {permissionsOpen && !isSosOpen && <PermissionWelcome onClose={closePermissions} />}
       {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew('all')}
         onShowGuide={newsTourSteps(whatsNew.map(r => r.version)).length ? () => closeWhatsNew('guide') : undefined} />}
       <InfoSheet />

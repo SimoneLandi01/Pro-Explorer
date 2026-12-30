@@ -1,4 +1,9 @@
 [
+  { "version": "1.9.38", "date": "2026-12-30", "changes": [
+    ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per tutto quello che segue."],
+    ["nuovo", "Al primo avvio l'app chiede tutti i permessi insieme. Poi si cambiano in Impostazioni, Permessi."],
+    ["nuovo", "Se il risparmio energetico può fermare download, avvisi meteo o widget a schermo spento, l'app lo dice e propone come evitarlo."]
+  ] },
   { "version": "1.9.37", "date": "2026-12-30", "changes": [
     ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per tutto quello che segue."],
     ["nuovo", "Registra l'uscita anche a schermo spento e senza rete: menu Percorsi, «Registra l'uscita». Tempo, distanza, salita e altri dati."],

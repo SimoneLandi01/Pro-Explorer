@@ -793,6 +793,35 @@ const S = {
     }
   },
   /** Difetto 156: con «Forza modalità offline» non deve partire nessuna richiesta, neanche dopo il riavvio. Serve la rete vera */
+  /** Permessi al primo avvio (richiesta del 30/12/2026): domande vere di Android, una volta sola; avviso nei download solo col risparmio acceso */
+  async permessi(p, ctx) {
+    const wl = s => adb('shell', 'dumpsys', 'deviceidle', 'whitelist', s + PKG), K = 'proexplorer_permissions_seen_v1', open = `document.querySelector('[role=dialog][aria-label="Permessi"]')`;
+    const status = async () => await ctx.p.js(`return await Capacitor.nativePromise('AppPermissions','status',{})`);
+    // Pulsanti di Android: si cercano per nome interno, uguale in ogni lingua
+    const allow = async () => {
+      for (let i = 0; i < 12; i++) {
+        const xml = adb('shell', 'uiautomator dump /data/local/tmp/ui.xml >/dev/null 2>&1; cat /data/local/tmp/ui.xml; rm -f /data/local/tmp/ui.xml');
+        const node = xml.match(/<node[^>]*resource-id="(?:com\.(?:google\.)?android\.permissioncontroller:id\/permission_allow(?:_foreground_only)?_button|android:id\/button1)"[^>]*>/)?.[0], b = node?.match(/bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"/);
+        if (b) { adb('shell', 'input', 'tap', String((+b[1] + +b[3]) / 2 | 0), String((+b[2] + +b[4]) / 2 | 0)); return; }
+        await sleep(400);
+      }
+      throw new Error('domanda di Android non comparsa');
+    };
+    wl('-');
+    try {
+      adb('shell', 'pm', 'revoke', PKG, 'android.permission.POST_NOTIFICATIONS'); await sleep(800); await launch(); ctx.p = await Page.open(); await ctx.p.ready();
+      // Dopo il riavvio: togliere un permesso chiude l'app prima che la pagina salvi
+      await ctx.p.js(`localStorage.removeItem('${K}')`); await ctx.p.reload();
+      await ctx.p.until(open, 12000, 'finestra dei permessi'); const s0 = await status(); ok(s0.notifications === false && s0.battery === false, `stato: ${JSON.stringify(s0)}`);
+      await ctx.p.tap('Consenti tutto'); await allow(); await sleep(900); await allow(); await ctx.p.until(`!${open}`, 6000, 'finestra chiusa');
+      const s1 = await status(); ok(s1.notifications && s1.battery, `dopo: ${JSON.stringify(s1)}`);
+      await ctx.p.reload(); await sleep(3500); ok(!await ctx.p.js(`return !!${open}`), 'finestra mostrata due volte');
+      const note = async () => { await ctx.p.reload(); await openOffline(ctx.p); await sleep(900); return ctx.p.js(`return !!document.querySelector('[data-background-note]')`); };
+      ok(!await note(), 'avviso con il permesso dato'); wl('-'); const shown = await note(); ok(shown === s0.powerSave, `risparmio ${s0.powerSave}, avviso ${shown}`);
+      if (shown) { await ctx.p.tap('Togli le restrizioni'); await allow(); await ctx.p.until(`!document.querySelector('[data-background-note]')`, 5000, 'avviso tolto dopo il permesso'); }
+      return `due domande di Android accettate, finestra una volta sola, avviso nei download ${shown ? 'col risparmio acceso e tolto dal permesso' : 'assente: risparmio spento'}`;
+    } finally { wl('-'); adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS'); await ctx.p.js(`localStorage.setItem('${K}','1')`).catch(() => {}); }
+  },
   /** Richiesta 30: il widget disegnato dall'app di prova, con la previsione vera; i pulsanti; l'uscita in corso */
   async widget(p) {
     const call = (plugin, m, a = {}) => p.js(`return await Capacitor.nativePromise('${plugin}','${m}',${JSON.stringify(a)})`), look = async a => (await call('HomeWidget', 'look', a)).texts, KEY = 'mountpro_weather_places_v1';
@@ -1064,7 +1093,7 @@ const S = {
       await fintaRete(p, false); await sleep(300); const off = await p.js(look), grey = await p.js(`return ${D}.querySelectorAll('[aria-disabled="true"]').length`); await fintaRete(p, true);
       ok(grey >= 2 && !off.fuori.length && !off.bassi.length && !off.piccoli.length, `senza rete: ${grey} siti grigi, fuori: ${off.fuori}, bassi: ${off.bassi}, piccoli: ${off.piccoli}`);
       // Fonte vicina, poi Indietro: prima il rifugio, poi la scheda in basso
-      await p.tap('[data-water]'); await sleep(500); ok(await p.js(`return ${D}.querySelector('[aria-label^="Torna a "]')?.ariaLabel`) === `Torna a ${name}`, 'la freccia non torna al rifugio');
+      await p.js(`document.querySelector('[data-water]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[data-water]'); await sleep(500); const arrow = await p.js(`return ${D}?.querySelector('[aria-label^="Torna a "]')?.ariaLabel ?? 'assente; '+(${D}?.innerText||'scheda chiusa').replace(/\\s+/g,' ').slice(0,160)`); ok(arrow === `Torna a ${name}`, `la freccia non torna al rifugio: ${arrow}`);
       back(); await sleep(700); ok(await title() === name && await p.js(`return ${shown}`), `dopo Indietro: ${await title()}`);
       back(); await p.until(card, 4000, 'Indietro torna alla scheda in basso'); await sleep(400);
       await p.tap('Dettagli'); await p.until(shown, 4000, 'scheda completa'); await sleep(400);
@@ -1590,7 +1619,8 @@ const S = {
     const good = await p.js(sha(F));
     await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
     try {
-      await p.reload(); await openOffline(p); await p.tap('[data-offline-download]');
+      await p.reload(); await openOffline(p); await p.until(`document.querySelector('[data-offline-download]')`, 5000, 'pulsante Scarica');
+      await p.js(`document.querySelector('[data-offline-download]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[data-offline-download]'); // sotto l'avviso sul risparmio energetico può essere fuori schermo
       await p.until('/[1-9]\\d* MB \\/ /.test(document.body.innerText)', 20000, 'download partito');
       const busy = "[...document.querySelectorAll('button')].some(b=>b.innerText.trim()==='Annulla'&&b.offsetParent)";
       await p.tap('Annulla'); const ms = await p.until(`!${busy}`, 5000, 'download fermato'); await sleep(2500);
@@ -1598,7 +1628,7 @@ const S = {
       ok(!left.length, `restano pezzi: ${left}`); ok(ms < 1000, `fermato solo dopo ${ms} ms`);
       const t0 = Date.now(); await p.tap('[data-offline-download]'); await p.until(busy, 3000, 'secondo download');
       // Difetto 145: rete assente per 8 secondi (prima dopo 3 si buttava via tutto)
-      await p.js(`const c=window.Capacitor,o=c.nativePromise,end=Date.now()+8000;window.__cadute=0;c.nativePromise=function(n,m){if(n==='FileTransfer'&&m==='downloadFile'&&Date.now()<end){window.__cadute++;return Promise.reject(new Error('rete assente'))}return o.apply(c,arguments)}`);
+      await p.js(`const c=window.Capacitor,o=c.nativePromise;let end=0;window.__cadute=0;c.nativePromise=function(n,m){if(n==='FileTransfer'&&m==='downloadFile'&&Date.now()<(end||=Date.now()+8000)){window.__cadute++;return Promise.reject(new Error('rete assente'))}return o.apply(c,arguments)}`);
       await p.until(`!${busy}`, 80000, 'download finito'); const falls = await p.js('return window.__cadute'); ok(falls >= 3, `la rete non è caduta: ${falls}`);
       const again = await p.js(sha(F)).catch(() => 'assente'); ok(again === good, `file scaricato diverso: ${again} / ${good}`);
       return `fermato in ${ms} ms senza resti; poi scaricato intero, con la rete assente per 8 s, in ${((Date.now() - t0) / 1000).toFixed(0)} s, identico all'originale`;
@@ -2014,7 +2044,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
@@ -2022,7 +2052,7 @@ const saved = await ctx.p.js('return JSON.stringify(localStorage)');
 const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
 // La guida che si apre alla prima visita di un menu coprirebbe i pulsanti: la si segna come già vista
 const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
-const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0')`; // e niente finestra «Novità»
+const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0'); localStorage.setItem('proexplorer_permissions_seen_v1', '1')`; // e niente finestra «Novità»
 let failed = 0;
 const queue = want.length ? want : Object.keys(S), again = {};
 for (const name of queue) {

@@ -40,6 +40,7 @@ const V25 = '1.9.25';
 const V29 = '1.9.29';
 const V33 = '1.9.33';
 const V37 = '1.9.37';
+const V38 = '1.9.38';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -244,6 +245,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Metti la casa nel punto preciso sulla mappa: appare un\'icona, e nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
       text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
+    { id: 'settings.permissions', since: V38, target: 'text:Permessi', title: 'Permessi',
+      text: 'Qui vedi quali permessi hai dato e puoi dare gli altri, anche quello per scaricare e avvisarti a schermo spento.' },
     { id: 'settings.widget', since: V37, target: 'text:Widget', title: 'Widget',
       text: 'Metti sulla schermata del telefono il meteo di un posto, con i pulsanti per aprire la mappa e registrare.' },
     { id: 'settings.power', since: V37, target: 'text:Bassi consumi', title: 'Bassi consumi',

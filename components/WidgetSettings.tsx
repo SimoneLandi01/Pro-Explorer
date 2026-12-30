@@ -5,6 +5,7 @@ import { canWidget, HomeWidget, placeKey, widgetPlace } from '../services/homeWi
 import { withLowPower, type UserAppSettings } from '../services/settingsService.ts';
 import { HERE_UNKNOWN, hereSpot } from '../services/weatherAlerts.ts';
 import { loadPlaces } from '../services/weatherPlaces.ts';
+import { BackgroundNote } from './PermissionList.tsx';
 import { InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
 
 export default function WidgetSettings({ settings, update }: { settings: UserAppSettings; update: (patch: Partial<UserAppSettings>) => void }) {
@@ -24,6 +25,7 @@ export default function WidgetSettings({ settings, update }: { settings: UserApp
     <section data-widget-settings className="space-y-4 rounded-2xl border border-zinc-800 bg-zinc-900 p-5 shadow-xl">
       <h3 className="flex items-center text-sm font-bold text-white">Widget meteo e uscita <InfoButton id="widget" className="-my-3" /></h3>
       {!able && <p className="text-xs text-amber-300">Serve la versione nuova dell'app: si installa da Informazioni.</p>}
+      {status.count > 0 && <BackgroundNote>Il meteo del widget può restare vecchio finché non apri l'app: togli le restrizioni.</BackgroundNote>}
       <div className="space-y-2">
         <h4 className={SECTION_TITLE}>Meteo di</h4>
         <div role="radiogroup" aria-label="Posto del widget" className="grid gap-2">

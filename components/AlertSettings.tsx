@@ -4,6 +4,7 @@ import { ALERT_KINDS, canAlert, HERE_UNKNOWN, hereSpot, WeatherAlerts, type Aler
 import { withLowPower, type UserAppSettings } from '../services/settingsService.ts';
 import { loadPlaces, savePlaces } from '../services/weatherPlaces.ts';
 import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import { BackgroundNote } from './PermissionList.tsx';
 import { agoText } from './SavedWeatherNote.tsx';
 
 export default function AlertSettings({ settings, update }: { settings: UserAppSettings; update: (patch: Partial<UserAppSettings>) => void }) {
@@ -36,6 +37,7 @@ export default function AlertSettings({ settings, update }: { settings: UserAppS
       <h3 className="flex items-center text-sm font-bold text-white">Avvisi di pericolo meteo <InfoButton id="weatherAlerts" className="-my-3" /></h3>
       {!able && <p className="text-xs text-amber-300">Serve la versione nuova dell'app: si installa da Informazioni.</p>}
       {able && active && status.allowed === false && <p role="alert" className="text-xs text-amber-300">Le notifiche di Pro Explorer sono spente: accendile nelle impostazioni del telefono.</p>}
+      {active && <BackgroundNote>Gli avvisi possono non arrivare finché non apri l'app: togli le restrizioni.</BackgroundNote>}
       <div className="space-y-2">
         <h4 className={SECTION_TITLE}>Dove</h4>
         <div className="grid gap-2">

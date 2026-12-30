@@ -104,3 +104,19 @@ Un passo alla volta, con l'app di prova; l'APK si pubblica una volta sola, alla 
 - Una camminata vera: distanza, salita, avviso fuori percorso, consumo della batteria nelle tre modalità.
 - Notifiche sull'orologio (20).
 - Widget messo davvero sulla schermata principale: provato disegnandolo dentro l'app.
+
+## Rete dell'app a schermo spento (misurato il 30/12/2026)
+
+- **Prima prova, blocco attivo:** mappa da 67 MB nell'app di prova, schermo spento dopo 8 MB. Per 80 secondi nessun dato («Failed to connect to server»); allo sblocco è ripartita da sola e il file è identico. In quel momento `dumpsys netpolicy` dava `blocked=BATTERY_SAVER` per l'app vera, in secondo piano.
+- **Seconda prova, stessa mattina:** nessun blocco. A schermo spento 9 richieste su 9 riuscite senza permesso (35 s) e 8 su 8 con il permesso (altri 32 s). Con l'app dietro alla schermata iniziale, APK scaricato e avvisi meteo controllati in tutti e due i casi.
+- **Che cosa è cambiato in mezzo:** il proprietario ha detto di avere tolto lui il blocco; quale voce ha toccato non è ancora scritto qui. Il risparmio energetico risultava ancora acceso (`low_power` 1), ma `Restrict power: false`.
+- **Quindi:** il risparmio acceso non basta da solo a dire che la rete si ferma. Per questo l'avviso nell'app dice «può fermarsi».
+- **Non provato:** che il permesso «batteria senza restrizioni» sblocchi la rete quando il blocco c'è. Per provarlo il proprietario deve rimettere il blocco.
+- **Conseguenze quando il blocco c'è (dal codice):** una mappa ritenta per circa due minuti di attese, poi ricomincia da capo. L'APK non ritenta.
+
+## Permessi al primo avvio e avviso nei download (richiesta del proprietario, 30/12/2026)
+
+- **Primo avvio:** finestra «Permessi di Pro Explorer» prima di novità e guida, una volta sola e solo se manca qualcosa: posizione, notifiche, attività fisica, batteria senza restrizioni. «Consenti tutto» fa le domande di Android una dopo l'altra; «Più tardi» e si usa l'app lo stesso.
+- **Impostazioni › Permessi:** stesso elenco, più la pagina di Android.
+- **Avviso** in Mappe offline, aggiornamento dell'APK, Avvisi meteo e Widget: compare solo con il risparmio acceso e senza il permesso batteria. Pulsanti «Togli le restrizioni» e «Spegni il risparmio».
+- **Codice:** `AppPermissionsPlugin.java`, `services/appPermissions.ts`, `hooks/usePermissions.ts`, `components/PermissionList.tsx`. Prove: `tests/permessi.test.ts`, scenario `permessi`.
