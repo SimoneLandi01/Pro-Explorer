@@ -24,7 +24,7 @@ Percentuali: quanti elementi hanno quel dato in OpenStreetMap. Rifugi, bivacchi 
 | Cosa | Già mostrato, se il dato c'è | Si può aggiungere | Costo |
 |---|---|---|---|
 | Rifugi e bivacchi (1.902) | **misura «Completa» dalla 1.9.35**: quota, posti letto, telefono, orari, email, acqua, stufa, locale invernale, prenotazione, costo, accesso, materassi, doccia, gestione, sito, materiale | internet, sedia a rotelle, cucina, posti all'aperto, codice (misura «Tutto») | A |
-| Fontane (14.795) e sorgenti (2.305) | potabile o no | borraccia 14%*, fontana stagionale 7%*, sorgente che va in secca 7%* | A |
+| Rubinetti (14.812), vasche (1.764) e sorgenti (2.306) | **misura «Completa» dalla 1.9.36**: tipo, potabile / non potabile / non si sa | borraccia 14%*, fontana stagionale 7%*, sorgente che va in secca 7%* | A |
 | Cime (11.758) | nome, quota | croce 6%, libro di vetta 3%, Wikipedia 6% (M); quanto si alza sulle vicine e cime che si vedono (C) | M, C |
 | Sentieri numerati (11.584 percorsi) | segnavia, numero, difficoltà, km, salita, discesa, tempo, profilo | chi lo cura 55%, da dove a dove 50%, sito 32%, giro ad anello 16% | M |
 | Ferrate (988 tratti) | grado, numero | difficoltà a piedi 66%, fune di sicurezza 16% | M |
@@ -53,20 +53,21 @@ Consigliata la «Completa»: sono le cose che servono per decidere se dormirci. 
 
 - 30/12/2026, rifugi e bivacchi: **Completa**. Fatta con la 1.9.35. Nell'archivio del 30/12/2026, su 1.902: telefono 540, posti letto 382, email 341, orari 161, costo 156, doccia 127, prenotazione 115, materassi 90, locale invernale 74, accesso limitato 38. Prezzo (5 casi) e orari invernali (nessuno) lasciati fuori. Codice: `utils/contacts.ts`, `HUT_FACTS` in `utils/mapPoint.ts`. Prove: `tests/schedaCompleta.test.tsx`, scenario `rifugio-info`.
 
-## Proposta aperta: acqua potabile o no
+## Acqua: com'è fatta (1.9.36)
 
-Vincolo del proprietario (30/12/2026): «le mappe cambiano, ma i dati sono gli stessi, non ci devono essere differenze».
+Scelta del proprietario (30/12/2026): misura **Completa**, con il vincolo «le mappe cambiano, ma i dati sono gli stessi, non ci devono essere differenze».
 
-Com'è oggi (letto nel codice): i simboli piccoli distinguono rubinetto (potabile), vasca (fontana non garantita) e sorgente, uguali su Montagna, Satellite e Neve perché vengono tutti dalla mappa Montagna scaricata. I segnaposto grandi dei Filtri, la Lista e la mappa OSM usano invece l'archivio dell'app, con un simbolo solo per fontane e sorgenti. Altre differenze tra le due fonti:
-- le vasche (`amenity=fountain`) sono nella mappa ma non nell'archivio: non si trovano né nei Filtri né nella Lista;
-- 36 punti «acqua potabile» hanno anche scritto «non potabile»: la mappa li mostra potabili, la scheda dell'archivio no;
-- delle 2.306 sorgenti 340 sono potabili, 138 non potabili, il resto non si sa: la mappa non lo dice.
+- Un solo posto decide il tipo: `utils/water.ts` (`waterKindOf`), con le regole di `maps-build/montagna.yml`: `drinking` rubinetto, `fountain` vasca, `spring` sorgente. Simboli piccoli, segnaposto, Lista, ricerca, scheda, profilo e GPX usano quello.
+- Toccare l'acqua sulla mappa apre il punto dell'archivio (`poiIdOf`), quindi la stessa scheda dei Filtri.
+- Scheda: «Potabile», «Non potabile», «Non si sa se è potabile». Filtro «Fontane e sorgenti: solo potabili» (`filterDrinkable`).
+- Archivio del 30/12/2026: 27.478 punti, con 1.764 vasche (309 potabili, 155 no, 1.300 non si sa).
 
-| Misura | Cosa cambia | Costo |
-|---|---|---|
-| Essenziale | nella scheda «Non potabile» diverso da «Non si sa» | A |
-| **Completa (consigliata)** | + stessi simboli e nomi ovunque (mappa, Filtri, Lista, scheda), vasche anche nell'archivio, filtro «solo potabile» | A; le 36 scritte sbagliate e le sorgenti sulla mappa: M |
-| Tutto | + stagionale, borraccia, da bollire, e lo stesso per le sorgenti della mappa Montagna | A e M |
+Da fare con la prossima mappa Montagna (serve il via libera del proprietario):
+- 36 rubinetti con scritto «non potabile» hanno ancora il simbolo del rubinetto sulla mappa; la scheda che si apre dice «Non potabile»;
+- 745 vasche disegnate in OpenStreetMap come area mancano sia dalla mappa sia dall'archivio: aggiungerle a tutti e due insieme;
+- la mappa esclude i punti con accesso privato o vietato, l'archivio no.
+
+Misura «Tutto», non scelta: fontana stagionale, borraccia, acqua da bollire.
 
 ## Da misurare e proporre
 

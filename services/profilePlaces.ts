@@ -2,7 +2,8 @@
 // Solo dati già nell'app (elenco dei nomi e punti d'interesse), così funziona anche senza rete.
 import { POIType, type POI } from '../types.ts';
 import { getDistance } from '../utils/geo.ts';
-import { KIND_OF_TYPE, listKind } from '../utils/placeKind.ts';
+import { listKind } from '../utils/placeKind.ts';
+import { nameText } from '../utils/water.ts';
 import { namesInBox } from './nameIndex.ts';
 import { nameHitToPoi } from './osmService.ts';
 
@@ -22,7 +23,7 @@ const LINE_STEP_KM = 0.01;
 const CHUNK = 64;
 
 /** Dal più importante: se due simboli si sovrappongono resta il primo. Prima di tutti, i punti dentro il GPX. */
-const RANK = ['peak', 'saddle', 'rifugio', 'bivacco', 'app-fountain'];
+const RANK = ['peak', 'saddle', 'rifugio', 'bivacco', 'drinking', 'spring', 'fountain', 'app-fountain'];
 const rank = ({ kind, own }: ProfilePlace) => { const i = own ? -1 : RANK.indexOf(kind); return i < 0 && !own ? RANK.length : i; };
 
 /** Dove il percorso passa da ogni punto. All'andata e ritorno lo stesso rifugio compare due volte.
@@ -111,8 +112,8 @@ export async function candidatesNear(line: { lat: number; lng: number }[], pois:
     const { lat, lng } = p.coordinates;
     if (!POI_TYPES.includes(p.type) || !inside(lat, lng)) continue;
     // Lo stesso rifugio può arrivare da due fonti
-    if (out.some(o => o.kind === KIND_OF_TYPE[p.type] && getDistance(o.lat, o.lng, lat, lng) < 0.03)) continue;
-    out.push({ id: p.id, kind: KIND_OF_TYPE[p.type], name: p.name, lat, lng, ele: p.altitude || 0, poi: p });
+    if (out.some(o => o.kind === listKind(p) && getDistance(o.lat, o.lng, lat, lng) < 0.03)) continue;
+    out.push({ id: p.id, kind: listKind(p), name: nameText(p), lat, lng, ele: p.altitude || 0, poi: p });
   }
   return out;
 }

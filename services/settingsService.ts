@@ -53,6 +53,8 @@ export interface SavedStartupFiltersState {
   maxAltitude: number;
   selectedExposures: Exposure[];
   filterWater: boolean;
+  /** Fontane e sorgenti: solo quelle potabili (dalla 1.9.36) */
+  filterDrinkable?: boolean;
   filterRoof: boolean;
   minCapacity: number;
   filterFireplace: boolean;

@@ -843,6 +843,56 @@ const S = {
     } finally { await clear(); await p.reload(`if(!sessionStorage.__imp){sessionStorage.__imp=1;${impostazioni === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(impostazioni)})`}}`); }
   },
   /** Richiesta 44: scheda completa leggibile (testi da 12, pulsanti da 44, un solo livello di riquadri), Indietro un punto alla volta */
+  // Stessi dati su tutte le mappe (proprietario, 30/12/2026): simbolo, nome e scheda dell'acqua uguali su Montagna, Satellite, Neve, Filtri e Lista
+  async acqua(p) {
+    const card = 'document.querySelector("[data-point-card]")', done = [];
+    const scegli = async v => { await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap(`[aria-label="Mappa ${v}"]`); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
+    const tipi = async (...voci) => { await p.tap('[data-tour="filters"]'); await sleep(400); for (const v of ['Nessuno', ...voci]) { await p.tap(v); await sleep(250); } const n = await p.js(SHOWN); await p.tap('[data-show-points]'); await sleep(600); return n; };
+    await p.reload(SENZA_RETE); p.errors.length = 0; await tipi();
+    // I più vicini a Canazei per ogni caso, dall'archivio dentro l'app
+    const cases = await p.js(`const w=t=>t.drinking_water, all=(await (await fetch('/data/poi-nordest.json')).json()).elements.filter(e=>e.type==='node'&&!['private','no'].includes(e.tags.access));
+      const near=f=>all.filter(e=>f(e.tags)).map(e=>({id:e.id,c:[e.lon,e.lat],n:e.tags.name,d:Math.hypot(e.lat-${CANAZEI[1]},(e.lon-${CANAZEI[0]})*.69)})).sort((a,b)=>a.d-b.d).slice(0,12);
+      return {drinking:near(t=>t.amenity==='drinking_water'&&w(t)!=='no'),fountain:near(t=>t.amenity==='fountain'&&!w(t)),spring:near(t=>t.natural==='spring'&&!t.amenity&&w(t)==='no')}`);
+    const label = { drinking: 'Acqua potabile', fountain: 'Fontana (acqua non garantita)', spring: 'Sorgente' }, water = { fountain: 'Non si sa se è potabile', spring: 'Non potabile' };
+    const spots = {};
+    for (const [kind, list] of Object.entries(cases)) for (const e of list) {
+      await go(p, e.c, 16.8); await sleep(900);
+      const alone = await p.js(`const m=__mlMap,q=m.project([${e.c}]),b=[[q.x-45,q.y-45],[q.x+45,q.y+45]],f=m.queryRenderedFeatures(b).filter(f=>/^(poi-|ov-huts)/.test(f.layer.id)||f.sourceLayer==='peaks'); return f.some(x=>x.properties.kind==='${kind}')&&new Set(f.map(x=>x.id)).size===1`);
+      if (alone) { spots[kind] = e; break; }
+    }
+    ok(Object.keys(spots).length === 3, `punti isolati trovati solo per ${Object.keys(spots)}`);
+    const read = async (kind, e, how) => {
+      const r = await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(),q=__mlMap.project([${e.c}]);return [q.x+r.x,q.y+r.y]`);
+      if (how === 'Filtri') await p.tapXY(...r); else await press(p, ...r);
+      await p.until(card, 4000, `${how}: scheda di ${kind}`); await sleep(700);
+      const v = await p.js(`return{t:${card}.innerText.replace(/\\s+/g,' '),k:document.querySelector('[data-selected-poi]')?.dataset.kind}`);
+      ok(v.k === kind && v.t.includes(e.n ?? label[kind]) && v.t.includes(label[kind]) && (!water[kind] || v.t.includes(`Acqua ${water[kind]}`)), `${how}, ${kind}: ${JSON.stringify(v)}`);
+      await p.js(`${card}.querySelector('[aria-label^="Chiudi"]').click()`); await p.until(`!${card}`, 4000, 'scheda chiusa'); await sleep(300);
+    };
+    try {
+      for (const map of ['Montagna', 'Satellite', 'Neve']) {
+        await scegli(map);
+        for (const [kind, e] of Object.entries(spots)) { await go(p, e.c, 16.8); await sleep(1300); await read(kind, e, map); }
+        done.push(map);
+      }
+      await scegli('Montagna'); const all = await tipi('Fontana');
+      for (const [kind, e] of Object.entries(spots)) {
+        await go(p, e.c, 17); await sleep(1500);
+        const pin = await p.js(`const r=__mlMap.getContainer().getBoundingClientRect(),q=__mlMap.project([${e.c}]);return ${PINS}.map(x=>{const b=x.getBoundingClientRect();return{k:x.querySelector('[data-kind]')?.dataset.kind,d:Math.hypot(b.x+b.width/2-q.x-r.x,b.y+b.height/2-q.y-r.y)}}).sort((a,b)=>a.d-b.d)[0]`);
+        ok(pin?.k === kind && pin.d < 6, `segnaposto dei Filtri, ${kind}: ${JSON.stringify(pin)}`);
+        await read(kind, e, 'Filtri');
+      }
+      // Filtro «solo potabili»: restano rubinetti e sorgenti che si bevono, e resta scelto dopo il riavvio
+      await p.tap('[data-tour="filters"]'); await sleep(400);
+      if (!await p.js(`return !![...document.querySelectorAll('button')].find(b=>b.offsetParent&&/solo potabili/.test(b.innerText))`)) { await p.tap('Dotazioni e posti letto'); await sleep(400); }
+      await p.tap('Fontane e sorgenti: solo potabili'); await sleep(500); const drink = await p.js(SHOWN);
+      const want = await p.js(`const e=(await (await fetch('/data/poi-nordest.json')).json()).elements.map(e=>e.tags).filter(t=>t.amenity==='drinking_water'||t.amenity==='fountain'||t.natural==='spring');return e.filter(t=>t.drinking_water==='yes'||t.amenity==='drinking_water'&&t.drinking_water!=='no').length`);
+      ok(drink < all && Math.abs(drink - want) < 60, `solo potabili: ${drink} su ${all}, attesi circa ${want}`);
+      await p.tap('[data-show-points]'); await sleep(400); await p.reload(SENZA_RETE); ok(await p.js(`return JSON.parse(localStorage.getItem('mountpro_startup_filters_v1')||'{}').filterDrinkable===true`), 'il filtro non è rimasto');
+      ok(!p.errors.length, `errori: ${p.errors}`);
+      return `senza rete, stessa scheda e stesso simbolo per rubinetto, vasca e sorgente su ${done.join(', ')} e nei Filtri; potabili ${drink} su ${all}`;
+    } finally { await p.js(`const k='mountpro_startup_filters_v1',f=JSON.parse(localStorage.getItem(k)||'{}');f.filterDrinkable=false;localStorage.setItem(k,JSON.stringify(f))`); await p.reload(); }
+  },
   // Rifugi e bivacchi, misura «Completa» (docs/info-disponibili.md): contatti e servizi, senza rete
   async 'rifugio-info'(p) {
     const D = 'document.querySelector("[data-detail-page]")', card = 'document.querySelector("[data-point-card]")';
@@ -1215,11 +1265,11 @@ const S = {
       return { ms, rows };
     };
     const told = [];
-    for (const [q, icon, within] of [['rifugio', 'rifugio', 3], ['bivacchi', 'bivacco', 12], ['fontana', 'app-fountain', 1], ['passo', 'saddle', 7], ['cima', 'peak', 6], ['parcheggio', 'parking', 12], ['malga', null, 12]]) {
+    for (const [q, icon, within] of [['rifugio', 'rifugio', 3], ['bivacchi', 'bivacco', 12], ['fontana', 'drinking|fountain|spring', 1], ['passo', 'saddle', 7], ['cima', 'peak', 6], ['parcheggio', 'parking', 12], ['malga', null, 12]]) {
       const { ms, rows } = await type(q), first = rows.slice(0, 8);
       ok(first.length === 8 && first[0].km <= within, `«${q}»: il primo è ${first[0]?.testo}`);
       ok(first.every((r, i) => !i || r.km >= first[i - 1].km - 0.051), `«${q}»: non dal più vicino: ${first.map(r => r.km)}`);
-      ok(!icon || first.every(r => r.icona === icon), `«${q}»: tipi sbagliati: ${first.map(r => r.icona)}`); ok(ms < 1500, `«${q}»: ${Math.round(ms)} ms`);
+      ok(!icon || first.every(r => icon.split('|').includes(r.icona)), `«${q}»: tipi sbagliati: ${first.map(r => r.icona)}`); ok(ms < 1500, `«${q}»: ${Math.round(ms)} ms`);
       told.push(`${q} ${first[0].km} km (${Math.round(ms)} ms)`);
     }
     // Lo stesso posto con due tipi (rifugio e ristorante) è una riga sola
@@ -1831,7 +1881,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, acqua: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

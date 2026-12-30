@@ -178,7 +178,7 @@ function build(theme: MapTheme) {
     {
       id: 'segnaposto', oneColumn: true, title: 'Segnaposto più grandi',
       defs: [
-        marks('Tipi scelti nei Filtri', ['types'], 'Rifugio, bivacco, fontana, area picnic, punto panoramico'),
+        marks('Tipi scelti nei Filtri', ['types'], 'Rifugio, bivacco, fontana, area picnic, punto panoramico. L\'acqua ha il simbolo della mappa: rubinetto, vasca o sorgente'),
         marks('Punto aperto', ['picked'], 'Quello della scheda in basso'),
         marks('Preferito', ['favorite']),
         marks('Più punti vicini', ['group'], 'Tocca per ingrandire'),

@@ -7,7 +7,8 @@ import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { NetworkId } from '../services/signalModel';
 import type { POI } from '../types.ts';
 import { computeBearing } from '../utils/geo.ts';
-import { detailFacts, detailText, drinkableText } from '../utils/mapPoint.ts';
+import { detailFacts, detailText } from '../utils/mapPoint.ts';
+import { drinkableText, kindText, nameText } from '../utils/water.ts';
 import { fmtKm, fmtNum, itCardinal } from '../utils/poiText.ts';
 import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import HourlyStrip from './HourlyStrip.tsx';
@@ -150,7 +151,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                     className="flex min-h-12 w-full cursor-pointer items-center gap-2 py-2 text-left"
                   >
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-sm font-bold text-zinc-100">{water.name}</span>
+                      <span className="block truncate text-sm font-bold text-zinc-100">{nameText(water)}</span>
                       <span className="block text-xs text-zinc-300">
                         a {fmtKm(km)}, {itCardinal(computeBearing(lat, lng, wLat, wLng).cardinal)}
                         {water.altitude > 0 && ` · quota ${Math.round(water.altitude)} m${rise === null ? '' : ` (${rise > 0 ? '+' : ''}${rise})`}`}
@@ -222,9 +223,9 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
         </button>
         {selectedPoi && (
           <div className="min-w-0">
-            <h2 className={`${PANEL_TITLE} break-words leading-snug`}>{selectedPoi.name}</h2>
+            <h2 className={`${PANEL_TITLE} break-words leading-snug`}>{nameText(selectedPoi)}</h2>
             <div className="text-xs text-zinc-300">
-              {selectedPoi.categoryLabel || selectedPoi.type} · <b className="text-zinc-100">{selectedPoi.altitude > 0 ? `${Math.round(selectedPoi.altitude)} m` : isLoadingAnalysis ? '...' : 'Quota non nota'}</b>
+              {kindText(selectedPoi)} · <b className="text-zinc-100">{selectedPoi.altitude > 0 ? `${Math.round(selectedPoi.altitude)} m` : isLoadingAnalysis ? '...' : 'Quota non nota'}</b>
             </div>
           </div>
         )}

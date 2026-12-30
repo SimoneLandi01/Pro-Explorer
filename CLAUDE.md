@@ -34,7 +34,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
   - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni svuota`; rete e modalità offline: `senza-rete offline-forzato` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
   - GPX e tracce: `scheda-traccia punti-gpx partenza ripara dislivello gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
-  - Mappe e livelli: `sentieri legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
+  - Mappe e livelli: `sentieri legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri acqua mappa-incompleta centro-mappe annulla-download`
   - Scheda di un punto, segnale: `scheda scheda-completa rifugio-info meteo-in-ritardo quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca ricerca-tipo rete-assente`; Lista: `lista` (posizione spenta)
   - Meteo: `meteo radar meteo-scaduto posti-meteo` (serve la rete vera)

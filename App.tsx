@@ -251,7 +251,8 @@ import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
 import { useOnline } from './hooks/useOnline.ts';
-import { fixFoodLabel, KIND_OF_TYPE, placeKind } from './utils/placeKind.ts';
+import { fixFoodLabel, KIND_OF_TYPE, listKind, placeKind } from './utils/placeKind.ts';
+import { kindText, nameText } from './utils/water.ts';
 import { equipmentText } from './utils/pointInfo.ts';
 import { useRadar } from './hooks/useRadar.ts';
 import { useOnClickOutside } from './hooks/useOnClickOutside.ts';
@@ -262,7 +263,7 @@ import type { Webcam } from './services/webcams.ts';
 import { escapeHtml, jsArgAttr, safeCssColor } from './utils/html.ts';
 import { OVERPASS_MIN_ZOOM, OVERPASS_CELL_DEG, OVERPASS_CELL_TTL_MS, OVERPASS_CELL_CACHE_KEY, loadOverpassCellCache, persistOverpassCellCache } from './services/overpassCellCache.ts';
 import { createCustomIcon, createClusterIcon, createSelectedPin, countByType, groupZoom, type TypeCounts } from './services/mapIcons.ts';
-import { cardWeather, mapIdsOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
+import { cardWeather, mapIdsOf, poiIdOf, poiToPoint, type CardPoint } from './utils/mapPoint.ts';
 import { getWeatherIcon } from './components/weatherIcons.tsx';
 import { TrackPoint, TrackStats, LoadedTrack, GpxWeatherCheckpoint, GpxWeatherWatchData, TargetLockPoint, TRACK_COLORS } from './services/trackTypes.ts';
 
@@ -1401,6 +1402,7 @@ export default function App() {
   const [maxAltitude, setMaxAltitude] = useState<number>(() => initialSavedFilters?.maxAltitude ?? 4810);
   const [selectedExposures, setSelectedExposures] = useState<Exposure[]>(() => initialSavedFilters?.selectedExposures || []); 
   const [filterWater, setFilterWater] = useState<boolean>(() => Boolean(initialSavedFilters?.filterWater));
+  const [filterDrinkable, setFilterDrinkable] = useState<boolean>(() => Boolean(initialSavedFilters?.filterDrinkable));
   const [filterRoof, setFilterRoof] = useState<boolean>(() => Boolean(initialSavedFilters?.filterRoof));
   const [minCapacity, setMinCapacity] = useState<number>(() => initialSavedFilters?.minCapacity ?? 0);
   const [filterFireplace, setFilterFireplace] = useState<boolean>(() => Boolean(initialSavedFilters?.filterFireplace));
@@ -1423,6 +1425,7 @@ export default function App() {
       maxAltitude,
       selectedExposures,
       filterWater,
+      filterDrinkable,
       filterRoof,
       minCapacity,
       filterFireplace,
@@ -1439,6 +1442,7 @@ export default function App() {
     maxAltitude,
     selectedExposures,
     filterWater,
+    filterDrinkable,
     filterRoof,
     minCapacity,
     filterFireplace,
@@ -1520,6 +1524,7 @@ export default function App() {
     if (typeof f.maxAltitude === 'number') setMaxAltitude(f.maxAltitude);
     if (Array.isArray(f.selectedExposures)) setSelectedExposures(f.selectedExposures);
     setFilterWater(Boolean(f.filterWater));
+    setFilterDrinkable(Boolean(f.filterDrinkable));
     setFilterRoof(Boolean(f.filterRoof));
     if (typeof f.minCapacity === 'number') setMinCapacity(f.minCapacity);
     setFilterFireplace(Boolean(f.filterFireplace));
@@ -1533,7 +1538,7 @@ export default function App() {
   const captureSport = (): SportState => ({
     mapStyle, maps: loadMapsPrefs(), satellite: satelliteContent, winter: winterContent,
     contours: showContours, slopes: showSlopeAngles, aspect: showAspect, avalanche: showAvalancheLayer,
-    filters: { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm },
+    filters: { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm },
     pace: { pacePreset: userSettings.pacePreset, horizSpeedKmh: userSettings.horizSpeedKmh, ascentSpeedMh: userSettings.ascentSpeedMh, descentSpeedMh: userSettings.descentSpeedMh },
   });
   /** Mette in uso le scelte s; con from solo le parti cambiate, così un cursore del passo non rifà i filtri. */
@@ -1645,6 +1650,7 @@ export default function App() {
         maxAltitude,
         selectedExposures,
         filterWater,
+        filterDrinkable,
         filterRoof,
         minCapacity,
         filterFireplace,
@@ -1668,6 +1674,7 @@ export default function App() {
     maxAltitude,
     selectedExposures,
     filterWater,
+    filterDrinkable,
     filterRoof,
     minCapacity,
     filterFireplace,
@@ -2365,22 +2372,28 @@ export default function App() {
     };
     const trails = describeTrails(hits, tap);
     trails.items.forEach(add);
+    const addPoi = (poi: POI) => {
+      if (seen.has(poi.id)) return;
+      seen.add(poi.id);
+      const label = nameText(poi), kind = kindText(poi);
+      choices.push({
+        key: poi.id, kind: listKind(poi), label,
+        sub: [kind !== label && kind, poi.altitude > 0 && `${Math.round(poi.altitude)} m`].filter(Boolean).join(' · '),
+        pick: () => hutTapRef.current(poi.id),
+      });
+    };
     for (const f of hits) {
       if (f.layer.id === 'ov-huts') {
-        const props = f.properties || {};
-        const poi = allPoisRef.current.find(p => p.id === props.id);
-        if (!poi || seen.has(poi.id)) continue;
-        seen.add(poi.id);
-        choices.push({
-          key: poi.id, kind: props.kind === 'rifugio' ? 'rifugio' : 'bivacco',
-          label: poi.name || poi.type,
-          sub: `${poi.type}${poi.altitude > 0 ? ` · ${Math.round(poi.altitude)} m` : ''}`,
-          pick: () => hutTapRef.current(poi.id),
-        });
+        const poi = allPoisRef.current.find(p => p.id === f.properties?.id);
+        if (poi) addPoi(poi);
         continue;
       }
       const item = trails.covered.has(f) ? null : describeFeature(f, tap);
-      if (item) add(item);
+      // Acqua che sta anche nell'archivio: la stessa scheda dei Filtri e della Lista (potabile o no, quota, preferito, nota)
+      const poiId = item?.mapId && ['drinking', 'fountain', 'water', 'spring'].includes(item.kind) ? poiIdOf(item.mapId) : null;
+      const known = poiId && allPoisRef.current.find(p => p.id === poiId && p.waterKind);
+      if (known) addPoi(known);
+      else if (item) add(item);
     }
     if (choices.length === 0) return false;
     if (choices.length === 1) choices[0].pick();
@@ -3112,9 +3125,9 @@ export default function App() {
     } 
     return matchesPoiFilter(p, {
       types, minAltitude, maxAltitude, exposures: selectedExposures, aspects,
-      water: waterNear, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
+      water: waterNear, drinkable: filterDrinkable, roof: filterRoof, minCapacity, fireplace: filterFireplace, fee: filterFee, open: filterOpen,
     }, favorites.has(p.id));
-  }, [home, homeMaxKm, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
+  }, [home, homeMaxKm, minAltitude, maxAltitude, selectedExposures, aspects, waterNear, filterDrinkable, filterRoof, showFavoritesOnly, favorites, minCapacity, filterFireplace, filterFee, filterOpen, filterByTrack, tracks, trackBuffer, trackFilterShapes]);
   // Il punto scelto dalla ricerca si vede anche fuori dai filtri
   const filteredPois = useMemo(() => allPois.filter(p => p.id === searchPinnedPoiId || passesFilters(p, selectedTypes)), [allPois, searchPinnedPoiId, selectedTypes, passesFilters]);
   // Lista: senza nessun tipo scelto la mappa resta senza segnaposto, ma qui servono comunque i punti vicini (richiesta 44)
@@ -4825,7 +4838,7 @@ export default function App() {
         }
       `}</style>
       
-      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, count: shownPois.length, inList: viewMode === 'list', nearTrackKm: filterByTrack ? trackBuffer : null, clearNearTrack: () => setFilterByTrack(false), filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
+      <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, count: shownPois.length, inList: viewMode === 'list', nearTrackKm: filterByTrack ? trackBuffer : null, clearNearTrack: () => setFilterByTrack(false), filterFee, filterFireplace, filterOpen, filterRoof, filterWater, filterDrinkable, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setFilterDrinkable, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
 
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
@@ -4877,7 +4890,7 @@ export default function App() {
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
              <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation }} />
              {(() => {
-               const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
+               const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
                return (
                  <>
                    {viewMode === 'list' ? (

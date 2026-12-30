@@ -5,6 +5,7 @@ import { escapeHtml } from '../utils/html.ts';
 import { getDistance } from '../utils/geo.ts';
 import { fixFoodLabel, KIND_OF_LABEL, placeKind } from '../utils/placeKind.ts';
 import { equipmentText } from '../utils/pointInfo.ts';
+import { drinkableText, kindText } from '../utils/water.ts';
 import { MAP_POI_LABELS } from './mapPoiLabels.ts';
 import { summitReached, type SummitUpdate } from './summitCalibration.ts';
 import { elesUnknown, fullPoints } from './trackEdit.ts';
@@ -148,14 +149,15 @@ export const wptXml = (p: GpxPoint) => `  <wpt lat="${p.lat.toFixed(6)}" lon="${
     <type>${xml(p.type)}</type>` : ''}
   </wpt>`;
 
+const typeText = (p: POI) => (placeKind(p) ? p.categoryLabel : p.waterKind ? kindText(p) : p.type);
 /** Punto dell'app con i suoi dati nella descrizione. Quelli nati in un GPX tengono la descrizione del loro file. */
 export const poiToGpxPoint = (p: POI): GpxPoint => ({
   lat: p.coordinates.lat, lng: p.coordinates.lng, name: p.name, altitude: p.altitude,
-  type: placeKind(p) ? p.categoryLabel : p.type,
+  type: typeText(p),
   desc: (p.id.startsWith('wpt-') ? [p.userNote ? `Nota Personale: ${p.userNote}` : '', p.description] : [
-    `Tipo: ${placeKind(p) ? p.categoryLabel : p.type}`,
+    `Tipo: ${typeText(p)}`,
     p.capacity ? `Posti: ${p.capacity}` : '',
-    p.hasWater === undefined ? '' : `Acqua: ${equipmentText(p.hasWater)}`,
+    p.waterKind ? `Acqua: ${drinkableText(p)}` : p.hasWater === undefined ? '' : `Acqua: ${equipmentText(p.hasWater)}`,
     p.hasFireplace === undefined ? '' : `Stufa: ${equipmentText(p.hasFireplace)}`,
     p.userNote ? `Nota Personale: ${p.userNote}` : '',
     p.description || '',

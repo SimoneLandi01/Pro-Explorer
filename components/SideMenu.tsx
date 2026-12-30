@@ -23,6 +23,7 @@ export interface SideMenuProps {
   filterOpen: any;
   filterRoof: any;
   filterWater: any;
+  filterDrinkable: any;
   isSidebarOpen: any;
   maxAltitude: any;
   minAltitude: any;
@@ -34,6 +35,7 @@ export interface SideMenuProps {
   setFilterOpen: any;
   setFilterRoof: any;
   setFilterWater: any;
+  setFilterDrinkable: any;
   setIsSidebarOpen: any;
   setMaxAltitude: any;
   setMinAltitude: any;
@@ -51,10 +53,10 @@ export interface SideMenuProps {
 }
 
 export default function SideMenu(props: SideMenuProps) {
-  const { exportPoisToGpx, count, inList, nearTrackKm, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef } = props;
-  const f: SavedStartupFiltersState = { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm: props.homeMaxKm };
+  const { exportPoisToGpx, count, inList, nearTrackKm, filterFee, filterFireplace, filterOpen, filterRoof, filterWater, filterDrinkable, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setFilterDrinkable, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef } = props;
+  const f: SavedStartupFiltersState = { selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm: props.homeMaxKm };
   const setters: { [K in keyof SavedStartupFiltersState]-?: (v: any) => void } = {
-    selectedTypes: setSelectedTypes, minAltitude: setMinAltitude, maxAltitude: setMaxAltitude, selectedExposures: setSelectedExposures, filterWater: setFilterWater, filterRoof: setFilterRoof,
+    selectedTypes: setSelectedTypes, minAltitude: setMinAltitude, maxAltitude: setMaxAltitude, selectedExposures: setSelectedExposures, filterWater: setFilterWater, filterDrinkable: setFilterDrinkable, filterRoof: setFilterRoof,
     minCapacity: setMinCapacity, filterFireplace: setFilterFireplace, filterFee: setFilterFee, filterOpen: setFilterOpen, showFavoritesOnly: setShowFavoritesOnly, homeMaxKm: props.setHomeMaxKm,
   };
   const setFilters = (v: Partial<SavedStartupFiltersState>) => { for (const k of Object.keys(v) as (keyof SavedStartupFiltersState)[]) setters[k](v[k]); };

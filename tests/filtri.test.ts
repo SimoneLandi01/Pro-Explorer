@@ -8,7 +8,7 @@ const poi = (p: Partial<POI> = {}) => ({
   hasWater: false, hasRoof: true, hasFireplace: false, ...p,
 }) as POI;
 const all: PoiFilter = {
-  types: [POIType.BIVOUAC], minAltitude: 0, maxAltitude: 5000, exposures: [], water: null, roof: false,
+  types: [POIType.BIVOUAC], minAltitude: 0, maxAltitude: 5000, exposures: [], water: null, drinkable: false, roof: false,
   minCapacity: 0, fireplace: false, fee: false, open: false,
 };
 const ok = (p: Partial<POI>, f: Partial<PoiFilter>) => matchesPoiFilter(poi(p), { ...all, ...f });

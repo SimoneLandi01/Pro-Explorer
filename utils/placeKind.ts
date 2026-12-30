@@ -42,4 +42,4 @@ export const KIND_OF_TYPE: Record<POIType, string> = {
   [POIType.REFUGE]: 'rifugio', [POIType.BIVOUAC]: 'bivacco', [POIType.FOUNTAIN]: 'app-fountain', [POIType.PICNIC]: 'app-picnic', [POIType.VIEWPOINT]: 'app-viewpoint',
 };
 /** Simbolo nei risultati della ricerca: lo stesso che avrà il punto sulla mappa. */
-export const listKind = (poi: Pick<POI, 'id' | 'type' | 'categoryLabel' | 'mapKind'>): string => placeKind(poi) ?? KIND_OF_TYPE[poi.type] ?? 'place';
+export const listKind = (poi: Pick<POI, 'id' | 'type' | 'categoryLabel' | 'mapKind' | 'waterKind'>): string => placeKind(poi) ?? poi.waterKind ?? KIND_OF_TYPE[poi.type] ?? 'place';

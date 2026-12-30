@@ -1,5 +1,5 @@
 // Filtri dei punti (menu Filtri): regole senza interfaccia, così si possono provare con i test automatici.
-import type { POI, POIType, Exposure } from '../types';
+import { POIType, type POI, type Exposure } from '../types.ts';
 import type { SavedStartupFiltersState } from '../services/settingsService';
 import { placeKind } from './placeKind';
 
@@ -12,6 +12,8 @@ export interface PoiFilter {
   aspects?: ReadonlyMap<string, Exposure>;
   /** Acqua potabile lì o vicino (utils/nearWater.ts); null = filtro spento */
   water: ((p: POI) => boolean) | null;
+  /** Fontane e sorgenti solo se potabili; gli altri tipi non cambiano */
+  drinkable: boolean;
   roof: boolean;
   /** 0 = qualsiasi */
   minCapacity: number;
@@ -28,10 +30,12 @@ export const matchesPoiFilter = (p: POI, f: PoiFilter, favorite = false): boolea
   if (!f.types.includes(p.type)) return false;
   // Cime, paesi, alberghi cercati: in memoria hanno il tipo «Punto Panoramico», ma non lo sono (difetto 112)
   if (!favorite && !p.userNote && placeKind(p)) return false;
-  if (!(p.altitude >= f.minAltitude && p.altitude <= f.maxAltitude)) return false;
+  // Da 0 vuol dire «senza limite»: in laguna e nel Polesine ci sono punti sotto il livello del mare
+  if (!(p.altitude >= (f.minAltitude > 0 ? f.minAltitude : -Infinity) && p.altitude <= f.maxAltitude)) return false;
   const aspect = p.aspect ?? f.aspects?.get(p.id);
   if (f.exposures.length > 0 && !(aspect && f.exposures.includes(aspect))) return false;
   if (f.water && !f.water(p)) return false;
+  if (f.drinkable && p.type === POIType.FOUNTAIN && !p.drinkable) return false;
   if (f.roof && !p.hasRoof) return false;
   if (f.minCapacity !== 0 && !(p.capacity !== undefined && p.capacity >= f.minCapacity)) return false;
   if (f.fireplace && !p.hasFireplace) return false;
@@ -46,7 +50,7 @@ export const altitudeText = (min: number, max: number): string | null =>
 
 /** Quante dotazioni sono chieste, posti letto compresi */
 export const equipmentCount = (f: SavedStartupFiltersState): number =>
-  [f.filterWater, f.filterRoof, f.filterFireplace, f.filterOpen, f.filterFee, f.minCapacity > 0].filter(Boolean).length;
+  [f.filterWater, f.filterDrinkable, f.filterRoof, f.filterFireplace, f.filterOpen, f.filterFee, f.minCapacity > 0].filter(Boolean).length;
 
 /** Filtri accesi oltre ai tipi. Senza casa la distanza non conta. */
 export const otherFilterCount = (f: SavedStartupFiltersState, hasHome: boolean, nearTrack: boolean): number =>

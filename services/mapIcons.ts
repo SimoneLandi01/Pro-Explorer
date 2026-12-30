@@ -43,7 +43,8 @@ export const createCustomIcon = (poi: POI, isSelected: boolean, isFavorite: bool
   const badge = (color: string) => drop ? dropPath(color) : `<circle cx="12" cy="12" r="10" fill="${color}" stroke="white" stroke-width="2"/>`;
 
   // Luogo della ricerca con un tipo suo (cima, paese, albergo...): il suo simbolo, non quello del filtro (difetto 112)
-  const kind = placeKind(poi);
+  // e l'acqua: rubinetto, vasca o sorgente, come sulla mappa
+  const kind = placeKind(poi) ?? poi.waterKind;
   if (kind) {
     const { color, paths } = poiGlyph(kind);
     baseColor = color;

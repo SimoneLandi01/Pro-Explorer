@@ -53,7 +53,7 @@ const buildQuery = ({ south, west, north, east }) => `
   nwr["tourism"="wilderness_hut"];
   nwr["amenity"="shelter"]["shelter_type"="basic_hut"];
   nwr["amenity"="shelter"]["name"~"bivacco|capanna",i];
-  node["amenity"="drinking_water"];
+  node["amenity"~"^(drinking_water|fountain)$"]; // le vasche come punto, le stesse della mappa Montagna
   node["natural"="spring"];
   nwr["tourism"="picnic_site"];
   node["tourism"="viewpoint"];

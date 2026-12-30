@@ -68,8 +68,9 @@ describe('dati del punto', () => {
   it('acqua: potabile solo se lo dice OpenStreetMap, nella scheda e tra le fonti vicine', () => {
     const water = (tags: Record<string, string>) => point(POIType.FOUNTAIN, { natural: 'spring', name: 'Sorgente', ...tags });
     expect(detailFacts(fountain(), null)[0].value).toBe('Potabile');
-    for (const tags of [{}, { drinking_water: 'no' }]) expect(detailFacts(water(tags as any), null)[0].value).toBe('Non segnata come potabile');
-    expect(page(hut(), { nearestWaterSources: [{ ...water({ drinking_water: 'no' }), distance: 0.2 }] })).toContain('non segnata come potabile');
+    expect(detailFacts(water({}), null)[0].value).toBe('Non si sa se è potabile');
+    expect(detailFacts(water({ drinking_water: 'no' }), null)[0].value).toBe('Non potabile');
+    expect(page(hut(), { nearestWaterSources: [{ ...water({ drinking_water: 'no' }), distance: 0.2 }] })).toContain('non potabile');
   });
   it('i posti di un\'area picnic o di una fontana non sono posti letto, nemmeno in un punto già salvato', () => {
     for (const p of [picnic({ capacity: '8' }), fountain({ capacity: '4' })]) {

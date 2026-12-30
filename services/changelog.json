@@ -1,4 +1,10 @@
 [
+  { "version": "1.9.36", "date": "2026-12-30", "changes": [
+    ["migliorato", "Acqua uguale ovunque: rubinetto se è potabile, vasca se non è garantita, gocce per le sorgenti. Stesso simbolo e nome su mappe, Filtri e Lista."],
+    ["nuovo", "La scheda distingue acqua potabile, non potabile e quando non si sa."],
+    ["nuovo", "Filtri, Dotazioni: «Fontane e sorgenti: solo potabili»."],
+    ["nuovo", "Circa 1.750 fontane in più nei Filtri e nella Lista. Prima si vedevano solo sulla mappa."]
+  ] },
   { "version": "1.9.35", "date": "2026-12-30", "changes": [
     ["nuovo", "Rifugi e bivacchi: telefono ed email da toccare, orari, locale invernale, prenotazione, costo, accesso, materassi e doccia, quando si sanno."],
     ["migliorato", "Posti letto indicati per circa 100 rifugi e bivacchi in più, e punti aggiornati al 30 dicembre."]

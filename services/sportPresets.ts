@@ -53,7 +53,7 @@ export const visibleSports = (store: SportStore): { id: SportId; name: string; n
 ];
 
 export const NO_FILTERS: SavedStartupFiltersState = {
-  selectedTypes: [], minAltitude: 0, maxAltitude: 4810, selectedExposures: [], filterWater: false, filterRoof: false,
+  selectedTypes: [], minAltitude: 0, maxAltitude: 4810, selectedExposures: [], filterWater: false, filterDrinkable: false, filterRoof: false,
   minCapacity: 0, filterFireplace: false, filterFee: false, filterOpen: false, showFavoritesOnly: false, homeMaxKm: 0,
 };
 

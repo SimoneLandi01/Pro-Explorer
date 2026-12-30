@@ -6,6 +6,7 @@ import { Exposure, POIType, type POI } from '../types.ts';
 import { contactFacts } from './contacts.ts';
 import { equipmentText } from './pointInfo.ts';
 import { cleanDescription } from './poiText.ts';
+import { drinkableText, kindText, nameText } from './water.ts';
 
 export interface CardPoint {
   lat: number;
@@ -41,6 +42,9 @@ export const mapIdsOf = (poiId: string): number[] => {
   return !m ? [] : m[1] ? [+m[2] * 10 + 3] : [+m[2] * 10 + 1, +m[2] * 10 + 2];
 };
 
+/** Al contrario: id nell'elenco di un punto della mappa Montagna. */
+export const poiIdOf = (mapId: number): string => `osm-${mapId % 10 === 3 ? 'r' : ''}${Math.floor(mapId / 10)}`;
+
 /** Meteo della scheda: numeri interi, più il cielo a parole. */
 export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather'] => {
   const w = analysis?.weather;
@@ -49,9 +53,6 @@ export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather']
     windSpeed: Math.round(w.windSpeed || 0), description: w.description, savedAt: w.savedAt,
   } : null;
 };
-
-/** Se l'acqua si beve lo dice solo OpenStreetMap. Il «no» e il dato che manca arrivano uguali: la frase è vera per tutti e due. */
-export const drinkableText = (poi: POI): string => (poi.drinkable ? 'Potabile' : 'Non segnata come potabile');
 
 /** Dati di rifugi e bivacchi: campo, riga, valori di OpenStreetMap in italiano. Un valore sconosciuto non si mostra. */
 const HUT_FACTS: [keyof POI, string, Record<string, string>][] = [
@@ -75,7 +76,8 @@ const equipmentFacts = (poi: POI, full: boolean): InspectFact[] => {
   if (sleep && poi.capacity) facts.push({ label: 'Posti letto', value: `${poi.capacity}` });
   if (sleep) facts.push(...contactFacts({ hours: poi.hours, phone: poi.phone, email: poi.email }));
   if (poi.type === POIType.FOUNTAIN) {
-    if (full) facts.push({ label: 'Acqua', value: drinkableText(poi) });
+    // Nella scheda piccola «Acqua potabile» lo dice già il tipo
+    if (full || (poi.waterKind && poi.waterKind !== 'drinking')) facts.push({ label: 'Acqua', value: drinkableText(poi) });
   } else if (sleep || full) {
     if ((sleep && full) || poi.hasWater !== undefined) facts.push({ label: 'Acqua', value: equipmentText(poi.hasWater) });
     if ((sleep && full) || poi.hasFireplace !== undefined) facts.push({ label: sleep ? 'Stufa' : 'Focolare', value: equipmentText(poi.hasFireplace) });
@@ -115,7 +117,7 @@ export function poiToPoint(poi: POI, analysis: GeoAnalysis | null, loading: bool
   if (poi.userNote) facts.push({ label: 'Nota', value: poi.userNote });
   return {
     lat: poi.coordinates.lat, lng: poi.coordinates.lng,
-    title: poi.name, kindLabel: poi.categoryLabel || poi.type, facts,
+    title: nameText(poi), kindLabel: kindText(poi), facts,
     altitude: poi.altitude > 0 ? Math.round(poi.altitude) : null, isLoadingAltitude: !(poi.altitude > 0) && loading,
     weather: cardWeather(analysis), isLoadingWeather: loading,
   };

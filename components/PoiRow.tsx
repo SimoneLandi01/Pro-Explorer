@@ -4,6 +4,7 @@ import React from 'react';
 import type { POI } from '../types.ts';
 import { computeBearing, getDistance } from '../utils/geo.ts';
 import { listKind } from '../utils/placeKind.ts';
+import { kindText, nameText } from '../utils/water.ts';
 import { fmtKm } from '../utils/poiText.ts';
 import { KindIcon } from './KindIcon.tsx';
 
@@ -26,7 +27,7 @@ export default function PoiRow({ poi, from, onOpen, look = '', id, facts, badge,
 }) {
   const { lat, lng } = poi.coordinates;
   // «Fontana Senza Nome» e sotto «Fontana / Sorgente»: il tipo si scrive una volta sola, come nella scheda in basso
-  const title = poi.name.replace(/ senza nome$/i, ''), kind = poi.categoryLabel || poi.type;
+  const title = nameText(poi), kind = kindText(poi);
   const detail = [!kind.toLowerCase().startsWith(title.toLowerCase()) && kind, poi.locality].filter(Boolean).join(' · ');
   return (
     <div id={id} data-poi-row onClick={onOpen} className={`flex min-h-14 cursor-pointer items-center gap-2.5 py-1.5 pl-2 pr-3 transition-colors active:bg-zinc-800/70 ${look}`}>

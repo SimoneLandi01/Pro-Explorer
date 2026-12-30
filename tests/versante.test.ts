@@ -15,7 +15,7 @@ const { aspectsFromDem, findAspects } = await import('../services/aspectService'
 const { aspectOf } = await import('../utils/aspect');
 
 const facing = (exposures: Exposure[]) => ({
-  types: Object.values(POIType), minAltitude: 0, maxAltitude: 4810, exposures, water: null, roof: false, minCapacity: 0, fireplace: false, fee: false, open: false,
+  types: Object.values(POIType), minAltitude: 0, maxAltitude: 4810, exposures, water: null, drinkable: false, roof: false, minCapacity: 0, fireplace: false, fee: false, open: false,
 });
 
 it('con i punti veri della zona ogni versante ne trova, e i quattro insieme non trovano quelli in piano', () => {

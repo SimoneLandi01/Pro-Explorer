@@ -94,7 +94,7 @@ export const INFO_TEXTS = {
   equipment: {
     title: 'Dotazioni e posti letto',
     use: 'Lascia sulla mappa solo i punti con quello che ti serve.',
-    source: 'Da OpenStreetMap, dove questi dati spesso mancano. L\'acqua potabile è cercata entro 300 metri in linea d\'aria.',
+    source: 'Da OpenStreetMap, dove questi dati spesso mancano. L\'acqua potabile è cercata entro 300 metri in linea d\'aria; «solo potabili» toglie l\'acqua senza conferma.',
     limits: 'Con tetto, stufa e posti letto un punto senza il dato sparisce, anche se li ha. Con «Nascondi privati» e «Nascondi a pagamento» invece resta: può essere chiuso o a pagamento lo stesso.',
   },
   forceOffline: {

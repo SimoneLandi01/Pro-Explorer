@@ -67,6 +67,7 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
       <MenuGroup id={`${id}.equip`} title="Dotazioni e posti letto" info="equipment" badge={equipment > 0 && <span className={BADGE}>{equipment}</span>}>
         <div className={GRID}>
           <Tile wide label={`Acqua potabile entro ${WATER_METERS} m`} icon={<Droplets size={16} className="shrink-0" />} on={f.filterWater} onToggle={() => set({ filterWater: !f.filterWater })} />
+          <Tile wide label="Fontane e sorgenti: solo potabili" icon={<KindIcon kind="drinking" size={16} />} on={!!f.filterDrinkable} onToggle={() => set({ filterDrinkable: !f.filterDrinkable })} />
           <Tile label="Con tetto, chiusa" icon={<Home size={16} className="shrink-0" />} on={f.filterRoof} onToggle={() => set({ filterRoof: !f.filterRoof })} />
           <Tile label="Stufa o camino" icon={<Flame size={16} className="shrink-0" />} on={f.filterFireplace} onToggle={() => set({ filterFireplace: !f.filterFireplace })} />
           <Tile label="Nascondi privati" icon={<Unlock size={16} className="shrink-0" />} on={f.filterOpen} onToggle={() => set({ filterOpen: !f.filterOpen })} />

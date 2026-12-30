@@ -15,6 +15,7 @@ import { routeOnTrailGraph } from './trailRouting';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
 import { fireplaceFromTags, yesNoTag } from '../utils/pointInfo.ts';
+import { drinkableOf, kindText, waterKindOf } from '../utils/water.ts';
 import { legVia } from '../utils/legShape.ts';
 
 // Nominatim for text search (Standard OSM Search)
@@ -149,7 +150,7 @@ const fetchOverpassData = async (query: string, signal?: AbortSignal) => {
 // --- HELPER: Type Mapping ---
 const mapOsmTypeToPoiType = (tags: any): POIType | null => {
   // Fountains
-  if (tags.amenity === 'drinking_water' || tags.natural === 'spring') return POIType.FOUNTAIN;
+  if (waterKindOf(tags)) return POIType.FOUNTAIN;
   if (tags.tourism === 'picnic_site' || tags.leisure === 'picnic_table') return POIType.PICNIC;
   if (tags.tourism === 'viewpoint') return POIType.VIEWPOINT;
   
@@ -268,6 +269,7 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
         if (!lat || !lng) return null;
 
         const hasWater = type === POIType.FOUNTAIN || yesNoTag(el.tags.drinking_water);
+        const waterKind = type === POIType.FOUNTAIN ? waterKindOf(el.tags) : undefined;
         const hasRoof = type === POIType.BIVOUAC || type === POIType.REFUGE || el.tags.amenity === 'shelter';
         
         // --- EXTENDED DATA EXTRACTION ---
@@ -300,14 +302,15 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
           id: el.type === 'relation' ? `osm-r${el.id}` : `osm-${el.id}`,
           source: 'OpenStreetMap',
           ...(isBasicHut ? { categoryLabel: 'Ricovero' } : {}),
-          name: el.tags.name || `${type} Senza Nome`,
+          name: el.tags.name || `${kindText({ type, waterKind })} Senza Nome`,
           type: type,
           altitude: osmAltitude, 
           coordinates: { lat: lat, lng: lng },
           aspect: ASPECT_NAMES[el.esp as AspectCode], // solo nell'archivio della zona
           signal: SignalStrength.NONE,
           hasWater: hasWater,
-          drinkable: el.tags.amenity === 'drinking_water' ? el.tags.drinking_water !== 'no' : yesNoTag(el.tags.drinking_water) === true,
+          drinkable: drinkableOf(el.tags),
+          waterKind,
           hasRoof: hasRoof,
           hasElectricity: el.tags.electricity === 'yes',
           hasFireplace: fireplaceFromTags(el.tags),
@@ -1332,7 +1335,7 @@ export const fetchOsmPois = async (
 
   if (includeFountains) {
     queryFilters += `
-      node["amenity"="drinking_water"]${bbox};
+      node["amenity"~"^(drinking_water|fountain)$"]${bbox};
       node["natural"="spring"]${bbox};
     `;
   }

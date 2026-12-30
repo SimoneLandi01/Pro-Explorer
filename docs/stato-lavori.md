@@ -21,7 +21,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.35** (30/12/2026), APK 1.1.7 (versionCode 9). «Pro Explorer Test» ha la stessa 1.9.35, con la mappa nuova. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
+- **Versione pubblicata: web 1.9.36** (30/12/2026), APK 1.1.7 (versionCode 9). «Pro Explorer Test» ha la stessa 1.9.36, con la mappa nuova. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
 - **Prossimo lavoro: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** in `docs/gruppo-5-apk-nuovo.md`: prima le decisioni del proprietario scritte lì. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. Non provato: lo scaricamento vero dentro l'app della mappa del 29/12 (345 MB, il telefono era in 4G); file pubblicato identico a quello provato.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.

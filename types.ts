@@ -38,6 +38,8 @@ export interface POI {
   hasRoof: boolean;
   hasElectricity: boolean;
   hasFireplace?: boolean;  // come hasWater
+  /** Che acqua è, come sulla mappa (utils/water.ts). Manca nei punti salvati prima della 1.9.36 */
+  waterKind?: 'drinking' | 'fountain' | 'spring';
   description: string;
   imageUrl: string;
   
