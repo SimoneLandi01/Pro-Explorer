@@ -1573,6 +1573,9 @@ const S = {
             if(document.elementFromPoint(q.x+R.x,q.y+R.y)?.tagName!=='CANVAS')continue;return{at:[q.x+R.x,q.y+R.y],info}}}return null`);
     };
     const one = await find(false); ok(one, 'nessun sentiero da solo da toccare');
+    // Numero o sigla dentro il segnavia da vicino; le immagini esistono davvero
+    // (si aspettano: le immagini si disegnano quando servono, un attimo dopo la mappa)
+    await p.until(`__mlMap.queryRenderedFeatures({layers:['label-trail']}).map(f=>f.layer.layout['icon-image']).map(i=>String(i?.name??i)).some(i=>/^trail:.*\\|.+$/.test(i)&&__mlMap.hasImage(i))`, 5000, 'numero nei segnavia');
     // Se vicino c'è anche una strada si apre la lista: si sceglie il sentiero
     const t = one.info[0], pick = async name => { await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(name)})).click()`); await p.until(card, 5000, 'scheda dopo la scelta'); await sleep(700); };
     await hold(...one.at); await p.until(`${card}||/Quale vuoi aprire/.test(document.body.innerText)`, 5000, 'scheda del sentiero'); await sleep(700);

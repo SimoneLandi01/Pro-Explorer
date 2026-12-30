@@ -84,7 +84,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'long-press-v9', since: V9, title: 'Tieni premuto',
       text: 'Tieni premuto su un\'icona, una cima, un cartello, un sentiero, una ferrata o un impianto: si evidenzia e si apre la scheda. Se prende più cose vicine, scegli dalla lista. Su un punto vuoto: quota, coordinate, meteo e, d\'inverno, pericolo valanghe e pendenza.' },
     { id: 'trail-numbers', since: V33, title: 'Segnavia dei sentieri',
-      text: 'Con la mappa Montagna aggiornata i sentieri segnati hanno il loro segnavia, come lo trovi dipinto sul posto. Tieni premuto su un sentiero: si colora tutto intero e leggi numero, difficoltà, salita, tempo e profilo. Se ne passano più d\'uno, scegli dalla lista.' },
+      text: 'Con la mappa Montagna aggiornata i sentieri segnati hanno il loro segnavia, come lo trovi dipinto sul posto; da vicino c\'è anche il numero. Tieni premuto su un sentiero: si colora tutto intero e leggi difficoltà, salita, tempo e profilo. Se ne passano più d\'uno, scegli dalla lista.' },
     { id: 'weather-chip', since: V, target: 'weather-chip', title: 'Meteo dell\'area',
       text: 'Temperatura e umidità al centro della mappa. Tocca per la previsione ora per ora, vento, zero termico e alba/tramonto.' },
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',

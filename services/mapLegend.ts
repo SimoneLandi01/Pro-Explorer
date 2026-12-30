@@ -132,7 +132,7 @@ function build(theme: MapTheme) {
         line('Difficoltà non indicata', ['path-unknown'], {}, { ...path, note: 'Può essere facile o difficile: informati prima' }),
         line('Via ferrata', ['ferrata'], {}, path),
         {
-          label: 'Segnavia del sentiero', note: 'Lo stesso dipinto sul posto. Tieni premuto sulla linea: si colora tutto il sentiero e leggi numero, salita, tempo e profilo', maps: ALL,
+          label: 'Segnavia del sentiero', note: 'Lo stesso dipinto sul posto, da vicino con il numero o la sigla. Tieni premuto sulla linea: si colora tutto il sentiero e leggi salita, tempo e profilo', maps: ALL,
           sample: () => ({ type: 'icon', kind: 'trail-sign' }),
         },
         line('Stradina, marciapiede o ciclabile', ['path-town-casing', 'path-town']),

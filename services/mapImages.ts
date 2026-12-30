@@ -218,8 +218,8 @@ export const textureUrl = (id: string): string => {
   return c.toDataURL();
 };
 
-/** Nitido su schermi 3x; 10,5 px di lato come PeakVisor (29/12/2026) */
-const SIGN_SCALE = 3, SIGN_SIZE = 0.75;
+/** Nitido su schermi 3x. Il solo disegno è alto 10,5 px, con il numero 13: più piccolo non si leggerebbe */
+const SIGN_SCALE = 3, SIGN_SIZE = 0.75, SIGN_SIZE_REF = 0.93;
 
 /** Aggiunge le immagini alla mappa e le rimette se uno stile nuovo le chiede. */
 export const attachMapImages = (map: MlMap) => {
@@ -232,7 +232,7 @@ export const attachMapImages = (map: MlMap) => {
   const addSign = async (id: string) => {
     const svg = trailSignSvg(id.slice(SIGN_PREFIX.length), SIGN_SCALE);
     const img = svg && await loadSvg(svg).catch(() => null);
-    if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: SIGN_SCALE / SIGN_SIZE });
+    if (img && !map.hasImage(id)) map.addImage(id, img, { pixelRatio: SIGN_SCALE / (id.endsWith('|') ? SIGN_SIZE : SIGN_SIZE_REF) });
   };
   map.on('styleimagemissing', e => (e.id.startsWith(SIGN_PREFIX) ? void addSign(e.id) : add(e.id)));
   const addAll = () => cache.forEach((_, id) => add(id));

@@ -3,7 +3,8 @@ import { describe, expect, it } from 'vitest';
 import { mergeLines, packEles, signOf, trailClimb, trailFeatures, trailLine, trailName } from '../maps-build/sentieri.mjs';
 import { describeTrails, trailProfile } from '../services/mapInspect';
 import { mapLegend } from '../services/mapLegend';
-import { trailSignSvg } from '../services/trailSign';
+import { createExpression } from '@maplibre/maplibre-gl-style-spec';
+import { signImage, signWithRef, trailSignSvg } from '../services/trailSign';
 import { climbAlong } from '../utils/climb';
 import { CONTENT_LAYERS } from '../services/mapContent';
 import { buildOutdoorStyle } from '../services/maplibreStyle';
@@ -94,7 +95,7 @@ describe('sentiero sotto il dito', () => {
     const { items, covered } = describeTrails([road, other, trail, trail], tap);
     expect(items.map(i => [i.title, i.trailId])).toEqual([['Sentiero 512', '9'], ['Alta Via', '10']]);
     expect(items[0].facts.map(f => `${f.label}: ${f.value}`)).toEqual(['Difficoltà: T4 · alpinistico', 'Qui: T3 · escursionistico impegnativo', 'Quote: 1500–2380 m', 'Grado CAI: EE · escursionisti esperti', 'Da: Penia', 'A: Forcella', 'Traccia: Buona']);
-    expect(items[0].trail).toMatchObject({ sign: 'red|white_bar|', km: 7.1, climb: { up: 900, down: 20 } });
+    expect(items[0].trail).toMatchObject({ sign: 'red|white_bar|512', km: 7.1, climb: { up: 900, down: 20 } });
     expect(items[1].trail).toEqual({ sign: '', km: 150 }); // senza linea continua: solo la lunghezza
     expect([...covered]).toEqual([road]);
   });
@@ -110,13 +111,28 @@ describe('sentiero sotto il dito', () => {
     expect(ids).toEqual(['trail-hit', 'label-trail']);
     for (const id of ids) expect(CONTENT_LAYERS.trails).toContain(id);
   });
-  it('i segnavia non ingombrano: piccoli, senza numero, nome né difficoltà', () => {
+  it('i segnavia non ingombrano: solo il numero o la sigla, dentro il disegno', () => {
     const layer = buildOutdoorStyle({ origin: '', demMaxZoom: 12 }).layers.find(l => l.id === 'label-trail') as any;
     expect(layer.layout['text-field']).toBeUndefined();
     expect(trailSignSvg('red|white_stripe|')).not.toContain('<text');
     expect(trailSignSvg('white||PR')).toContain('>PR</text>');
     expect(trailSignSvg('white||<b>')).toContain('&#60;b&#62;');
     expect(trailSignSvg('boh|white_bar|')).toBe('');
+  });
+  // Proprietario, 30/12/2026: «mi piaceva il numero o sigla del sentiero nel simbolo»
+  it('il numero nel segnavia: quello del suo sentiero, solo se corto', () => {
+    const compiled = createExpression(signImage(true), 'icon-image');
+    if (compiled.result !== 'success') throw new Error(JSON.stringify(compiled.value));
+    const image = (sign: string, trails: object[]) => compiled.value.evaluate({ zoom: 14 }, { type: 2, properties: { sign, info: JSON.stringify(trails) } } as never);
+    const bar = 'red|white_bar|';
+    expect(image(bar, [{ i: '1', r: '512', n: 'Viel', m: 900, s: bar, g: 'T3' }, { i: '2', r: '601', m: 5, s: bar }])).toBe('trail:red|white_bar|512');
+    expect(image('blue||E7', [{ i: '1', r: 'E7', m: 900, s: 'blue||E7' }])).toBe('trail:blue||E7'); // sigla già dipinta: non due volte
+    expect(image(bar, [{ i: '1', r: '2 Santuari', m: 900, s: bar }])).toBe('trail:red|white_bar|');
+    expect(image(bar, [{ i: '1', n: 'Giro', m: 900, s: bar }, { i: '2', r: '601', m: 5, s: bar }])).toBe('trail:red|white_bar|'); // il 601 è di un altro
+    expect(image(bar, [{ i: '1', r: 'X1', m: 900 }, { i: '2', r: '601', m: 5, s: bar }])).toBe('trail:red|white_bar|');
+    expect(signWithRef(bar, '512')).toBe('red|white_bar|512');
+    expect(signWithRef('', '512')).toBe(''); // senza segnavia niente disegno
+    for (const s of ['red|white_bar|512', 'white|red_dot|12', 'blue|yellow_bar|VA-B21']) expect(trailSignSvg(s)).toContain(`>${s.split('|')[2]}</text>`);
   });
   it('la legenda spiega il segnavia', () => {
     const item = mapLegend('montagna').find(s => s.id === 'sentieri')!.items.find(i => i.sample.type === 'icon')!;

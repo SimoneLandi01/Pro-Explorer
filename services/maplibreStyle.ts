@@ -2,7 +2,7 @@
 // Sorgenti: "outdoor" (vettoriale, protocollo pmtiles-local://) e "dem" (rilievo Terrarium,
 // protocollo dem-local://), entrambe lette dai file salvati nel telefono: vedi maplibreProtocols.ts.
 import type { StyleSpecification, ExpressionSpecification } from 'maplibre-gl';
-import { SIGN_PREFIX } from './trailSign.ts';
+import { signImage } from './trailSign.ts';
 
 /** Tipo di un punto per l'icona: le malghe segnate «caffè» o «bar» sono un ristoro. Stessa regola di foodKind (utils/placeKind.ts). */
 const POI_NAME = ['coalesce', ['get', 'name'], ''];
@@ -345,11 +345,11 @@ export function buildOutdoorStyle(opts: OutdoorStyleOptions): StyleSpecification
         paint: { 'line-opacity': 0, 'line-width': 2 },
       },
       {
-        // Segnavia dipinto sul posto, piccolo e ripetuto lungo il sentiero, come PeakVisor (30/12/2026): niente numero né nome,
-        // si leggono nella scheda. Le immagini le disegna mapImages.ts quando servono
+        // Segnavia dipinto sul posto, piccolo e ripetuto lungo il sentiero, da vicino con il numero o la sigla dentro
+        // (proprietario, 30/12/2026). Nome e difficoltà si leggono nella scheda. Le immagini le disegna mapImages.ts quando servono
         id: 'label-trail', type: 'symbol', source: src, 'source-layer': 'trails', minzoom: 12, filter: ['has', 'sign'],
         layout: {
-          'symbol-placement': 'line', 'symbol-spacing': 130, 'icon-image': ['concat', SIGN_PREFIX, ['get', 'sign']],
+          'symbol-placement': 'line', 'symbol-spacing': ['step', ['zoom'], 130, 13, 180], 'icon-image': ['step', ['zoom'], signImage(false), 13, signImage(true)],
           'icon-rotation-alignment': 'viewport', 'icon-padding': 10,
         },
       },

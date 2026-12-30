@@ -1,4 +1,7 @@
 [
+  { "version": "1.9.34", "date": "2026-12-30", "changes": [
+    ["migliorato", "Da vicino il segnavia dei sentieri mostra anche il numero o la sigla. Non serve scaricare di nuovo la mappa."]
+  ] },
   { "version": "1.9.33", "date": "2026-12-30", "changes": [
     ["nuovo", "I sentieri segnati hanno sulla mappa il loro segnavia, come lo trovi sul posto. Serve la mappa Montagna aggiornata: l'app ti propone di scaricarla."],
     ["nuovo", "Tieni premuto su un sentiero: si colora tutto intero, con numero, salita, discesa, tempo e profilo. Se ne passano più d'uno, scegli dalla lista."],

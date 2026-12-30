@@ -8,6 +8,8 @@ Richiesta 27 di `docs/richieste-27-12-2026.md`. Lavoro del 29 e 30/12/2026, app 
 - **29/12/2026, dopo aver visto la prima prova: «sono troppo ingombranti, guarda su PeakVisor com'è».** La prima versione scriveva numeri, difficoltà e nome lungo la linea («601 · AV2 · VA-B22 T1 / Viel del Pan»).
 - **30/12/2026, dopo la seconda prova (cartellino con il numero): «osserva meglio peakvisor».** Confronto fatto con lo stesso sentiero aperto nelle due app.
 
+- **30/12/2026, dopo la 1.9.33 (solo disegno, come PeakVisor): «mi piaceva il numero o sigla del sentiero nel simbolo».** Dalla 1.9.34 il numero è di nuovo dentro il segnavia.
+
 ## Com'è PeakVisor (guardato sul telefono il 29 e il 30/12/2026)
 
 - **Segnavia:** quadratino di circa 10 px con il disegno vero dipinto sul posto (strisce orizzontali o verticali, sigle come E7 e AV8), ripetuto ogni 70-130 px. **Mai il numero dei sentieri del posto sulla mappa**, nemmeno da vicinissimo.
@@ -16,7 +18,7 @@ Richiesta 27 di `docs/richieste-27-12-2026.md`. Lavoro del 29 e 30/12/2026, app 
 
 ## Cosa fa l'app
 
-- **Segnavia** di 10,5 px con il disegno di `osmc:symbol` (`services/trailSign.ts`: un disegno solo per mappa, scheda e legenda; livello `label-trail` in `services/maplibreStyle.ts`), dallo zoom 12 di MapLibre. Nessun numero, nome o difficoltà sulla mappa.
+- **Segnavia** di 10,5 px con il disegno di `osmc:symbol` (`services/trailSign.ts`: un disegno solo per mappa, scheda e legenda; livello `label-trail` in `services/maplibreStyle.ts`), dallo zoom 12 di MapLibre. Da lontano solo il disegno; dallo zoom 13 di MapLibre (alto 13 px) c'è dentro il numero o la sigla, fino a 6 caratteri: tra le due strisce, oppure accanto agli altri disegni. Il numero si legge da `info` con un'espressione dello stile (`signImage`), quindi non è servita una mappa nuova. Vale solo se segnavia e numero sono dello stesso sentiero. Nome e difficoltà restano nella scheda.
 - Senza `osmc:symbol`: strisce bianche e rosse se il sentiero è del CAI, della SAT o dell'AVS o ha un numero di 3-4 cifre; altrimenti la sigla corta in un riquadro bianco (`signOf` in `maps-build/sentieri.mjs`). Con più sentieri sullo stesso tratto vale quello del posto.
 - **Pressione prolungata** (il gesto di tutta la mappa): fascia turchese su tutto il sentiero (colore nostro, scelto il 30/12/2026: il proprietario vuole le idee delle altre app, non lo stesso aspetto; provato anche l'arancione, si perdeva su strade e linee rosse), sopra le strade e sotto i sentieri (`ov-highlight-*` in `services/mainMap.ts`). Se ne passano più d'uno si sceglie dalla lista.
 - **Scheda:** segnavia e nome, lunghezza, salita, discesa, tempo con l'andatura del profilo personale, profilo altimetrico (`RouteProfile`, lo stesso dei GPX), quote, grado del tratto più difficile e, se diverso, quello dove si è premuto («Qui»), grado CAI, partenza e arrivo.
@@ -47,4 +49,4 @@ Richiesta 27 di `docs/richieste-27-12-2026.md`. Lavoro del 29 e 30/12/2026, app 
 
 ## Pubblicazione
 
-Via libera del proprietario il 30/12/2026. Mappa nella release `mappe-2026-12-29-sentieri` (345.244.135 byte), app 1.9.33 subito dopo.
+Via libera del proprietario il 30/12/2026. Mappa nella release `mappe-2026-12-29-sentieri` (345.244.135 byte), app 1.9.33 subito dopo. Numero nel segnavia: app 1.9.34, stessa mappa.

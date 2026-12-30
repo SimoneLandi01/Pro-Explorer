@@ -1,4 +1,6 @@
 // Segnavia dei sentieri come sono dipinti sul posto. Un disegno solo per mappa, scheda e legenda.
+import type { ExpressionSpecification } from 'maplibre-gl';
+
 // La sigla la scrive maps-build/sentieri.mjs (signOf): «sfondo|colore_disegno|scritta», per esempio «red|white_stripe|».
 const COLORS: Record<string, string> = {
   white: '#ffffff', black: '#18181b', red: '#e0383e', blue: '#2f5fb3', green: '#2e8b3d', yellow: '#f5c518',
@@ -23,21 +25,49 @@ const SHAPES: Record<string, (c: string) => string> = {
 };
 const escape = (t: string) => t.replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 
-/** Il segnavia della legenda: strisce bianche e rosse, il più comune sulle nostre montagne */
-export const COMMON_SIGN = 'red|white_bar|';
+/** Il segnavia della legenda: bianco e rosso con il numero, il più comune sulle nostre montagne */
+export const COMMON_SIGN = 'red|white_bar|512';
 export const SIGN_PREFIX = 'trail:';
+/** Un numero più lungo («2 Santuari») allargherebbe troppo il segnavia: si legge solo nella scheda */
+const MAX_REF = 6;
 
-/** Segnavia in SVG; vuoto se la sigla non si capisce. scale: ingrandimento per lo schermo. */
+/** Aggiunge il numero del sentiero al segnavia; una sigla già dipinta (E7, AV2) resta com'è. */
+export const signWithRef = (sign: string, ref = '') => (sign.endsWith('|') && ref.length <= MAX_REF ? sign + ref : sign);
+
+/** Lo stesso di signWithRef per lo stile della mappa: il numero sta in `info` (elenco JSON scritto da maps-build/sentieri.mjs),
+ *  nel primo sentiero, e vale solo se il segnavia è il suo. */
+export const signImage = (withRef: boolean): ExpressionSpecification => {
+  const sign: ExpressionSpecification = ['get', 'sign'], plain: ExpressionSpecification = ['concat', SIGN_PREFIX, sign];
+  if (!withRef) return plain;
+  const info: ExpressionSpecification = ['get', 'info'], at = (text: string): ExpressionSpecification => ['index-of', text, info];
+  return ['let', 'r', at('"r":"'), 's', at('"s":"'), 'end', at('}'),
+    ['let', 'stop', ['index-of', '"', info, ['+', ['var', 'r'], 5]],
+      ['case', ['all', ['>', ['var', 'r'], 0], ['<', ['var', 'r'], ['var', 's']], ['<', ['var', 's'], ['var', 'end']],
+        ['<=', ['-', ['var', 'stop'], ['var', 'r']], 5 + MAX_REF], ['==', ['slice', sign, -1], '|']],
+      ['concat', plain, ['slice', info, ['+', ['var', 'r'], 5], ['var', 'stop']]], plain]]];
+};
+
+const charWidth = (ch: string) => (/[0-9a-z]/.test(ch) ? 5.7 : /[A-Z]/.test(ch) ? 6.9 : 3.8);
+/** Bordo delle strisce ai lati del numero */
+const EDGE = 4;
+
+/** Segnavia in SVG; vuoto se la sigla non si capisce. scale: ingrandimento per lo schermo.
+ *  Con il numero: tra le due strisce se il segnavia è a strisce, altrimenti accanto al disegno. */
 export function trailSignSvg(sign: string, scale = 1): string {
   const [back, drawing = '', text = ''] = sign.split('|');
   const bg = COLORS[back];
   if (!bg) return '';
   const [, tone, shape] = /^([a-z]+)_(.+)$/.exec(drawing) ?? [];
-  const label = text.slice(0, 4), dark = back !== 'white' && back !== 'yellow';
-  const w = label ? Math.max(S, 5 + label.length * 5.4) : S;
+  const fg = COLORS[tone], draw = fg && SHAPES[shape];
+  const label = text.slice(0, MAX_REF), wide = [...label].reduce((sum, ch) => sum + charWidth(ch), 3);
+  const striped = draw && (shape === 'bar' || shape === 'stripe');
+  // Dove sta il numero e su quale colore
+  const from = !draw ? 0 : striped ? EDGE : S, plate = !draw ? back : striped ? tone : 'white';
+  const w = !label ? S : Math.max(S, from + wide + (striped ? EDGE : 0)), room = w - from - (striped ? EDGE : 0);
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${w * scale}" height="${S * scale}" viewBox="0 0 ${w} ${S}">`
-    + `<clipPath id="r"><rect width="${w}" height="${S}" rx="2.6"/></clipPath><g clip-path="url(#r)"><path d="M0 0h${w}v${S}H0z" fill="${bg}"/>${COLORS[tone] && SHAPES[shape] ? SHAPES[shape](COLORS[tone]) : ''}</g>`
-    + (label && `<text x="${w / 2}" y="10.3" text-anchor="middle" font-family="sans-serif" font-size="8.6" font-weight="600" fill="${dark ? '#ffffff' : '#18181b'}">${escape(label)}</text>`)
+    + `<clipPath id="segnavia-${w}"><rect width="${w}" height="${S}" rx="2.6"/></clipPath><g clip-path="url(#segnavia-${w})"><path d="M0 0h${w}v${S}H0z" fill="${bg}"/>`
+    + (draw && !(label && striped) ? draw(fg) : '') + (draw && label ? `<path d="M${from} 0h${room}v${S}h-${room}z" fill="${COLORS[plate]}"/>` : '') + '</g>'
+    + (label && `<text x="${from + room / 2}" y="10.6" text-anchor="middle" font-family="sans-serif" font-size="9.8" font-weight="600" fill="${plate === 'white' || plate === 'yellow' ? '#18181b' : '#ffffff'}">${escape(label)}</text>`)
     // Bordo sottile: un segnavia bianco si vede anche sulla neve e sui prati chiari
     + `<rect x=".35" y=".35" width="${w - 0.7}" height="${S - 0.7}" rx="2.3" fill="none" stroke="${back === 'white' ? '#52525b' : '#ffffff'}" stroke-width=".7"/></svg>`;
 }

@@ -6,6 +6,7 @@ import { BASE_POI_LAYERS, HUT_LAYERS } from './mainMap.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { MAP_POI_LABELS } from './mapPoiLabels.ts';
 import { foodKind } from '../utils/placeKind.ts';
+import { signWithRef } from './trailSign.ts';
 
 /** Sorgente della mappa Montagna nello stile (vedi maplibreStyle.ts). */
 const SRC = 'outdoor';
@@ -249,7 +250,7 @@ export function describeTrails(hits: maplibregl.MapGeoJSONFeature[], tap: { lat:
       if (t.f) facts.push({ label: 'Da', value: t.f });
       if (t.t) facts.push({ label: 'A', value: t.t });
       items.set(t.i, { key: `trail-${t.i}`, kind: ferrata ? 'ferrata' : 'path', title: t.n || `${kindLabel} ${t.r}`, kindLabel, lat: tap.lat, lng: tap.lng, facts: [...facts, ...extra], trailId: t.i,
-        trail: { sign: t.s || '', km: t.m / 1000, ...(t.p && t.m > 0 && { climb: { up: t.u ?? 0, down: t.d ?? 0, profile: trailProfile(t.p, t.m / 1000, t.lo, t.hi) } }) } });
+        trail: { sign: signWithRef(t.s || '', t.r), km: t.m / 1000, ...(t.p && t.m > 0 && { climb: { up: t.u ?? 0, down: t.d ?? 0, profile: trailProfile(t.p, t.m / 1000, t.lo, t.hi) } }) } });
     }
   }
   return { items: [...items.values()], covered };
