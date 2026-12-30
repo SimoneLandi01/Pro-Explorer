@@ -25,6 +25,8 @@ const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,conf
 const fintaRete = (p, on) => p.js(`Object.defineProperty(navigator,'onLine',{get:()=>${on},configurable:true});dispatchEvent(new Event('${on ? 'online' : 'offline'}'))`);
 const ok = (cond, what) => { if (!cond) throw new Error(what); };
 const db = body => `const db=await new Promise((s,n)=>{const r=indexedDB.open('MountProDB');r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); const st=m=>db.transaction(['offline_state'],m).objectStore('offline_state'); const q=r=>new Promise((s,n)=>{r.onsuccess=()=>s(r.result);r.onerror=()=>n(r.error)}); ${body}`;
+/** Riga dell'elenco delle Impostazioni: le ultime stanno sotto il bordo dello schermo */
+const tapRow = async (p, name) => { await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.startsWith(${JSON.stringify(name)}))?.scrollIntoView({block:'center'})`); await sleep(200); await p.tap(name); };
 const getTracks = db(`const r=await q(st('readonly').get('active_gpx_tracks_v1')); return (r?.value||[]).map(t=>({name:t.name,n:t.latlngs.length,bad:t.latlngs.filter(p=>!p[0]||!p[1]).length,stats:t.stats}))`);
 const setTracks = v => db(`await q(st('readwrite').put({key:'active_gpx_tracks_v1',value:${JSON.stringify(v)},updatedAt:Date.now()}))`);
 const GPX = '.gpx';
@@ -36,7 +38,7 @@ const openSettings = async p => {
   if (!await p.js(`return !!document.querySelector('[data-tour="settings"]')`)) { await p.tap('[data-tour="list"]'); await sleep(700); }
   await p.tap('[data-tour="settings"]'); await sleep(500);
 };
-const openOffline = async p => { await openSettings(p); await p.tap('Mappe offline'); await sleep(600); };
+const openOffline = async p => { await openSettings(p); await tapRow(p, 'Mappe offline'); await sleep(600); };
 const load = (p, name, make) => p.file(`input[accept="${GPX}"]`, name, make);
 const go = (p, [lng, lat], zoom = 13) => p.js(`__mlMap.jumpTo({center:[${lng},${lat}],zoom:${zoom},pitch:0,bearing:0})`);
 /** Conta in window.__vib le vibrazioni accettate dal telefono */
@@ -416,14 +418,14 @@ const S = {
   /** Difetto 121: scrivendo il peso ogni cifra veniva corretta */
   async peso(p) {
     const val = () => p.js(`return document.querySelector('[aria-label="Peso Corporeo (kg)"]').value`);
-    await openSettings(p); await p.tap('Il mio profilo'); await sleep(500);
+    await openSettings(p); await tapRow(p, 'Il mio profilo'); await sleep(500);
     await p.js(`document.querySelector('[aria-label="Peso Corporeo (kg)"]').scrollIntoView({block:'center'})`); await sleep(400);
     ok(await p.js(`return document.querySelector('[aria-label="Peso Corporeo (kg)"]').inputMode`) === 'decimal', 'tastiera non numerica');
     await p.tap('[aria-label="Peso Corporeo (kg)"]'); await sleep(700);
     const seen = []; for (const c of '68') { await p.send('Input.insertText', { text: c }); await sleep(150); seen.push(await val()); }
     ok(seen.join() === '6,68', `si legge ${seen}`);
     await p.js('document.activeElement.blur()'); await sleep(300); ok(await val() === '68', `uscendo diventa ${await val()}`);
-    await p.reload(); await openSettings(p); await p.tap('Il mio profilo'); await sleep(500); ok(await val() === '68', 'peso perso dopo il riavvio');
+    await p.reload(); await openSettings(p); await tapRow(p, 'Il mio profilo'); await sleep(500); ok(await val() === '68', 'peso perso dopo il riavvio');
     return 'si scrive 6, 68 e resta 68 dopo il riavvio';
   },
   /** Difetto 122: con la X l'avviso sparisce, resta il pallino e l'aggiornamento si ritrova in Informazioni */
@@ -438,7 +440,7 @@ const S = {
       ok(await p.js(`return !!document.querySelector('[data-tour="list"] [data-update-dot]')`), 'niente pallino sul pulsante della Lista');
       ok(await p.js(`return document.querySelectorAll('[data-update-dot]').length`) === 1, 'più di un pallino sulla mappa');
       await p.tap('[data-tour="list"]'); await sleep(700); ok(await p.js(`return !!document.querySelector('[data-tour="settings"] [data-update-dot]')`), 'nella Lista niente pallino sulle Impostazioni');
-      await p.tap('[data-tour="settings"]'); await sleep(500); await p.tap('Informazioni'); await sleep(500);
+      await p.tap('[data-tour="settings"]'); await sleep(500); await tapRow(p, 'Informazioni'); await sleep(500);
       ok(await p.js('return /Versione 99\\.0\\.0 scaricata/.test(document.body.innerText)'), 'in Informazioni manca');
     } finally { await p.js(`localStorage.removeItem('proexplorer_test_update');localStorage.removeItem('proexplorer_update_later_v1')`); }
     return 'X, pallino anche dopo la riapertura, aggiornamento in Informazioni';
@@ -477,7 +479,7 @@ const S = {
     for (const n of ['due', 'tre', 'quattro']) { await row(n, 'Rimuovi'); await sleep(200); await p.tap(sure); await sleep(300); }
     ok(/Nessuna traccia caricata/.test(await p.text()), 'elenco non vuoto');
     // La guida di questo menu, chiesta da dentro una sotto-pagina
-    back(); await p.until(index, 4000, 'elenco'); await p.tap("Guida dell'app"); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Impostazioni').click()`); await sleep(1600);
+    back(); await p.until(index, 4000, 'elenco'); await tapRow(p, "Guida dell'app"); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Impostazioni').click()`); await sleep(1600);
     ok(await p.js(`return ${index}&&!!document.querySelector('[data-app-tour]')`), 'la guida delle Impostazioni non parte'); await p.tap('Salta'); ok(!p.errors.length, p.errors[0]);
     return 'pulsante nella Lista, Indietro un passo alla volta, tracce aperte, nascoste, tolte e caricate dalla pagina';
   },
@@ -502,10 +504,10 @@ const S = {
     const fast = await secs(); ok(fast < slow * 0.9, `tempo stimato fermo: ${slow} -> ${fast} s`);
     // Riavvio: lo sport resta acceso; la pagina «Preset sport» cambia quello che si vede
     await p.reload(); ok(await read() === JSON.stringify(ski), 'dopo il riavvio Scialpinismo è diverso');
-    await openSettings(p); await p.tap('Preset sport'); await sleep(500); await p.tap('Satellite'); await sleep(500);
+    await openSettings(p); await tapRow(p, 'Preset sport'); await sleep(500); await p.tap('Satellite'); await sleep(500);
     ok(JSON.parse(await read())[1] === 'satellite', 'la mappa scelta nella pagina non si vede'); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.includes('Rimetti i valori')).scrollIntoView({block:'center'})`); await sleep(400); await p.tap('Rimetti i valori'); await sleep(500); ok(JSON.parse(await read())[1] === 'winter', 'valori di partenza non rimessi');
     // Mappe offline sopra le Impostazioni: Indietro torna all'elenco, poi alla mappa
-    back(); await sleep(600); await p.tap('Mappe offline'); const off = `!!document.querySelector('[data-offline-type]')`, index = `/Sicurezza e SOS 112/.test(document.body.innerText)`;
+    back(); await sleep(600); await tapRow(p, 'Mappe offline'); const off = `!!document.querySelector('[data-offline-type]')`, index = `/Sicurezza e SOS 112/.test(document.body.innerText)`;
     await p.until(off, 4000, 'pagina mappe offline'); await sleep(300); back(); await p.until(`!${off}&&${index}`, 4000, 'Indietro torna alle Impostazioni'); await sleep(300); back(); await p.until(`!${index}`, 4000, 'Indietro torna alla Lista'); ok(inFront(), 'app chiusa');
     await sleep(500); await p.tap('[data-tour="list"]'); await sleep(700); await pick('explorer'); const after = await read(); ok(after === before, `Explorer non è tornato com'era:\n${before}\n${after}`);
     const again = await secs(); ok(Math.abs(again - slow) < 1, `tempo non tornato: ${slow} -> ${again}`); ok(!p.errors.length, p.errors[0]);
@@ -531,7 +533,7 @@ const S = {
       await p.tap('[data-sport="ski"]'); await sleep(1500); ok(/^\["winter",\["Rifugio"\]/.test(await map()), `sci: ${await map()}`);
       await omino(); await p.tap('[data-sport="custom"]'); await sleep(1500); ok(await map() === before, `il preset personale non parte da Explorer: ${before} ${await map()}`);
       // Nome, mappa, webcam e un filtro nascosto in un gruppo
-      await openSettings(p); await p.tap('Preset sport'); await sleep(600);
+      await openSettings(p); await tapRow(p, 'Preset sport'); await sleep(600);
       await p.js(`const i=document.querySelector('[data-sport-config="custom"] input[type=text]');i.scrollIntoView({block:'center'});Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,'Ferrate');i.dispatchEvent(new Event('input',{bubbles:true}))`); await sleep(400);
       ok(await p.js(`return document.querySelector('[data-sport="custom"]').innerText.includes('Ferrate')`), 'il nome nuovo non si vede');
       await press1('Satellite'); await press1('Webcam'); await press1('Altri filtri'); await press1('Dotazioni e posti letto'); await press1('Acqua potabile entro 300 m');
@@ -539,7 +541,7 @@ const S = {
       await p.reload(); ok(await map() === mine && (await st()).customName === 'Ferrate', `dopo il riavvio: ${await map()}`);
       await omino(); await p.tap('[data-sport="explorer"]'); await sleep(1500); ok(await map() === before, `Explorer diverso: ${before} ${await map()}`);
       // Togliere dal profilo lo sport acceso riporta a Explorer
-      await omino(); await p.tap('[data-sport="ski"]'); await sleep(1200); await openSettings(p); await p.tap('Il mio profilo'); await sleep(600); await press1('Sci e snowboard'); await sleep(900);
+      await omino(); await p.tap('[data-sport="ski"]'); await sleep(1200); await openSettings(p); await tapRow(p, 'Il mio profilo'); await sleep(600); await press1('Sci e snowboard'); await sleep(900);
       const end = await st(); ok(end.current === 'explorer' && end.practiced.join() === 'trekking' && await map() === before, `tolto lo sport acceso: ${end.current} ${end.practiced} ${await map()}`);
       ok(!p.errors.length, p.errors[0]); return 'sport dal profilo al menu; preset «Ferrate» con mappa, webcam e filtri suoi, resta dopo il riavvio; tolto lo sport acceso torna Explorer';
     } finally { await p.js(`const o=JSON.parse(${JSON.stringify(old)});localStorage.clear();for(const k in o)localStorage.setItem(k,o[k])`); await p.reload(); }
@@ -628,6 +630,31 @@ const S = {
     ok(saved.length === 1 && saved[0].n === count && /^Uscita /.test(saved[0].name), `salvata: ${JSON.stringify(saved.map(t => [t.name, t.n]))}, punti ${count}`);
     ok((await rec('status')).state === 'none' && !notes().length, 'uscita e notifiche chiuse');
     return `${count} punti: pausa, chiusura forzata, percorso seguito, avviso fuori percorso, salvataggio`;
+  },
+  /** Richiesta 18: posto con gli avvisi accesi, previsione finta con un temporale, notifica una volta sola, stato in Impostazioni */
+  async 'avvisi-meteo'(p) {
+    adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
+    const call = (method, args = {}) => p.js(`return await Capacitor.nativePromise('WeatherAlerts','${method}',${JSON.stringify(args)})`), KEY = 'mountpro_weather_places_v1';
+    const notes = () => adb('shell', `dumpsys notification | grep -A 70 'NotificationRecord(.*pkg=${PKG} ' | grep -E 'NotificationRecord|channel=avvisi'; true`).split('NotificationRecord(').filter(n => n.includes(`pkg=${PKG} `)).length;
+    const hour = Math.floor(Date.now() / 3600000) * 3600, n = 144, fill = v => Array(n).fill(v);
+    const reply = storm => JSON.stringify({ timezone: 'Europe/Rome', hourly: { time: Array.from({ length: n }, (_, i) => hour + (i - 80) * 3600), temperature_2m: fill(8), apparent_temperature: fill(8), weather_code: Array.from({ length: n }, (_, i) => (storm && i >= 84 && i < 86 ? 95 : 1)), precipitation: fill(0), snowfall: fill(0), wind_gusts_10m: fill(10), visibility: fill(20000) } });
+    const prima = await p.js(`return localStorage.getItem('${KEY}')`);
+    try {
+      await p.js(`localStorage.setItem('${KEY}',JSON.stringify([{name:'Canazei',lat:46.4769,lng:11.7706}]))`); await p.reload(); await call('feed', { forget: true, reply: reply(false) }).catch(() => {});
+      await openSettings(p); await tapRow(p, 'Avvisi meteo'); await p.until(`document.querySelector('[data-alert-settings]')`, 4000, 'pagina degli avvisi'); await sleep(400);
+      ok(await p.js(`return document.querySelectorAll('[data-alert-settings] [role=switch][aria-checked=true]').length`) === 8, 'gli otto pericoli non sono accesi');
+      await p.tap('[data-alert-settings] [aria-label="Canazei"]'); await p.until(`document.querySelector('[data-alert-status]')`, 4000, 'stato del controllo'); await sleep(2500);
+      ok(adb('shell', `dumpsys jobscheduler | grep 'JOB #' | grep '${PKG}/.*WeatherWatchJob'; true`), 'controllo ogni 3 ore non pianificato');
+      await call('feed', { forget: true, reply: reply(false) }); await sleep(500); ok(notes() === 0, 'avviso senza pericoli');
+      const s = await call('feed', { reply: reply(true) }); ok(s.dangers?.length === 1 && /^Temporali /.test(s.dangers[0].text), `pericoli: ${JSON.stringify(s)}`);
+      await sleep(500); ok(notes() === 1, `notifiche: ${notes()}`);
+      await p.until(`/Canazei: Temporali/.test(document.querySelector('[data-alert-status]')?.innerText)`, 7000, 'pericolo in Impostazioni');
+      await p.tap('[data-alert-settings] [aria-label="Temporali"]'); await sleep(500);
+      ok(!(await call('feed', { reply: reply(true) })).dangers.length, 'pericolo spento ma segnalato'); await p.tap('[data-alert-settings] [aria-label="Temporali"]'); await sleep(300);
+      await p.tap('[data-alert-settings] [aria-label="Canazei"]'); await sleep(600);
+      ok(!adb('shell', `dumpsys jobscheduler | grep 'JOB #' | grep '${PKG}/.*WeatherWatchJob'; true`), 'senza posti il controllo resta pianificato');
+      return `${s.dangers[0].text}: una notifica, poi pericolo spento e posto spento`;
+    } finally { await p.js(prima === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(prima)})`); await call('feed', { forget: true, reply: reply(false) }).catch(() => {}); await p.reload(); }
   },
   async 'gpx-rotto'(p) {
     const cases = {
@@ -766,6 +793,45 @@ const S = {
     }
   },
   /** Difetto 156: con «Forza modalità offline» non deve partire nessuna richiesta, neanche dopo il riavvio. Serve la rete vera */
+  /** Richiesta 30: il widget disegnato dall'app di prova, con la previsione vera; i pulsanti; l'uscita in corso */
+  async widget(p) {
+    const call = (plugin, m, a = {}) => p.js(`return await Capacitor.nativePromise('${plugin}','${m}',${JSON.stringify(a)})`), look = async a => (await call('HomeWidget', 'look', a)).texts, KEY = 'mountpro_weather_places_v1';
+    const prima = await p.js(`return localStorage.getItem('${KEY}')`);
+    try {
+      await p.js(`localStorage.removeItem('${KEY}')`); await p.reload(); await sleep(800);
+      const none = await look(); ok(none.posto === 'Scegli il posto del meteo' && !none.gradi, `senza posti: ${JSON.stringify(none)}`);
+      await p.js(`localStorage.setItem('${KEY}',JSON.stringify([{name:'Canazei',lat:46.4769,lng:11.7706}]))`); await p.reload(); await sleep(800);
+      const t = await look({ download: true });
+      ok(t.posto === 'Canazei' && /^−?\d+°$/.test(t.gradi) && /min .*max /.test(t.cielo) && /Pioggia \d+%.*Raffiche \d+ km\/h.*Tramonto 1[5-9]|2[01]:\d\d/.test(t.giorno) && /^Dati di /.test(t.dati), `meteo: ${JSON.stringify(t)}`);
+      ok(!JSON.stringify(t).includes('TAGLIATO'), `testo tagliato: ${JSON.stringify(t)}`);
+      await openSettings(p); await tapRow(p, 'Widget'); await p.until(`document.querySelector('[data-widget-settings]')`, 4000, 'pagina Widget'); await sleep(300);
+      await look({ tap: 'meteo' }); await p.until(`!document.querySelector('[data-widget-settings]') && /Canazei/.test(document.body.innerText)`, 5000, 'meteo aperto dal widget');
+      await look({ tap: 'registra' }); await sleep(2500); ok((await call('Recorder', 'status')).state === 'recording', 'Registra non registra');
+      await call('Recorder', 'feed', { fixes: [0, 1, 2, 3].map(i => [Date.now() - 4000 + i * 1000, 46.4769 + i * 9e-4, 11.7706, 5, 1400 + i * 20, 1.2]) });
+      const out = await look(); ok(out.stato === 'Uscita in corso' && /km {2}· {2}salita \d+ m/.test(out.numeri) && out.registra === 'Pausa' && !out.gradi, `uscita: ${JSON.stringify(out)}`);
+      await look({ tap: 'registra' }); await sleep(1200); const pause = await look(); ok(pause.stato === 'Uscita in pausa' && pause.registra === 'Riprendi', `pausa: ${JSON.stringify(pause)}`);
+      return `${t.gradi} ${t.cielo}; ${t.giorno}; ${out.numeri}`;
+    } finally {
+      if ((await call('Recorder', 'status')).state !== 'none') { await call('Recorder', 'command', { action: 'ferma' }); await sleep(900); await call('Recorder', 'discard'); }
+      await p.js(prima === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(prima)})`); await p.reload();
+    }
+  },
+  /** Richiesta 6: un tocco spegne rete, 3D e avvisi e dirada i punti; un altro rimette le scelte di prima, anche dopo aver chiuso l'app */
+  async 'bassi-consumi'(p) {
+    const net = () => p.js(`return await Promise.race([fetch('https://api.open-meteo.com/v1/elevation?latitude=46&longitude=11&t='+Date.now()).then(r=>r.ok,()=>false),new Promise(s=>setTimeout(()=>s('nessuna risposta'),6000))])`);
+    const saved = () => p.js(`const s=JSON.parse(localStorage.getItem('mountpro_user_settings_v1')||'{}');return [s.lowPower,s.forceOfflineMode,s.recordMode].join()`);
+    const prima = await saved(), page = async () => { await openSettings(p); await tapRow(p, 'Bassi consumi'); await p.until(`document.querySelector('[data-power-settings]')`, 4000, 'pagina Bassi consumi'); await sleep(400); };
+    ok(await net() === true, 'serve la rete vera');
+    try {
+      await page(); await p.tap('[data-power-settings] [role=switch]'); await sleep(1500); ok(await net() === false, 'rete ancora accesa');
+      await p.tap('Risparmio energetico del telefono'); await sleep(1500); const top = adb('shell', `dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'; true`); adb('shell', 'input', 'keyevent', '4'); await sleep(800);
+      ok(!top.includes(PKG), 'pagina di Android non aperta');
+      await p.reload(); await sleep(1500); ok(await net() === false, 'dopo il riavvio la rete torna accesa'); ok((await saved()).startsWith('true,'), 'scelta persa');
+      await page(); await p.tap('[data-power-settings] [role=switch]'); await sleep(2500); ok(await net() === true, 'rete rimasta spenta');
+      ok((await saved()) === prima.replace(/^(true|false)?/, 'false'), `scelte cambiate: ${prima} e poi ${await saved()}`);
+      return `rete spenta e riaccesa, scelte di prima intatte`;
+    } finally { await p.js(`const k='mountpro_user_settings_v1',s=JSON.parse(localStorage.getItem(k)||'{}');s.lowPower=false;localStorage.setItem(k,JSON.stringify(s))`); await p.reload(); }
+  },
   async 'offline-forzato'(p) {
     // Ogni strada verso la rete: pagina, POST, immagine, worker. Vero = la risposta è arrivata (192 = l'icona dell'app al posto della foto)
     const tryAll = () => p.js(`const u='https://api.open-meteo.com/v1/elevation?latitude=46&longitude=11&t='+Date.now(), yes=f=>Promise.race([f.then(v=>v!==false,()=>false),new Promise(s=>setTimeout(()=>s('nessuna risposta'),6000))]);
@@ -775,7 +841,7 @@ const S = {
         app:await yes(fetch('/data/antenne.json').then(r=>{if(!r.ok)throw 1}))}`, 30000);
     // Le richieste fatte da Android, che la pagina non vede
     const SPIA = `window.__native=[];const __t=setInterval(()=>{const c=window.Capacitor;if(!c?.nativePromise)return;clearInterval(__t);const f=c.nativePromise.bind(c);c.nativePromise=(a,b,o)=>{if(/Http|FileTransfer/.test(a))__native.push(o?.url||b);return f(a,b,o)}},1);`;
-    const toggle = async () => { await openSettings(p); await p.tap('Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/100% Offline/.test(b.innerText)).click()`); await sleep(800); };
+    const toggle = async () => { await openSettings(p); await tapRow(p, 'Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/100% Offline/.test(b.innerText)).click()`); await sleep(800); };
     const free = await tryAll(); ok(Object.values(free).every(v => v === true), `rete assente sul telefono: ${JSON.stringify(free)}`);
     await toggle();
     try {
@@ -1622,7 +1688,7 @@ const S = {
     try {
       await load(p, 'vecchia.gpx', gpx(200)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia vecchia'); await sleep(800); ok((await nomi()).join() === 'vecchia', 'traccia non salvata');
       await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(500);
-      await openSettings(p); await p.tap('Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/Svuota Database/.test(b.innerText)).click();window.__prima=true`); await sleep(400);
+      await openSettings(p); await tapRow(p, 'Dati e backup'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>/Svuota Database/.test(b.innerText)).click();window.__prima=true`); await sleep(400);
       ok((await nomi()).join() === 'vecchia', 'svuotato al primo tocco');
       await p.js(`setTimeout(()=>[...document.querySelectorAll('button')].find(b=>/Tocca di nuovo/.test(b.innerText)).click(),50)`); await sleep(2500);
       ok(!await p.js('return !!window.__prima'), 'app non riavviata'); await p.ready(); await sleep(800); ok(!(await nomi()).length, 'tracce ancora in archivio');
@@ -1678,10 +1744,13 @@ const S = {
     await p.tap('[data-tour="list"]'); await sleep(800); await p.js(`document.querySelector('[id^="poi-card-"]').click()`); await sleep(900);
     await p.js(`document.querySelector('[data-detail-page] [title^="Direzione e distanza"]').click()`); await sleep(900);
     await check('target', `String(!!document.querySelector('[aria-label="Togli destinazione"]'))`); await p.tap('[aria-label="Togli destinazione"]'); await sleep(300); await p.reload();
-    await openSettings(p); await p.tap('Il mio profilo'); await sleep(500); await check('pace', `document.querySelectorAll('input[type=range]').length`);
-    await p.reload(); await openSettings(p); await p.tap('Registrazione'); await sleep(500); await check('record', `document.querySelectorAll('[data-record-settings] [aria-checked=true]').length`);
-    await p.reload(); await openSettings(p); await p.tap('Dati e backup'); await sleep(500);
-    for (const id of ['forceOffline', 'clearData']) await check(id, `(localStorage.getItem('mountpro_user_settings_v1')||'-')+/Tocca di nuovo/.test(document.body.innerText)`);
+    await openSettings(p); await tapRow(p, 'Il mio profilo'); await sleep(500); await check('pace', `document.querySelectorAll('input[type=range]').length`);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Registrazione'); await sleep(500); await check('record', `document.querySelectorAll('[data-record-settings] [aria-checked=true]').length`);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Dati e backup'); await sleep(500);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Avvisi meteo'); await sleep(500); await check('weatherAlerts', `document.querySelectorAll('[data-alert-settings] [aria-checked=true]').length`);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Widget'); await sleep(500); await check('widget', `document.querySelectorAll('[data-widget-settings] [aria-checked=true]').length`);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Bassi consumi'); await sleep(500); await check('lowPower', `document.querySelector('[data-power-settings] [role=switch]').getAttribute('aria-checked')`);
+    await p.reload(); await openSettings(p); await tapRow(p, 'Dati e backup'); await sleep(500); for (const id of ['forceOffline', 'clearData']) await check(id, `(localStorage.getItem('mountpro_user_settings_v1')||'-')+/Tocca di nuovo/.test(document.body.innerText)`);
     const manca = ALL_INFO.filter(id => !seen.has(id)); ok(!manca.length, `mai trovati: ${manca}`);
     ok(!p.errors.length, `errori: ${p.errors.slice(0, 2)}`);
     return `${seen.size} spiegazioni aperte e chiuse con X, tocco fuori e Indietro`;
@@ -1765,7 +1834,7 @@ const S = {
       }
       await p.tap('[data-tour="maps-legend"]'); await p.until(page, 4000, 'legenda aperta'); await p.tap('Tutte le mappe'); await sleep(300); const all = await items();
       ok(all.includes('Bosco') && all.includes('Pista da fondo') && new Set(all).size === all.length, 'Tutte le mappe: voci mancanti o doppie'); back(); await sleep(500); back(); await sleep(500);
-      await openSettings(p); await p.tap("Guida dell'app"); await sleep(400); await p.tap('Legenda: simboli'); await p.until(page, 4000, 'legenda dalle Impostazioni'); back(); await p.until(`!${page}`, 4000, 'Indietro'); ok(/Guida completa/.test(await p.text()), 'Indietro non torna alla Guida');
+      await openSettings(p); await tapRow(p, "Guida dell'app"); await sleep(400); await p.tap('Legenda: simboli'); await p.until(page, 4000, 'legenda dalle Impostazioni'); back(); await p.until(`!${page}`, 4000, 'Indietro'); ok(/Guida completa/.test(await p.text()), 'Indietro non torna alla Guida');
       ok(!p.errors.length, p.errors[0]); return `senza rete, voci: ${Object.entries(count).map(x => x.join(' ')).join(', ')}, tutte ${all.length}; Indietro torna al menu di partenza`;
     } finally { await p.reload(`if(!sessionStorage.__leg){sessionStorage.__leg=1;for(const [k,v] of ${JSON.stringify([['mountpro_startup_map_v1', start], ['mountpro_prova_mappe_v2', scelte]])})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__leg")'); }
   },
@@ -1945,7 +2014,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

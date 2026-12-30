@@ -50,10 +50,10 @@ Un passo alla volta, con l'app di prova; l'APK si pubblica una volta sola, alla 
 | Passo | Richieste | Cosa | Stato |
 |---|---|---|---|
 | 1 | 33, 21 | Aprire i GPX da Esplora file; aggiornamenti solo con il Wi-Fi | **fatto e provato il 30/12/2026**, non ancora pubblicato |
-| 2 | 17, 25, 26 | Registrazione e navigazione con lo stesso servizio di posizione, notifica a schermo bloccato, avviso fuori sentiero | scritto e provato con punti finti; manca una prova a schermo spento e una camminata vera |
-| 3 | 18, 28, 20 | Avvisi meteo, avviso di rete presente o assente, prova con l'orologio | da fare |
-| 4 | 6, 30, icona | Bassi consumi, widget, icona G1 | da fare |
-| 5 | tutte | Tutti gli scenari, APK 1.1.8, documenti, pubblicazione | da fare |
+| 2 | 17, 25, 26 | Registrazione e navigazione con lo stesso servizio di posizione, notifica a schermo bloccato, avviso fuori sentiero | **fatto e provato il 30/12/2026**, anche a schermo spento; manca una camminata vera |
+| 3 | 18, 28, 20 | Avvisi meteo, avviso di rete presente o assente, prova con l'orologio | **fatto e provato il 30/12/2026** tranne l'orologio |
+| 4 | 6, 30, icona | Bassi consumi, widget, icona G1 | **fatto e provato il 30/12/2026** |
+| 5 | tutte | Tutti gli scenari, APK 1.1.8, documenti, pubblicazione | **fatto il 30/12/2026**: 72 scenari passati con la versione compressa, tracce vere in modalità aereo, novità nascoste con l'APK vecchio |
 
 ## Passo 1, com'è fatto (30/12/2026)
 
@@ -73,3 +73,34 @@ Un passo alla volta, con l'app di prova; l'APK si pubblica una volta sola, alla 
 - **Dopo una pausa** la linea sulla mappa si interrompe, ma nella traccia salvata i due pezzi sono uniti da una linea dritta: il formato delle tracce dell'app ha una linea sola.
 - **«Mancano»** vale nel verso del percorso, dalla partenza all'arrivo.
 - **Prove:** 23 prove Java (`gradlew testDebugUnitTest --tests 'it.mountpro.explorer.*'`), `tests/registrazione.test.ts`, scenario `registrazione`. GPS vero in modalità aereo con l'app in secondo piano: riceve la posizione ogni secondo.
+- **Schermo spento (GPS vero, telefono bloccato):** dopo 65 secondi l'ultima posizione aveva 2 secondi; il telefono fermo ha contato 0 metri in 7 minuti.
+
+## Passo 3, com'è fatto (30/12/2026)
+
+- **Avvisi meteo (18):** `WeatherWatchJob.java` si fa svegliare da Android ogni 3 ore, solo con la rete, anche dopo aver riacceso il telefono. Chiede tutti i posti con una richiesta sola; `WeatherRisk.java` trova i pericoli e scrive le frasi. Senza posti accesi non c'è nessun controllo pianificato.
+- **Dove si accende:** nel meteo, sotto il nome di un posto salvato, e in Impostazioni › Avvisi meteo, con gli otto pericoli, «Vicino a te» e l'esito dell'ultimo controllo.
+- **Niente doppioni:** lo stesso pericolo non suona di nuovo se comincia entro 6 ore dalla fine di quello già segnalato. Dalle 22 alle 6 la notifica arriva senza suono.
+- **Vicino a te:** ultima posizione vista dall'app, arrotondata a un centesimo di grado; nessun permesso «sempre».
+- **Offline forzato** mette in pausa anche gli avvisi: l'app promette di non usare la rete.
+- **Rete assente o tornata (28):** `NetworkWatch.java`, solo durante l'uscita, dopo un minuto di conferma. Si guarda a ogni punto GPS: a schermo spento i timer si fermano.
+- **Prove:** `WeatherRiskTest`, `NetworkWatchTest`, `tests/avvisiMeteo.test.ts`, scenario `avvisi-meteo`. A mano: controllo vero di Canazei scaricato da Android; «Rete assente» con la modalità aereo vera dopo 65 secondi.
+
+## Decisioni per il passo 4 (30/12/2026)
+
+- **Widget:** misura «Completa»: temperatura, cielo, minima e massima, pioggia, raffiche, tramonto e pericolo meteo. Il proprietario: «per ora va bene questo, ma in futuro ne faremo altri, anche configurabili». Ogni widget nuovo avrà la sua classe come `HomeWidget.java`; le scelte stanno in Impostazioni › Widget.
+- **Icona dell'app di prova:** cielo blu notte. Lo sfondo arancione non gli piaceva; nell'app vera il cielo è scuro.
+
+## Passo 4, com'è fatto (30/12/2026)
+
+- **Bassi consumi (6):** `withLowPower` in `services/settingsService.ts` dà le scelte come valgono davvero, senza cambiare quelle salvate: rete dell'app spenta, un punto ogni 20 secondi, avvisi e meteo del widget in pausa. Si spengono anche bussola e 3D. Un pulsante apre il risparmio energetico di Android.
+- **Widget (30):** `HomeWidget.java` lo disegna, `WidgetJob.java` scarica la previsione una volta l'ora, solo se il widget c'è. `WidgetWeather.java` ricava dalla previsione salvata il meteo dell'ora presente, così resta giusto anche senza rete, per circa due giorni. Durante l'uscita si ridisegna al massimo ogni 15 secondi e solo a schermo acceso; il tempo scorre da solo.
+- **Tocchi del widget:** evento «widgetTap», gestito in `App.tsx` dopo aver chiuso i pannelli aperti. Con un disegno in corso «Mappa» apre l'app e basta.
+- **Icona G1:** adattiva, con la versione a un colore per le icone a tema. Tolte le immagini fisse di Capacitor: da Android 8 non si usano.
+- **Comandi delle prove** (`feed`, `look`): valgono solo in «Pro Explorer Test», anche nella variante compressa. `look` disegna il widget dentro l'app, senza toccare la schermata principale di chi usa il telefono.
+- **Prove:** `WidgetWeatherTest`, `tests/widget.test.ts`, `tests/bassiConsumi.test.ts`, scenari `widget` e `bassi-consumi`. `npm run verifica` ora lancia anche le prove Java.
+
+## Non ancora provato
+
+- Una camminata vera: distanza, salita, avviso fuori percorso, consumo della batteria nelle tre modalità.
+- Notifiche sull'orologio (20).
+- Widget messo davvero sulla schermata principale: provato disegnandolo dentro l'app.

@@ -59,5 +59,5 @@ it('dopo una pausa la linea si interrompe', () => {
   expect(linesOf([pt(0, 1), pt(1, 1), pt(50, 1, 1), pt(51, 1, 1), pt(90, 1, 2)]).map(l => l.length)).toEqual([2, 2]);
 });
 it('avviso spento: una distanza che non si raggiunge', () => {
-  expect(recorderOptions({ recordMode: 'precisa', recordLockScreen: false, offRouteMeters: 0 })).toEqual({ mode: 'precisa', lockScreen: false, limit: 1e9 });
+  expect(recorderOptions({ recordMode: 'precisa', recordLockScreen: false, offRouteMeters: 0, recordNetworkAlert: true })).toEqual({ mode: 'precisa', lockScreen: false, network: true, limit: 1e9 });
 });

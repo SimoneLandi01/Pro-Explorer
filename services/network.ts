@@ -2,9 +2,9 @@
 // Tre passaggi: chi sceglie tra rete e dati salvati chiede isOnline(); le richieste fatte da Android passano da nativeGet
 // e assertNetworkAllowed; tutto il resto (fetch, immagini, tessere, worker) lo ferma il service worker (public/sw.js).
 import { CapacitorHttp } from '@capacitor/core';
-import { loadUserSettings } from './settingsService.ts';
+import { loadUserSettings, withLowPower } from './settingsService.ts';
 
-let forced = loadUserSettings().forceOfflineMode === true;
+let forced = withLowPower(loadUserSettings()).forceOfflineMode === true;
 
 /** Il telefono ha rete e l'utente non l'ha bloccata */
 export const isOnline = (): boolean => (typeof navigator === 'undefined' || Boolean(navigator.onLine)) && !forced;
@@ -17,7 +17,8 @@ export const isOnWifi = (): boolean => {
 
 /** Da chiamare prima dei download fatti da Android, che non passano dal service worker */
 export const assertNetworkAllowed = () => {
-  if (forced) throw new Error('Modalità offline forzata: spegnila da Impostazioni › Dati e backup.');
+  if (!forced) return;
+  throw new Error(loadUserSettings().lowPower ? 'Bassi consumi: la rete è spenta. Si riaccende da Impostazioni › Bassi consumi.' : 'Modalità offline forzata: spegnila da Impostazioni › Dati e backup.');
 };
 
 export const nativeGet: typeof CapacitorHttp.get = async options => {

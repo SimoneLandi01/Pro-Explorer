@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow, CircleDot } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow, CircleDot, Bell, Battery, LayoutGrid } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import HomePicker from './HomePicker.tsx';
@@ -12,7 +12,10 @@ import PaceSliders from './PaceSliders.tsx';
 import SportPage from './SportPage.tsx';
 import { PRACTICED, sportName, type PracticedId, type SportId, type SportState, type SportStore } from '../services/sportPresets.ts';
 import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import AlertSettings from './AlertSettings.tsx';
+import PowerSettings from './PowerSettings.tsx';
 import RecordSettings from './RecordSettings.tsx';
+import WidgetSettings from './WidgetSettings.tsx';
 import TrackList from './TrackList.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
@@ -23,7 +26,7 @@ import { dbService } from '../services/dbService.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
-export type SettingsSubPage = 'profile' | 'tracks' | 'record' | 'sport' | 'sos' | 'map' | 'data' | 'guide' | 'info';
+export type SettingsSubPage = 'profile' | 'tracks' | 'record' | 'sport' | 'sos' | 'alerts' | 'power' | 'widget' | 'map' | 'data' | 'guide' | 'info';
 type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
 const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
 const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
@@ -32,6 +35,9 @@ const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label:
   { id: 'record', group: 'Tu', label: 'Registrazione', hint: 'Precisione, batteria, avviso fuori percorso, schermo bloccato', Icon: CircleDot, color: 'text-orange-400' },
   { id: 'sport', group: 'Tu', label: 'Preset sport', hint: 'Mappa, livelli, punti e passo di ogni sport', Icon: MountainSnow, color: 'text-orange-400' },
   { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
+  { id: 'alerts', group: 'Sicurezza', label: 'Avvisi meteo', hint: 'Quali pericoli, vicino a te e nei tuoi posti', Icon: Bell, color: 'text-red-400' },
+  { id: 'power', group: 'Sicurezza', label: 'Bassi consumi', hint: 'Resta accesa solo la posizione', Icon: Battery, color: 'text-red-400' },
+  { id: 'widget', group: 'App', label: 'Widget', hint: 'Meteo e uscita sulla schermata del telefono', Icon: LayoutGrid, color: 'text-orange-400' },
   { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
@@ -231,6 +237,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {settingsPage === 'tracks' && (
                   <TrackList roomy tracks={tracks} onShow={props.showTrack} onStats={props.openTrackStats} onToggle={props.toggleTrackVisibility} onRemove={props.removeTrack} onLoad={props.loadGpx} />
                 )}
+
+                {settingsPage === 'power' && <PowerSettings settings={userSettings} update={updateUserSettings} />}
+                {settingsPage === 'widget' && <WidgetSettings settings={userSettings} update={updateUserSettings} />}
+                {settingsPage === 'alerts' && <AlertSettings settings={userSettings} update={updateUserSettings} />}
 
                 {settingsPage === 'record' && <RecordSettings settings={userSettings} update={updateUserSettings} />}
 

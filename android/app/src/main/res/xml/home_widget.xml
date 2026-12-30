@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 4×2 caselle. Ridisegnato ogni ora con la previsione già salvata; la rete la usa WidgetJob -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="250dp" android:minHeight="150dp"
+    android:minResizeWidth="220dp" android:minResizeHeight="140dp"
+    android:targetCellWidth="4" android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="3600000"
+    android:initialLayout="@layout/home_widget"
+    android:previewLayout="@layout/home_widget"
+    android:previewImage="@mipmap/ic_launcher"
+    android:widgetCategory="home_screen" />

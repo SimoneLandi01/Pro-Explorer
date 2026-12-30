@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { dbService } from '../services/dbService.ts';
 import { fetchAltitudes } from '../services/osmService.ts';
 import { canRecord, outingGpx, outingName, Recorder, recorderOptions, routeToFollow, type RecordedPoint, type RecorderStatus } from '../services/recorder.ts';
-import type { UserAppSettings } from '../services/settingsService.ts';
+import { withLowPower, type UserAppSettings } from '../services/settingsService.ts';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 
 const NONE: RecorderStatus = { state: 'none' };
@@ -28,7 +28,7 @@ export function useRecorder({ settings, showToast, loadGpx }: { settings: UserAp
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [points, setPoints] = useState<RecordedPoint[]>([]);
-  const { recordMode, recordLockScreen, offRouteMeters } = settings;
+  const { recordMode, recordLockScreen, offRouteMeters, recordNetworkAlert } = withLowPower(settings);
 
   const refresh = useCallback(async () => setStatus(await Recorder.status()), []);
 
@@ -53,9 +53,9 @@ export function useRecorder({ settings, showToast, loadGpx }: { settings: UserAp
   }, [on, refresh]);
 
   useEffect(() => {
-    if (status.state !== 'none') Recorder.configure(recorderOptions({ recordMode, recordLockScreen, offRouteMeters })).catch(e => console.warn('Impostazioni dell\'uscita:', e));
+    if (status.state !== 'none') Recorder.configure(recorderOptions({ recordMode, recordLockScreen, offRouteMeters, recordNetworkAlert })).catch(e => console.warn('Impostazioni dell\'uscita:', e));
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recordMode, recordLockScreen, offRouteMeters]);
+  }, [recordMode, recordLockScreen, offRouteMeters, recordNetworkAlert]);
 
   // Linea percorsa: si chiedono solo i punti nuovi, una domanda per volta
   const got = useRef<{ start?: number; points: RecordedPoint[]; busy: boolean }>({ points: [], busy: false });
@@ -79,8 +79,9 @@ export function useRecorder({ settings, showToast, loadGpx }: { settings: UserAp
   /** Inizia l'uscita; con una traccia la segue. Se è già iniziata cambia solo il percorso da seguire. */
   const start = async (track?: LoadedTrack) => {
     try {
-      if (status.state === 'stopped') { setOpen(true); showToast('Prima salva o elimina l\'uscita finita.'); return; }
-      if (status.state === 'none') await Recorder.start(recorderOptions(settings));
+      const { state } = await Recorder.status(); // dal widget può arrivare prima che la pagina abbia letto lo stato
+      if (state === 'stopped') { setOpen(true); showToast('Prima salva o elimina l\'uscita finita.'); return; }
+      if (state === 'none') await Recorder.start(recorderOptions(withLowPower(settings)));
       if (track) await Recorder.follow({ route: routeToFollow(track) });
       await refresh();
     } catch (e) { fail(e); }

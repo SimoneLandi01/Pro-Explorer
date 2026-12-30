@@ -30,6 +30,8 @@
 | 15 | Dati e backup | Forza modalità offline | Blocca tutta la rete dell'app: si usano solo i dati salvati. Cosa smette di aggiornarsi e quando conviene |
 | 16 | Dati e backup | Svuota database locale | Cancella tracce, punti creati, luoghi cercati e percorso in corso; restano mappe scaricate, impostazioni e note (provato il 29/12/2026). Fare prima un backup |
 
+**Aggiunte con la 1.9.37 (30/12/2026):** registrazione dell'uscita, avvisi di pericolo meteo, bassi consumi e widget. In tutto 20 testi, controllati allo stesso modo.
+
 ## Facoltative (4), fuori per decisione del 28/12/2026
 
 | # | Dove | Funzione | Perché è in dubbio |
@@ -52,4 +54,4 @@ SOS (deve restare immediato), webcam, radar, scialpinismo, mappe offline e quali
 - **Dove sta la «i» quando la funzione è in più posti:** segnale nel menu Mappe e nella scheda del punto; passo nel profilo e nel preset dello sport; «Punta» solo nella barra della destinazione, dove si legge il tempo (dalla 1.9.27 non più nella scheda completa) (nella scheda in basso i quattro pulsanti non lasciano spazio). VAM, pendenza massima e velocità hanno una «i» sola, accanto a VAM.
 - **Traccia:** Ripara, Inverti, Taglia, Unisci, Punti e Annulla stanno su due righe da tre, altrimenti la «i» non ci entrava.
 - **Rilettura del 29/12/2026:** ogni frase confrontata col codice; 13 testi corretti e trovati i difetti 158–162. Un testo nuovo o cambiato va controllato allo stesso modo.
-- **Prove:** `tests/info.test.tsx` (16 testi, tre parti, ogni testo ha il suo pulsante, numeri uguali al codice) e scenario `info` (tutte e 16 toccate davvero sul telefono).
+- **Prove:** `tests/info.test.tsx` (20 testi, tre parti, ogni testo ha il suo pulsante, numeri uguali al codice) e scenario `info` (tutte e 20 toccate davvero sul telefono).

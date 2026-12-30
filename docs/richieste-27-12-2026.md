@@ -9,7 +9,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 3 | Punti di interesse principali attivabili nel profilo altimetrico | 2 | fatto (1.9.7) |
 | 4 | Gestione mappe offline con scelta del tipo di mappa da scaricare (per ora una sola zona) | 3 | fatto con la 1.9.18: Montagna, Neve, Satellite leggero o dettagliato; per il Veneto dettagliato si aspetta AGEA (`docs/messaggio-agea.md`) |
 | 5 | Pagina «I miei percorsi», aperta da Impostazioni o dal menu percorsi | 3 | fatto (1.9.15) |
-| 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | da fare |
+| 6 | Modalità bassi consumi: spegnere tutto tranne la posizione (l'app può farlo solo per sé) | 5 | fatto con la 1.9.37: Impostazioni › Bassi consumi |
 | 7 | Profilo personale: aggiungere informazioni utili all'app; il peso non funzionava, tastiera solo numeri | 1 e 3 | peso fatto (1.9.6), altre informazioni da fare |
 | 8 | Pulsantino «info» per le funzioni poco comuni o complesse | 3 | fatto con la 1.9.22 |
 | 9 | Scheda GPX ridotta, 1/3 di schermo: nome, distanza, salita, tempo, quota massima e minima, solo il riquadro del profilo | 2 | fatto (1.9.7) |
@@ -20,23 +20,23 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 14 | Sport praticati nel profilo (trekking, sci/snowboard); sulla mappa si sceglie il profilo sport e l'app cambia; di partenza «Explorer»; profili configurabili con preset di mappe e altro | 3 | fatto: Explorer e Scialpinismo (1.9.16); sport praticati nel profilo, più un preset personale con nome a scelta (1.9.17) |
 | 15 | «Cerca vicino al percorso» senza tendina | 1 | fatto (1.9.6) |
 | 16 | Dislivello affidabile (neanche PeakVisor è perfetto) | 1 | fatto (1.9.6); rifatto col Garmin (1.9.13, richiesta 42) |
-| 17 | Navigazione dei GPX e registrazione dell'attività | 5 | da fare |
-| 18 | Avvisi meteo per la posizione attuale o per quelle salvate | 5 | da fare |
+| 17 | Navigazione dei GPX e registrazione dell'attività | 5 | fatto con la 1.9.37: menu Percorsi, «Registra l'uscita» e «Segui»; manca una camminata vera |
+| 18 | Avvisi meteo per la posizione attuale o per quelle salvate | 5 | fatto con la 1.9.37: otto pericoli, ognuno si spegne |
 | 19 | Collegamento a Garmin | 7 | da fare, accordo con Garmin da verificare |
 | 20 | Notifiche anche sugli orologi collegati | 5 | da provare: di solito ripetono quelle del telefono |
-| 21 | Aggiornamenti solo con il Wi-Fi | 5 | da fare |
+| 21 | Aggiornamenti solo con il Wi-Fi | 5 | fatto con la 1.9.37 |
 | 22 | Chat con gli amici per organizzare i giri | 7 | sconsigliata, proprietario d'accordo: condividere il giro |
 | 23 | Giro con amici: condividere la posizione e vederli sulla mappa | 7 | da fare, serve un server |
 | 24 | Senza rete, togliere o mettere in grigio le funzioni solo online | 3 | fatto (1.9.24): in grigio con «Serve la rete», anche i link ai siti |
-| 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | da fare |
-| 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | da fare |
+| 25 | Navigazione visibile a schermo bloccato (configurabile) | 5 | fatto con la 1.9.37 |
+| 26 | Notifica fuori sentiero, con sensibilità configurabile | 5 | fatto con la 1.9.37: 30, 50 o 100 m, o spento |
 | 27 | Nomi e numeri dei sentieri; si evidenzia tutto il sentiero | 4 | fatto con la 1.9.33 e la mappa del 29/12/2026 (`docs/gruppo-4-sentieri.md`), riga nella legenda compresa |
-| 28 | Notifica quando il telefono è online o offline (configurabile) | 5 | da fare |
+| 28 | Notifica quando il telefono è online o offline (configurabile) | 5 | fatto con la 1.9.37: solo durante l'uscita, spento di partenza |
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
-| 30 | Widget dell'app | 5 | da fare |
+| 30 | Widget dell'app | 5 | fatto con la 1.9.37: meteo, mappa, registra e uscita in corso; in futuro altri widget configurabili |
 | 31 | Legenda delle icone della mappa | 3 | fatto con la 1.9.19: menu Mappe, in fondo, e Impostazioni › Guida dell'app |
 | 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
-| 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | da fare (APK nuovo) |
+| 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | fatto con la 1.9.37 |
 | 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |
 | 35 | Ricavare più informazioni da un file GPX | 2 bis | fatto (1.9.11): stesso documento |
 | 37 | Riparare un GPX che non combacia coi sentieri, facendolo seguire i sentieri veri | 2 bis | fatto (1.9.8, verde esatta sul sentiero dalla 1.9.9) |
@@ -64,4 +64,6 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - Ricerca in modalità aereo vera.
 - Come trova cime e curve con le mappe nuove.
 - In Wi-Fi: scaricare la mappa Montagna nuova (345 MB) dalla 1.9.33 e guardare segnavia e scheda di un sentiero.
-- Scelta dell'icona dell'app.
+- Registrare una camminata vera, meglio seguendo un GPX: distanza, salita, avviso fuori percorso e batteria consumata.
+- Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
+- Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.

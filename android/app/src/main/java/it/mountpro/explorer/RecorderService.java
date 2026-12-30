@@ -15,6 +15,8 @@ import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
 import android.location.Location;
+import android.net.ConnectivityManager;
+import android.net.NetworkCapabilities;
 import android.os.Build;
 import android.os.Handler;
 import android.os.IBinder;
@@ -42,8 +44,8 @@ import java.util.Locale;
 public class RecorderService extends Service implements SensorEventListener {
 
     static final String PAUSE = "pausa", RESUME = "riprendi", STOP = "ferma", REFRESH = "aggiorna";
-    private static final String TAG = "Uscita", CHANNEL = "uscita", ALERTS = "fuori-percorso";
-    private static final int ONGOING_ID = 41, ALERT_ID = 42;
+    private static final String TAG = "Uscita", CHANNEL = "uscita", ALERTS = "fuori-percorso", NETWORK = "rete";
+    private static final int ONGOING_ID = 41, ALERT_ID = 42, NETWORK_ID = 43;
     private static final long STALE_MS = 3000;
 
     /** L'uscita aperta, la stessa per servizio e pagina. Vive finché vive l'app; poi si rilegge dai file. */
@@ -58,6 +60,7 @@ public class RecorderService extends Service implements SensorEventListener {
     private double pressure = Double.NaN;
     private long pressureAt, notifiedAt;
     private int counterBase = -1, stepsBefore;
+    private NetworkWatch network = new NetworkWatch();
 
     static File folder(Context c) {
         return new File(c.getFilesDir(), "registrazione");
@@ -166,6 +169,7 @@ public class RecorderService extends Service implements SensorEventListener {
 
     private void changed() {
         if (onChange != null) onChange.run();
+        HomeWidget.outing(this, true);
     }
 
     // --- Posizione e sensori: in pausa tutto spento
@@ -240,6 +244,9 @@ public class RecorderService extends Service implements SensorEventListener {
         } catch (IOException ex) {
             Log.w(TAG, "punto non salvato", ex);
         }
+        // A ogni punto e non con un timer: a schermo spento i timer si fermano
+        if ("true".equals(r.config.getProperty("network"))) watchNetwork();
+        else network = new NetworkWatch();
         notifyOngoing(r, false);
         changed();
     }
@@ -268,9 +275,25 @@ public class RecorderService extends Service implements SensorEventListener {
     @Override
     public void onAccuracyChanged(Sensor sensor, int accuracy) {}
 
+    /** Solo durante l'uscita e solo se acceso nelle Impostazioni (richiesta 28) */
+    private void watchNetwork() {
+        ConnectivityManager cm = getSystemService(ConnectivityManager.class);
+        NetworkCapabilities c = cm.getNetworkCapabilities(cm.getActiveNetwork());
+        boolean online = c != null && c.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        if (!network.changed(online, SystemClock.elapsedRealtime())) return;
+        NotificationManager nm = getSystemService(NotificationManager.class);
+        nm.createNotificationChannel(new NotificationChannel(NETWORK, "Rete assente o tornata", NotificationManager.IMPORTANCE_DEFAULT));
+        nm.notify(NETWORK_ID, builder(NETWORK)
+            .setContentTitle(online ? "Rete tornata" : "Rete assente")
+            .setContentText(online ? "Il telefono è di nuovo in linea." : "Mappe scaricate e registrazione funzionano lo stesso.")
+            .setAutoCancel(true)
+            .build());
+    }
+
     // --- Notifiche
 
     private void notifyOngoing(Recording r, boolean now) {
+        HomeWidget.outing(this, now);
         long t = SystemClock.elapsedRealtime();
         if (!now && t - notifiedAt < 5000) return;
         notifiedAt = t;
@@ -303,8 +326,8 @@ public class RecorderService extends Service implements SensorEventListener {
             .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
             .setVisibility("false".equals(r.config.getProperty("lockScreen")) ? NotificationCompat.VISIBILITY_SECRET : NotificationCompat.VISIBILITY_PUBLIC)
             .setShowWhen(on)
-            .addAction(0, on ? "Pausa" : "Riprendi", command(on ? PAUSE : RESUME))
-            .addAction(0, "Ferma", command(STOP));
+            .addAction(0, on ? "Pausa" : "Riprendi", command(this, on ? PAUSE : RESUME))
+            .addAction(0, "Ferma", command(this, STOP));
         // Il tempo scorre da solo: niente aggiornamenti ogni secondo, che costano batteria
         if (on) b.setUsesChronometer(true).setWhen(now - elapsed);
         if (r.route != null && !Double.isNaN(r.route.away)) {
@@ -314,8 +337,8 @@ public class RecorderService extends Service implements SensorEventListener {
         return b.build();
     }
 
-    private PendingIntent command(String action) {
-        return PendingIntent.getForegroundService(this, 0, new Intent(this, RecorderService.class).setAction(action), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+    static PendingIntent command(Context c, String action) {
+        return PendingIntent.getForegroundService(c, 0, new Intent(c, RecorderService.class).setAction(action), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
     private void alert(Recording r, boolean left) {
@@ -332,7 +355,7 @@ public class RecorderService extends Service implements SensorEventListener {
             .build());
     }
 
-    private static String km(double meters) {
+    static String km(double meters) {
         return String.format(Locale.ITALY, "%.1f km", meters / 1000);
     }
 

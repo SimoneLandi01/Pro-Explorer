@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ChevronUp, MapPin, Plus, Trash2 } from 'lucide-react';
+import { Bell, ChevronUp, MapPin, Plus, Trash2 } from 'lucide-react';
 import { refreshPlacesWeather, savedWeatherFor } from '../services/analysisService.ts';
 import { nearestSettlement, searchedPart } from '../services/nameIndex.ts';
 import { loadPlaces, MAX_PLACES, placeName, samePlace, savePlaces, type WeatherPlace, type WeatherTarget } from '../services/weatherPlaces.ts';
 import { useOnline } from '../hooks/useOnline.ts';
-import { NEEDS_NET, PANEL_TITLE } from './PanelUi.tsx';
+import { canAlert, WeatherAlerts } from '../services/weatherAlerts.ts';
+import { NEEDS_NET, PANEL_TITLE, Tile } from './PanelUi.tsx';
 import PlaceSearch from './PlaceSearch.tsx';
 import { agoText } from './SavedWeatherNote.tsx';
 import { getWeatherIcon } from './weatherIcons.tsx';
@@ -58,6 +59,12 @@ export default function WeatherPlaces({ target, onOpen, mapCenter, shown, search
     if (latest.current.length >= MAX_PLACES || latest.current.some(p => samePlace(p, target))) return;
     change([...latest.current, { name: placeName(target, town), lat: target.lat, lng: target.lng }]);
   };
+  const [blocked, setBlocked] = useState(false);
+  const toggleAlerts = async (place: WeatherPlace) => {
+    const on = !place.alerts;
+    change(latest.current.map(p => (p === place ? { name: p.name, lat: p.lat, lng: p.lng, ...(on && { alerts: true }) } : p)));
+    setBlocked(on && !(await WeatherAlerts.allow().catch(() => ({ allowed: false }))).allowed);
+  };
   const pick = (hit: WeatherPlace, term: string) => {
     const place = places.find(p => samePlace(p, hit)) ?? { name: searchedPart(hit.name, term), lat: hit.lat, lng: hit.lng };
     if (!places.includes(place)) change([...places, place]);
@@ -103,6 +110,12 @@ export default function WeatherPlaces({ target, onOpen, mapCenter, shown, search
           ) : !full && (
             <button type="button" onClick={addTarget} className={BUTTON}><Plus size={16} /> Aggiungi</button>
           )}
+        </div>
+      )}
+      {saved && !searching && canAlert() && (
+        <div data-tour="weather-alerts" className="mt-3">
+          <Tile wide label="Avvisi di pericolo" note="Notifica se nelle prossime 24 ore c'è un pericolo" icon={<Bell size={18} className="shrink-0" />} info="weatherAlerts" on={!!saved.alerts} onToggle={() => void toggleAlerts(saved)} />
+          {blocked && saved.alerts && <p role="alert" className="mt-1 text-xs leading-snug text-amber-300">Le notifiche di Pro Explorer sono spente: accendile nelle impostazioni del telefono.</p>}
         </div>
       )}
       {!searching && !places.length && <p className="mt-1 text-xs leading-snug text-zinc-400">Con «Aggiungi» o «Cerca posto» crei il tuo elenco: il meteo di ogni posto resta salvato anche per quando non c'è rete.</p>}

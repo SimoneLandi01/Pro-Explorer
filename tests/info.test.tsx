@@ -14,8 +14,8 @@ const source = files.map(f => ({ f, text: fs.readFileSync(f, 'utf8') }));
 const sentences = (t: string) => t.split(/[.!?](?:\s|$)/).filter(Boolean).length;
 
 describe('testi dei pulsanti «i»', () => {
-  it('sono i 16 approvati più la registrazione, con tre parti brevi', () => {
-    expect(ids).toHaveLength(17);
+  it('sono i 16 approvati più registrazione, avvisi meteo, bassi consumi e widget, con tre parti brevi', () => {
+    expect(ids).toHaveLength(20);
     for (const id of ids) {
       const t = INFO_TEXTS[id];
       for (const part of [t.use, t.source, t.limits]) {

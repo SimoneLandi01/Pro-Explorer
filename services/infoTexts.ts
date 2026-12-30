@@ -13,6 +13,24 @@ export interface InfoText {
 }
 
 export const INFO_TEXTS = {
+  widget: {
+    title: 'Widget',
+    use: 'Sulla schermata del telefono vedi il meteo del posto scelto e due pulsanti: mappa e registra. Durante un\'uscita mostra tempo, distanza e salita.',
+    source: 'Dalla previsione di Open-Meteo, la stessa della scheda meteo, aggiornata circa ogni ora quando c\'è rete.',
+    limits: 'Senza rete usa l\'ultima previsione scaricata, che vale circa due giorni: guarda sempre l\'ora scritta accanto al posto. Android può ritardare gli aggiornamenti per risparmiare batteria.',
+  },
+  lowPower: {
+    title: 'Bassi consumi',
+    use: 'Con un tocco l\'app tiene accesa solo la posizione: niente rete, bussola, 3D e avvisi meteo, e la registrazione segna meno punti. Le mappe scaricate continuano a funzionare.',
+    source: 'Agisce solo su Pro Explorer. Schermo, Bluetooth e altre app si regolano dal risparmio energetico del telefono.',
+    limits: 'Meteo e segnalazioni restano quelli salvati. L\'avviso di fuori percorso arriva più tardi.',
+  },
+  weatherAlerts: {
+    title: 'Avvisi di pericolo',
+    use: 'Ogni 3 ore circa controlla le prossime 24 ore nei posti che scegli e manda una notifica se trova un pericolo nuovo, anche ad app chiusa. Quali pericoli si sceglie in Impostazioni › Avvisi meteo.',
+    source: 'Dalla previsione di Open-Meteo, la stessa della scheda meteo. Per «Vicino a te» usa l\'ultima posizione vista dall\'app, arrotondata a un chilometro.',
+    limits: 'Senza rete non arriva niente, e per risparmiare batteria Android può ritardare il controllo. Non sostituisce i bollettini ufficiali: nessun avviso non vuol dire nessun pericolo.',
+  },
   record: {
     title: 'Registrazione dell\'uscita',
     use: 'Segna la strada fatta anche a schermo spento e senza rete, con tempo, distanza e salita. Se segui un percorso ti avvisa quando te ne allontani e quando ci torni.',

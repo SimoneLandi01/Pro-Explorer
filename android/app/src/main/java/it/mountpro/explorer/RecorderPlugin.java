@@ -2,7 +2,6 @@ package it.mountpro.explorer;
 
 import android.Manifest;
 import android.content.Context;
-import android.content.pm.ApplicationInfo;
 import android.hardware.Sensor;
 import android.location.LocationManager;
 import android.os.Build;
@@ -86,6 +85,7 @@ public class RecorderPlugin extends Plugin {
             p.setProperty("mode", call.getString("mode", "giornata"));
             p.setProperty("limit", String.valueOf(call.getDouble("limit", 50.0)));
             p.setProperty("lockScreen", String.valueOf(call.getBoolean("lockScreen", true)));
+            p.setProperty("network", String.valueOf(call.getBoolean("network", false)));
             p.setProperty("barometer", String.valueOf(RecorderService.has(getContext(), Sensor.TYPE_PRESSURE)));
             if (fakeNext) p.setProperty("fake", "true");
             fakeNext = false;
@@ -149,6 +149,7 @@ public class RecorderPlugin extends Plugin {
         if (r != null) try {
             if (call.getString("mode") != null) r.config.setProperty("mode", call.getString("mode"));
             if (call.getBoolean("lockScreen") != null) r.config.setProperty("lockScreen", String.valueOf(call.getBoolean("lockScreen")));
+            if (call.getBoolean("network") != null) r.config.setProperty("network", String.valueOf(call.getBoolean("network")));
             r.setLimit(call.getDouble("limit", 50.0));
             if (RecorderService.running != null) RecorderService.send(getContext(), RecorderService.REFRESH);
         } catch (IOException e) {
@@ -185,6 +186,17 @@ public class RecorderPlugin extends Plugin {
     }
 
     /** Cancella l'uscita: solo dopo averla salvata, o se l'utente la butta */
+    /** Bassi consumi (richiesta 6): la pagina di Android che agisce su tutto il telefono */
+    @PluginMethod
+    public void openBatterySaver(PluginCall call) {
+        try {
+            getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS));
+        } catch (android.content.ActivityNotFoundException e) {
+            getActivity().startActivity(new android.content.Intent(android.provider.Settings.ACTION_SETTINGS));
+        }
+        call.resolve();
+    }
+
     @PluginMethod
     public void discard(PluginCall call) {
         Recording r = RecorderService.current(getContext());
@@ -203,7 +215,7 @@ public class RecorderPlugin extends Plugin {
      *  l'uscita va chiamato senza punti, così quello vero non entra mai */
     @PluginMethod
     public void feed(PluginCall call) {
-        if ((getContext().getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) == 0) {
+        if (!MainActivity.isTestApp(getContext())) {
             call.reject("Solo nell'app di prova.");
             return;
         }

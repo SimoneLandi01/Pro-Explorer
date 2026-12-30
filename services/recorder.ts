@@ -29,7 +29,7 @@ export interface RecorderStatus {
 /** tempo, latitudine, longitudine, quota misurata, tratto (cambia dopo ogni pausa) */
 export type RecordedPoint = [t: number, lat: number, lng: number, alt: number | null, segment: number];
 export interface RouteToFollow { id: string; name: string; lat: number[]; lng: number[]; m: number[]; upLeft: number[] }
-export interface RecorderOptions { mode: RecordMode; limit: number; lockScreen: boolean }
+export interface RecorderOptions { mode: RecordMode; limit: number; lockScreen: boolean; network: boolean }
 
 interface RecorderPlugin {
   start(o: RecorderOptions): Promise<RecorderStatus>;
@@ -39,6 +39,7 @@ interface RecorderPlugin {
   status(): Promise<RecorderStatus>;
   points(o: { from: number }): Promise<{ points: RecordedPoint[] }>;
   discard(): Promise<void>;
+  openBatterySaver(): Promise<void>;
   addListener(event: 'recorderChange', cb: (s: RecorderStatus) => void): Promise<PluginListenerHandle>;
 }
 export const Recorder = registerPlugin<RecorderPlugin>('Recorder');
@@ -46,8 +47,8 @@ export const Recorder = registerPlugin<RecorderPlugin>('Recorder');
 export const canRecord = () => Capacitor.isNativePlatform() && Capacitor.isPluginAvailable('Recorder');
 
 /** «Spento» per Android è una distanza irraggiungibile */
-export const recorderOptions = (s: { recordMode: RecordMode; recordLockScreen: boolean; offRouteMeters: number }): RecorderOptions =>
-  ({ mode: s.recordMode, lockScreen: s.recordLockScreen, limit: s.offRouteMeters || 1e9 });
+export const recorderOptions = (s: { recordMode: RecordMode; recordLockScreen: boolean; offRouteMeters: number; recordNetworkAlert: boolean }): RecorderOptions =>
+  ({ mode: s.recordMode, lockScreen: s.recordLockScreen, network: s.recordNetworkAlert, limit: s.offRouteMeters || 1e9 });
 
 /** La traccia come serve per seguirla: metri dalla partenza e salita che manca da ogni punto */
 export function routeToFollow(t: { id: string; name: string; latlngs: [number, number][]; eles?: (number | null)[] }): RouteToFollow {

@@ -48,6 +48,12 @@
             android:foregroundServiceType="location"
             android:stopWithTask="false" />
 
+        <!-- Avvisi meteo ogni 3 ore, anche dopo aver riacceso il telefono (richiesta 18) -->
+        <service
+            android:name=".WeatherWatchJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -57,11 +63,20 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+        <!-- Widget della schermata principale (richiesta 30) -->
+        <receiver android:name=".HomeWidget" android:exported="false" android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/home_widget" />
+        </receiver>
+        <service android:name=".WidgetJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
     </application>
 
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Installare gli aggiornamenti dell'app scaricati da GitHub (Android chiede conferma) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Posizione GPS per il punto blu e la bussola verso la meta -->
@@ -73,6 +88,7 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Passi durante l'uscita -->
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
     <!-- Vibrazione alla pressione prolungata sulla mappa -->

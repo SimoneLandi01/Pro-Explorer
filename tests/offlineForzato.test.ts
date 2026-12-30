@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { expect, it, vi } from 'vitest';
 
 const get = vi.fn(async () => ({ status: 200, data: '{}', headers: {}, url: '' }));
-vi.mock('@capacitor/core', () => ({ Capacitor: { isNativePlatform: () => true }, CapacitorHttp: { get } }));
+vi.mock('@capacitor/core', () => ({ registerPlugin: () => ({}), Capacitor: { isNativePlatform: () => true }, CapacitorHttp: { get } }));
 vi.mock('../services/demSample', () => ({ profileDemZoom: () => 12, elevationsFromDem: async (p: unknown[]) => p.map(() => null) }));
 
 it('quote, neve, webcam e aggiornamenti non usano la rete; spenta la scelta tornano a usarla', async () => {

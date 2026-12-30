@@ -1,4 +1,17 @@
 [
+  { "version": "1.9.37", "date": "2026-12-30", "changes": [
+    ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per tutto quello che segue."],
+    ["nuovo", "Registra l'uscita anche a schermo spento e senza rete: menu Percorsi, «Registra l'uscita». Tempo, distanza, salita e altri dati."],
+    ["nuovo", "Segui un percorso: vedi quanto manca, e il telefono suona e vibra se te ne allontani."],
+    ["nuovo", "Dati dell'uscita sullo schermo bloccato, con Pausa e Ferma."],
+    ["nuovo", "Avvisi di pericolo meteo per i tuoi posti: temporali, vento, neve, gelo e altri. Si scelgono in Impostazioni, Avvisi meteo."],
+    ["nuovo", "Widget per la schermata del telefono: meteo di un posto, mappa e registra."],
+    ["nuovo", "Bassi consumi: un tocco e resta accesa solo la posizione."],
+    ["nuovo", "Apri un file GPX da Esplora file scegliendo Pro Explorer."],
+    ["nuovo", "Avviso quando la rete manca o torna durante l'uscita. Si accende in Impostazioni, Registrazione."],
+    ["migliorato", "Gli aggiornamenti si scaricano da soli solo con il Wi-Fi."],
+    ["migliorato", "Icona nuova."]
+  ] },
   { "version": "1.9.36", "date": "2026-12-30", "changes": [
     ["migliorato", "Acqua uguale ovunque: rubinetto se è potabile, vasca se non è garantita, gocce per le sorgenti. Stesso simbolo e nome su mappe, Filtri e Lista."],
     ["nuovo", "La scheda distingue acqua potabile, non potabile e quando non si sa."],

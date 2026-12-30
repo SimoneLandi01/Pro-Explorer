@@ -22,6 +22,7 @@ export default function RecordSettings({ settings, update }: { settings: UserApp
         </div>
         <p className="text-xs text-zinc-400">{settings.offRouteMeters ? 'Suona e vibra se resti oltre questa distanza per circa 20 secondi, e di nuovo quando torni sul percorso.' : 'Nessun avviso quando ti allontani dal percorso.'}</p>
       </div>
+      <Tile wide label="Rete assente o tornata" note="Ti avvisa se dura almeno un minuto, solo mentre registri" on={settings.recordNetworkAlert} onToggle={() => update({ recordNetworkAlert: !settings.recordNetworkAlert })} />
       <Tile wide label="Dati sullo schermo bloccato" note="Tempo, distanza e salita, con Pausa e Ferma" on={settings.recordLockScreen} onToggle={() => update({ recordLockScreen: !settings.recordLockScreen })} />
     </section>
   );

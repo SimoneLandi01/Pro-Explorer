@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Icone a tema di Android 13: stessa montagna e stessa traccia, un colore solo -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M18,72 C25,70 28,61 33,58 C38,56 41,50 44,44 L50,33.5 Q54,27 58,33.5 L63,41 C66,46 70,46 73,50 C78,56 80,64 87,66" />
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="3.4" android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:pathData="M54,38 C52,42 48,43 50,46 C52,49 57,49 56,53 C54,58 41,57 40,63 C40,69 50,67 53,72 C56,77 66,73 67,78" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M52.2,53 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0 M36.2,63 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0 M63.2,78 a3.8,3.8 0 1,0 7.6,0 a3.8,3.8 0 1,0 -7.6,0" />
+</vector>

@@ -12,8 +12,8 @@ Elenco completo, una riga per richiesta, con schermate descritte e controlli che
 3. **Menu e profilo**, finito (`docs/gruppo-3-menu-profilo.md`). Fatti: senza rete in grigio (24, 1.9.24), posti del meteo (13, 1.9.25), vibrazione (36, 1.9.26), schermate deboli (44, da 1.9.27 a 1.9.32). Pulsanti «i» fatti con la 1.9.22. Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Con la 1.9.19: legenda della mappa. Resta:
    - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
 4. **Nomi e numeri dei sentieri**, finito con la 1.9.33 e la mappa `mappe-2026-12-29-sentieri` (`docs/gruppo-4-sentieri.md`): segnavia piccolo, da vicino con il numero (1.9.34); toccando un sentiero si evidenzia **tutto il sentiero**, con salita, tempo e profilo nella scheda; schede dei punti larghe come lo schermo; acqua potabile separata dalle fontane (150).
-5. **Un solo APK nuovo**, **prossimo: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** (`docs/gruppo-5-apk-nuovo.md`): navigazione e registrazione a schermo bloccato (configurabile), avviso fuori sentiero con sensibilità, notifiche meteo (posizione e, a scelta per ogni posto, l'elenco del meteo della richiesta 13) e di rete presente o assente, aggiornamenti solo Wi-Fi, bassi consumi (solo quelli dell'app; per il resto si apre il risparmio energetico di Android), widget, icona dell'app (scelta la G1). Orologi: di solito ripetono già le notifiche del telefono. **Aprire i GPX da Esplora file:** Pro Explorer non compare tra le app, perché nel manifest manca l'intent-filter per i GPX (segnalato il 27/12/2026).
-6. **Pianificatore:** difetti noti e studio di Komoot, poi generatore di giri da partenza, dislivello, distanza, tempo, difficoltà e punti di passaggio.
+5. **Un solo APK nuovo**, finito con la 1.9.37 e l'APK 1.1.8 (`docs/gruppo-5-apk-nuovo.md`): registrazione e navigazione a schermo bloccato, fuori percorso, avvisi meteo, rete, bassi consumi, widget, GPX da Esplora file, icona G1. Resta la prova con l'orologio (20), del proprietario.
+6. **Pianificatore**, **prossimo: richiesta 32** (`docs/gruppo-6-pianificatore.md`): difetti noti e studio di Komoot, poi generatore di giri da partenza, dislivello, distanza, tempo, difficoltà e punti di passaggio.
 7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
 8. **Alla fine:** armadio virtuale e controllo di tutto il codice.
 
@@ -21,9 +21,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.9.36** (30/12/2026), APK 1.1.7 (versionCode 9). «Pro Explorer Test» ha la stessa 1.9.36, con la mappa nuova. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
+- **Versione pubblicata: web 1.9.37** (30/12/2026), APK 1.1.8 (versionCode 10). «Pro Explorer Test» ha la stessa 1.9.37. Con l'APK vecchio l'app funziona come prima: le funzioni nuove non compaiono. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** in `docs/gruppo-5-apk-nuovo.md`: decisioni prese e piano a passi scritti lì il 30/12/2026. Passi 1 e 2 (GPX da fuori, Wi-Fi, registrazione) scritti e provati, solo in un commit locale, non pubblicati; poi il passo 3. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. Non provato: lo scaricamento vero dentro l'app della mappa del 29/12 (345 MB, il telefono era in 4G); file pubblicato identico a quello provato.
+- **Prossimo lavoro: richiesta 32** in `docs/gruppo-6-pianificatore.md`. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. Non provato: lo scaricamento vero dentro l'app della mappa del 29/12 (345 MB, il telefono era in 4G); file pubblicato identico a quello provato.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -34,7 +34,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 - **Dislivello:** tarato col Garmin (1.9.14); manca il confronto con Mapy. `docs/dislivello.md`.
 - **Rilievo:** `maps-build/cime-da-guardare.json`, due conche dubbie, scialpinismo e altezze delle webcam sul rilievo vecchio. `docs/rilievo-quote.md`.
 - **Memoria:** 500-570 MB in uso, obiettivo sotto 400 (difetto 64). In `App.tsx` restano funzioni dei vecchi pacchetti non più raggiungibili: col controllo di tutto il codice.
-- **Icona:** scelta la G1 (30/12/2026), si fa nel gruppo 5; vedi l'ultima sezione. La cartella `docs/icona/` è solo sul PC, non su GitHub (repo pubblico).
+- **Icona:** G1 dalla 1.1.8; nell'app di prova cielo blu notte. Per rifarla: `docs/icona/proposta-G1.svg`. La cartella `docs/icona/` è solo sul PC, non su GitHub (repo pubblico).
 - **Per ora no:** messaggio ad AGEA per foto più recenti (`docs/messaggio-agea.md`: lo manderà lui, non richiederlo), percorsi MTB, Play Store, server Overpass nostro. Idee lontane: un'app sola con modalità separate (`docs/scheda-prodotto.md`); armadio virtuale, modello indicato https://baseweight.live/ (da analizzare prima di progettare).
 - **Pianificatore (gruppo 6), difetti visti dal proprietario:** riordinare le tappe è poco pratico; invertendo la direzione le tappe si mescolano; dopo la seconda tappa la barra cresce e il mirino si sposta. Prima di riprogettarlo studiare a fondo Komoot e salvare l'analisi in `docs/`.
 - **Controlli che aspettano il proprietario:** in fondo a `docs/richieste-27-12-2026.md`.
@@ -142,7 +142,8 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
-| `docs/gruppo-5-apk-nuovo.md` | Schede dei prossimi lavori, in ordine |
+| `docs/gruppo-6-pianificatore.md` | Schede dei prossimi lavori, in ordine |
+| `docs/gruppo-5-apk-nuovo.md` | Registrazione, avvisi meteo, widget, bassi consumi: decisioni e com'è fatto |
 | `services/gpxFile.ts`, `services/trackWaypoints.ts`, `services/trackFacts.ts` | GPX: leggere ed esportare, punti aggiunti, percorso in breve (`docs/gruppo-2bis-gpx-punti-e-dati.md`) |
 | `services/trailSign.ts`, `maps-build/build-sentieri.mjs`, `maps-build/sentieri.mjs` | Segnavia e sentieri interi (`docs/gruppo-4-sentieri.md`) |
 | `services/trackMatch.ts`, `services/trailGraph.ts`, `maps-build/build-trails.mjs` | «Ripara», rete dei sentieri e come si rigenera |
@@ -202,8 +203,3 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - **REGOLA:** ogni nuova funzione visibile riceve un passo nella guida della sua sezione, con un id nuovo e `since` uguale alla versione che la pubblica.
 - La guida è montata con `createPortal` su `document.body`: dentro l'app il riquadro risultava spostato.
 - **Telefono:** dopo le prove lasciare in «Pro Explorer Test» l'ultima versione di prova. L'app vera segue solo le versioni pubblicate. Si pubblica senza chiedere, a lavoro finito e provato (decisione del 21/12/2026).
-
-## Icona dell'app (23/12/2026, in corso)
-- L'icona attuale su Android è quella predefinita di Capacitor: da sostituire.
-- Quattro proposte in `docs/icona/` (`proposte.png`; si rigenerano con `node genera.mjs`): A tre torri, B curve di livello, C sentiero in cima (consigliata), D segnavia. Il proprietario preferisce la C ma più moderna e digitale: quattro varianti C1-C4 in `proposte-c.png` (`bash docs/icona/foto.sh` le rigenera), consigliata C4. Poi il proprietario ha portato un'immagine fatta con Gemini (`riferimento-gemini.webp`: montagna verde scuro, traccia arancione accesa): tre icone ricavate da lì, G1-G3 in `proposte-g.png` (`bash docs/icona/foto.sh g`), consigliata G2. Infine riferimenti da Pinterest (emblemi piatti, spigolosi, a due colori): quattro emblemi originali P1-P4 in `proposte-p.png` (`bash docs/icona/foto.sh p`), consigliata P1. I loghi di Pinterest sono di altri: prendere solo lo stile, mai le forme. **Scelta del proprietario (30/12/2026): G1**, da mettere nell'APK del gruppo 5.
-- Dopo la scelta: icona adattiva, versione a tema, favicon, sfondo diverso per l'app di prova, APK nuovo.

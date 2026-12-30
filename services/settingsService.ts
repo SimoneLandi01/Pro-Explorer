@@ -11,6 +11,7 @@ import { NETWORKS, type NetworkId } from './signalModel';
 import { POI, POIType, Exposure } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
 import type { RecordMode } from './recorder.ts';
+import { ALL_ALERTS, type AlertKind } from './weatherAlerts.ts';
 
 export type UserPacePreset = 'relaxed' | 'standard' | 'fast' | 'trail_running' | 'custom';
 
@@ -28,6 +29,8 @@ export interface UserAppSettings {
   /** Rete del proprio telefono, per la stima del segnale. '' = non scelta. */
   mobileOperator: NetworkId | '';
   forceOfflineMode: boolean;
+  /** Bassi consumi (richiesta 6): resta accesa solo la posizione. Non cambia le altre scelte: vedi withLowPower. */
+  lowPower: boolean;
   defaultMapStyle: 'standard' | 'outdoor' | 'winter' | 'topo' | 'satellite' | 'hybrid';
   rememberMapPositionOnStartup: boolean;
   rememberFiltersOnStartup: boolean;
@@ -47,6 +50,14 @@ export interface UserAppSettings {
   recordLockScreen: boolean;
   /** Metri dalla traccia seguita prima dell'avviso, 0 = spento. */
   offRouteMeters: number;
+  /** Rete assente o tornata, solo durante l'uscita. Spento di partenza. */
+  recordNetworkAlert: boolean;
+  /** Pericoli meteo di cui avvisare (services/weatherAlerts.ts). */
+  weatherAlertKinds: AlertKind[];
+  /** Avvisi anche per l'ultima posizione vista dall'app. */
+  weatherAlertHere: boolean;
+  /** Posto del widget (services/homeWidget.ts): '' = il primo dell'elenco, 'qui' = vicino a te. */
+  widgetPlace: string;
 }
 
 export interface SavedStartupMapState {
@@ -151,6 +162,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   backpackWeightKg: 8,
   mobileOperator: '',
   forceOfflineMode: false,
+  lowPower: false,
   defaultMapStyle: 'standard',
   rememberMapPositionOnStartup: true,
   rememberFiltersOnStartup: true,
@@ -164,6 +176,10 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   recordMode: 'giornata',
   recordLockScreen: true,
   offRouteMeters: 50,
+  recordNetworkAlert: false,
+  weatherAlertKinds: ALL_ALERTS,
+  weatherAlertHere: false,
+  widgetPlace: '',
 };
 
 export const loadUserSettings = (): UserAppSettings => {
@@ -482,3 +498,7 @@ export const DEFAULT_MAP_CHOICES = [
 /** Voce accesa per un'impostazione salvata, anche con i nomi di prima della 1.3.0 (OSM Standard e Topo aprono Montagna). */
 export const defaultMapChoice = (style?: string): (typeof DEFAULT_MAP_CHOICES)[number]['id'] =>
   style === 'winter' ? 'winter' : style === 'satellite' || style === 'hybrid' ? 'satellite' : 'outdoor';
+
+/** Le scelte come valgono davvero: con i bassi consumi rete spenta e punti radi, senza perdere quello che si era scelto */
+export const withLowPower = <T extends { lowPower: boolean; forceOfflineMode: boolean; recordMode: RecordMode }>(s: T): T =>
+  s.lowPower ? { ...s, forceOfflineMode: true, recordMode: 'due-giorni' } : s;

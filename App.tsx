@@ -44,6 +44,7 @@ import {
   triggerFullBackupDownload,
   MountProFullBackupPayload,
   SavedStartupFiltersState,
+  withLowPower,
 } from './services/settingsService.ts';
 import { 
   Map as MapIcon, 
@@ -212,7 +213,9 @@ import CustomAreaPicker from './components/CustomAreaPicker.tsx';
 import WeatherPanel from './components/WeatherPanel.tsx';
 import { listenOpenedGpx } from './services/gpxOpen.ts';
 import { setPointVibration, vibrateOnPoint } from './services/vibration.ts';
-import { loadPlaces, parsePlaces, savePlaces, type WeatherTarget } from './services/weatherPlaces.ts';
+import { loadPlaces, parsePlaces, PLACES_CHANGED, savePlaces, type WeatherTarget } from './services/weatherPlaces.ts';
+import { forgetHere, noteHere, syncAlerts } from './services/weatherAlerts.ts';
+import { onWidgetTap, syncWidget, widgetPlace as widgetPlaceOf, type WidgetTap } from './services/homeWidget.ts';
 import PoiDetailPanel from './components/PoiDetailPanel.tsx';
 import TrackPanel from './components/TrackPanel.tsx';
 import { CloseButton, PANEL_TITLE, Tile } from './components/PanelUi.tsx';
@@ -291,6 +294,7 @@ const withFreshClimb = (t: LoadedTrack): LoadedTrack => {
 export default function App() {
   // --- [MODULAR FEATURE 6] STATO IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP ---
   const [userSettings, setUserSettings] = useState<UserAppSettings>(() => loadUserSettings());
+  const { lowPower } = userSettings;
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   // Preset sport (services/sportPresets.ts): di partenza «Explorer», le scelte di sempre
   const [sport, setSport] = useState<SportStore>(loadSport);
@@ -645,7 +649,7 @@ export default function App() {
   // --- BUSSOLA: la direzione aggiorna direttamente il DOM del marker (nessun re-render a 60 Hz);
   // lo stato React viene aggiornato al massimo ~4 volte al secondo e solo per variazioni >= 3°.
   useEffect(() => {
-      if (typeof window === 'undefined' || !window.DeviceOrientationEvent) return;
+      if (typeof window === 'undefined' || !window.DeviceOrientationEvent || lowPower) return;
       const hasAbsoluteEvent = 'ondeviceorientationabsolute' in window;
       const eventName = hasAbsoluteEvent ? 'deviceorientationabsolute' : 'deviceorientation';
       let lastStateUpdate = 0;
@@ -675,7 +679,7 @@ export default function App() {
       };
       window.addEventListener(eventName, handleOrientation as EventListener);
       return () => window.removeEventListener(eventName, handleOrientation as EventListener);
-  }, [compassListenerKey]);
+  }, [compassListenerKey, lowPower]);
 
   // iOS 13+ richiede un permesso esplicito, concedibile solo da un gesto dell'utente (es. tasto Localizzami)
   const ensureCompassPermission = useCallback(async () => {
@@ -1424,7 +1428,7 @@ export default function App() {
   useEffect(() => {
     userSettingsRef.current = userSettings;
     saveUserSettings(userSettings);
-    setForcedOffline(userSettings.forceOfflineMode);
+    setForcedOffline(withLowPower(userSettings).forceOfflineMode);
   }, [userSettings]);
 
   useEffect(() => {
@@ -3055,14 +3059,14 @@ export default function App() {
   const handleGpxUpload = (event: React.ChangeEvent<HTMLInputElement>) => { const file = event.target.files?.[0]; if (file) loadGpxFile(file); event.target.value = ''; };
   // GPX aperto da un'altra app, come Esplora file (richiesta 33): può arrivare con qualsiasi pannello aperto, quindi prima si chiudono
   const openGpxFromOutsideRef = useRef<(file: File) => void>(() => {});
-  openGpxFromOutsideRef.current = file => {
+  const closeAllForMap = () => {
     if (trackEditActive) setTrackEditExitKey(k => k + 1);
     setIsExitConfirmOpen(false); setIsSosOpen(false); setIsSportMenuOpen(false); setIsListOrderOpen(false); setIsLegendOpen(false);
     setIsOfflineManagerOpen(false); setShowSuggestions(false); setIsWeatherPanelOpen(false); setIsLayersMenuOpen(false);
     setWebcams(null); setSkiTour(null); clearInspectedLocation(); setSelectedPoi(null);
     setPickingHome(false); setIsDrawingTour(false); setIsTourPlannerOpen(false); // le tappe restano salvate
-    loadGpxFile(file);
   };
+  openGpxFromOutsideRef.current = file => { closeAllForMap(); loadGpxFile(file); };
   useEffect(() => {
     if (!isSessionRestored || !isMapReady) return;
     return listenOpenedGpx(file => openGpxFromOutsideRef.current(file), showToast);
@@ -3073,6 +3077,38 @@ export default function App() {
   useEffect(() => {
     if (mapRef.current && isMapReady) setOverlayData(mapRef.current, OVERLAY.record, featureCollection(linesOf(recorder.points).map(l => lineFeature(l, {}))));
   }, [recorder.points, isMapReady]);
+  // Avvisi meteo e widget (richieste 18 e 30): Android riceve posti e pericoli ogni volta che cambiano. Vicino a te: l'ultima posizione vista
+  const { weatherAlertKinds, weatherAlertHere, widgetPlace, forceOfflineMode } = withLowPower(userSettings);
+  const usesHere = weatherAlertHere || widgetPlace === 'qui';
+  const alertSpot = usesHere && userLocation ? `${userLocation.lat.toFixed(2)},${userLocation.lng.toFixed(2)}` : '';
+  useEffect(() => {
+    if (!usesHere) forgetHere();
+    if (alertSpot && userLocation) noteHere(userLocation);
+    const sync = () => {
+      syncAlerts(loadPlaces(), { weatherAlertKinds, weatherAlertHere, forceOfflineMode }).catch(e => console.warn('Avvisi meteo:', e));
+      syncWidget(loadPlaces(), { widgetPlace, weatherAlertKinds, forceOfflineMode }).catch(e => console.warn('Widget:', e));
+    };
+    sync();
+    window.addEventListener(PLACES_CHANGED, sync);
+    return () => window.removeEventListener(PLACES_CHANGED, sync);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [weatherAlertKinds, weatherAlertHere, widgetPlace, forceOfflineMode, alertSpot]);
+  // Tocchi sul widget: anche questi possono arrivare con qualsiasi pannello aperto
+  const widgetTapRef = useRef<(what: WidgetTap) => void>(() => {});
+  widgetTapRef.current = what => {
+    if (what === 'mappa' && (trackEditActive || isDrawingTour)) return; // un disegno aperto è già sulla mappa
+    closeAllForMap();
+    setIsTrailsMenuOpen(false); setIsSettingsOpen(what === 'posto');
+    if (what === 'posto') { setSettingsPage('widget'); return; }
+    setViewMode('map');
+    if (what === 'registra') void recorder.start();
+    if (what === 'uscita') recorder.setOpen(true);
+    if (what === 'meteo') { const place = widgetPlaceOf(loadPlaces(), widgetPlace); if (place) void handleOpenWeatherPanel(place); }
+  };
+  useEffect(() => {
+    if (!isSessionRestored || !isMapReady) return;
+    return onWidgetTap(what => widgetTapRef.current(what));
+  }, [isSessionRestored, isMapReady]);
   const removeTrack = (id: string) => { setTracks(prev => { const newTracks = prev.filter(t => t.id !== id); if (newTracks.length === 0) setFilterByTrack(false); return newTracks.map((t, idx) => ({...t, color: TRACK_COLORS[idx % TRACK_COLORS.length]})); }); if (focusedTrackId === id) setFocusedTrackId(null); setHoveredTrackIndex(null); };
   const toggleTrackVisibility = (id: string) => {
     setTracks(prev => prev.map(t => (t.id === id ? { ...t, hidden: !t.hidden } : t)));
@@ -3405,6 +3441,7 @@ export default function App() {
   // Terreno alzato dal file del rilievo (dem), vista inclinata, cielo e foschia all'orizzonte.
   // Con il 3D acceso due dita inclinano la mappa; in 2D no. Dopo un cambio di stile si riapplica.
   const [is3dTerrain, setIs3dTerrain] = useState(false);
+  useEffect(() => { if (lowPower) setIs3dTerrain(false); }, [lowPower]);
   const hasTerrainFile = !!outdoorInfo.terrain;
   useEffect(() => {
     const map = mapRef.current as maplibregl.Map | null;
