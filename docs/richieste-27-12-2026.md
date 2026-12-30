@@ -48,6 +48,9 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 43 | Pagina delle mappe offline solo nelle Impostazioni, non sulla mappa né nella Lista (28/12/2026) | 3 | fatto (1.9.16) |
 | 36 | Vibrazione quando si sceglie un punto sulla mappa: configurabile nelle Impostazioni | 3 | fatto (1.9.26) |
 | 44 | Schermate deboli: scheda completa del punto, Meteo, Lista, ricerca «rifugio», Filtri (dal piano, `docs/analisi-grafica.md`, punto 5) | 3 | fatti scheda completa del punto (1.9.27), Meteo (1.9.28), Lista (1.9.29), ricerca (1.9.30) e Filtri (1.9.31) |
+| 45 | Download delle mappe anche a schermo spento o fuori dall'app, con notifica di stato | 7 | da fare |
+| 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | da fare |
+| 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | da fare |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 
