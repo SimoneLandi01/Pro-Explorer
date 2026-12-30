@@ -31,6 +31,7 @@ Il rilievo a 26 m di prima pesa 122 MB in tutto.
 - **Android:** `DownloadQueue.java` (coda e pezzi da 8 MB su disco, `DownloadQueueTest`), `DownloadService.java` (servizio `dataSync`, notifica con «Pausa» e «Annulla», riprova da solo quando torna la rete, dopo 30 minuti senza rete si mette in pausa), `DownloadPlugin.java`.
 - **Pagina:** `services/downloads.ts` ritira i pezzi in ordine; `services/pieceWriter.worker.ts` li scrive al loro posto nel file `….scarico` e solo dopo il pezzo si cancella. Così non serve il doppio dello spazio e chi ha già le mappe non riscarica niente.
 - **Aggiornamento dell'app:** stesso servizio, file intero; l'installatore si apre quando l'app è davanti.
+- **Schermo spento, misurato il 30/12/2026** (Android 13, dati mobili, risparmio energetico acceso, nessuna restrizione tolta): quasi 1 GB in 94 secondi, senza fermarsi. Per i download l'avviso sul risparmio energetico quindi non serve più; resta per avvisi meteo e widget. Android 14 e 15 non provati.
 - **Prove:** `tests/downloads.test.ts`, scenario `annulla-download` (circa 80 MB: annullamento, modalità aereo vera, uscita dall'app, pausa dalla notifica, chiusura forzata, file identico).
 
 ## Come è fatta la mappa online (richiesta 46, 1.9.39)
