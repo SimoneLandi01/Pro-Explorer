@@ -39,7 +39,8 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Ricerca: `ricerca ricerca-tipo rete-assente`; Lista: `lista` (posizione spenta)
   - Meteo: `meteo radar meteo-scaduto posti-meteo avvisi-meteo widget` (serve la rete vera)
   - Disegno percorso: `disegno disegno-avviso pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`; pulsanti «i»: `info`
-  - Tutti: modifiche grandi o su più parti, librerie aggiornate, APK nuovo, o se non è chiaro cosa è coinvolto.
+  - Tutti: modifiche grandi o su più parti, librerie aggiornate, o se non è chiaro cosa è coinvolto. Un APK nuovo li richiede solo se cambia parti comuni: mappa, rete, permessi, posizione, memoria dell'app o `MainActivity` (proprietario, 30/12/2026: «cerchiamo di ottimizzare i tempi»); altrimenti bastano i tre fissi e quelli della parte toccata.
+  - Si lanciano una volta sola, a lavoro finito. Se poi si corregge qualcosa, si rifanno solo gli scenari caduti e quelli toccati dalla correzione.
 - Pubblicare aggiornamenti dell'app è approvato una volta per tutte (decisione del 21/12/2026): dopo modifiche e test, subito versione in `package.json`, voce in cima a `services/changelog.json` (frasi semplici, per chi usa l'app: le legge dopo l'aggiornamento), documenti aggiornati e riletti (`npm run documenti`: se non tornano, la pubblicazione si ferma), build, `node scripts/publish-update.mjs`, commit e `git push` su `main`, senza chiedere.
 
 ## Regole
