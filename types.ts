@@ -47,6 +47,15 @@ export interface POI {
   website?: string;        // URL
   access?: string;         // e.g. "yes", "private", "permit"
   fee?: boolean;           // true if paid
+  /** Rifugi e bivacchi, come scritti in OpenStreetMap (docs/info-disponibili.md) */
+  cost?: string;           // fee: «yes», «no», «donation»
+  phone?: string;          // più numeri separati da «;»
+  email?: string;
+  hours?: string;          // opening_hours
+  winterRoom?: string;
+  reservation?: string;
+  mattress?: string;
+  shower?: string;
   material?: string;       // e.g. "stone", "wood"
   
   // New enrichments

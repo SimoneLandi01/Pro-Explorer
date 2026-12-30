@@ -1,7 +1,7 @@
 // Scheda completa di un punto (richiesta 44, 1.9.27): nome, quota e azioni in alto; poi dati, meteo, luce, acqua vicina,
 // segnale, note e il resto in fondo. Un solo livello di riquadri, con gli stessi pezzi della scheda in basso.
 import React from 'react';
-import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Map as MapIcon, Navigation, Route } from 'lucide-react';
+import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Map as MapIcon, Navigation, Mail, Phone, Route } from 'lucide-react';
 import { formatDataDate } from '../services/poiBundle.ts';
 import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { NetworkId } from '../services/signalModel';
@@ -67,7 +67,9 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
     const isFavorite = favorites.has(poi.id), isTarget = targetLock?.id === poi.id, inRoute = tourWaypoints.some(w => w.id === poi.id);
     const text = detailText(poi), dataDate = formatDataDate(poi.dataDate);
     // Una sola esposizione in tutta la scheda, la stessa del filtro (difetto 152)
-    const facts = detailFacts(poi, geoAnalysis, poi.aspect ?? geoAnalysis?.exposure);
+    const all = detailFacts(poi, geoAnalysis, poi.aspect ?? geoAnalysis?.exposure);
+    // Telefono ed email sono pulsanti, comodi col dito; vanno anche senza rete
+    const facts = all.filter(f => !f.href), contacts = all.filter(f => f.href);
     return (
       <>
         <div>
@@ -104,6 +106,17 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
               </React.Fragment>
             ))}
           </dl>
+        )}
+
+        {poi.hours && <p className="-mt-1 text-xs text-zinc-400">Orari scritti da volontari: conferma con il rifugio prima di partire.</p>}
+        {contacts.length > 0 && (
+          <div data-contacts className="grid grid-cols-2 gap-2">
+            {contacts.map(f => (
+              <a key={f.label} href={f.href} aria-label={`${f.label}: ${f.value}`} className={`${LINK} ${f.label === 'Email' ? 'col-span-2' : ''}`}>
+                {f.href!.startsWith('tel:') ? <Phone size={16} className="shrink-0" /> : <Mail size={16} className="shrink-0" />} <span className="min-w-0 break-all">{f.value}</span>
+              </a>
+            ))}
+          </div>
         )}
 
         <Box title="Meteo" aside={poi.altitude > 0 ? `a ${Math.round(poi.altitude)} m` : undefined}>

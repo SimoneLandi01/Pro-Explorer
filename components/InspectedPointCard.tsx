@@ -184,7 +184,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
             <React.Fragment key={f.label}>
               <dt className="text-zinc-400">{f.label}</dt>
               <dd className={`text-zinc-100 font-medium ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>
-                {!f.href ? f.value : f.href.startsWith('tel:')
+                {!f.href ? f.value : /^(tel|mailto):/.test(f.href)
                   ? <a href={f.href} className="text-orange-300 underline">{f.value}</a>
                   : <SiteLink href={f.href} className="inline-flex max-w-full items-baseline gap-1 text-orange-300 underline"><span className={`min-w-0 ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>{f.value}</span></SiteLink>}
               </dd>

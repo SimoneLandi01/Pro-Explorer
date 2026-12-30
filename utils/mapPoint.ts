@@ -3,6 +3,7 @@
 import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { InspectFact, TrailSummary } from '../services/mapInspect.ts';
 import { Exposure, POIType, type POI } from '../types.ts';
+import { contactFacts } from './contacts.ts';
 import { equipmentText } from './pointInfo.ts';
 import { cleanDescription } from './poiText.ts';
 
@@ -52,17 +53,34 @@ export const cardWeather = (analysis?: GeoAnalysis | null): CardPoint['weather']
 /** Se l'acqua si beve lo dice solo OpenStreetMap. Il «no» e il dato che manca arrivano uguali: la frase è vera per tutti e due. */
 export const drinkableText = (poi: POI): string => (poi.drinkable ? 'Potabile' : 'Non segnata come potabile');
 
-/** Posti letto, acqua, stufa e gestione. full (scheda completa): per rifugi e bivacchi dice anche «Non indicata», per gli
+/** Dati di rifugi e bivacchi: campo, riga, valori di OpenStreetMap in italiano. Un valore sconosciuto non si mostra. */
+const HUT_FACTS: [keyof POI, string, Record<string, string>][] = [
+  ['winterRoom', 'Locale invernale', { yes: 'Presente', no: 'Assente' }],
+  ['reservation', 'Prenotazione', { required: 'Obbligatoria', recommended: 'Consigliata', yes: 'Possibile', no: 'Non prevista', members_only: 'Solo soci' }],
+  ['cost', 'Costo', { yes: 'A pagamento', no: 'Gratuito', donation: 'Offerta libera' }],
+  ['access', 'Accesso', { private: 'Privato', no: 'Chiuso al pubblico', permit: 'Su permesso', members: 'Solo soci', emergency: 'Solo emergenza' }],
+  ['mattress', 'Materassi', { yes: 'Presenti', no: 'Assenti' }],
+  ['shower', 'Doccia', { yes: 'Presente', no: 'Assente', hot: 'Calda', cold: 'Fredda' }],
+];
+const sleeps = (poi: POI) => poi.type === POIType.REFUGE || poi.type === POIType.BIVOUAC;
+const hutFacts = (poi: POI): InspectFact[] => !sleeps(poi) ? [] : HUT_FACTS.flatMap(([key, label, words]) => {
+  const value = words[String(poi[key])];
+  return value ? [{ label, value }] : [];
+});
+
+/** Posti letto, contatti, acqua, stufa e gestione. full (scheda completa): per rifugi e bivacchi dice anche «Non indicata», per gli
  *  altri punti solo quello che si sa (il focolare di un'area picnic). I «posti» (capacity) sono letti solo dove si dorme. */
 const equipmentFacts = (poi: POI, full: boolean): InspectFact[] => {
-  const facts: InspectFact[] = [], sleep = poi.type === POIType.REFUGE || poi.type === POIType.BIVOUAC;
+  const facts: InspectFact[] = [], sleep = sleeps(poi);
   if (sleep && poi.capacity) facts.push({ label: 'Posti letto', value: `${poi.capacity}` });
+  if (sleep) facts.push(...contactFacts({ hours: poi.hours, phone: poi.phone, email: poi.email }));
   if (poi.type === POIType.FOUNTAIN) {
     if (full) facts.push({ label: 'Acqua', value: drinkableText(poi) });
   } else if (sleep || full) {
     if ((sleep && full) || poi.hasWater !== undefined) facts.push({ label: 'Acqua', value: equipmentText(poi.hasWater) });
     if ((sleep && full) || poi.hasFireplace !== undefined) facts.push({ label: sleep ? 'Stufa' : 'Focolare', value: equipmentText(poi.hasFireplace) });
   }
+  facts.push(...hutFacts(poi));
   if (poi.operator) facts.push({ label: 'Gestione', value: poi.operator });
   return facts;
 };
@@ -83,7 +101,7 @@ export function detailFacts(poi: POI, analysis: GeoAnalysis | null, aspect?: str
 
 /** Descrizione della scheda completa, senza le frasi che l'app compone dai dati già scritti nelle righe. */
 export function detailText(poi: POI): string {
-  const repeated = [`Gestito da: ${poi.operator}.`, `Posti letto: ${poi.capacity}.`, 'Dotato di stufa/camino.', `Difficoltà: ${poi.hikingDifficulty?.toUpperCase()}.`];
+  const repeated = [`Gestito da: ${poi.operator}.`, `Posti letto: ${poi.capacity}.`, ...(hutFacts(poi).some(f => f.label === 'Accesso') ? ['Accesso privato/chiavi.'] : []), 'Dotato di stufa/camino.', `Difficoltà: ${poi.hikingDifficulty?.toUpperCase()}.`];
   const text = repeated.reduce((t, r) => t.replace(r, ''), cleanDescription(poi.description)).replace(/\s+/g, ' ').trim();
   return text === (poi.categoryLabel || poi.type) ? '' : text;
 }

@@ -40,6 +40,8 @@ const KEPT_TAGS = [
   'sleeping_places', 'capacity', 'operator', 'website', 'contact:website', 'url', 'access', 'fee',
   'material', 'building:material', 'sac_scale', 'surface', 'wikipedia', 'description', 'note',
   'electricity', 'fireplace', 'heating', 'opening_hours', 'phone', 'contact:phone',
+  // Rifugi e bivacchi, misura «Completa» (docs/info-disponibili.md)
+  'mobile', 'contact:mobile', 'email', 'contact:email', 'winter_room', 'reservation', 'mattress', 'beds', 'shower',
 ];
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -25,6 +25,36 @@ const page = (poi: any, more = {}) => renderToStaticMarkup(<PoiDetailPanel {...{
 const labels = (poi: any) => detailFacts(poi, null).map(f => f.label);
 
 describe('dati del punto', () => {
+  // Proprietario, 30/12/2026: rifugi e bivacchi con le informazioni della misura «Completa» (docs/info-disponibili.md)
+  it('rifugio: telefono da toccare, orari, email e servizi, solo quelli che si sanno', () => {
+    const p = hut({
+      beds: '30', phone: '+39 0471 000000; +39 0471 000001;+39 0471 000002', 'contact:email': 'prova@example.it', opening_hours: 'Jun 15-Sep 30: open; "solo estate"',
+      winter_room: 'yes', reservation: 'required', fee: 'yes', mattress: 'no', shower: 'hot', access: 'private', operator: 'CAI Prova',
+    });
+    const facts = detailFacts(p, null), of = (l: string) => facts.find(f => f.label === l);
+    expect(p.capacity).toBe(30);
+    expect(of('Telefono')).toEqual({ label: 'Telefono', value: '+39 0471 000000', href: 'tel:+390471000000' });
+    expect(of('Altro telefono')?.href).toBe('tel:+390471000001');
+    expect(of('Email')?.href).toBe('mailto:prova@example.it');
+    expect(of('Orari')?.value).toBe('giu 15-set 30: aperto · solo estate');
+    expect(['Locale invernale', 'Prenotazione', 'Costo', 'Materassi', 'Doccia', 'Accesso'].map(l => of(l)?.value))
+      .toEqual(['Presente', 'Obbligatoria', 'A pagamento', 'Assenti', 'Calda', 'Privato']);
+    expect(new Set(facts.map(f => f.label)).size).toBe(facts.length); // l'etichetta è la chiave della riga
+    expect(poiToPoint(p, null, false).facts?.slice(0, 3).map(f => f.label)).toEqual(['Posti letto', 'Orari', 'Telefono']); // scheda piccola: le prime righe
+    const html = page(p);
+    expect(html).toContain('href="tel:+390471000000"');
+    expect(html).toContain('conferma con il rifugio');
+    expect(html).not.toContain('Accesso privato/chiavi');
+    expect(page(hut())).not.toContain('conferma con il rifugio');
+  });
+  it('rifugio: valori sconosciuti o vuoti non diventano righe; numeri esteri senza lo zero italiano', () => {
+    expect(labels(hut({ winter_room: 'boh', fee: 'unknown', access: 'yes', beds: '0', capacity: 'no', email: 'niente' }))).toEqual(['Acqua', 'Stufa']);
+    expect(detailFacts(hut({ phone: '+43 (0)5254 0000' }), null)[0].href).toBe('tel:+4352540000');
+    expect(detailFacts(hut({ phone: '+39 (0)471 0000' }), null)[0].href).toBe('tel:+3904710000');
+    expect(detailFacts(hut({ phone: '0437 000000 - 338 0000000' }), null).slice(0, 2).map(f => f.href)).toEqual(['tel:0437000000', 'tel:3380000000']);
+    expect(detailFacts(hut({ opening_hours: 'Jun-Sep: open "may open in Oct"' }), null)[0].value).toBe('giu-set: aperto may open in Oct');
+    expect(labels(fountain({ phone: '1', access: 'private', opening_hours: '24/7' }))).toEqual(['Acqua']);
+  });
   it('stufa e acqua «Non indicata» solo dove si dorme, mai per una fontana', () => {
     expect(labels(hut())).toEqual(['Acqua', 'Stufa']);
     expect(labels(fountain())).toEqual(['Acqua']);
@@ -54,7 +84,8 @@ describe('dati del punto', () => {
   });
   it('nessuna frase vuota e niente ripetuto dalle righe', () => {
     expect(['Punto di interesse.', 'Struttura in quota.'].map(cleanDescription)).toEqual(['', '']);
-    expect(detailText(hut({ operator: 'C.A.I. Prova', capacity: '40', fireplace: 'yes', access: 'private' }))).toBe('Accesso privato/chiavi.');
+    expect(detailText(hut({ operator: 'C.A.I. Prova', capacity: '40', fireplace: 'yes', access: 'private' }))).toBe(''); // c'è la riga «Accesso»
+    expect(detailText(fountain({ access: 'private' }))).toBe('Accesso privato/chiavi.'); // qui la riga non c'è
     expect(detailText(hut({ description: 'Aperto da giugno.' }))).toBe('Aperto da giugno.');
     expect(detailText({ ...hut(), description: 'Rifugio' })).toBe('');
   });

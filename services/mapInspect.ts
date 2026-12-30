@@ -6,6 +6,7 @@ import { BASE_POI_LAYERS, HUT_LAYERS } from './mainMap.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { MAP_POI_LABELS } from './mapPoiLabels.ts';
 import { foodKind } from '../utils/placeKind.ts';
+import { contactFacts, italianHours } from '../utils/contacts.ts';
 import { signWithRef } from './trailSign.ts';
 
 /** Sorgente della mappa Montagna nello stile (vedi maplibreStyle.ts). */
@@ -113,29 +114,8 @@ const PISTE_LABELS: Record<string, string> = {
 
 const str = (v: unknown) => (v === undefined || v === null ? '' : String(v));
 
-/** Orari OSM (opening_hours) in italiano: «Jun 01-Sep 30 08:30-17:30» → «giu 01-set 30 08:30-17:30». */
-export function italianHours(h: string) {
-  const words: Record<string, string> = {
-    Jan: 'gen', Feb: 'feb', Mar: 'mar', Apr: 'apr', May: 'mag', Jun: 'giu', Jul: 'lug', Aug: 'ago', Sep: 'set', Oct: 'ott', Nov: 'nov', Dec: 'dic',
-    Mo: 'lun', Tu: 'mar', We: 'mer', Th: 'gio', Fr: 'ven', Sa: 'sab', Su: 'dom', PH: 'festivi', off: 'chiuso', closed: 'chiuso',
-  };
-  return h.replace(/\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Mo|Tu|We|Th|Fr|Sa|Su|PH|off|closed)\b/g, w => words[w]).replace(/;\s*/g, ' · ').replace('24/7', 'sempre aperto');
-}
-
 /** Quota in metri scritta nella mappa, se c'è. */
 const mapEle = (p: Record<string, unknown>) => (Number(p.ele) > 0 ? Math.round(Number(p.ele)) : undefined);
-
-/** Righe comuni dei punti: orari, telefono, sito. */
-function contactFacts(p: Record<string, unknown>): InspectFact[] {
-  const out: InspectFact[] = [];
-  if (p.hours) out.push({ label: 'Orari', value: italianHours(str(p.hours)) });
-  if (p.phone) out.push({ label: 'Telefono', value: str(p.phone), href: `tel:${str(p.phone).replace(/\s/g, '')}` });
-  if (p.website) {
-    const url = str(p.website);
-    out.push({ label: 'Sito', value: url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), href: /^https?:/.test(url) ? url : `https://${url}` });
-  }
-  return out;
-}
 
 /** Descrive un elemento della mappa toccato. null se non è un elemento della mappa Montagna. */
 export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl.LngLat): InspectItem | null {
@@ -155,7 +135,7 @@ export function describeFeature(f: maplibregl.MapGeoJSONFeature, tap: maplibregl
     if (layer === 'pois') {
       const kind = foodKind(str(p.kind), name);
       const kindLabel = MAP_POI_LABELS[kind] || 'Punto';
-      const facts = contactFacts(p);
+      const facts = contactFacts({ hours: str(p.hours), phone: str(p.phone), website: str(p.website) });
       if (kind === 'lift' && p.lift) facts.unshift({ label: 'Impianto', value: LIFT_LABELS[str(p.lift)] || str(p.lift) });
       return { key: `${kind}-${lat.toFixed(5)}-${lng.toFixed(5)}`, kind, title: name || kindLabel, kindLabel, lat, lng, facts, ele: mapEle(p), mapId: Number(f.id) || undefined };
     }

@@ -843,6 +843,26 @@ const S = {
     } finally { await clear(); await p.reload(`if(!sessionStorage.__imp){sessionStorage.__imp=1;${impostazioni === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(impostazioni)})`}}`); }
   },
   /** Richiesta 44: scheda completa leggibile (testi da 12, pulsanti da 44, un solo livello di riquadri), Indietro un punto alla volta */
+  // Rifugi e bivacchi, misura «Completa» (docs/info-disponibili.md): contatti e servizi, senza rete
+  async 'rifugio-info'(p) {
+    const D = 'document.querySelector("[data-detail-page]")', card = 'document.querySelector("[data-point-card]")';
+    await p.reload(SENZA_RETE); p.errors.length = 0; await onlyHuts(p);
+    await go(p, [11.812, 46.488], 13.5);
+    // Il rifugio della zona con più dati, preso dall'archivio dentro l'app
+    const h = await p.js(`const n=t=>['opening_hours','winter_room','reservation','fee','capacity'].filter(k=>t[k]).length;
+      return (await (await fetch('/data/poi-nordest.json')).json()).elements.filter(e=>e.tags.tourism==='alpine_hut'&&e.tags.phone&&e.tags.email&&e.tags.opening_hours&&Math.abs(e.lat-46.5)<.12&&Math.abs(e.lon-11.8)<.2).sort((a,b)=>n(b.tags)-n(a.tags)||a.id-b.id)[0]`);
+    await go(p, [h.lon, h.lat], 15); await p.until(`${PINS}.length`, 6000, 'segnaposto del rifugio'); await sleep(1200);
+    await p.tapXY(...await p.js(`const m=[innerWidth/2,innerHeight/2];return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`));
+    await p.until(card, 4000, 'scheda in basso'); await sleep(500);
+    const small = await p.js(`return {t:${card}.innerText,tel:${card}.querySelector('a[href^="tel:"]')?.getAttribute('href'),fuori:[...${card}.querySelectorAll('*')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).length}`);
+    ok(small.t.includes(h.tags.name) && /Orari/.test(small.t) && /^tel:\+?\d{6,15}$/.test(small.tel) && !small.fuori, `scheda ridotta: ${JSON.stringify(small)}`);
+    await p.tap('Dettagli'); await p.until(`${D}.getBoundingClientRect().left===0`, 4000, 'scheda completa'); await sleep(500);
+    const full = await p.js(`${FINGER}const d=${D},c=[...d.querySelectorAll('[data-contacts] a')];return{dati:d.querySelector('[data-facts]').innerText.replace(/\\s+/g,' '),
+      link:c.map(e=>e.getAttribute('href').split(':')[0]),bassi:c.filter(e=>finger(e).h<43).length,spezzati:c.filter(e=>e.getBoundingClientRect().height>50).length,fuori:c.filter(e=>e.scrollWidth>e.clientWidth+1||e.getBoundingClientRect().right>innerWidth).length,nota:/conferma con il rifugio/.test(d.innerText),grigi:d.querySelectorAll('[data-contacts] [aria-disabled]').length}`);
+    ok(/Orari/.test(full.dati) && full.link.includes('tel') && full.link.includes('mailto') && !full.bassi && !full.spezzati && !full.fuori && !full.grigi && full.nota, `scheda completa: ${JSON.stringify(full)}`);
+    ok(!p.errors.length, `errori: ${p.errors}`);
+    return `senza rete, ${h.tags.name}: ${full.dati.slice(0, 160)}; ${full.link.length} contatti da toccare`;
+  },
   async 'scheda-completa'(p) {
     const D = 'document.querySelector("[data-detail-page]")', title = () => p.js(`return ${D}.querySelector('h2')?.innerText`);
     const wps = p => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`)), clear = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));

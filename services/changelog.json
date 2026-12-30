@@ -1,4 +1,8 @@
 [
+  { "version": "1.9.35", "date": "2026-12-30", "changes": [
+    ["nuovo", "Rifugi e bivacchi: telefono ed email da toccare, orari, locale invernale, prenotazione, costo, accesso, materassi e doccia, quando si sanno."],
+    ["migliorato", "Posti letto indicati per circa 100 rifugi e bivacchi in più, e punti aggiornati al 30 dicembre."]
+  ] },
   { "version": "1.9.34", "date": "2026-12-30", "changes": [
     ["migliorato", "Da vicino il segnavia dei sentieri mostra anche il numero o la sigla. Non serve scaricare di nuovo la mappa."]
   ] },

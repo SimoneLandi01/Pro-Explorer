@@ -15,6 +15,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - **Pensare alle conseguenze:** chi altro usa quel codice, dati già salvati, assenza di rete, file rovinati, versioni vecchie dell'app.
 - **Modifiche piccole e pulite:** niente codice doppio, niente aggiunte non richieste, nomi e commenti chiari.
 - **Coerenza in tutta l'app** (proprietario, 27/12/2026): prima di disegnare icone, pulsanti o gesti cercare com'è già fatto e riusare quello stesso codice. Una cosa sola per ogni significato: la stessa icona, la stessa scheda, lo stesso tocco ovunque. Niente varianti nuove senza chiederlo: confondono e rendono l'app complessa.
+- **Stessi dati su tutte le mappe** (proprietario, 30/12/2026): «le mappe cambiano, ma i dati sono gli stessi, non ci devono essere differenze». Un punto ha lo stesso simbolo, nome e scheda su Montagna, Satellite, Neve e nella Lista. Chi cambia un dato o un simbolo lo controlla su tutte.
 - **Proporre quali e quante informazioni usare** (proprietario, 30/12/2026): vale per tutto, cioè punti, meteo, tracce, funzioni, impostazioni, dati. Se per una cosa se ne possono avere tante, guardare nei dati veri che cosa esiste e proporgli tre misure (Essenziale, Completa, Tutto) con una consigliata, prima di scrivere codice: decide lui, per rendere l'app completa dove serve di più. Misure e scelte in `docs/info-disponibili.md`.
 - **Avere un parere:** segnalare rischi, contraddizioni con decisioni passate e alternative migliori, anche se scomodo. Le decisioni importanti restano sue.
 - **Rileggere il proprio lavoro** prima di consegnarlo: codice, testi mostrati nell'app e documenti. Una nota superata va corretta quando la si trova.
@@ -34,7 +35,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
   - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni svuota`; rete e modalità offline: `senza-rete offline-forzato` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
   - GPX e tracce: `scheda-traccia punti-gpx partenza ripara dislivello gpx-valido gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
   - Mappe e livelli: `sentieri legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri mappa-incompleta centro-mappe annulla-download`
-  - Scheda di un punto, segnale: `scheda scheda-completa meteo-in-ritardo quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
+  - Scheda di un punto, segnale: `scheda scheda-completa rifugio-info meteo-in-ritardo quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca ricerca-tipo rete-assente`; Lista: `lista` (posizione spenta)
   - Meteo: `meteo radar meteo-scaduto posti-meteo` (serve la rete vera)
   - Disegno percorso: `disegno disegno-avviso pulsanti`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`; pulsanti «i»: `info`

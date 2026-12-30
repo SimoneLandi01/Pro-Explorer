@@ -272,8 +272,8 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
         
         // --- EXTENDED DATA EXTRACTION ---
         // Posti letto: solo dove si dorme. In un'area picnic o a una fontana `capacity` conta altro
-        const beds = type === POIType.BIVOUAC || type === POIType.REFUGE ? el.tags.sleeping_places || el.tags.capacity : undefined;
-        const capacity = beds ? parseInt(beds) : undefined;
+        const sleep = type === POIType.BIVOUAC || type === POIType.REFUGE;
+        const capacity = sleep ? [el.tags.sleeping_places, el.tags.capacity, el.tags.beds].map(v => parseInt(v)).find(n => n > 0) : undefined;
         const operator = el.tags.operator;
         const website = el.tags.website || el.tags['contact:website'] || el.tags.url;
         const access = el.tags.access; // yes, private, permit
@@ -319,6 +319,16 @@ export const processOsmElements = (elements: any[], filterType: POIType[] | POIT
           website,
           access,
           fee,
+          ...(sleep && {
+            cost: el.tags.fee,
+            phone: [el.tags.phone, el.tags['contact:phone'], el.tags.mobile, el.tags['contact:mobile']].filter(Boolean).join(';') || undefined,
+            email: el.tags.email || el.tags['contact:email'],
+            hours: el.tags.opening_hours,
+            winterRoom: el.tags.winter_room,
+            reservation: el.tags.reservation,
+            mattress: el.tags.mattress,
+            shower: el.tags.shower,
+          }),
           material,
           hikingDifficulty,
           surfaceType,
