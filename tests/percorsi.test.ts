@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { attrKind, attrSac, attrSurface, findRoute, parseTrailGraph, snapToTrail, walkSeconds } from '../services/trailGraph';
-import { reverseWaypointLegs } from '../services/osmService';
+import { reverseStops } from '../utils/tourStops';
 import { climbWithThreshold } from '../utils/climb';
 import { graphFile } from './helpers';
 
@@ -65,7 +65,7 @@ describe('dislivello e tappe', () => {
   });
   it('invertire le tappe tiene linea retta e forma sul tratto giusto', () => {
     const wp = (id: string, extra = {}) => ({ id, name: id, lat: 0, lng: 0, altitude: null, ...extra });
-    const r = reverseWaypointLegs([wp('a'), wp('b', { straight: true, via: [[1, 1], [2, 2]] }), wp('c')] as any);
+    const r = reverseStops([wp('a'), wp('b', { straight: true, via: [[1, 1], [2, 2]] }), wp('c')] as any);
     expect(r.map((w: any) => w.id)).toEqual(['c', 'b', 'a']);
     expect(r.map((w: any) => !!w.straight)).toEqual([false, false, true]); // b→a era a→b
     expect(r[2].via).toEqual([[2, 2], [1, 1]]);

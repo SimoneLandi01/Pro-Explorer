@@ -5,6 +5,7 @@ import { readTrailGraphFile } from './offlineVectorStore';
 import type { TrailRouterRequest, TrailRouterResponse } from './trailRouter.worker';
 import type { RouteResult, TrailProfile } from './trailGraph';
 import type { MatchResult } from './trackMatch';
+import type { LoopAnswer, LoopRequest } from './loopGenerator';
 
 type Req = TrailRouterRequest extends infer T ? (T extends unknown ? Omit<T, 'id'> : never) : never;
 
@@ -71,4 +72,12 @@ export async function matchOnTrailGraph(points: [number, number][]): Promise<Mat
   const r = await call({ type: 'match', points });
   if (!r.ok) throw new Error((r as { error: string }).error);
   return r.type === 'match' ? r.result : null;
+}
+
+/** Giri ad anello dalla partenza (services/loopGenerator.ts). 'no-network': la rete dei sentieri non è scaricata. */
+export async function generateLoopsOffline(req: LoopRequest): Promise<LoopAnswer | 'no-network'> {
+  if (!(await ensureTrailRouter())) return 'no-network';
+  const r = await call({ type: 'loops', req });
+  if (!r.ok) throw new Error((r as { error: string }).error);
+  return r.type === 'loops' ? r.answer : { loops: [], why: 'nothing', ms: 0 };
 }

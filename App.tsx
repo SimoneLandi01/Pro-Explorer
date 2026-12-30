@@ -4,13 +4,13 @@
 
 import React, { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
-import { reverseWaypointLegs, fetchOsmPois, dropFarNamesakes, sameKindSamePlace, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
+import { fetchOsmPois, dropFarNamesakes, sameKindSamePlace, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
 import { kindRank, nearestOfKind, searchKindOf } from './services/searchKinds.ts';
 import { enrichPoiWithOsmAndMeta, matchesSearchCategory, normalizeSearchText, searchLocalPois, warmLocalSearch } from './services/localSearch.ts';
 import { loadPoiBundle,getLoadedBundlePois, isGridCellInBundle, formatDataDate, PoiBundleMeta } from './services/poiBundle.ts';
 import { dbService } from './services/dbService.ts';
-import { analyzeLocationPhysics, GeoAnalysis } from './services/analysisService.ts';
+import { analyzeLocationPhysics, GeoAnalysis, savedForecastAt } from './services/analysisService.ts';
 import {
   PREDEFINED_ALPINE_REGIONS,
   OfflineMapPackage,
@@ -66,7 +66,6 @@ import {
   ImageIcon,
   Zap,
   Smartphone,
-  WifiOff,
   CloudOff,
   Download,
   CheckCircle2,
@@ -77,7 +76,6 @@ import {
   Minus,
   Globe,
   RefreshCw,
-  X,
   Thermometer,
   Sunrise,
   Sunset,
@@ -174,7 +172,7 @@ import type { TrailProfile } from './services/trailGraph';
 import { setDemSampleZoom } from './services/demSample';
 import { ONLINE_DEM_MAX_ZOOM } from './services/demOnline';
 import { applySummits } from './services/summitCalibration';
-import { resetTrailRouter } from './services/trailRouting';
+import { resetTrailRouter, routeOnTrailGraph } from './services/trailRouting';
 import ScaleBar from './components/ScaleBar.tsx';
 import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, describeTrails, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
@@ -233,18 +231,20 @@ import PoiList from './components/PoiList.tsx';
 import { mapView } from './utils/mapView.ts';
 import { hourSky } from './utils/weatherText.ts';
 import { FORECAST_DAYS, forecastHour, forecastHourEnd, forecastIsOld, hourMin, isoDay, tripSeconds } from './services/departure.ts';
-import { legVia } from './utils/legShape.ts';
+import { MAX_STOPS, followTrails, moveStop, placeStop, removeStop, nameStops, outAndBack, reverseStops } from './utils/tourStops.ts';
+import { kmMarks, legsAround, lineKey } from './utils/routeMarks.ts';
 import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, trackToGpx, waypointSummits } from './services/gpxFile.ts';
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
 import SideMenu from './components/SideMenu.tsx';
-import DrawRouteBar from './components/DrawRouteBar.tsx';
+import PlannerBar, { PlannerPill, isPlannerSheet, type PlannerView } from './components/PlannerBar.tsx';
+import OfflineTag from './components/OfflineTag.tsx';
+import { agoText } from './components/SavedWeatherNote.tsx';
 import WeatherMapStrip from './components/WeatherMapStrip.tsx';
 // Menu Mappe con neve e scialpinismo: si carica a parte, serve solo nella vista mappa
 const MapsSheet = React.lazy(() => import('./components/MapsSheet.tsx'));
 const LegendPage = React.lazy(() => import('./components/LegendPage.tsx'));
 import InspectedPointCard from './components/InspectedPointCard.tsx';
-import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
 import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, freeSpaceGB, outdoorStale, outdoorToDownload, OFFLINE_TYPE_FILES, type OfflineMapType, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
@@ -457,7 +457,6 @@ export default function App() {
     key: '', results: null, pending: false, started: false,
   });
   const latestShowRemoteRef = useRef<(r: POI[]) => void>(() => {});
-  const searchContainerRef = useRef<HTMLDivElement>(null);
   const fullScreenSearchInputRef = useRef<HTMLInputElement>(null);
 
   const savePoiToRecentSearches = useCallback((poi: POI) => {
@@ -810,10 +809,13 @@ export default function App() {
   const [isLoadingTrailAnalysis, setIsLoadingTrailAnalysis] = useState(false);
 
   // --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" (MULTI-WAYPOINT ROUTE BUILDER) ---
-  const [tourWaypoints, setTourWaypoints] = useState<TourWaypoint[]>([]);
+  const [rawTourWaypoints, setRawTourWaypoints] = useState<TourWaypoint[]>([]);
+  const setTourWaypoints = useCallback((next: TourWaypoint[] | ((prev: TourWaypoint[]) => TourWaypoint[])) =>
+    setRawTourWaypoints(prev => followTrails(typeof next === 'function' ? next(prev) : next)), []);
   const tourLoadedRef = useRef(false);
-  const [isTourPlannerOpen, setIsTourPlannerOpen] = useState(false);
   const [tourLoopBack, setTourLoopBack] = useState(false);
+  /** Le tappe con i nomi giusti per l'ordine di adesso: «Partenza», «Punto 2»… (utils/tourStops.ts) */
+  const tourWaypoints = useMemo(() => nameStops(rawTourWaypoints, tourLoopBack), [rawTourWaypoints, tourLoopBack]);
   const [isComputingTour, setIsComputingTour] = useState(false);
   const [computedTourRoute, setComputedTourRoute] = useState<ComputedTourRoute | null>(null);
   const tourPlannerLayerGroupRef = useRef<MarkerGroup | null>(null);
@@ -821,6 +823,14 @@ export default function App() {
   const [isDrawingTour, setIsDrawingTour] = useState(false);
   const drawingTourRef = useRef(false);
   drawingTourRef.current = isDrawingTour;
+  // Il pianificatore è un ambiente a sé: barra, menu ⋮ oppure pannello con tappe e profilo (components/PlannerBar.tsx)
+  const [plannerView, setPlannerView] = useState<PlannerView>('bar');
+  const plannerViewRef = useRef(plannerView);
+  plannerViewRef.current = plannerView;
+  /** Tappa toccata sulla mappa (id): la barra chiede cosa farne */
+  const [pickedStop, setPickedStop] = useState<string | null>(null);
+  const pickedStopRef = useRef(pickedStop);
+  pickedStopRef.current = pickedStop;
   const [pickingHome, setPickingHome] = useState(false);
   const pickingHomeRef = useRef(pickingHome);
   /** Menu aperto, o chiuso proprio da questo tocco */
@@ -852,50 +862,33 @@ export default function App() {
     setTourWaypoints(prev => {
       const exists = prev.some(item => item.id === wp.id);
       if (exists) {
-        const next = prev.filter(item => item.id !== wp.id);
+        const next = removeStop(prev, prev.findIndex(item => item.id === wp.id));
         showToast(`Tolto dal percorso: ${wp.name}`);
-        if (next.length === 0) {
-          setIsTourPlannerOpen(false);
-          setComputedTourRoute(null);
-        }
+        if (next.length === 0) setComputedTourRoute(null);
         return next;
       }
-      if (prev.length >= 30) {
-        showToast('Massimo 30 tappe per percorso');
+      if (prev.length >= MAX_STOPS) {
+        showToast(`Massimo ${MAX_STOPS} tappe per percorso`);
         return prev;
       }
       const next = [...prev, wp];
       showToast(`Tappa ${next.length} aggiunta al percorso: ${wp.name}`);
-      if (next.length >= 2) {
-        setIsTourPlannerOpen(true);
-      }
       return next;
     });
   }, []);
 
-  const moveTourWaypoint = useCallback((index: number, direction: -1 | 1) => {
-    setTourWaypoints(prev => {
-      const targetIndex = index + direction;
-      if (targetIndex < 0 || targetIndex >= prev.length) return prev;
-      const copy = [...prev];
-      const temp = copy[index];
-      copy[index] = copy[targetIndex];
-      copy[targetIndex] = temp;
-      return copy;
-    });
-  }, []);
+  const moveTourWaypoint = useCallback((from: number, to: number) => setTourWaypoints(prev => moveStop(prev, from, to)), []);
 
   const reverseTourWaypoints = useCallback(() => {
-    setTourWaypoints(prev => reverseWaypointLegs(prev));
-    showToast('Percorso invertito');
-  }, []);
+    setTourWaypoints(prev => reverseStops(prev, tourLoopBack));
+    showToast(tourLoopBack ? 'Anello nell\'altro verso, stessa partenza' : 'Percorso invertito');
+  }, [tourLoopBack]);
 
   const clearTourPlanner = useCallback(() => {
     setTourWaypoints([]);
     setComputedTourRoute(null);
-    setIsTourPlannerOpen(false);
     setTourLoopBack(false);
-    showToast('Percorso svuotato');
+    showToast('Percorso svuotato', { label: 'Annulla', run: undoTourEdit });
   }, []);
   useEffect(() => {
     const cur = { wps: tourWaypoints, loop: tourLoopBack };
@@ -918,25 +911,15 @@ export default function App() {
   }, []);
   /** Andata e ritorno: si torna indietro per le stesse tappe */
   const outAndBackTour = useCallback(() => {
+    const next = outAndBack(tourWaypoints);
+    if (!next) { showToast(`Troppe tappe: con il ritorno sarebbero più di ${MAX_STOPS}`); return; }
     setTourLoopBack(false);
-    setTourWaypoints(prev => {
-      if (prev.length < 2) return prev;
-      const stamp = Date.now();
-      // Il ritorno verso la tappa j ripete il tratto j→j+1 dell'andata: stesso tipo (sentiero o linea retta)
-      const n = prev.length;
-      const back = prev.slice(0, -1).reverse().map((w, k) => ({
-        ...w, id: `${w.id}-rit-${stamp}-${k}`, name: `${w.name} (ritorno)`, straight: !!prev[n - 1 - k].straight,
-        via: prev[n - 1 - k].via ? [...prev[n - 1 - k].via!].reverse() : undefined,
-      }));
-      return [...prev, ...back].slice(0, 30);
-    });
+    setTourWaypoints(next);
     showToast('Andata e ritorno: aggiunto il rientro per la stessa via');
-  }, []);
+  }, [tourWaypoints]);
   const newTapId = () => `tap-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
   const moveTourWaypointTo = useCallback((index: number, lat: number, lng: number) => {
-    setTourWaypoints(prev => prev.map((w, i) => (i === index
-      ? { ...w, id: w.id.startsWith('tap-') ? w.id : newTapId(), name: w.id.startsWith('tap-') ? w.name : `Punto ${i + 1}`, lat, lng, altitude: null }
-      : w)));
+    setTourWaypoints(prev => placeStop(prev, index, lat, lng, newTapId()));
   }, []);
   /** Dito sul profilo: pallino rosso nel punto corrispondente della mappa */
   const showProfilePointOnMap = useCallback((pt: { lat: number; lng: number } | null) => {
@@ -950,7 +933,8 @@ export default function App() {
     setTourWaypoints(prev => prev.map((w, i) => (i === index ? { ...w, straight: !w.straight } : w)));
   }, []);
   const removeTourWaypointAt = useCallback((index: number) => {
-    setTourWaypoints(prev => prev.filter((_, i) => i !== index));
+    setPickedStop(null);
+    setTourWaypoints(prev => removeStop(prev, index));
     showToast('Tappa tolta · «Annulla» per rimetterla');
   }, []);
   const startDrawingTour = () => {
@@ -960,20 +944,31 @@ export default function App() {
     setSkiTour(null);
     setIsTrailsMenuOpen(false);
     setIsLayersMenuOpen(false);
-    setIsTourPlannerOpen(false);
+    setIsTrackPanelOpen(false);
+    setPlannerView('bar');
+    setPickedStop(null);
     setViewMode('map');
     setIsDrawingTour(true);
   };
-  const finishDrawingTour = () => {
-    setIsDrawingTour(false);
-    if (tourWaypoints.length >= 2) setIsTourPlannerOpen(true);
+  /** Le tappe restano: la riga verde in alto riapre il pianificatore */
+  const closePlanner = () => { setIsDrawingTour(false); setPlannerView('bar'); setPickedStop(null); };
+  /** Partenza dalla mia posizione, prima delle altre tappe */
+  const startTourHere = async () => {
+    if (!userLocation) return;
+    const { lat, lng } = userLocation;
+    const altitude = await fetchAltitudeForCoordinate(lat, lng).catch(() => null);
+    setTourWaypoints(prev => [{ id: 'gps-origin', name: 'La mia posizione', lat, lng, altitude, category: 'GPS' }, ...prev]);
   };
+  const plannerSheet = isPlannerSheet(plannerView);
+  const startDrawingTourRef = useRef(startDrawingTour);
+  startDrawingTourRef.current = startDrawingTour;
   // Posizione del mirino: al centro della mappa che si vede, tra il riquadro del tour in alto e la barra in basso
   // Luogo cercato durante il disegno: la mappa lo porta sotto il mirino e la barra propone di aggiungerlo
   const [drawPlace, setDrawPlace] = useState<{ name: string; lat: number; lng: number; altitude: number | null } | null>(null);
   const [crossPos, setCrossPos] = useState<{ x: number; y: number; barTop: number } | null>(null);
   useEffect(() => {
     if (!mapWork) { setCrossPos(null); return; }
+    if (plannerSheet) return; // pannello su: il mirino è nascosto e torna dov'era
     const measure = () => {
       const r = mapRef.current?.getContainer().getBoundingClientRect();
       if (!r) return;
@@ -990,7 +985,24 @@ export default function App() {
     const t = window.setInterval(measure, 500);
     window.addEventListener('resize', measure);
     return () => { window.clearInterval(t); window.removeEventListener('resize', measure); };
-  }, [mapWork, pickingHome, drawPlace]); // con un luogo da aggiungere la barra è più alta: il mirino si sposta
+  }, [mapWork, pickingHome, plannerSheet]);
+  // Pannello con tappe e profilo aperto: il percorso si inquadra nella mappa che resta sopra; chiudendolo si torna dov'era
+  const viewBeforeSheetRef = useRef<{ center: maplibregl.LngLat; zoom: number } | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isDrawingTour) { viewBeforeSheetRef.current = null; return; }
+    if (!plannerSheet) {
+      if (viewBeforeSheetRef.current) map.easeTo({ ...viewBeforeSheetRef.current, duration: 300 });
+      viewBeforeSheetRef.current = null;
+      return;
+    }
+    const line = computedTourRouteRef.current?.latlngs, r = map.getContainer().getBoundingClientRect(), bar = document.querySelector('[data-cross-bar]')?.getBoundingClientRect();
+    const beside = !!bar && bar.right < r.left + r.width * 0.7; // telefono in orizzontale: pannello a sinistra
+    if (!line?.length || !bar || (!beside && bar.top - r.top < 150)) return;
+    viewBeforeSheetRef.current = { center: map.getCenter(), zoom: map.getZoom() };
+    const box = line.reduce((b, [la, ln]) => b.extend([ln, la]), new maplibregl.LngLatBounds());
+    map.fitBounds(box, { padding: { top: 72, right: 28, bottom: beside ? 24 : r.bottom - bar.top + 16, left: beside ? bar.right - r.left + 24 : 28 }, maxZoom: map.getZoom(), duration: 300 });
+  }, [plannerSheet, isDrawingTour]);
   /** #root ha contain:layout: gli elementi «fixed» si misurano da lì (sotto la barra di stato), non dallo schermo. Difetto 83 */
   const rootRect = () => document.getElementById('root')!.getBoundingClientRect();
   /** Distanza del mirino dal centro della mappa: 0 se il mirino non c'è */
@@ -1014,7 +1026,7 @@ export default function App() {
   // Casa: si sceglie il punto preciso sulla mappa (docs/regole-interazione.md)
   const pickHomeOnMap = (start: { lat: number; lng: number } | null) => {
     clearInspectedLocation(); setSelectedPoi(null); setWebcams(null); setSkiTour(null);
-    setIsTrailsMenuOpen(false); setIsLayersMenuOpen(false); setIsTourPlannerOpen(false); setIsTrackPanelOpen(false);
+    setIsTrailsMenuOpen(false); setIsLayersMenuOpen(false); setIsTrackPanelOpen(false);
     setIsSettingsOpen(false); setViewMode('map'); setPickingHome(true);
     if (start) window.setTimeout(() => centerAtCrossRef.current(start.lat, start.lng, toMapZoom(17)), 600);
   };
@@ -1028,31 +1040,35 @@ export default function App() {
     setPickingHome(false);
     showToast('Casa salvata, solo su questo telefono');
   };
-  // Tocco sulla mappa mentre si disegna: tappa sul punto toccato (o sul rifugio/cima/fonte toccati)
-  const addTapWaypointRef = useRef<(tap: maplibregl.LngLat, hits: maplibregl.MapGeoJSONFeature[]) => void>(() => {});
-  addTapWaypointRef.current = (tap, hits) => {
-    let named: TourWaypoint | null = null;
+  /** Distanza massima tra dito e simbolo perché la tappa prenda quel luogo: la scritta accanto non conta */
+  const STOP_ON_PLACE_PX = 18;
+  /** Rifugio, cima o fonte sotto il dito, come tappa */
+  const stopFromHits = (tap: maplibregl.LngLat, hits: maplibregl.MapGeoJSONFeature[]): TourWaypoint | null => {
     for (const f of hits) {
       if (f.layer.id === 'ov-huts') {
         const poi = allPoisRef.current.find(p => p.id === f.properties?.id);
-        if (poi) {
-          named = { id: newTapId(), name: poi.name || poi.type, lat: poi.coordinates.lat, lng: poi.coordinates.lng, altitude: poi.altitude > 0 ? poi.altitude : null };
-          break;
-        }
+        if (poi) return { id: newTapId(), name: poi.name || poi.type, lat: poi.coordinates.lat, lng: poi.coordinates.lng, altitude: poi.altitude > 0 ? poi.altitude : null };
         continue;
       }
       const it = describeFeature(f, tap);
-      if (it && !it.line && it.title) {
-        named = { id: newTapId(), name: it.title, lat: it.lat, lng: it.lng, altitude: null };
-        break;
-      }
+      if (it && !it.line && it.title) return { id: newTapId(), name: it.title, lat: it.lat, lng: it.lng, altitude: null };
     }
+    return null;
+  };
+  // Tocco sulla mappa nel pianificatore: sulla linea la tappa va in mezzo a quel tratto (anche se lì c'è un luogo con nome:
+  // prima finiva in fondo e il percorso si allungava), altrove è la prossima
+  const addStopAtRef = useRef<(point: maplibregl.Point, onLine: boolean) => void>(() => {});
+  addStopAtRef.current = (point, onLine) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const tap = map.unproject(point), named = stopFromHits(tap, pointsAt(map, point, STOP_ON_PLACE_PX));
+    if (onLine && featureAt(map, point, [...TAPPABLE_LAYERS.tour], 10) && insertTapOnLineRef.current(tap, named)) return;
     appendTapStop(named, tap);
   };
   const appendTapStop = (named: TourWaypoint | null, tap: { lat: number; lng: number }) => {
     setTourWaypoints(prev => {
-      if (prev.length >= 30) {
-        showToast('Massimo 30 tappe per percorso');
+      if (prev.length >= MAX_STOPS) {
+        showToast(`Massimo ${MAX_STOPS} tappe per percorso`);
         return prev;
       }
       const wp = named ?? { id: newTapId(), name: prev.length === 0 ? 'Partenza' : `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null };
@@ -1063,8 +1079,8 @@ export default function App() {
   // Tappa in mezzo: trova il tratto del percorso più vicino al tocco e inserisce lì la tappa
   const computedTourRouteRef = useRef(computedTourRoute);
   computedTourRouteRef.current = computedTourRoute;
-  const insertTapOnLineRef = useRef<(tap: maplibregl.LngLat) => boolean>(() => false);
-  insertTapOnLineRef.current = tap => {
+  const insertTapOnLineRef = useRef<(tap: maplibregl.LngLat, named: TourWaypoint | null) => boolean>(() => false);
+  insertTapOnLineRef.current = (tap, named) => {
     const r = computedTourRouteRef.current;
     const br = r?.legBreaks;
     if (!r || !br || br.length < 2) return false;
@@ -1077,13 +1093,14 @@ export default function App() {
     let leg = br.length - 2;
     for (let i = 0; i < br.length - 1; i++) if (best < br[i + 1]) { leg = i; break; }
     setTourWaypoints(prev => {
-      if (prev.length >= 30) { showToast('Massimo 30 tappe per percorso'); return prev; }
+      if (prev.length >= MAX_STOPS) { showToast(`Massimo ${MAX_STOPS} tappe per percorso`); return prev; }
+      const at = named ?? { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null };
       if (leg >= prev.length - 1) {
         // tratto di rientro dell'anello: la tappa va in fondo
-        return [...prev, { id: newTapId(), name: `Punto ${prev.length + 1}`, lat: tap.lat, lng: tap.lng, altitude: null }];
+        return [...prev, { ...at, straight: prev[0].straight }];
       }
       const next = prev[leg + 1];
-      const wp: TourWaypoint = { id: newTapId(), name: 'Tappa in mezzo', lat: tap.lat, lng: tap.lng, altitude: null, straight: next.straight };
+      const wp: TourWaypoint = { ...at, straight: next.straight };
       if (next.via?.length) {
         // Tratto da traccia GPX: i punti intermedi si dividono nel punto più vicino al tocco
         let cut = 0, cutD = Infinity;
@@ -2284,11 +2301,11 @@ export default function App() {
       savePoiToRecentSearches(poi);
       if (drawingTourRef.current) {
         const { lat, lng } = poi.coordinates;
+        setPlannerView('bar'); setPickedStop(null);
         setDrawPlace({ name: poi.name || poi.type, lat, lng, altitude: poi.altitude > 0 ? poi.altitude : null });
         window.setTimeout(() => centerAtCrossRef.current(lat, lng, toMapZoom(15)), 450); // dopo che la tastiera si è chiusa
         return;
       }
-      setIsTourPlannerOpen(false); // il pianificatore aperto coprirebbe il luogo trovato
       
       addPois([poi]);
 
@@ -2401,8 +2418,8 @@ export default function App() {
     layers: isLayersMenuOpen && !isLegendOpen,
     trails: isTrailsMenuOpen,
     offline: isOfflineManagerOpen,
-    planner: isTourPlannerOpen,
-    draw: isDrawingTour,
+    planner: isDrawingTour && plannerSheet,
+    draw: isDrawingTour && !plannerSheet,
     track: isTrackSheetVisible && isTrackPanelExpanded && tracks.length > 0, // i suoi passi spiegano i pulsanti di modifica
     card: !!inspectedLocation,
     detail: isDetailPanelOpen,
@@ -2579,7 +2596,7 @@ export default function App() {
       setIsDetailPanelOpen(false);
       centerOnTrack(track, true);
     } else {
-      setIsTourPlannerOpen(true);
+      startDrawingTour();
     }
   };
 
@@ -2726,9 +2743,39 @@ export default function App() {
     updateTargetLockLine();
   }, [updateTargetLockLine, viewMode]);
 
+  // Tappa che si trascina: subito il percorso nuovo in verde, con quello di prima in grigio sotto
+  type RouteLine = ReturnType<typeof lineFeature>;
+  /** Linee dell'anteprima, dal primo spostamento fino al percorso ricalcolato */
+  const dragLinesRef = useRef<RouteLine[] | null>(null);
+  const dragRef = useRef<{ busy: boolean; next: [number, number, number] | null; turn: number }>({ busy: false, next: null, turn: 0 });
+  const previewDragRef = useRef<(i: number, lat: number, lng: number) => Promise<void>>(async () => {});
+  previewDragRef.current = async (i, lat, lng) => {
+    const d = dragRef.current, route = computedTourRouteRef.current, br = route?.legBreaks;
+    if (d.busy) { d.next = [i, lat, lng]; return; }
+    if (!route || !br) return;
+    d.busy = true;
+    const turn = d.turn, at: [number, number] = [lat, lng], legs = legsAround(tourWaypoints.length, tourLoopBack, i);
+    const spot = (k: number): [number, number] => (k === i ? at : [tourWaypoints[k].lat, tourWaypoints[k].lng]);
+    const onTrails = legs.filter(l => !tourWaypoints[l.to].straight || tourWaypoints[l.to].via?.length);
+    const found = await Promise.all(onTrails.map(l => routeOnTrailGraph([spot(l.from), spot(l.to)], tourProfile).catch(() => null)));
+    d.busy = false;
+    const map = mapRef.current;
+    if (turn !== d.turn || !map) return; // già lasciata
+    const changed = new Set(legs.map(l => l.leg)), lines = [lineFeature(route.latlngs, { kind: 'old' })];
+    for (let k = 0; k < br.length - 1; k++) if (!changed.has(k)) lines.push(lineFeature(route.latlngs.slice(br[k], br[k + 1] + 1), { kind: 'route', dashed: false }));
+    for (const l of legs) {
+      const got = found[onTrails.indexOf(l)]?.legs[0];
+      lines.push(lineFeature(got ? got.coords : [spot(l.from), spot(l.to)], { kind: 'route', dashed: !got }));
+    }
+    dragLinesRef.current = lines;
+    setOverlayData(map, OVERLAY.tour, featureCollection(lines));
+    if (d.next) { const n = d.next; d.next = null; void previewDragRef.current(...n); }
+  };
+
   // --- [MODULAR FEATURE 1.3] CALCOLO AUTOMATICO PERCORSO MULTI-TAPPA & RENDERING MAPPA ---
   useEffect(() => {
     if (tourWaypoints.length < 2) {
+      dragLinesRef.current = null;
       setComputedTourRoute(null);
       setIsComputingTour(false);
       return;
@@ -2746,7 +2793,9 @@ export default function App() {
         console.warn("Tour routing error:", err);
       })
       .finally(() => {
-        if (!cancelled) setIsComputingTour(false);
+        if (cancelled) return;
+        dragLinesRef.current = null;
+        setIsComputingTour(false);
       });
 
     return () => {
@@ -2764,23 +2813,17 @@ export default function App() {
     // 1. Percorso calcolato sui sentieri (bordo scuro + linea verde; tratteggiata se in linea retta),
     //    oppure linea provvisoria leggera durante il calcolo
     const lines = [];
-    if (tourWaypoints.length > 0 && computedTourRoute && computedTourRoute.latlngs.length >= 2) {
-      const br = computedTourRoute.legBreaks;
-      if (br && br.length === tourWaypoints.length + (tourLoopBack ? 1 : 0) && tourWaypoints.some(w => w.straight)) {
-        // Tratti in linea retta tratteggiati, quelli sui sentieri continui
-        for (let i = 0; i < br.length - 1; i++) {
-          const part = computedTourRoute.latlngs.slice(br[i], br[i + 1] + 1);
-          if (part.length >= 2) lines.push(lineFeature(part, { kind: 'route', dashed: !!tourWaypoints[i + 1]?.straight && !legVia(tourWaypoints[i], tourWaypoints[i + 1]).length }));
-        }
-      } else {
-        lines.push(lineFeature(computedTourRoute.latlngs, { kind: 'route', dashed: computedTourRoute.routingSource === 'direct_trail' }));
-      }
+    if (dragLinesRef.current && tourWaypoints.length >= 2) lines.push(...dragLinesRef.current);
+    else if (tourWaypoints.length > 0 && computedTourRoute && computedTourRoute.latlngs.length >= 2) {
+      const { drawn, latlngs, routingSource } = computedTourRoute;
+      for (const l of drawn ?? [{ coords: latlngs, dashed: routingSource === 'direct_trail' }]) lines.push(lineFeature(l.coords, { kind: 'route', dashed: l.dashed }));
     } else if (tourWaypoints.length >= 2 && isComputingTour) {
       const directLatLngs: [number, number][] = tourWaypoints.map(w => [w.lat, w.lng]);
       if (tourLoopBack) directLatLngs.push([tourWaypoints[0].lat, tourWaypoints[0].lng]);
       lines.push(lineFeature(directLatLngs, { kind: 'draft' }));
     }
-    setOverlayData(map, OVERLAY.tour, featureCollection(lines));
+    const marks = tourWaypoints.length >= 2 && computedTourRoute && !dragLinesRef.current ? kmMarks(computedTourRoute.points) : [];
+    setOverlayData(map, OVERLAY.tour, featureCollection([...lines, ...marks.map(m => ({ type: 'Feature' as const, properties: { kind: 'km', label: `${m.km} km` }, geometry: { type: 'Point' as const, coordinates: [m.lng, m.lat] } }))]));
 
     // 2. Marker numerati per ciascuna tappa (1, 2, 3...)
     tourWaypoints.forEach((wp, idx) => {
@@ -2811,13 +2854,16 @@ export default function App() {
       group.add(new ProMarker(map, [wp.lat, wp.lng], wpIcon, {
         zIndex: 12000 + idx * 10,
         onClick: () => {
-          if (!drawingTourRef.current) setIsTourPlannerOpen(true);
-          else if (!menuJustClosedRef.current()) removeTourWaypointAt(idx); // il tocco che chiude un menu non toglie tappe
+          if (!drawingTourRef.current) startDrawingTourRef.current();
+          else if (menuJustClosedRef.current()) return; // il tocco che chiude un menu non fa altro
+          setPlannerView('bar');
+          setPickedStop(wp.id);
         },
-        onDragEnd: (lat, lng) => moveTourWaypointTo(idx, lat, lng),
+        onDrag: (lat, lng) => void previewDragRef.current(idx, lat, lng),
+        onDragEnd: (lat, lng) => { dragRef.current.turn++; dragRef.current.next = null; moveTourWaypointTo(idx, lat, lng); },
       }));
     });
-  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady, isComputingTour, moveTourWaypointTo, removeTourWaypointAt]);
+  }, [tourWaypoints, computedTourRoute, tourLoopBack, isMapReady, isComputingTour, moveTourWaypointTo]);
 
   useEffect(() => {
     updateTourPlannerLayer();
@@ -2844,17 +2890,21 @@ export default function App() {
       points: computedTourRoute.points,
       stats: { ...computedTourRoute.stats, profileUnknown: computedTourRoute.profileUnknown },
       color: TRACK_COLORS[tracks.length % TRACK_COLORS.length],
+      plan: { stops: tourWaypoints, loop: tourLoopBack, key: lineKey(computedTourRoute.latlngs) },
     };
 
     setTracks(prev => [...prev, newTrack]);
     setFocusedTrackId(newTrack.id);
+    // Le tappe sono salvate con la traccia («Modifica i punti» le riapre): il pianificatore torna vuoto
+    closePlanner();
+    setTourWaypoints([]);
+    setTourLoopBack(false);
     setFilterByTrack(true);
     setIsTrackPanelOpen(true);
     setIsTrackPanelExpanded(false);
-    setIsTourPlannerOpen(false);
     setIsDetailPanelOpen(false);
     centerOnTrack(newTrack, true);
-    showToast('Percorso aggiunto alle tue tracce');
+    showToast('Salvato in «I miei percorsi»');
   }, [computedTourRoute, tourWaypoints, tourLoopBack, tracks.length]);
 
   // Esporta il percorso pianificato (Tappe + Tracciato completo sui sentieri con quote DEM) in un file .GPX standard
@@ -3151,7 +3201,7 @@ export default function App() {
     setIsExitConfirmOpen(false); setIsSosOpen(false); setIsSportMenuOpen(false); setIsListOrderOpen(false); setIsLegendOpen(false);
     setIsOfflineManagerOpen(false); setShowSuggestions(false); setIsWeatherPanelOpen(false); setIsLayersMenuOpen(false);
     setWebcams(null); setSkiTour(null); clearInspectedLocation(); setSelectedPoi(null);
-    setPickingHome(false); setIsDrawingTour(false); setIsTourPlannerOpen(false); // le tappe restano salvate
+    setPickingHome(false); closePlanner(); setOfflineOpen(false); // le tappe restano salvate
   };
   openGpxFromOutsideRef.current = file => { closeAllForMap(); loadGpxFile(file); };
   useEffect(() => {
@@ -3693,10 +3743,9 @@ export default function App() {
             if (pickingHomeRef.current) { centerAtCrossRef.current(e.lngLat.lat, e.lngLat.lng); return; }
             // Disegno del percorso: il tocco mette una tappa
             if (drawingTourRef.current) {
-              const hits = pointsAt(map, e.point);
-              // Tocco sulla linea del percorso (non su un punto con nome): tappa in mezzo a quel tratto
-              if (!hits.length && featureAt(map, e.point, [...TAPPABLE_LAYERS.tour], 10) && insertTapOnLineRef.current(e.lngLat)) return;
-              addTapWaypointRef.current(e.lngLat, hits);
+              // Menu, pannello o tappa scelta: il primo tocco li chiude e basta
+              if (plannerViewRef.current !== 'bar' || pickedStopRef.current) { setPlannerView('bar'); setPickedStop(null); return; }
+              addStopAtRef.current(e.point, true);
               return;
             }
             // Webcam (solo in prova): basta un tocco, l'icona è un pulsante
@@ -3898,6 +3947,19 @@ export default function App() {
     if (isOffline) void caches.open(TILE_CACHE_NAME).then(c => c.keys()).then(k => setHasSavedAreas(k.length > 0), () => {});
   }, [isOffline]);
   const [mapMissing, setMapMissing] = useState(false);
+  /** Pannello della targhetta «Senza rete» */
+  const [offlineOpen, setOfflineOpen] = useState(false);
+  useEffect(() => { if (!isOffline) setOfflineOpen(false); }, [isOffline]);
+  /** Senza rete: quando è stata scaricata la previsione più vicina al centro della mappa */
+  const [savedWeatherAt, setSavedWeatherAt] = useState<number | null>(null);
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !isOffline) return;
+    const check = () => { const c = map.getCenter(); setSavedWeatherAt(savedForecastAt(c.lat, c.lng)); };
+    check();
+    map.on('moveend', check);
+    return () => { map.off('moveend', check); };
+  }, [isOffline, isMapReady]);
   const hasOldAreas = isOffline && hasSavedAreas && !(outdoorInfo.vector && !outdoorInfo.vector.damaged), hasZones = !!outdoorInfo.zones;
   const useSavedAreas = hasOldAreas && (!hasZones || mapMissing);
 
@@ -4723,13 +4785,19 @@ export default function App() {
   };
   /** La traccia diventa tappe del pianificatore (tratti in linea retta): si spostano, tolgono o rifanno sui sentieri. */
   const editTrackInPlanner = (t: LoadedTrack) => {
+    const plan = t.plan?.key === lineKey(t.latlngs) ? t.plan : null;
+    if (plan) {
+      setTourLoopBack(plan.loop);
+      setTourWaypoints(plan.stops);
+      startDrawingTour();
+      return;
+    }
     const wps = trackToWaypoints(t);
     if (wps.length < 2) return;
     setTourLoopBack(false);
     setTourWaypoints(wps);
-    setIsTrackPanelOpen(false);
     startDrawingTour();
-    showToast(`${wps.length} punti dalla traccia: trascinali, toccali per toglierli o cambia i tratti in «Sentiero»`);
+    showToast(`${wps.length} tappe dalla traccia: i tratti che cambi seguono i sentieri`);
   };
   const trackEditBar = currentStatsTrack ? (
     <TrackEditBar
@@ -4758,6 +4826,13 @@ export default function App() {
     if (!anchor) return undefined;
     const r = anchor.getBoundingClientRect();
     return Math.max(220, Math.min(window.innerHeight - 115, Math.round(r.bottom + 144 - 70)));
+  };
+
+  /** Ricerca a tutto schermo, dal pulsante in alto e dall'elenco delle tappe */
+  const openSearch = () => {
+    setOfflineOpen(false);
+    setShowSuggestions(true);
+    window.setTimeout(() => fullScreenSearchInputRef.current?.focus(), 40);
   };
 
   // ---- Tasto "Indietro" di Android / gesto indietro ----
@@ -4803,7 +4878,7 @@ export default function App() {
   useEffect(() => { if (skiTour) setWebcams(null); }, [skiTour]);
   // Anche i menu Percorsi e Livelli: portano la colonna dei pulsanti sopra la scheda
   useEffect(() => { if (isTrailsMenuOpen || isLayersMenuOpen) { setSkiTour(null); setWebcams(null); } }, [isTrailsMenuOpen, isLayersMenuOpen]);
-  const hideSide = (!showSuggestions && trackEditActive) || profileTouching;
+  const hideSide = (!showSuggestions && trackEditActive) || profileTouching || (isDrawingTour && plannerSheet);
   const hiddenCls = 'opacity-0 invisible pointer-events-none';
   // Solo i menu bloccano il tocco: il tocco che chiude un menu non cambia i pulsanti
   const menuOpen = isLayersMenuOpen || isTrailsMenuOpen || isSportMenuOpen || isSidebarOpen || !!tapChoices;
@@ -4838,7 +4913,7 @@ export default function App() {
     isTrailsMenuOpen ||
     isSportMenuOpen ||
     isListOrderOpen ||
-    isTourPlannerOpen ||
+    offlineOpen ||
     (recorder.open && recorder.status.state !== 'none') ||
     mapWork ||
     !!inspectedLocation ||
@@ -4902,8 +4977,10 @@ export default function App() {
     if (selectedPoi) { setSelectedPoi(null); if (viewMode === 'map') return true; }
     // Disegno del percorso: Indietro chiude il disegno (come «Fine»), non l'app
     if (pickingHome) { setPickingHome(false); return true; }
-    if (isDrawingTour) { finishDrawingTour(); return true; }
-    if (isTourPlannerOpen) { setIsTourPlannerOpen(false); return true; }
+    if (offlineOpen) { setOfflineOpen(false); return true; }
+    if (isDrawingTour && pickedStop) { setPickedStop(null); return true; }
+    if (isDrawingTour && plannerView !== 'bar') { setPlannerView('bar'); return true; }
+    if (isDrawingTour) { closePlanner(); return true; }
     if (viewMode === 'list') { setViewMode('map'); return true; }
     return false;
   };
@@ -5029,47 +5106,10 @@ export default function App() {
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
            <div data-map-work={mapWork || undefined} className={`relative z-[2900] has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} {pendingUpdate && viewMode === 'map' && <UpdateDot />} </button>
-             <div ref={searchContainerRef} className="flex-1 min-w-0 relative shadow-xl">
-               <form onSubmit={handleGlobalSearch} className="w-full relative">
-                 <Search className="absolute left-2.5 sm:left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-zinc-400 pointer-events-none"/>
-                 <input
-                   type="text"
-                   value={searchQuery}
-                   onChange={e => {
-                     setSearchQuery(e.target.value);
-                     setShowSuggestions(true);
-                   }}
-                   onFocus={() => {
-                     setShowSuggestions(true);
-                     setTimeout(() => fullScreenSearchInputRef.current?.focus(), 40);
-                   }}
-                   data-tour="search"
-                   placeholder={isOffline ? "Cerca (offline)" : "Cerca un luogo"}
-                   className="w-full h-10 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl pl-8 pr-7 sm:pl-10 sm:pr-10 text-[13px] sm:text-sm focus:ring-2 focus:ring-orange-500 outline-none text-zinc-200 placeholder:text-zinc-500 transition-all cursor-text"
-                 />
-                 {isGlobalSearching || isRemoteAutocompleteLoading ? (
-                   // Il centraggio sta sul contenitore: animate-spin sovrascrive transform e la rotellina saliva e scendeva
-                   <span className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 flex items-center justify-center pointer-events-none">
-                     <Loader2 className="w-4 h-4 text-orange-500 animate-spin"/>
-                   </span>
-                 ) : searchQuery.length > 0 ? (
-                   <button
-                     type="button"
-                     onClick={() => {
-                       setSearchQuery('');
-                       setSearchOsmSubkindFilter('all');
-                       setActiveSuggestionIndex(-1);
-                     }}
-                     className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800 transition-colors cursor-pointer"
-                     title="Cancella ricerca"
-                   >
-                     <X size={14} />
-                   </button>
-                 ) : isOffline ? (
-                   <WifiOff className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500"/>
-                 ) : null}
-               </form>
-             </div>
+             <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
+               <Search size={18}/>
+             </button>
+             {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="flex-1" />}
 
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
              <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation }} />
@@ -5167,15 +5207,15 @@ export default function App() {
             </div>
           )}
 
-          {recorder.status.state !== 'none' && (
+          {recorder.status.state !== 'none' && !isDrawingTour && (
             <RecordCard status={recorder.status} open={recorder.open} setOpen={recorder.setOpen} pace={walkSpeeds} saving={recorder.saving} onCommand={recorder.command} onSave={recorder.save} onDiscard={recorder.discard} />
           )}
 
           {/* --- [MODULAR FEATURE 4] TACTICAL COMPASS & TARGET LOCK HUD PILL --- */}
-          <TargetLockCard {...{ currentStatsTrack, inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings }} />
+          {!isDrawingTour && <TargetLockCard {...{ currentStatsTrack, inspectedLocation, mapRef, mapViewState, setTargetLock, showToast, targetLock, userHeading, userLocation, userSettings }} />}
 
-          {/* --- [MODULAR FEATURE 1.3] PIANIFICATORE RAPIDO "AGGIUNGI AL TOUR" HUD & DRAWER --- */}
-          {!isDrawingTour && !isTrackPanelOpen && <TourPlannerPanel {...{ clearTourPlanner, computedTourRoute, exportPlannedTourToGpx, isComputingTour, isDrawingTour, isTourPlannerOpen, mapRef, moveTourWaypoint, promoteTourToActiveTrack, reverseTourWaypoints, setIsLayersMenuOpen, setIsTourPlannerOpen, setIsTrailsMenuOpen, setTourLoopBack, setTourPace, setTourWaypoints, showProfilePointOnMap, showToast, startDrawingTour, toggleLegStraight, toggleWaypointInTour, tourLoopBack, tourPace, tourWaypoints, userLocation }} />}
+          {/* Percorso cominciato e non salvato: una riga per riprenderlo */}
+          {!isDrawingTour && !pickingHome && !isTrackPanelOpen && <PlannerPill stops={tourWaypoints} loop={tourLoopBack} route={computedTourRoute} computing={isComputingTour} onOpen={startDrawingTour} onClear={clearTourPlanner} />}
         </header>
 
         {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
@@ -5238,14 +5278,7 @@ export default function App() {
                    {/* Senza rete il numero di prima sembrerebbe attuale: il pannello mostra la previsione salvata con la sua data */}
                    {isOffline && !cardPoint && (
                      <button type="button" data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
-                       <WifiOff size={16} className="text-zinc-400" />
-                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-[10px] leading-tight text-zinc-400">solo salvato</span></span>
-                     </button>
-                   )}
-                   {mapMissing && !useSavedAreas && !cardPoint && (
-                     <button type="button" data-map-missing onClick={() => setIsOfflineManagerOpen(true)} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
-                       <WifiOff size={16} className="text-orange-300" />
-                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Mappa</span><span className="block text-[10px] leading-tight text-zinc-400">qui non salvata</span></span>
+                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-[10px] leading-tight text-zinc-400">{savedWeatherAt === null ? 'non salvato qui' : `salvato ${agoText(savedWeatherAt)}`}</span></span>
                      </button>
                    )}
                    {centerWeather && !isOffline && !cardPoint && (
@@ -5309,10 +5342,10 @@ export default function App() {
         )}
 
         {/* Floating Radar Player Bar */}
-        <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen} {...radar} onClose={() => setWeatherOverlayActive(false)} />
+        <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen && !isDrawingTour} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10, flexDirection: crossPos.barTop < 330 && window.innerHeight > 480 ? 'row' : undefined } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+          <div data-map-side data-planner={isDrawingTour || undefined} data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen || isTrailsMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
              {/* Rilievo 3D con un tocco (richiesta del 22/12/2026).
                  after: allarga l'area da toccare a 48 px. Con lo schermo basso (orizzontale) sta a sinistra della colonna, che è già piena */}
              <button
@@ -5380,11 +5413,11 @@ export default function App() {
                     )}
                   </div>
                )}
-               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) { setIsLayersMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Percorsi"> <Footprints size={20}/> </button>
+               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) setIsLayersMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Percorsi"> <Footprints size={20}/> </button>
              </div>
              
              <div ref={layersMenuRef} className="relative">
-               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) { setIsTrailsMenuOpen(false); setIsTourPlannerOpen(false); } }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
+               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) setIsTrailsMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             
             <button
@@ -5410,7 +5443,7 @@ export default function App() {
         )}
       </main>
 
-      {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && (
+      {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && !isDrawingTour && (
         <div className="fixed left-3 right-3 top-[76px] z-[3500] mx-auto max-w-sm rounded-2xl border border-orange-500/60 bg-zinc-900/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
           <div className="flex items-start gap-2.5">
             <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-300" />
@@ -5437,7 +5470,7 @@ export default function App() {
       )}
 
       {pickingHome && <HomeBar onConfirm={confirmHome} onCancel={() => setPickingHome(false)} />}
-      {mapWork && viewMode === 'map' && crossPos && (() => {
+      {mapWork && viewMode === 'map' && crossPos && !plannerSheet && (() => {
         // Mirino fisso al centro della mappa visibile: con i guanti si sposta la mappa e si preme «Aggiungi»
         return (
           <div
@@ -5453,7 +5486,25 @@ export default function App() {
         );
       })()}
 
-      <DrawRouteBar {...{ drawPlace, addDrawPlace, clearDrawPlace: () => setDrawPlace(null), addTapWaypointRef, computedTourRoute, crossPos, drawStraight, finishDrawingTour, isComputingTour, isDrawingTour, mapRef, outAndBackTour, reverseTourWaypoints, setDrawStraight, setTourLoopBack, setTourProfile, showProfilePointOnMap, tourHistoryLen, tourLoopBack, tourProfile, tourWaypoints, undoTourEdit }} />
+      {isDrawingTour && viewMode === 'map' && (
+        <PlannerBar
+          view={plannerView} setView={v => { setPlannerView(v); setPickedStop(null); }}
+          stops={tourWaypoints} loop={tourLoopBack} route={computedTourRoute} computing={isComputingTour}
+          profile={tourProfile} setProfile={setTourProfile} straight={drawStraight} setStraight={setDrawStraight} pace={tourPace} setPace={setTourPace}
+          canUndo={tourHistoryLen > 0} place={drawPlace} onAddPlace={addDrawPlace} onDropPlace={() => setDrawPlace(null)}
+          picked={pickedStop && tourWaypoints.some(w => w.id === pickedStop) ? tourWaypoints.findIndex(w => w.id === pickedStop) : null} onDropPick={() => setPickedStop(null)}
+          onAddAtCross={() => {
+            const r = mapRef.current?.getContainer().getBoundingClientRect();
+            if (r && crossPos) addStopAtRef.current(new maplibregl.Point(crossPos.x - r.left, crossPos.y - r.top), false);
+          }}
+          onUndo={undoTourEdit} onReverse={reverseTourWaypoints} onOutAndBack={outAndBackTour} onToggleLoop={() => setTourLoopBack(v => !v)}
+          onStartHere={userLocation && !tourWaypoints.some(w => w.id === 'gps-origin') ? startTourHere : undefined}
+          onClear={clearTourPlanner} onExport={exportPlannedTourToGpx} onSave={promoteTourToActiveTrack} onClose={closePlanner} onSearch={openSearch}
+          onMove={moveTourWaypoint} onRemove={removeTourWaypointAt} onToggleStraight={toggleLegStraight}
+          onShow={w => { viewBeforeSheetRef.current = null; setPlannerView('bar'); centerAtCrossRef.current(w.lat, w.lng, toMapZoom(14)); }}
+          onProfilePoint={showProfilePointOnMap}
+        />
+      )}
 
       {permissionsOpen && !isSosOpen && <PermissionWelcome onClose={closePermissions} />}
       {whatsNew && !isSosOpen && <WhatsNew releases={whatsNew} onClose={() => closeWhatsNew()} onShowAll={() => closeWhatsNew('all')}

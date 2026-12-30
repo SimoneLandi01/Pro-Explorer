@@ -1,5 +1,7 @@
 # Nuovo planner dei tour (passo 7)
 
+**Storico.** Fatto a dicembre 2026 e poi rifatto con la 1.10.0: vale `docs/gruppo-6-pianificatore.md`.
+
 Proposta scritta il 16/12/2026 dopo aver provato il planner di Komoot sul telefono.
 
 ## Cosa fa bene Komoot

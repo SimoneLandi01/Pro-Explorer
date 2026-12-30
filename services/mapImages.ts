@@ -158,6 +158,9 @@ const loadSvg = (svg: string) =>
     img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
   });
 
+/** Verso del percorso del pianificatore, lungo la linea verde */
+const TOUR_ARROW = '<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20"><path d="M7 4l6 6-6 6" fill="none" stroke="#fff" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+
 /** Trama ripetibile 32x32 disegnata con una funzione sul canvas. */
 const texture = (draw: (ctx: CanvasRenderingContext2D) => void): ImageData => {
   const c = document.createElement('canvas');
@@ -197,6 +200,7 @@ export const prepareMapImages = (): Promise<void> => {
     ready = (async () => {
       makeTextures();
       cache.set('poi-lake', await loadSvg(LAKE_ICON));
+      cache.set('poi-tour-arrow', await loadSvg(TOUR_ARROW));
       await Promise.all(Object.entries(POI_ICONS).map(async ([id, { icon, color }]) => {
         cache.set(id, await loadSvg(svgIcon(icon, color)));
       }));

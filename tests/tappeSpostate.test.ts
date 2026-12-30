@@ -18,6 +18,7 @@ describe('forma di un tratto da GPX', () => {
   });
   it('calcolo e disegno usano la stessa regola', () => {
     expect(fs.readFileSync('services/osmService.ts', 'utf8')).toMatch(/\.\.\.legVia\(a, b\)/);
-    expect(fs.readFileSync('App.tsx', 'utf8')).toMatch(/dashed: .*straight && !legVia\(/);
+    expect(fs.readFileSync('services/osmService.ts', 'utf8')).toMatch(/dashed: !legVia\(/);
+    expect(fs.readFileSync('App.tsx', 'utf8')).toMatch(/drawn \?\?/);
   });
 });

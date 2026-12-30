@@ -7,16 +7,16 @@ let graph: { snapped: []; legs: Leg[] } | null = null;
 vi.mock('../services/demSample', () => ({ profileDemZoom: () => 12, elevationsFromDem: async (p: unknown[]) => p.map(() => 1500) }));
 vi.mock('../services/trailRouting', () => ({ routeOnTrailGraph: async () => graph }));
 const { computeHikingTourRoute } = await import('../services/osmService');
-const { default: DrawRouteBar } = await import('../components/DrawRouteBar');
+const { default: PlannerBar } = await import('../components/PlannerBar');
 
 const stops = [46.48, 46.49, 46.5].map((lat, i) => ({ id: `t${i}`, name: `Tappa ${i}`, lat, lng: 11.8, altitude: null }));
 const leg = (i: number): Leg => ({ coords: [[stops[i].lat, 11.8], [stops[i + 1].lat, 11.8]], lengthM: 1112, upM: 0, downM: 0, seconds: 900, parts: [] });
 const coordinates = Array.from({ length: 30 }, (_, i) => [11.8, 46.48 + (0.02 * i) / 29, 1500]);
 let online = true;
 const route = () => computeHikingTourRoute(stops, false, 'hike');
-const bar = async (tourProfile = 'hike', isComputingTour = false) => {
-  const props = { computedTourRoute: await route(), tourWaypoints: stops, isDrawingTour: true, tourProfile, isComputingTour, addTapWaypointRef: {}, mapRef: {}, tourHistoryLen: 0 };
-  return renderToStaticMarkup(<DrawRouteBar {...(props as unknown as Parameters<typeof DrawRouteBar>[0])} />);
+const bar = async (profile = 'hike', computing = false) => {
+  const props = { view: 'bar', route: await route(), stops, profile, computing, place: null, picked: null };
+  return renderToStaticMarkup(<PlannerBar {...(props as unknown as Parameters<typeof PlannerBar>[0])} />);
 };
 
 describe('avviso «Escursionismo»', () => {

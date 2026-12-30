@@ -234,3 +234,11 @@ Quando un problema è risolto, sposta la riga in "Risolti" e scrivi la data.
 | 202 | Pendenze ed esposizione senza rete | Dove il rilievo fine non era salvato si usava quello della vista generale (oltre 200 m per punto): i versanti ripidi sembravano dolci. Ora non si colora niente. Prova: `tests/pendenze.test.ts` | 2026-12-30 |
 | 203 | Download ricominciato da capo | Se si ricominciava mentre un pezzo era in arrivo, il resto del pezzo poteva finire nel file nuovo. Ora chi scaricava si ferma. Prova: `DownloadQueueTest` | 2026-12-30 |
 | 204 | Rete tornata a mappa ferma | Ricomparivano sentieri e strade, non curve di livello, ombre e pendenze, finché non si spostava la mappa. Ora si richiedono tutte. Prova: `tests/zoom.test.ts` | 2026-12-30 |
+| 205 | Pianificatore: barra che cresce | Con due tappe la barra passava da 221 a 329 px: il mirino si spostava e i tocchi finivano sulla barra. Ora è alta sempre uguale (129), gli avvisi stanno sopra. Prova: scenario `pianificatore` | 2026-12-30 |
+| 206 | Pianificatore: ordine delle tappe | Due freccine da 20 punti, una posizione per volta. Ora si trascina la maniglia. Prova: scenario `pianificatore`, `tests/tappe.test.ts` | 2026-12-30 |
+| 207 | Pianificatore: tappa che salta | Toccando la scritta di una cima la tappa finiva sulla cima, anche lontana. Ora conta solo il simbolo entro 18 px dal dito. Prova: `tests/segniPercorso.test.ts` | 2026-12-30 |
+| 208 | Pianificatore: tocco sulla linea | Se vicino c'era un nome, la tappa andava in fondo e il percorso si allungava. Ora va in mezzo al tratto toccato. Prova: scenario `pianificatore` | 2026-12-30 |
+| 209 | Pianificatore: nome vecchio | Una tappa con il nome di un rifugio, trascinata altrove, lo teneva. Ora prende il nome della posizione. Prova: `tests/tappe.test.ts` | 2026-12-30 |
+| 210 | Pianificatore: tappa tolta per sbaglio | Un tocco sul numero la toglieva subito. Ora compare «Togli». Prova: scenario `pianificatore` | 2026-12-30 |
+| 211 | Pianificatore: linee dritte | Tra pezzi di sentieri isolati o tappe a più di 400 m il percorso andava dritto anche quando si poteva seguire un sentiero. Prova: `tests/percorsi.test.ts`, `tests/tappeSpostate.test.ts` | 2026-12-30 |
+| 212 | Pianificatore: «Inverti» | I nomi «Punto 2» restavano sulla tappa di prima e un anello cambiava partenza. Prova: `tests/tappe.test.ts` | 2026-12-30 |

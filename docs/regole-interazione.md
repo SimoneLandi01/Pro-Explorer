@@ -17,11 +17,11 @@ I «pulsanti» sono: barra in alto, filtri attivi (chip), colonna a destra, mete
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
 2. **Si apre una scheda** (pressione lunga): la scheda è larga come lo schermo e i pulsanti le salgono sopra, come con la scheda della traccia (proprietario, 30/12/2026; prima la scheda lasciava libera la colonna). Se manca il posto spariscono solo + e −. Con la scheda allargata i pulsanti restano sotto: si riduce o si chiude la scheda.
 3. **Spostare, zoomare, ruotare la mappa** non cambia i pulsanti.
-4. **Mentre si disegna un percorso** il tocco mette le tappe, quindi i pulsanti utili restano sempre premibili: ricerca, Filtri, 3D, Mappe, SOS, posizione, sopra la barra di disegno. Spariscono quelli che portano fuori dalla mappa (lista, omino), le tracce e + −. Un luogo cercato va sotto il mirino e la barra propone «Aggiungi …».
+4. **Il pianificatore è un ambiente a sé** (proprietario, 30/12/2026). Il tocco sulla mappa mette le tappe; con un menu, il pannello o una tappa scelta aperti, il primo tocco li chiude e basta. Restano ricerca, Filtri, 3D, Mappe e posizione, sopra la barra. Non ci sono Lista, omino, percorsi, + −, SOS e meteo: si ritrovano chiudendolo con la X, e le tappe restano in sospeso nella riga verde in alto. La barra è alta sempre uguale, così il mirino sta fermo: avvisi e domande («Aggiungi …», «Togli») compaiono sopra la barra. Indietro chiude una cosa alla volta.
    **Mentre si sceglie la casa** resta la colonna a destra (Mappe, 3D, SOS, posizione).
    **Taglia, unisci o ripara traccia e dito sul profilo**: i pulsanti spariscono e tornano da soli a lavoro finito.
    Il tocco che chiude un menu non fa altro: non mette e non toglie tappe.
-5. **Ricerca aperta**: la barra in alto è sempre visibile.
+5. **Ricerca**: un pulsante quadrato uguale su Mappa e Lista, arancione se c'è un testo cercato; apre la ricerca a tutto schermo. **Ricerca aperta**: la barra in alto è sempre visibile.
 
 ## Tocco e pressione lunga
 
@@ -61,7 +61,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Pulsante «i» | spiega una funzione poco comune: «i» grigia a destra del nome, tocco da 44, apre dal basso una scheda con A cosa serve, Da dove viene, Cosa non dice. Non cambia mai la voce accanto; X, tocco fuori o Indietro tornano a quello che c'era sotto. Gli avvisi di sicurezza restano sulla schermata, non dentro la «i» | `InfoButton` in `components/PanelUi.tsx`, `services/infoTexts.ts` |
 | Posti del meteo | elenco a parte dai preferiti: mai la stella, che vuol dire preferito. Striscia in alto nel Meteo, un tocco apre la previsione; «Aggiungi» e «Togli» accanto al nome | `components/WeatherPlaces.tsx` |
 | Cercare un luogo dentro l'app | nome, poi tipo, quota e paese; non usa la rete. Lo stesso per «Casa» e Meteo | `components/PlaceSearch.tsx` |
-| Senza rete | ciò che senza rete non mostra niente resta al suo posto, grigio, con scritto «Serve la rete»; mai nascosto (29/12/2026). Se era acceso si può ancora spegnere, la «i» resta premibile. Chi ha dati salvati non si spegne: dice quanto sono vecchi. Un sito si apre solo con `SiteLink` | `off` di `Tile`, `NEEDS_NET` e `OFF_LOOK` in `components/PanelUi.tsx`, `components/SiteLink.tsx`, `hooks/useOnline.ts` |
+| Senza rete | ciò che senza rete non mostra niente resta al suo posto, grigio, con scritto «Serve la rete»; mai nascosto (29/12/2026). Se era acceso si può ancora spegnere, la «i» resta premibile. Chi ha dati salvati non si spegne: dice quanto sono vecchi. In alto un solo segnale, la targhetta «Senza rete» o «Modalità offline» (arancione se qui la mappa non è salvata): toccandola dice che cosa funziona (30/12/2026). Un sito si apre solo con `SiteLink` | `off` di `Tile`, `NEEDS_NET` e `OFF_LOOK` in `components/PanelUi.tsx`, `components/SiteLink.tsx`, `hooks/useOnline.ts` |
 | Aggiornamento pronto | un pallino arancione solo: sulla mappa sul pulsante della Lista, nella Lista sull'ingranaggio delle Impostazioni. Mai sull'omino (28/12/2026) | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
 | Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |

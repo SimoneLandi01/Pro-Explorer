@@ -7,6 +7,30 @@ Scheda preparata il 30/12/2026, prima di iniziare. Com'è fatto oggi: `docs/pian
 - **Richiesta 32:** da una partenza generare un giro con dislivello, distanza, tempo e difficoltà voluti, che passi per certi punti.
 - **Difetti che ha visto:** riordinare le tappe è poco pratico; invertendo la direzione le tappe si mescolano; dopo la seconda tappa la barra cresce e il mirino si sposta.
 
+- **30/12/2026, durante il lavoro:** «è da rivedere quasi tutto il pianificatore, simile a Komoot e magari lo miglioriamo: Inverti, Andata e ritorno, Escursionismo in un pulsante con i tre puntini. Abbiamo carta bianca su tutto».
+- **30/12/2026:** provare a spostare i punti sulla mappa, metterne uno prima di un altro, aggiungerne in mezzo: «capitava che tirasse linee dritte tra i punti».
+
+- **30/12/2026:** provare Komoot e i giri ad anello a fondo, «fai tutte le analisi che servono, poi decidiamo cosa fare nella nostra app».
+
+- **30/12/2026:** la barra di ricerca può diventare un pulsante quadrato su tutte le schermate; rivedere lo stato senza rete. Proposta nello studio.
+
+## Scelte del proprietario (30/12/2026)
+
+- Misura **Tutto** di `docs/studio-pianificatore.md`: dislivello, punti obbligati, tre giri a confronto, direzione, cime o rifugi preferiti, quanta strada, fondo e acqua sul giro, meteo lungo il percorso, più giorni.
+- Il pianificatore è **un ambiente a sé**: mentre è aperto non servono SOS, percorsi, meteo e gli altri pulsanti dell'app. Restano ricerca, **Filtri** (richiesti dal proprietario il 30/12/2026: servono a scegliere le tappe), Mappe, 3D e posizione.
+- Ricerca: pulsante quadrato su tutte le schermate. Senza rete: una sola targhetta in alto. Approvati come proposti nello studio.
+
+## Passi
+
+1. Pianificatore nuovo (barra bassa, menu con tre puntini, elenco con maniglia), i sei difetti, ricerca e targhetta. **Fatto con la 1.10.0** (30/12/2026). Com'è fatto:
+   - Una schermata sola, `isDrawingTour`; `plannerView` dice se è aperta la barra, il menu o il pannello. Il vecchio `isTourPlannerOpen` non c'è più.
+   - «Salva» mette nella traccia anche il piano (`plan`: tappe, anello, chiave della linea): «Punti» riapre le stesse tappe finché la linea non è stata tagliata, invertita o riparata.
+   - Tappa trascinata: anteprima con `routeOnTrailGraph` sui soli tratti toccati, percorso di prima in grigio (strato `ov-tour-old`).
+   - Pannello aperto: fondo pieno, pulsanti a destra nascosti, percorso inquadrato nella mappa che resta sopra (richiesta del proprietario, 30/12/2026).
+   - Verso e chilometri: strati `ov-tour-arrow` e `ov-tour-km`; tratti ripetuti: `utils/routeMarks.ts`.
+2. Generatore di giri (`services/loopGenerator.ts`), anche senza rete.
+3. Meteo, fondo, acqua e rifugi lungo il percorso, più giorni.
+
 ## Ordine
 
 1. Riprodurre i tre difetti sul telefono, trovarne la causa e correggerli, ognuno con la sua prova.

@@ -161,15 +161,63 @@ const S = {
     return `${n} rifugi, scelta ricordata, versanti ${sides}, acqua vicina ${water}, «Nessuno» = 0; dalla Lista ${inFile} punti nel file`;
   },
   async disegno(p) {
+    // Tappe rimaste da una prova interrotta: si riparte da zero
+    await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); await p.reload();
     await go(p, CANAZEI, 14); await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
     await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
     await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
-    const ms = await p.until('/\\d+ (min|h)\\b/.test(document.body.innerText)&&/tieni premuto/.test(document.body.innerText)', 15000, 'percorso calcolato');
-    await p.tap('[data-tour="draw-done"]'); await sleep(500);
+    const ms = await p.until('/\\d+ (min|h)\\b/.test(document.querySelector("[data-planner-stats]").innerText)', 15000, 'percorso calcolato');
+    await p.tap('[aria-label="Chiudi il pianificatore"]'); await sleep(500);
     const wps = await p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[]).length`));
     ok(wps === 2, `tappe salvate: ${wps}`);
     await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
     return `2 tappe, percorso in ${ms} ms, tappe salvate`;
+  },
+  /** Pianificatore nuovo, difetti 205-210: barra ferma, linea vicina a un nome, tappa toccata, ordine con la maniglia, salva e riapri */
+  async pianificatore(p) {
+    const T = k => `[data-tour="${k}"]`, wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`));
+    const vuoto = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+    const pronto = m => p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')&&!document.querySelector('${T('draw-bar')} .animate-spin')`, 20000, m);
+    const box = k => p.js(`const r=document.querySelector('${k}').getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2,r.height,r.y]`);
+    const cross = () => p.js('const e=[...document.querySelectorAll(".pointer-events-none.fixed")].find(e=>e.className.includes("z-[3550]")), r=e.getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2].join()');
+    const visto = k => p.js(`const e=document.querySelector('${k}'); return !!e&&e.getClientRects().length>0&&getComputedStyle(e).visibility==='visible'`);
+    const tracce = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
+    try {
+      await vuoto(); await p.js(setTracks([])); await p.reload(); await go(p, CANAZEI, 14); await sleep(800);
+      await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'pianificatore'); await sleep(900);
+      for (const k of ['sos', 'trails', 'list', 'profile', 'weather-chip']) ok(!await visto(T(k)), `nel pianificatore c'è ancora «${k}»`);
+      for (const k of ['search', 'filters', 'layers', 'locate']) ok(await visto(T(k)), `nel pianificatore manca «${k}»`);
+      const alta = (await box(T('draw-bar')))[2], mira = await cross();
+      await p.tapXY(170, 260); await sleep(700); await p.tapXY(120, 420); await pronto('due tappe'); await sleep(900);
+      ok((await box(T('draw-bar')))[2] === alta, `la barra cambia altezza: ${alta} e ${(await box(T('draw-bar')))[2]}`); ok(await cross() === mira, `il mirino si è spostato: ${mira} e ${await cross()}`);
+      // Tocco sulla linea: la tappa va in mezzo e il percorso non si allunga
+      const km = () => p.js('return parseFloat(document.querySelector("[data-planner-stats]").innerText.replace(",","."))'), prima = await km();
+      const mezzo = await p.js(`const f=__mlMap.queryRenderedFeatures({layers:['ov-tour-line']}).flatMap(f=>f.geometry.type==='LineString'?[f.geometry.coordinates]:f.geometry.coordinates).sort((a,b)=>b.length-a.length)[0], q=__mlMap.project(f[Math.floor(f.length/2)]), r=__mlMap.getContainer().getBoundingClientRect(); return [q.x+r.x,q.y+r.y]`);
+      await p.tapXY(...mezzo); await sleep(700); await pronto('tappa in mezzo'); let w = await wps();
+      ok(w.length === 3 && /Arrivo|^[A-Z]/.test(w[2].name), `tappe dopo il tocco sulla linea: ${w.map(x => x.name)}`); ok(Math.abs(await km() - prima) <= 0.2, `la tappa in mezzo allunga: ${prima} e ${await km()} km`);
+      // Tocco su un numero: chiede, non toglie
+      const numero = i => p.js(`const r=[...document.querySelectorAll('.tour-waypoint-marker .rounded-full')][${i}].getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]`);
+      await p.tapXY(...await numero(1)); await sleep(600); ok((await wps()).length === 3, 'il tocco ha tolto la tappa'); ok(await visto('[data-picked-stop]'), 'la tappa toccata non si può togliere');
+      await p.tapXY(200, 200); await sleep(600); ok((await wps()).length === 3 && !await visto('[data-picked-stop]'), 'il tocco fuori ha messo una tappa');
+      // Elenco: la maniglia porta la prima tappa in fondo
+      await p.tap('[data-planner-head]'); await p.until('document.querySelectorAll("[data-stop]").length===3', 4000, 'elenco delle tappe'); await sleep(500);
+      ok(!await visto('[data-map-side]'), 'pulsanti della mappa sotto il pannello aperto');
+      const presa = i => p.js(`const r=document.querySelectorAll('[data-stop-grip]')[${i}].getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]`), ids = w.map(x => x.id), da = await presa(0), a = await presa(2);
+      const dito = (type, x, y) => p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+      await dito('touchStart', ...da); for (let k = 1; k <= 8; k++) { await dito('touchMove', da[0], da[1] + (a[1] + 6 - da[1]) * k / 8); await sleep(40); } await dito('touchEnd'); await sleep(800);
+      w = await wps(); ok(w.map(x => x.id).join() === [ids[1], ids[2], ids[0]].join(), `ordine dopo il trascinamento: ${w.map(x => x.name)}`);
+      back(); await sleep(500); ok(!await visto('[data-planner-sheet]') && await visto(T('draw-bar')), 'Indietro non chiude solo il pannello');
+      // Svuota il percorso: «Annulla» nel messaggio lo riporta com'era
+      await p.tap(T('draw-menu')); await sleep(400); await p.tap('Svuota il percorso'); await sleep(600); ok(!(await wps()).length, 'percorso non svuotato'); await p.js(`[...document.querySelectorAll('button')].find(b=>b.innerText.trim()==='Annulla').click()`); await sleep(700);
+      ok((await wps()).map(x => x.id).join() === w.map(x => x.id).join(), '«Annulla» non riporta le tappe svuotate');
+      // Salva: diventa un percorso, e riaprendolo tornano le stesse tappe
+      await pronto('percorso riordinato'); await p.tap(T('draw-done')); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda del percorso'); await sleep(900);
+      const [t] = await p.js(getTracks); ok(t, 'percorso non salvato'); ok(!(await wps()).length, 'tappe rimaste in sospeso dopo «Salva»');
+      await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(800); await p.tap('Punti'); await p.until(`document.querySelector('${T('draw-done')}')`, 5000, 'percorso riaperto'); await sleep(800);
+      ok((await wps()).map(x => x.id).join() === w.map(x => x.id).join(), `riaperto con altre tappe: ${(await wps()).map(x => x.name)}`);
+      ok(!p.errors.length, p.errors[0]);
+      return `barra alta ${Math.round(alta)}, mirino fermo, tappa in mezzo a parità di km (${prima}), ordine cambiato con la maniglia, salvato`;
+    } finally { await vuoto(); await p.js(setTracks(tracce)); await p.reload(); }
   },
   /** Difetto 162: senza la rete dei sentieri nel telefono il percorso viene da un servizio in rete, che ignora «Escursionismo» */
   async 'disegno-avviso'(p) {
@@ -181,8 +229,8 @@ const S = {
       await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800); await p.tapXY(180, 330); await sleep(800); await p.tapXY(230, 450);
       await p.until('/\\d+ (min|h)\\b/.test(document.querySelector("[data-tour=draw-bar]").innerText)&&!document.querySelector("[data-tour=draw-bar] .animate-spin")', 15000, 'percorso calcolato'); await sleep(300);
     };
-    const via = async () => { await p.tap('[data-tour="draw-done"]'); await sleep(500); await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); };
-    const altro = async nome => { await p.tap('[data-tour="draw-profile"]'); await p.until(`document.querySelector('[data-tour="draw-profile"]').innerText.includes('${nome}')&&!document.querySelector("[data-tour=draw-bar] .animate-spin")`, 15000, nome); await sleep(500); };
+    const via = async () => { await p.tap('[aria-label="Chiudi il pianificatore"]'); await sleep(500); await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); };
+    const altro = async nome => { await p.tap('[data-tour="draw-menu"]'); await sleep(400); await p.tap(nome); await sleep(300); await p.tap('[data-tour="draw-menu"]'); await p.until(`!document.querySelector("[data-tour=draw-bar] .animate-spin")`, 15000, nome); await sleep(500); };
     await p.reload(FINTI); await disegna(); ok(!await avviso(), `avviso anche con la mappa Montagna: ${await avviso()}`); await via();
     await p.js(opfs(`await (await d.getFileHandle('${F}')).move(d,'${F}.buona')`));
     try {
@@ -879,7 +927,7 @@ const S = {
       }
       const h = await p.js('return [...document.querySelectorAll("[data-maps-sheet] [data-info]")].every(b=>!b.disabled)'); ok(h, 'una «i» non si può premere');
       await p.tap('[aria-label="Chiudi mappe"]'); await sleep(1200);
-      ok(await p.js(`return /solo salvato/.test(document.querySelector('[data-tour="weather-chip"]')?.innerText||'')`), 'senza rete il pulsante del meteo è sparito');
+      ok(await p.js(`return /salvato/.test(document.querySelector('[data-tour="weather-chip"]')?.innerText||'')`), 'senza rete il pulsante del meteo è sparito');
       // Scheda di un punto vuoto: «Maps» grigio, gli altri pulsanti no
       const [x, y] = await p.js('const r=__mlMap.getCanvas().getBoundingClientRect(); return [r.x+r.width/2,r.y+r.height/2]');
       await press(p, x, y); await p.until('document.querySelector("[data-card-action]")', 6000, 'scheda del punto');
@@ -1071,9 +1119,9 @@ const S = {
         await sleep(1500); await all(['search', 'layers', 'locate', 'draw-center', 'draw-done'], 'disegno in orizzontale');
         const c = await cross(); ok(await p.js(`return document.elementFromPoint(${c[0]},${c[1]})?.tagName`) === 'CANVAS', 'in orizzontale il mirino non è sulla mappa');
       } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(900); }
-      // Pianificatore aperto: la ricerca sta sopra
-      await p.tap(T('draw-done')); await sleep(900); await search('Canazei');
-      ok(await p.js("const h=document.querySelector('[data-tour=\"tour-header\"]').getBoundingClientRect(), t=document.elementFromPoint(h.x+h.width/2,h.y+20); return !t?.closest('[data-tour=\"tour-header\"]')"), 'il pianificatore copre la ricerca');
+      // Percorso in sospeso: la ricerca sta sopra la sua riga
+      await p.tap('[aria-label="Chiudi il pianificatore"]'); await sleep(900); await search('Canazei');
+      ok(await p.js("const h=document.querySelector('[data-tour=\"tour-header\"]').getBoundingClientRect(), t=document.elementFromPoint(h.x+h.width/2,h.y+20); return !t?.closest('[data-tour=\"tour-header\"]')"), 'la riga del percorso copre la ricerca');
       back(); await sleep(600); ok(!p.errors.length, p.errors[0]);
       return `pulsanti sempre premibili; nel disegno: mappa cambiata, tappe ${names.join(' > ')}`;
     } finally {
@@ -1318,7 +1366,7 @@ const S = {
     const had = await p.js(db(`return (await q(st('readonly').get('tour_waypoints_v1')))?.value||[]`));
     try {
       await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until('document.querySelector(\'[data-tour="draw-done"]\')', 4000, 'barra di disegno'); await sleep(800);
-      const n = await wps(); await tapPin(); await p.tap('[data-tour="draw-done"]'); await sleep(700);
+      const n = await wps(); await tapPin(); await p.tap('[aria-label="Chiudi il pianificatore"]'); await sleep(700);
       ok(await wps() === n + 1, 'il rifugio toccato non è diventato una tappa'); ok(await count() === 2, 'vibra anche disegnando');
     } finally { await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:${JSON.stringify(had)},updatedAt:Date.now()}))`)); }
     return 'un colpetto a ogni segnaposto toccato, anche ritoccato; disegnando mette la tappa e tace';
@@ -1889,7 +1937,7 @@ const S = {
     const traccia = `String(!!document.querySelector('[data-tour="track-edit"]'))+!!document.querySelector('[data-track-repair]')`;
     for (const id of ['trackNumbers', 'repair', 'editPoints', 'grade', 'trackWeather']) await check(id, traccia);
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(600);
-    await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa');
+    await p.tap('[data-tour="trails"]'); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until('document.querySelector(\'[data-tour="draw-menu"]\')', 4000, 'pianificatore'); await sleep(900); await p.tap('[data-tour="draw-menu"]'); await sleep(400);
     await check('drawModes', `document.querySelector('[data-tour="draw-mode"]')?.innerText`);
     // Punto qualsiasi, tenendo premuto: valanghe; poi un luogo dalla Lista e «Punta»: la «i» è nella scheda della destinazione.
     // Senza la traccia di prima, che prenderebbe il tocco
@@ -2022,13 +2070,14 @@ const S = {
     await start(log[log.findIndex(v => v.version === '1.9.11') + 1].version); await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità');
     const g1 = await chiedi(); ok(/NOVITÀ · 1 DI/i.test(g1), `guida: ${g1}`);
     // Quale passo viene prima cambia a ogni versione: conta che ci siano tutti e che la guida finisca
-    const finisci = async () => { let letti = ''; for (let i = 0, t; i < 30 && (t = await passo()); i++) { letti += t; await p.tap(/Fine/.test(t) ? 'Fine' : 'Avanti'); await sleep(900); } ok(!await passo(), `la guida delle novità non finisce, ferma su: ${(await passo())?.split('\n').slice(0, 2).join(' ')}`); return letti; };
+    const avanti = async t => { await p.tap(/Fine/.test(t) ? 'Fine' : 'Avanti'); await p.until(`(document.querySelector('[data-app-tour]')?.innerText||'')!==${JSON.stringify(t)}`, 4000, 'passo successivo'); await sleep(150); if (!await passo()) await sleep(1200); }; // tra un menu e l'altro la guida sparisce un momento
+    const finisci = async () => { let letti = ''; for (let i = 0, t; i < 80 && (t = await passo()); i++) { letti += t; await avanti(t); } ok(!await passo(), `la guida delle novità non finisce, ferma su: ${(await passo())?.split('\n').slice(0, 2).join(' ')}`); return letti; };
     ok(/Aggiungi al GPX/.test(g1 + await finisci()), 'nella guida delle novità manca «Aggiungi al GPX»');
     await load(p, 'novita.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'traccia'); await start(log[log.findIndex(v => v.version === '1.9.8') + 1].version); // «Ripara» è della 1.9.8
     await p.until(`!!document.querySelector('${D}')`, 8000, 'finestra Novità'); await chiedi();
     const inLuce = nome => p.js(`const r=document.querySelector('[data-tour="${nome}"]')?.getBoundingClientRect(),q=document.querySelector('[data-app-tour] .ring-2')?.getBoundingClientRect();return r&&q&&Math.abs(r.x-q.x-6)<3&&Math.abs(r.y-q.y-6)<3`);
     // I passi nuovi in fila, ognuno sul suo pulsante, fino a «Ripara»
-    const visti = []; for (let i = 0; i < 20 && !/^Ripara$/m.test(await passo()); i++) { for (const [t, n] of [['Esporta GPX', 'track-export'], ['Il percorso in breve', 'track-facts']]) if (new RegExp(`^${t}$`, 'm').test(await passo())) { ok(await inLuce(n), `«${t}» non è evidenziato`); visti.push(n); } await p.tap('Avanti'); await sleep(1200); }
+    const visti = []; for (let i = 0; i < 60 && !/^Ripara$/m.test(await passo()); i++) { for (const [t, n] of [['Esporta GPX', 'track-export'], ['Il percorso in breve', 'track-facts']]) if (new RegExp(`^${t}$`, 'm').test(await passo())) { ok(await inLuce(n), `«${t}» non è evidenziato`); visti.push(n); } await avanti(await passo()); if (/^(Esporta GPX|Il percorso in breve|Ripara)$/m.test(await passo())) await sleep(900); }
     ok(visti.length === 2, `passi nuovi della scheda GPX: ${visti}`); ok(await inLuce('track-repair'), '«Ripara» non è aperto ed evidenziato');
     await finisci(); await p.js(setTracks([])); await start(null); await p.until(`!!document.querySelector('${D}')`, 8000, 'novità');
     await p.tap('Tutte le versioni'); await sleep(700);

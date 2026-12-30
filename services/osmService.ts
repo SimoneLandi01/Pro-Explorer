@@ -12,7 +12,7 @@ import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
 import { boxAround, calmGround, summitsOnLine } from './trackElevation.ts';
 import { routeOnTrailGraph } from './trailRouting';
-import type { RouteResult, TrailProfile } from './trailGraph';
+import { NEAR_TRAIL_M, walkSeconds, type RouteResult, type TrailProfile } from './trailGraph';
 import { dbService } from './dbService.ts';
 import { fireplaceFromTags, yesNoTag } from '../utils/pointInfo.ts';
 import { drinkableOf, kindText, waterKindOf } from '../utils/water.ts';
@@ -2142,15 +2142,6 @@ export interface TourWaypoint {
   via?: [number, number][];
 }
 
-/** Ordine delle tappe invertito: tipo di tratto (`straight`) e punti intermedi (`via`) restano sul tratto giusto */
-export function reverseWaypointLegs<T extends TourWaypoint>(wps: T[]): T[] {
-  const r = [...wps].reverse();
-  return r.map((w, i) => {
-    const from = r[i - 1]; // il tratto che ora arriva a w era salvato sulla tappa precedente nel nuovo ordine
-    return { ...w, straight: from?.straight ? true : undefined, via: from?.via ? [...from.via].reverse() : undefined };
-  });
-}
-
 export interface TourLegSummary {
   fromName: string;
   toName: string;
@@ -2196,6 +2187,8 @@ export interface ComputedTourRoute {
   segments?: { fromKm: number; toKm: number; attr: number; ref: string }[];
   /** Indice in latlngs di ogni tappa (anche il rientro dell'anello): per disegnare i tratti uno per uno */
   legBreaks?: number[];
+  /** Linea da disegnare, con la rete dei sentieri: tratteggiata dove si va dritti */
+  drawn?: { coords: [number, number][]; dashed: boolean }[];
 }
 export type RoutingSource = 'offline_trails' | 'brouter_hiking' | 'osm_foot' | 'direct_trail';
 
@@ -2920,7 +2913,30 @@ export const computeHikingTourRoute = async (
     );
   }
   const graphComplete = !!graphLegs && graphLegs.every(Boolean);
+  /** Dal punto toccato al sentiero, andata e arrivo di ogni tratto: metri in linea retta */
+  const offTrail = (leg: RouteResult, i: number) => {
+    const a = effectiveWaypoints[i], b = effectiveWaypoints[i + 1], s = leg.coords[0], e = leg.coords[leg.coords.length - 1];
+    return isStraight(i) || !s ? [0, 0] : [distKmFast(a.lat, a.lng, s[0], s[1]) * 1000, distKmFast(e[0], e[1], b.lat, b.lng) * 1000];
+  };
+  const offLegs = graphLegs?.map((leg, i) => (leg ? offTrail(leg, i) : [0, 0])) ?? [];
+  // Linee da disegnare: continue sui sentieri, tratteggiate dove si va dritti
+  const drawn: ComputedTourRoute['drawn'] = graphLegs?.flatMap((leg, i) => {
+    const a: [number, number] = [effectiveWaypoints[i].lat, effectiveWaypoints[i].lng], b: [number, number] = [effectiveWaypoints[i + 1].lat, effectiveWaypoints[i + 1].lng];
+    if (!leg) return [{ coords: [a, b], dashed: true }];
+    if (isStraight(i)) return [{ coords: leg.coords, dashed: !legVia(effectiveWaypoints[i], effectiveWaypoints[i + 1]).length }];
+    const [from, to] = offLegs[i].map(m => m > 25), path = leg.coords;
+    if (!path.length) return [{ coords: [a, b], dashed: true }];
+    return [
+      ...(from ? [{ coords: [a, path[0]], dashed: true }] : []),
+      { coords: [...(from ? [] : [a]), ...path, ...(to ? [] : [b])], dashed: false },
+      ...(to ? [{ coords: [path[path.length - 1], b], dashed: true }] : []),
+    ];
+  });
+  /** Dove cade ogni tappa in rawCoords3D: cercandola per vicinanza, un percorso che ripassa lì vicino la metteva nel posto sbagliato */
+  let stopAt: number[] | null = null;
   if (graphComplete) {
+    stopAt = [0];
+    gapLegs = offLegs.filter(m => Math.max(...m) > NEAR_TRAIL_M).length;
     // La linea parte e arriva sulle tappe toccate: dal punto toccato al sentiero più vicino si va dritti
     graphLegs!.forEach((leg, i) => {
       const a = effectiveWaypoints[i], b = effectiveWaypoints[i + 1];
@@ -2935,6 +2951,7 @@ export const computeHikingTourRoute = async (
         for (let k = 1; k < steps; k++) rawCoords3D.push({ lat: last.lat + ((lat - last.lat) * k) / steps, lng: last.lng + ((lng - last.lng) * k) / steps });
         rawCoords3D.push({ lat, lng });
       }
+      stopAt.push(rawCoords3D.length - 1);
     }
     routingSource = 'offline_trails';
   }
@@ -3063,7 +3080,9 @@ export const computeHikingTourRoute = async (
   if (rawCoords3D.length < 2) {
     routingSource = graphLegs?.some(Boolean) ? 'offline_trails' : 'direct_trail';
     gapLegs = graphLegs ? graphLegs.filter(l => !l).length : effectiveWaypoints.length - 1;
+    stopAt = [];
     for (let i = 0; i < effectiveWaypoints.length - 1; i++) {
+      stopAt.push(rawCoords3D.length);
       const a = effectiveWaypoints[i];
       const b = effectiveWaypoints[i + 1];
       const graphLeg = graphLegs?.[i];
@@ -3089,14 +3108,18 @@ export const computeHikingTourRoute = async (
       lng: lastW.lng,
       ele: lastW.altitude ?? undefined,
     });
+    stopAt.push(rawCoords3D.length - 1);
   }
 
   // Sfoltimento: con 420 punti (prima della 1.9.13) un giro di 20 km aveva una quota ogni 50 m e la salita non tornava
   const maxPts = 1600;
   const step = rawCoords3D.length > maxPts ? Math.ceil(rawCoords3D.length / maxPts) : 1;
-  const sampledCoords = rawCoords3D.filter(
-    (_, idx) => idx === 0 || idx === rawCoords3D.length - 1 || idx % step === 0
-  );
+  const stopSet = new Set(stopAt ?? []), sampledAt = new Map<number, number>();
+  const sampledCoords = rawCoords3D.filter((_, idx) => {
+    const keep = idx === 0 || idx === rawCoords3D.length - 1 || idx % step === 0 || stopSet.has(idx);
+    if (keep) sampledAt.set(idx, sampledAt.size);
+    return keep;
+  });
 
   // 5. Quote dal rilievo (telefono o rete), poi Open-Meteo dove manca. Riempie solo i punti senza quota (BRouter le dà già).
   const noEle = sampledCoords.filter(p => p.ele === undefined);
@@ -3113,7 +3136,8 @@ export const computeHikingTourRoute = async (
     const wp = effectiveWaypoints[w];
     let bestIdx = searchStart;
     let bestDist = Infinity;
-    for (let i = searchStart; i < sampledCoords.length; i++) {
+    if (stopAt) bestIdx = sampledAt.get(stopAt[w])!;
+    else for (let i = searchStart; i < sampledCoords.length; i++) {
       const d = distKmFast(wp.lat, wp.lng, sampledCoords[i].lat, sampledCoords[i].lng);
       if (d < bestDist) {
         bestDist = d;
@@ -3240,14 +3264,15 @@ export const computeHikingTourRoute = async (
         return;
       }
       if (profileUnknown) { gain += g!.upM; loss += g!.downM; }
+      const off = offLegs[i][0] + offLegs[i][1]; // pezzi fuori sentiero: contano anche loro
       legs[i] = {
         ...legs[i],
-        distanceKm: Number((g!.lengthM / 1000).toFixed(2)),
+        distanceKm: Number(((g!.lengthM + off) / 1000).toFixed(2)),
         ...(profileUnknown ? { elevationGain: Math.round(g!.upM), elevationLoss: Math.round(g!.downM) } : {}),
-        durationMinutes: Math.max(1, Math.round((g!.seconds / 60) * pace)),
+        durationMinutes: Math.max(1, Math.round(((off > 50 ? walkSeconds(g!.lengthM + off, legs[i].elevationGain, legs[i].elevationLoss) : g!.seconds) / 60) * pace)),
       };
     });
-    totalDist = graphLegs!.reduce((acc, g) => acc + g!.lengthM / 1000, 0);
+    totalDist = graphLegs!.reduce((acc, g, i) => acc + (g!.lengthM + offLegs[i][0] + offLegs[i][1]) / 1000, 0);
   }
   // Tratti della rete dei sentieri sul km del profilo (scalati sulla lunghezza disegnata di ogni tappa)
   const segments: NonNullable<ComputedTourRoute['segments']> = [];
@@ -3292,6 +3317,7 @@ export const computeHikingTourRoute = async (
     profileIgnored: routingSource === 'brouter_hiking' || routingSource === 'osm_foot' ? (graphLegs ? 'no-link' : 'no-map') : undefined,
     segments: segments.length ? segments : undefined,
     legBreaks: waypointVertexIndices,
+    drawn: stopAt && graphLegs ? drawn : undefined,
     profileUnknown: profileUnknown || undefined,
   };
 };

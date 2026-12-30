@@ -91,8 +91,23 @@ export interface Snap {
   dist: number;
 }
 
-/** Aggancia un punto al tratto più vicino entro maxDist metri. */
-export function snapToTrail(g: TrailGraph, lat: number, lon: number, maxDist = 400): Snap | null {
+/** Per ogni incrocio, il gruppo di sentieri collegati di cui fa parte; `main` è il gruppo più grande. Si calcola al primo percorso. */
+const parts = new WeakMap<TrailGraph, { of: Int32Array; main: number }>();
+export function connected(g: TrailGraph) {
+  let p = parts.get(g);
+  if (p) return p;
+  const of = Int32Array.from({ length: g.n }, (_, i) => i);
+  const root = (i: number) => { while (of[i] !== i) i = of[i] = of[of[i]]; return i; };
+  for (let i = 0; i < g.e; i++) { const a = root(g.from[i]), b = root(g.to[i]); if (a !== b) of[Math.max(a, b)] = Math.min(a, b); }
+  const size = new Uint32Array(g.n);
+  let main = 0;
+  for (let i = 0; i < g.n; i++) { of[i] = root(i); if (++size[of[i]] > size[main]) main = of[i]; }
+  parts.set(g, p = { of, main });
+  return p;
+}
+
+/** Aggancia un punto al tratto più vicino entro maxDist metri. onlyPart: solo tra i sentieri di quel gruppo; allowed: solo tra i tratti accettati. */
+export function snapToTrail(g: TrailGraph, lat: number, lon: number, maxDist = 400, onlyPart?: number, allowed?: (edge: number) => boolean): Snap | null {
   const cl = Math.cos((lat * Math.PI) / 180);
   const reach = Math.ceil(maxDist / (CELL * metersPerDeg * cl)) ;
   const r0 = Math.floor(lat / CELL), c0 = Math.floor(lon / CELL);
@@ -104,6 +119,8 @@ export function snapToTrail(g: TrailGraph, lat: number, lon: number, maxDist = 4
     for (const i of list) {
       if (seen.has(i)) continue;
       seen.add(i);
+      if (onlyPart !== undefined && connected(g).of[g.from[i]] !== onlyPart) continue;
+      if (allowed && !allowed(i)) continue;
       const co = edgeCoords(g, i);
       // lunghezze in metri piani locali
       let total = 0;
@@ -137,7 +154,7 @@ export function walkSeconds(lenM: number, upM: number, downM: number): number {
   return Math.max(h, v) + Math.min(h, v) / 2;
 }
 
-function penalty(attr: number, profile: TrailProfile): number {
+export function profilePenalty(attr: number, profile: TrailProfile): number {
   const kind = attrKind(attr), sac = attrSac(attr);
   if (profile === 'hike') {
     // si evitano ferrate e tratti alpinistici, ma senza giri enormi
@@ -188,7 +205,7 @@ function sliceCoords(g: TrailGraph, edge: number, t0: number, t1: number): [numb
 
 /** Percorso più rapido tra due punti agganciati. */
 export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile = 'hike'): RouteResult | null {
-  const cost = (attr: number, l: number, u: number, d: number) => walkSeconds(l, u, d) * penalty(attr, profile);
+  const cost = (attr: number, l: number, u: number, d: number) => walkSeconds(l, u, d) * profilePenalty(attr, profile);
   const coslat = Math.cos(((a.lat + b.lat) / 2) * Math.PI / 180);
   const h = (v: number) => {
     const dy = g.vLat[v] / 1e6 - b.lat, dx = (g.vLon[v] / 1e6 - b.lon) * coslat;
@@ -301,4 +318,26 @@ export function findRoute(g: TrailGraph, a: Snap, b: Snap, profile: TrailProfile
     else parts.push({ attr, ref, lengthM: p.len });
   }
   return { coords, lengthM, upM, downM, seconds: walkSeconds(lengthM, upM, downM), parts };
+}
+
+/** Oltre questa distanza dal sentiero la tappa si considera fuori sentiero */
+export const NEAR_TRAIL_M = 400;
+const FAR_TRAIL_M = 1500;
+
+/** Aggancia le tappe in modo che si possano unire. Il sentiero più vicino può essere un pezzetto isolato: da lì non si va da
+ *  nessuna parte e tra le tappe restava una linea dritta. Lontano dai sentieri è dritto solo l'ultimo pezzo, non tutto il tratto. */
+export function snapStops(g: TrailGraph, points: [number, number][]): (Snap | null)[] {
+  const near = (la: number, lo: number, part?: number) => snapToTrail(g, la, lo, NEAR_TRAIL_M, part) ?? snapToTrail(g, la, lo, FAR_TRAIL_M, part);
+  const snaps = points.map(p => near(...p));
+  const { of, main } = connected(g), partOf = (s: Snap) => of[g.from[s.edge]];
+  const found = snaps.filter(s => !!s);
+  if (found.every(s => partOf(s) === partOf(found[0]))) return snaps;
+  return snaps.map((s, i) => (!s || partOf(s) === main ? s : near(...points[i], main) ?? s));
+}
+
+/** Percorsi tra tappe consecutive; null dove non c'è un sentiero che le unisce */
+export function routeStops(g: TrailGraph, points: [number, number][], profile: TrailProfile) {
+  const snaps = snapStops(g, points);
+  const legs = snaps.slice(1).map((b, i) => { const a = snaps[i]; return a && b ? findRoute(g, a, b, profile) : null; });
+  return { snaps, legs };
 }

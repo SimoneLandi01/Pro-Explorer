@@ -374,8 +374,9 @@ export function formatLength(m: number) {
   return m >= 1000 ? `${fmtNum(m / 1000, m >= 10000 ? 0 : 1)} km` : `${Math.round(m / 10) * 10} m`;
 }
 
-/** Punti sotto il dito, dal più vicino. */
-export function pointsAt(map: maplibregl.Map, point: maplibregl.Point) {
+/** Punti sotto il dito, dal più vicino. `within`: solo quelli il cui simbolo è entro tanti pixel; senza, conta anche la
+ *  scritta, che può stare lontana dal punto (nel pianificatore la tappa saltava sulla cima di cui si toccava il nome). */
+export function pointsAt(map: maplibregl.Map, point: maplibregl.Point, within = Infinity) {
   // Panchine, bagni e bacheche sono invisibili (grandezza 0) sotto lo zoom 16: non si toccano
   const layers = INSPECT_POINT_LAYERS.filter(id => map.getLayer(id) && (id !== 'poi-detail' || map.getZoom() >= 16));
   if (!layers.length) return [];
@@ -386,7 +387,7 @@ export function pointsAt(map: maplibregl.Map, point: maplibregl.Point) {
     return Math.hypot(q.x - point.x, q.y - point.y);
   };
   return map.queryRenderedFeatures([[point.x - t, point.y - t], [point.x + t, point.y + t]], { layers })
-    .map(f => ({ f, d: dist(f) })).sort((a, b) => a.d - b.d).map(x => x.f);
+    .map(f => ({ f, d: dist(f) })).filter(x => within === Infinity || x.d <= within).sort((a, b) => a.d - b.d).map(x => x.f);
 }
 
 /** Linee sotto il dito (sentieri, ferrate, forestali, impianti, piste). */

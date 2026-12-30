@@ -105,6 +105,9 @@ const savedNear = (lat: number, lng: number): { km: number; point: SavedPoint }[
     .filter(x => x.km <= MAX_SAVED_KM)
     .sort((a, b) => a.km - b.km);
 
+/** Quando è stata scaricata la previsione salvata più vicina a questo punto; null se non ce n'è */
+export const savedForecastAt = (lat: number, lng: number): number | null => savedNear(lat, lng)[0]?.point.ts ?? null;
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Il meteo dell'ora indicata, preso dalla previsione oraria. null se la previsione non copre quell'ora. */

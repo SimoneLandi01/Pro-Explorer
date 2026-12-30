@@ -1,0 +1,95 @@
+// Generatore di giri di prova: misura che cosa si ottiene davvero dai nostri sentieri. Non è codice dell'app.
+import fs from 'node:fs'; import { gunzipSync } from 'node:zlib'; import { pathToFileURL } from 'node:url';
+export const G = await import(pathToFileURL('C:/Claude/Pro-Explorer/services/trailGraph.ts'));
+const b = gunzipSync(fs.readFileSync('C:/Claude/Pro-Explorer/maps-build/out/rilievo/sentieri-nordest.bin.gz'));
+export const g = G.parseTrailGraph(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
+export const { of, main } = G.connected(g);
+
+const sec = (l, u, d) => { const h = l * .9, v = u * 12 + d * 7.2; return Math.max(h, v) + Math.min(h, v) / 2; };
+
+/** Rete piccola attorno alla partenza: solo quello che si può raggiungere e che non supera la difficoltà */
+export function area(s, maxSec, maxSac, ferrata) {
+  const id = new Map([[s, 0]]), nodes = [s], dist = [0], prev = [-1], done = [];
+  const okEdge = e => { const a = g.attr[e]; return G.attrSac(a) <= maxSac && (ferrata || G.attrKind(a) !== 4); };
+  const H = heap(); H.push(0, 0); const adj = [];
+  while (H.size()) {
+    const v = H.pop(); if (done[v]) continue; done[v] = 1;
+    if (dist[v] > maxSec) break;
+    const gv = nodes[v]; adj[v] = [];
+    for (let k = g.adjStart[gv]; k < g.adjStart[gv + 1]; k++) {
+      const ad = g.adj[k], e = ad >> 1, r = ad & 1; if (!okEdge(e)) continue;
+      const gw = r ? g.from[e] : g.to[e];
+      let w = id.get(gw); if (w === undefined) { w = nodes.length; id.set(gw, w); nodes.push(gw); dist.push(Infinity); prev.push(-1); }
+      const u = r ? g.down[e] : g.up[e], d = r ? g.up[e] : g.down[e], kind = G.attrKind(g.attr[e]);
+      const t = sec(g.len[e], u, d);
+      adj[v].push({ w, e, l: g.len[e], u, d, t, c: t * (kind === 3 ? 2.5 : kind === 2 ? 1.3 : 1) });
+      if (dist[v] + t < dist[w]) { dist[w] = dist[v] + t; prev[w] = v; H.push(dist[w], w); }
+    }
+  }
+  const n = nodes.length; for (let i = 0; i < n; i++) { adj[i] ??= []; if (!done[i] || dist[i] > maxSec) adj[i] = []; }
+  return { n, nodes, dist, adj, id };
+}
+function heap() {
+  const F = [], V = [];
+  return { size: () => F.length,
+    push(f, v) { let i = F.length; F.push(f); V.push(v); while (i > 0) { const p = (i - 1) >> 1; if (F[p] <= f) break; F[i] = F[p]; V[i] = V[p]; i = p; } F[i] = f; V[i] = v; },
+    pop() { const v = V[0], lf = F.pop(), lv = V.pop(); if (F.length) { let i = 0; for (;;) { let c = i * 2 + 1; if (c >= F.length) break; if (c + 1 < F.length && F[c + 1] < F[c]) c++; if (F[c] >= lf) break; F[i] = F[c]; V[i] = V[c]; i = c; } F[i] = lf; V[i] = lv; } return v; } };
+}
+/** Percorso minimo a -> b; i tratti già usati costano molto di più, così il ritorno cerca un'altra strada */
+function path(A, a, b, used, pen) {
+  const D = A.D ??= new Float64Array(A.n), P = A.P ??= new Array(A.n), S = A.S ??= new Uint32Array(A.n); const run = A.run = (A.run ?? 0) + 1;
+  const H = heap(); D[a] = 0; S[a] = run; P[a] = null; H.push(0, a); const closed = A.C ??= new Uint32Array(A.n);
+  while (H.size()) {
+    const v = H.pop(); if (closed[v] === run) continue; closed[v] = run; if (v === b) break;
+    for (const x of A.adj[v]) { const c = D[v] + x.c * (used?.has(x.e) ? pen : 1); if (S[x.w] !== run || c < D[x.w]) { S[x.w] = run; D[x.w] = c; P[x.w] = [v, x]; H.push(c, x.w); } }
+  }
+  if (closed[b] !== run) return null;
+  const out = []; for (let v = b; v !== a;) { const [p, x] = P[v]; out.push(x); v = p; } return out.reverse();
+}
+/** Toglie le code: brevi andata e ritorno sullo stesso tratto, tranne dove si è scelto di passare */
+function trim(edges, keepNodes) {
+  const out = []; for (const x of edges) { const l = out[out.length - 1]; if (l && l.e === x.e && !keepNodes?.has(l.w)) out.pop(); else out.push(x); } return out;
+}
+export function stats(edges) {
+  let l = 0, u = 0, d = 0, rep = 0, road = 0, sac = 0; const seen = new Set();
+  for (const x of edges) { l += x.l; u += x.u; d += x.d; if (seen.has(x.e)) rep += x.l; seen.add(x.e); const a = g.attr[x.e]; if (G.attrKind(a) === 3 || G.attrKind(a) === 2) road += x.l; sac = Math.max(sac, G.attrSac(a)); }
+  return { km: l / 1000, up: u, h: sec(l, u, d) / 3600, rep: rep * 2 / (l || 1), road: road / (l || 1), sac, seen };
+}
+/** want: {km?, up?, h?}. Restituisce i giri migliori e diversi tra loro */
+export function loops(startNode, want, { maxSac = 3, ferrata = false, via = [], tries = 160, out = 3, seed = 7 } = {}) {
+  const T0 = performance.now(); let s = seed; const rnd = () => (s = s * 16807 % 2147483647) / 2147483647;
+  // tempo previsto del giro, da quello che è stato chiesto
+  const hGuess = want.h ?? sec((want.km ?? want.up / 90) * 1000, want.up ?? (want.km * 60), want.up ?? (want.km * 60)) / 3600;
+  const A = area(startNode, hGuess * 3600 * .62, maxSac, ferrata); const tArea = performance.now() - T0;
+  const la0 = g.vLat[startNode], lo0 = g.vLon[startNode], cl = Math.cos(la0 / 1e6 * Math.PI / 180);
+  const cand = []; for (let i = 1; i < A.n; i++) if (A.adj[i].length >= 3 && A.dist[i] > hGuess * 3600 * .12) cand.push(i);
+  if (!cand.length) return { list: [], ms: performance.now() - T0, n: A.n };
+  const ang = i => (Math.atan2((g.vLon[A.nodes[i]] - lo0) * cl, g.vLat[A.nodes[i]] - la0) / Math.PI * 180 + 360) % 360;
+  const sect = Array.from({ length: 12 }, () => []); for (const i of cand) sect[Math.floor(ang(i) / 30) % 12].push(i);
+  const full = sect.filter(x => x.length), found = new Map(); const viaIds = via.map(v => A.id.get(v)).filter(v => v !== undefined), keep = new Set(viaIds);
+  const dev = st => { const r = []; if (want.km) r.push(Math.abs(st.km / want.km - 1)); if (want.up) r.push(Math.abs(st.up / want.up - 1)); if (want.h) r.push(Math.abs(st.h / want.h - 1)); return Math.max(...r); };
+  const make = pts => {
+    const used = new Set(), all = []; let a = 0;
+    for (const p of [...pts, 0]) { if (p === a) continue; const q = path(A, a, p, used, 4); if (!q) return null; for (const x of q) used.add(x.e); all.push(...q); a = p; }
+    const e = trim(all, keep); if (e.length < 3) return null; const st = stats(e); st.dev = dev(st); st.score = Math.max(0, st.dev - .05) * 3 + st.rep * 1.2 + st.road * .4; st.pts = pts; return st;
+  };
+  const add = st => { if (st) { const k = Math.round(st.km * 20) + '/' + st.up; const o = found.get(k); if (!o || st.score < o.score) found.set(k, st); } return st; };
+  const orders = viaIds.length > 1 ? [viaIds, [...viaIds].reverse()] : [viaIds];
+  for (const o of orders) if (o.length) add(make(o));
+  let n = 0;
+  while (n < tries * .6) { // esplorazione: uno o due punti di svolta in settori diversi
+    n++; const S = full[n % full.length], p = S[Math.floor(rnd() * S.length)];
+    const pts = [...orders[n % orders.length], p]; if (rnd() < .5) { const j = (n + 1 + Math.floor(rnd() * 3)) % full.length; const Q = full[j]; pts.push(Q[Math.floor(rnd() * Q.length)]); }
+    if (viaIds.length && rnd() < .5) pts.unshift(pts.pop());
+    add(make(pts));
+  }
+  // riparazione: si parte dai migliori e si sposta o si aggiunge un punto
+  while (n < tries) { n++; const best = [...found.values()].sort((x, y) => x.score - y.score).slice(0, 12); if (!best.length) break;
+    const o = best[Math.floor(rnd() * best.length)], pts = [...o.pts], S = full[Math.floor(rnd() * full.length)], p = S[Math.floor(rnd() * S.length)];
+    const free = pts.map((_, i) => i).filter(i => !keep.has(pts[i])); if (rnd() < .6 && free.length) pts[free[Math.floor(rnd() * free.length)]] = p; else if (pts.length < 4 + viaIds.length) pts.splice(Math.floor(rnd() * (pts.length + 1)), 0, p); add(make(pts)); }
+  const list = []; const share = (x, y) => { let c = 0; for (const e of x.seen) if (y.seen.has(e)) c += g.len[e]; let t = 0; for (const e of x.seen) t += g.len[e]; return c / t; };
+  for (const st of [...found.values()].sort((x, y) => x.score - y.score)) { if (list.every(o => share(st, o) < .6)) list.push(st); if (list.length === out) break; }
+  return { list, ms: performance.now() - T0, tArea, n: A.n, cand: cand.length };
+}
+export const nodeAt = (la, lo) => { const s = G.snapToTrail(g, la, lo, 1500, main); return s && (s.t < .5 ? g.from[s.edge] : g.to[s.edge]); };
+export const show = r => r.list.map(x => `${x.km.toFixed(1)} km ↑${x.up} ${x.h.toFixed(1)}h T${x.sac} ripetuto ${(x.rep * 100).toFixed(0)}% strada ${(x.road * 100).toFixed(0)}% scarto ${(x.dev * 100).toFixed(0)}%`).join('\n    ');

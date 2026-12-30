@@ -35,7 +35,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
 | 30 | Widget dell'app | 5 | fatto con la 1.9.37: meteo, mappa, registra e uscita in corso; in futuro altri widget configurabili |
 | 31 | Legenda delle icone della mappa | 3 | fatto con la 1.9.19: menu Mappe, in fondo, e Impostazioni › Guida dell'app |
-| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare |
+| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare (analisi finite, scelta in `docs/studio-pianificatore.md`) |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | fatto con la 1.9.37 |
 | 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |
 | 35 | Ricavare più informazioni da un file GPX | 2 bis | fatto (1.9.11): stesso documento |
@@ -70,3 +70,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - Registrare una camminata vera, meglio seguendo un GPX: distanza, salita, avviso fuori percorso e batteria consumata.
 - Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
 - Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.
+
+## Disposizione dei pulsanti sulla mappa (30/12/2026, in attesa della scelta)
+
+Il proprietario prova lui le posizioni in una pagina privata, «Pulsanti sulla mappa»: https://claude.ai/artifact/271DnSAb6myjD4hiMQHaYW (tre prove). La scelta si legge con `db_get`, slug `08efbcb3-194f-44a4-bb03-cb451bc7ff77`, percorso `prove/scelta`: misure in punti su uno schermo di 360 × 800. Nessuna modifica all'app prima del suo «confermo».

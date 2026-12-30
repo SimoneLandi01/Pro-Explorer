@@ -22,8 +22,8 @@ describe('formati', () => {
 
 describe('elementi uguali in tutta l\'app', () => {
   it('una X sola, in PanelUi: le altre non chiudono, tolgono qualcosa', () => {
-    // App: svuota la casella di ricerca. SearchOverlay: cancella il testo. TourPlannerPanel: toglie la tappa. DrawRouteBar: rifiuta il luogo
-    const allowed = ['App.tsx', 'components/PanelUi.tsx', 'components/SearchOverlay.tsx', 'components/TourPlannerPanel.tsx', 'components/DrawRouteBar.tsx'];
+    // SearchOverlay: cancella il testo
+    const allowed = ['components/PanelUi.tsx', 'components/SearchOverlay.tsx'];
     const found = lines.filter(l => /<X /.test(l.text)).map(l => l.f);
     expect(found.sort()).toEqual([...allowed].sort());
   });

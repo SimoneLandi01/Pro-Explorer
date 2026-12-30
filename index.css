@@ -322,10 +322,13 @@ input,
 [data-map-work] > [data-tour="list"], [data-map-work] > [data-tour="profile"],
 [data-map-side][data-map-work] > :has(> [data-tour="trails"]), [data-map-side][data-map-work] > [data-zoom] { display: none; }
 
-/* Telefono in orizzontale: la barra col mirino sta a sinistra, senza grafico, e lascia libera la mappa (difetto 85) */
+/* Il pianificatore è un ambiente a sé, senza SOS; i Filtri restano: servono a scegliere le tappe (proprietario, 30/12/2026) */
+[data-map-side][data-planner] > [data-tour="sos"] { display: none; }
+
+/* Telefono in orizzontale: la barra col mirino sta a sinistra e lascia libera la mappa (difetto 85) */
 @media (max-height: 480px) and (orientation: landscape) {
   [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
-  [data-cross-bar] [data-tour="draw-profile-chart"] { display: none; }
+  [data-planner-scroll] { height: 30vh; }
 }
 
 /* Scheda di un punto molto alta su uno schermo stretto: via + e −, così SOS e gli altri pulsanti restano visibili (InspectedPointCard) */

@@ -70,6 +70,10 @@ Da fare con la prossima mappa Montagna (serve il via libera del proprietario):
 
 Misura «Tutto», non scelta: fontana stagionale, borraccia, acqua da bollire.
 
+## Pianificatore e giri ad anello (misurato il 30/12/2026)
+
+Tre misure e dati in `docs/studio-pianificatore.md`. **Scelta del proprietario (30/12/2026): Tutto.**
+
 ## Da misurare e proporre
 
 Meteo (scheda), tracce GPX, neve e valanghe, segnale del telefono, impostazioni: non ancora guardati con questo metodo.

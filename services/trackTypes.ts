@@ -1,5 +1,6 @@
 // Tipi delle tracce GPX caricate e dei loro dati.
 import type { POI } from '../types.ts';
+import type { TourWaypoint } from './osmService.ts';
 
 export interface TrackPoint {
   lat: number;
@@ -63,6 +64,8 @@ export interface LoadedTrack {
   waypoints?: POI[];
   /** Quello che il file dice del percorso */
   info?: GpxInfo;
+  /** Tappe del pianificatore da cui è nata: valgono finché la linea è quella (`key`, utils/routeMarks.ts) */
+  plan?: { stops: TourWaypoint[]; loop: boolean; key: string };
 }
 
 /** desc: testo semplice; type: attività com'è scritta nel file; link: pagina del percorso */

@@ -35,7 +35,7 @@ describe('profilo altimetrico', () => {
   it('un solo profilo in tutta l\'app: nessun altro file disegna classi di pendenza', () => {
     const files = ['App.tsx', ...readdirSync('components').filter(f => /Panel|Bar|Profile/.test(f)).map(f => `components/${f}`)];
     const users = files.filter(f => readFileSync(f, 'utf8').includes('<RouteProfile'));
-    expect(users.sort()).toEqual(['components/DrawRouteBar.tsx', 'components/TourPlannerPanel.tsx', 'components/TrackPanel.tsx']);
+    expect(users.sort()).toEqual(['components/PlannerBar.tsx', 'components/TrackPanel.tsx']);
     for (const f of files) if (!f.endsWith('RouteProfile.tsx')) expect(readFileSync(f, 'utf8'), f).not.toMatch(/slopeGrad|gradeColor\(|getSlopeBand/);
     expect(SLOPE_BANDS).toHaveLength(4);
   });

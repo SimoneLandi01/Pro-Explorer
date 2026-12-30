@@ -45,6 +45,8 @@ export interface ProMarkerOptions {
   interactive?: boolean;
   /** Se c'è, l'icona si trascina col dito; riceve la posizione dove viene lasciata */
   onDragEnd?: (lat: number, lng: number) => void;
+  /** Mentre si trascina: molte volte al secondo */
+  onDrag?: (lat: number, lng: number) => void;
 }
 
 /** Icona HTML sulla mappa, con i metodi che servivano dei marker Leaflet. */
@@ -79,6 +81,7 @@ export class ProMarker {
       const onDragEnd = opts.onDragEnd;
       this.el.style.pointerEvents = 'auto';
       this.marker.setDraggable(true);
+      if (opts.onDrag) this.marker.on('drag', () => { const ll = this.marker.getLngLat(); opts.onDrag!(ll.lat, ll.lng); });
       this.marker.on('dragend', () => {
         lastMarkerTap = Date.now(); // il dito che si alza non è un tocco sulla mappa
         const ll = this.marker.getLngLat();
@@ -247,6 +250,11 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   // Uscita in registrazione: bianca con bordo scuro, diversa dai colori delle tracce e dei sentieri
   add({ id: 'ov-record-casing', type: 'line', source: OVERLAY.record, layout: round, paint: { 'line-color': '#09090b', 'line-width': 7, 'line-opacity': 0.85 } });
   add({ id: 'ov-record-line', type: 'line', source: OVERLAY.record, layout: round, paint: { 'line-color': '#ffffff', 'line-width': 3.5 } });
+  // Com'era prima, mentre si trascina una tappa
+  add({
+    id: 'ov-tour-old', type: 'line', source: OVERLAY.tour, layout: round, filter: ['==', ['get', 'kind'], 'old'],
+    paint: { 'line-color': '#52525b', 'line-width': 5, 'line-opacity': 0.75 },
+  });
   add({
     id: 'ov-tour-casing', type: 'line', source: OVERLAY.tour, layout: round, filter: ['==', ['get', 'kind'], 'route'],
     paint: { 'line-color': '#052e16', 'line-width': 7.5, 'line-opacity': 0.85 },
@@ -264,6 +272,16 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
   add({
     id: 'ov-tour-draft', type: 'line', source: OVERLAY.tour, filter: ['==', ['get', 'kind'], 'draft'],
     paint: { 'line-color': '#10b981', 'line-width': 2.5, 'line-opacity': 0.45, 'line-dasharray': [1.6, 3.2] },
+  });
+  // Verso e chilometri: piccoli, dentro e sopra la linea
+  add({
+    id: 'ov-tour-arrow', type: 'symbol', source: OVERLAY.tour, minzoom: 11, filter: ['==', ['get', 'kind'], 'route'],
+    layout: { 'symbol-placement': 'line', 'symbol-spacing': 70, 'icon-image': 'poi-tour-arrow', 'icon-size': 0.8, 'icon-allow-overlap': true, 'icon-ignore-placement': true },
+  });
+  add({
+    id: 'ov-tour-km', type: 'symbol', source: OVERLAY.tour, minzoom: 10.5, filter: ['==', ['get', 'kind'], 'km'],
+    layout: { 'text-field': ['get', 'label'], 'text-font': ['Noto Sans Regular'], 'text-size': 11, 'text-anchor': 'bottom', 'text-offset': [0, -0.45], 'text-padding': 4 },
+    paint: { 'text-color': '#ffffff', 'text-halo-color': '#052e16', 'text-halo-width': 1.6 },
   });
   // Anteprima di «Ripara»: stessi colori del percorso del pianificatore (intera sui sentieri, tratteggiata fuori)
   add({ id: 'ov-repair-casing', type: 'line', source: OVERLAY.repair, layout: round, paint: { 'line-color': '#052e16', 'line-width': 7.5, 'line-opacity': 0.85 } });

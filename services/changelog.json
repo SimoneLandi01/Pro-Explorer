@@ -1,4 +1,15 @@
 [
+  { "version": "1.10.0", "date": "2026-12-30", "changes": [
+    ["nuovo", "Il pianificatore dei percorsi è tutto nuovo: più mappa libera, una barra bassa e gli altri comandi nel pulsante con i tre puntini."],
+    ["nuovo", "Tappe e profilo in un pannello che si tira su: l'ordine si cambia trascinando, e per ogni tratto scegli sentiero o linea retta."],
+    ["nuovo", "Mentre sposti una tappa vedi subito il percorso nuovo, con quello di prima in grigio."],
+    ["nuovo", "Sulla linea del percorso ci sono il verso e i chilometri. In un anello l'app ti dice se ripassi sulla stessa strada."],
+    ["nuovo", "«Salva» mette il percorso in «I miei percorsi»: riaprendolo ritrovi le stesse tappe."],
+    ["migliorato", "La ricerca è un pulsante, uguale su Mappa e Lista."],
+    ["migliorato", "Senza rete c'è un solo segnale in alto: toccalo per sapere che cosa funziona lì."],
+    ["corretto", "Toccare il numero di una tappa non la toglie più: prima chiede."],
+    ["corretto", "Meno linee dritte tra le tappe, e toccando la linea la tappa va in mezzo, non in fondo."]
+  ] },
   { "version": "1.9.40", "date": "2026-12-30", "changes": [
     ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per scaricare la mappa a zone."],
     ["nuovo", "In Mappe offline la Montagna si scarica anche a zone: Alto Adige, Trentino, Belluno e Prealpi venete, una o più."],
