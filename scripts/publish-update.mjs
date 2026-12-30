@@ -119,7 +119,9 @@ const H = { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+js
 const existing = await fetch(`https://api.github.com/repos/${REPO}/releases/tags/${tag}`, { headers: H });
 if (existing.status === 200) fail(`la release ${tag} esiste già: aumenta "version" in package.json`);
 // Il tag va sull'ultimo commit del ramo su GitHub: fai commit e push prima di pubblicare
-const target = execFileSync('git', ['rev-parse', '--abbrev-ref', 'HEAD'], { cwd: ROOT, encoding: 'utf8' }).trim();
+const git = (...args) => execFileSync('git', args, { cwd: ROOT, encoding: 'utf8' }).trim();
+// In una copia di lavoro senza ramo il nome è «HEAD», che GitHub rifiuta: si dà il commit
+const branch = git('rev-parse', '--abbrev-ref', 'HEAD'), target = branch === 'HEAD' ? git('rev-parse', 'HEAD') : branch;
 const relRes = await fetch(`https://api.github.com/repos/${REPO}/releases`, {
   method: 'POST',
   headers: H,
