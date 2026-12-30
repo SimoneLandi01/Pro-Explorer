@@ -38,6 +38,18 @@ Scheda preparata il 30/12/2026, prima di iniziare. Com'è fatto oggi: `docs/pian
    - Regole: difficoltà massima e ferrate sono divieti; una tappa a più di 30 m da un sentiero permesso perché quello vicino è vietato dà «non ci si arriva»; la direzione è solo una preferenza.
    - Limiti noti: con tappe obbligate spesso escono uno o due giri; nei centri abitati resta molta strada; ad Asiago e sulla Paganella può mancare la salita chiesta, e lo scarto si scrive sotto il giro.
 3. Meteo, fondo, acqua e rifugi lungo il percorso, più giorni.
+   Misurato il 30/12/2026 su 158 giri veri (6 zone, 18 partenze, T3), prima di scrivere codice:
+
+   | Giro | Fondo non indicato (metà dei giri sta sotto) | Fontane sicure entro 100 m | Senza fontane sicure | Senza rifugi entro 300 m | Rifugio a metà strada |
+   |---|---|---|---|---|---|
+   | 10 km | 51% | 0 | 52% | 48% | 16% |
+   | 20 km | 43% | 2 | 22% | 28% | 31% |
+   | 12 ore (due giorni) | 43% | 3 | 15% | 26% | 33%, e 15% solo un bivacco |
+
+   - C'è già per le tracce salvate, da riusare e non rifare: tratto più lungo senza acqua e senza rifugi, segnale, arrivo e tramonto (`components/TrackFacts.tsx`), fondo e meteo lungo il percorso (`components/TrackPanel.tsx`).
+   - Il fondo manca per quasi metà del percorso: va sempre scritta la parte «non indicata».
+   - Per due giorni il giro deve passare da un posto dove dormire scelto prima: a caso capita in meno di metà dei giri.
+   - Tre misure proposte al proprietario, **in attesa della sua scelta**. Essenziale: acqua e rifugi lungo il percorso, fondo. Completa: in più meteo all'ora di passaggio, arrivo e tramonto, notte in un rifugio o bivacco con le tappe divise per giorno. Tutto: in più quota massima come limite nella ricerca dei giri, fino a cinque giorni, giri di più giorni proposti dall'app.
 
 ## Ordine
 
