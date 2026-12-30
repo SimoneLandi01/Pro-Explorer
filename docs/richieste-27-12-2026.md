@@ -35,7 +35,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 29 | Riconoscere le montagne con la fotocamera, come PeakVisor | 7 | da fare |
 | 30 | Widget dell'app | 5 | fatto con la 1.9.37: meteo, mappa, registra e uscita in corso; in futuro altri widget configurabili |
 | 31 | Legenda delle icone della mappa | 3 | fatto con la 1.9.19: menu Mappe, in fondo, e Impostazioni › Guida dell'app |
-| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare (analisi finite, scelta in `docs/studio-pianificatore.md`) |
+| 32 | Pianificatore: da una partenza genera un giro con dislivello, distanza, tempo, difficoltà e passaggio per certi punti | 6 | da fare il passo 3; passi 1 e 2 fatti con la 1.10.0 e la 1.11.0 (`docs/gruppo-6-pianificatore.md`) |
 | 33 | Aprire i GPX con Pro Explorer da Esplora file | 5 | fatto con la 1.9.37 |
 | 34 | Da «Cerca vicino al percorso» aggiungere i punti voluti allo stesso GPX e poi salvarlo | 2 bis | fatto (1.9.11): `docs/gruppo-2bis-gpx-punti-e-dati.md` |
 | 35 | Ricavare più informazioni da un file GPX | 2 bis | fatto (1.9.11): stesso documento |
@@ -51,6 +51,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 45 | Download delle mappe anche a schermo spento o fuori dall'app, con notifica di stato | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | **fatto, 1.9.40 e APK 1.1.11** |
+| 48 | Giri in tenda: guardare bene la mappa per capire dove si può piantare la tenda. «Una cosa complessa e da fare con calma» | 8 | da fare, dopo la 32 (`docs/gruppo-8-tenda.md`) |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 

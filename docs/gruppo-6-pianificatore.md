@@ -49,7 +49,11 @@ Scheda preparata il 30/12/2026, prima di iniziare. Com'è fatto oggi: `docs/pian
    - C'è già per le tracce salvate, da riusare e non rifare: tratto più lungo senza acqua e senza rifugi, segnale, arrivo e tramonto (`components/TrackFacts.tsx`), fondo e meteo lungo il percorso (`components/TrackPanel.tsx`).
    - Il fondo manca per quasi metà del percorso: va sempre scritta la parte «non indicata».
    - Per due giorni il giro deve passare da un posto dove dormire scelto prima: a caso capita in meno di metà dei giri.
-   - Tre misure proposte al proprietario, **in attesa della sua scelta**. Essenziale: acqua e rifugi lungo il percorso, fondo. Completa: in più meteo all'ora di passaggio, arrivo e tramonto, notte in un rifugio o bivacco con le tappe divise per giorno. Tutto: in più quota massima come limite nella ricerca dei giri, fino a cinque giorni, giri di più giorni proposti dall'app.
+   - Le misure si rifanno con `scripts/misura-lungo-giri.mjs`.
+   - **Scelta del proprietario (30/12/2026): prima la «Completa», poi il resto di «Tutto».** Ogni parte si prova e si pubblica da sola:
+     1. **Completa, da qui si riparte:** acqua, rifugi e fondo lungo il percorso già nel pianificatore; meteo all'ora di passaggio; arrivo rispetto al tramonto; una notte in un rifugio o bivacco scelto dall'utente, con le tappe divise per giorno.
+     2. **Resto di «Tutto»:** quota massima come limite nella ricerca dei giri, fino a cinque giorni, giri di più giorni proposti dall'app.
+   - Dopo viene la tenda (richiesta 48, `docs/gruppo-8-tenda.md`). Nel dividere i giorni tenere conto che il posto dove si dorme potrà essere anche un punto qualunque sulla mappa, non solo un rifugio.
 
 ## Ordine
 
