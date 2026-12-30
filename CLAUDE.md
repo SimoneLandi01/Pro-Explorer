@@ -15,6 +15,7 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - **Pensare alle conseguenze:** chi altro usa quel codice, dati già salvati, assenza di rete, file rovinati, versioni vecchie dell'app.
 - **Modifiche piccole e pulite:** niente codice doppio, niente aggiunte non richieste, nomi e commenti chiari.
 - **Coerenza in tutta l'app** (proprietario, 27/12/2026): prima di disegnare icone, pulsanti o gesti cercare com'è già fatto e riusare quello stesso codice. Una cosa sola per ogni significato: la stessa icona, la stessa scheda, lo stesso tocco ovunque. Niente varianti nuove senza chiederlo: confondono e rendono l'app complessa.
+- **Proporre quali e quante informazioni usare** (proprietario, 30/12/2026): vale per tutto, cioè punti, meteo, tracce, funzioni, impostazioni, dati. Se per una cosa se ne possono avere tante, guardare nei dati veri che cosa esiste e proporgli tre misure (Essenziale, Completa, Tutto) con una consigliata, prima di scrivere codice: decide lui, per rendere l'app completa dove serve di più. Misure e scelte in `docs/info-disponibili.md`.
 - **Avere un parere:** segnalare rischi, contraddizioni con decisioni passate e alternative migliori, anche se scomodo. Le decisioni importanti restano sue.
 - **Rileggere il proprio lavoro** prima di consegnarlo: codice, testi mostrati nell'app e documenti. Una nota superata va corretta quando la si trova.
 - **Chiudere il lavoro:** prove, pubblicazione, documenti, GitHub, telefono rimesso com'era.
