@@ -2,7 +2,7 @@
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun } from 'lucide-react';
+import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, Clock, TrendingUp, CloudSun, Navigation } from 'lucide-react';
 import { getWeatherIcon } from './weatherIcons.tsx';
 import { CloseButton, GRID, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
@@ -17,6 +17,7 @@ import type { POI } from '../types.ts';
 import TrackFacts from './TrackFacts.tsx';
 import { steepestStretch } from '../services/trackFacts.ts';
 import type { NetworkId } from '../services/signalModel.ts';
+import type { useRecorder } from '../hooks/useRecorder.ts';
 import DepartureFields from './DepartureFields.tsx';
 import { shortDay } from '../services/departure.ts';
 import { savedAtLabel } from './SavedWeatherNote.tsx';
@@ -29,6 +30,7 @@ export interface TrackPanelProps {
   exportTrack: (t: LoadedTrack) => void;
   gpxWeatherError: string | null;
   walkSpeeds: { horizKmh: number; ascentMh: number };
+  recorder: Pick<ReturnType<typeof useRecorder>, 'available' | 'status' | 'start' | 'unfollow'>;
   allPois: POI[];
   endCompare: () => void;
   isMapReady: boolean;
@@ -71,8 +73,9 @@ const PLACES_KEY = 'proexplorer_profile_places_v1';
 const NO_PLACES: ProfilePlace[] = [];
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { walkSpeeds, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
+  const { walkSpeeds, recorder, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, colorChartBySlope, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setColorChartBySlope, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
   const track: LoadedTrack | null = currentStatsTrack;
+  const following = !!track && recorder.status.route?.id === track.id;
   const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
   useEffect(() => { localStorage.setItem(PLACES_KEY, showPlaces ? '1' : '0'); }, [showPlaces]);
 
@@ -340,6 +343,13 @@ export default function TrackPanel(props: TrackPanelProps) {
                      </div>
                    )}
                  </div>}
+
+                 {/* Seguire vuol dire anche registrare: l'avviso fuori percorso deve funzionare a schermo spento (richiesta 26) */}
+                 {isTrackPanelExpanded && !trackEditActive && recorder.available && track && recorder.status.state !== 'stopped' && (
+                   <button type="button" data-track-follow data-tour="track-follow" onClick={() => (following ? recorder.unfollow() : recorder.start(track))} className="flex touch min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 text-xs font-bold text-emerald-300 active:bg-emerald-900/60">
+                     <Navigation size={14} className="text-emerald-400" /> {following ? 'Smetti di seguire' : recorder.status.state === 'none' ? 'Segui e registra' : 'Segui questo percorso'}
+                   </button>
+                 )}
 
                  {/* Copia nuova da salvare o mandare: il file di partenza non si tocca */}
                  {isTrackPanelExpanded && !trackEditActive && (

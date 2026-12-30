@@ -10,6 +10,7 @@ import { NETWORKS, type NetworkId } from './signalModel';
 
 import { POI, POIType, Exposure } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
+import type { RecordMode } from './recorder.ts';
 
 export type UserPacePreset = 'relaxed' | 'standard' | 'fast' | 'trail_running' | 'custom';
 
@@ -38,6 +39,14 @@ export interface UserAppSettings {
   highContrast: boolean;
   /** Vibrazione breve quando si sceglie un punto sulla mappa (services/vibration.ts). */
   vibrateOnPoint: boolean;
+  /** Aggiornamenti dell'app scaricati da soli solo con il Wi-Fi (richiesta 21, services/appUpdater.ts). */
+  updatesWifiOnly: boolean;
+  /** Ogni quanto prende un punto l'uscita registrata (services/recorder.ts). */
+  recordMode: RecordMode;
+  /** Dati dell'uscita visibili anche a telefono bloccato. */
+  recordLockScreen: boolean;
+  /** Metri dalla traccia seguita prima dell'avviso, 0 = spento. */
+  offRouteMeters: number;
 }
 
 export interface SavedStartupMapState {
@@ -151,6 +160,10 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   coordinateFormat: 'dd',
   highContrast: false,
   vibrateOnPoint: true,
+  updatesWifiOnly: true,
+  recordMode: 'giornata',
+  recordLockScreen: true,
+  offRouteMeters: 50,
 };
 
 export const loadUserSettings = (): UserAppSettings => {

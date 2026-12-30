@@ -11,7 +11,8 @@
 // Tutto viene dalla release GitHub più recente (scripts/publish-update.mjs la crea):
 // update.json, il pacchetto web cifrato e ProExplorer.apk.
 import { Capacitor } from '@capacitor/core';
-import { assertNetworkAllowed, isOnline, nativeGet } from './network.ts';
+import { assertNetworkAllowed, isOnline, isOnWifi, nativeGet } from './network.ts';
+import { loadUserSettings } from './settingsService.ts';
 
 const MANIFEST_URL = 'https://github.com/SimoneLandi01/Pro-Explorer/releases/latest/download/update.json';
 const LAST_CHECK_KEY = 'proexplorer_update_last_check_v2';
@@ -95,8 +96,9 @@ const fetchManifest = async (): Promise<UpdateManifest | null> => {
 /**
  * Controlla gli aggiornamenti. Scarica e prepara da solo quello della parte web; per l'APK
  * restituisce le informazioni, l'installazione la decide l'utente.
+ * Con «solo Wi-Fi» (richiesta 21) sui dati del telefono controlla ma non scarica: lo fa con `anyNetwork`, se l'utente lo chiede.
  */
-export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
+export const checkForUpdates = async (opts: { force?: boolean; anyNetwork?: boolean } = {}): Promise<{
   apk: ApkUpdateInfo | null;
   webReady: string | null;
   /** id del pacchetto web pronto: serve ad applyWebUpdateNow per attivarlo subito */
@@ -105,6 +107,10 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   latest?: string;
   /** il controllo non è stato fatto (offline, troppo presto) o è fallito */
   checked?: boolean;
+  /** «solo Wi-Fi» acceso e telefono sui dati: l'APK non va proposto da solo */
+  waitsWifi?: boolean;
+  /** versione nuova non scaricata perché aspetta il Wi-Fi */
+  webWaiting?: string;
 }> => {
   const none = { apk: null, webReady: null, checked: false };
   if (!Capacitor.isNativePlatform() || !isOnline()) return none;
@@ -118,7 +124,9 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
   const manifest = await fetchManifest();
   if (!manifest) return none;
   // Solo dopo una risposta valida: un controllo fallito (rete, release in caricamento) si ripete
-  localStorage.setItem(LAST_CHECK_KEY, String(Date.now()));
+  const waitsWifi = !opts.anyNetwork && loadUserSettings().updatesWifiOnly && !isOnWifi();
+  // Sui dati non si segna: appena c'è il Wi-Fi si ricontrolla subito
+  if (!waitsWifi) localStorage.setItem(LAST_CHECK_KEY, String(Date.now()));
   const build = await installedApkBuild();
 
   const apk =
@@ -128,13 +136,15 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
 
   let webReady: string | null = null;
   let webBundleId: string | undefined;
+  let webWaiting: string | undefined;
   const webIsNewer = compareVersions(manifest.version, currentWebVersion()) > 0;
   // Un errore qui (rete, pacchetto scartato) non deve nascondere l'avviso del nuovo APK
   if (webIsNewer && build >= (manifest.minApkVersionCode || 0)) try {
     const { CapacitorUpdater } = await import('@capgo/capacitor-updater');
     const { bundles } = await CapacitorUpdater.list();
     let bundle = bundles.find(b => b.version === manifest.version && b.status !== 'error');
-    if (!bundle) {
+    if (!bundle && waitsWifi) webWaiting = manifest.version;
+    else if (!bundle) {
       bundle = await CapacitorUpdater.download({
         url: manifest.url,
         version: manifest.version,
@@ -144,13 +154,15 @@ export const checkForUpdates = async (opts: { force?: boolean } = {}): Promise<{
     }
     // Resta in attesa: lo attiva solo l'utente con «Riavvia ora» (27/12/2026). Prima si usava `next`, che lo attivava
     // appena l'app andava in background: in montagna bastava mettere il telefono in tasca.
-    await removeSkippedBundles(bundles, manifest.version).catch(err => console.warn('Pacchetti vecchi:', err));
-    webReady = manifest.version;
-    webBundleId = bundle.id;
+    if (bundle) {
+      await removeSkippedBundles(bundles, manifest.version).catch(err => console.warn('Pacchetti vecchi:', err));
+      webReady = manifest.version;
+      webBundleId = bundle.id;
+    }
   } catch (err) {
     console.warn('Aggiornamento contenuti:', err);
   }
-  return { apk, webReady, webBundleId, latest: manifest.version, checked: true };
+  return { apk, webReady, webBundleId, latest: manifest.version, checked: true, waitsWifi, webWaiting };
 };
 
 /** Pacchetti scaricati e mai attivati, più vecchi di quello nuovo: occupano spazio e non servono più. */

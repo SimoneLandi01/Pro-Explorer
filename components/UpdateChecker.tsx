@@ -11,7 +11,8 @@ type State =
   | { kind: 'busy'; text: string }
   | { kind: 'msg'; text: string }
   | { kind: 'web'; version: string; id: string }
-  | { kind: 'apk'; versionName: string; url: string };
+  | { kind: 'wifi'; version: string }
+  | { kind: 'apk'; versionName: string; url: string; onData?: boolean };
 
 /** Aggiornamento già trovato che l'utente ha rimandato con la X */
 export type PendingUpdate = { kind: 'web'; version: string; id: string } | { kind: 'apk'; version: string; url: string };
@@ -31,7 +32,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
     if (pending) setSt(prev => (prev.kind === 'idle' ? pendingState(pending) : prev));
   }, [pending?.kind, pending?.version]);
 
-  const check = async () => {
+  const check = async (anyNetwork = false) => {
     if (!Capacitor.isNativePlatform()) {
       setSt({ kind: 'msg', text: 'Gli aggiornamenti si controllano solo nell\'app sul telefono.' });
       return;
@@ -44,11 +45,12 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
       setSt({ kind: 'msg', text: 'Serve la connessione a internet.' });
       return;
     }
-    setSt({ kind: 'busy', text: 'Cerco aggiornamenti…' });
+    setSt({ kind: 'busy', text: anyNetwork ? 'Scarico l\'aggiornamento…' : 'Cerco aggiornamenti…' });
     try {
-      const r = await checkForUpdates({ force: true });
-      if (r.apk) setSt({ kind: 'apk', versionName: r.apk.versionName, url: r.apk.url });
+      const r = await checkForUpdates({ force: true, anyNetwork });
+      if (r.apk) setSt({ kind: 'apk', versionName: r.apk.versionName, url: r.apk.url, onData: r.waitsWifi });
       else if (r.webReady && r.webBundleId) setSt({ kind: 'web', version: r.webReady, id: r.webBundleId });
+      else if (r.webWaiting) setSt({ kind: 'wifi', version: r.webWaiting });
       else if (!r.checked) setSt({ kind: 'msg', text: 'Controllo non riuscito: riprova tra poco.' });
       else setSt({ kind: 'msg', text: `Hai già l'ultima versione (${__WEB_VERSION__}).` });
     } catch (err) {
@@ -62,7 +64,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
     <div className="space-y-2">
       <button
         type="button"
-        onClick={check}
+        onClick={() => check()}
         disabled={st.kind === 'busy'}
         className={`${btn} w-full flex items-center justify-center gap-2 bg-zinc-800 border border-zinc-700 text-zinc-100 active:bg-zinc-700 disabled:opacity-60`}
       >
@@ -70,6 +72,14 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
         Cerca aggiornamenti
       </button>
       {(st.kind === 'busy' || st.kind === 'msg') && <p className="text-xs text-zinc-400">{st.text}</p>}
+      {st.kind === 'wifi' && (
+        <div className="flex items-center gap-2">
+          <p className="flex-1 text-xs text-zinc-300">C'è la versione {st.version}: si scarica da sola con il Wi-Fi.</p>
+          <button type="button" className={`${btn} bg-zinc-800 border border-zinc-700 text-zinc-100 active:bg-zinc-700`} onClick={() => check(true)}>
+            Scarica ora
+          </button>
+        </div>
+      )}
       {st.kind === 'web' && (
         <div className="flex items-center gap-2">
           <p className="flex-1 text-xs text-zinc-300">Versione {st.version} scaricata.</p>
@@ -84,7 +94,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
       )}
       {st.kind === 'apk' && (
         <div className="flex items-center gap-2">
-          <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.</p>
+          <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.{st.onData ? ' Ora useresti i dati del telefono.' : ''}</p>
           <button
             type="button"
             className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}

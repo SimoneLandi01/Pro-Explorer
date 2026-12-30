@@ -11,7 +11,7 @@ import { getDistance } from '../utils/geo';
 import type { LoadedTrack } from '../services/trackTypes';
 import { KM_PER_DEG } from './helpers';
 
-const line = readFileSync('App.tsx', 'utf8').split(/\r?\n/).find(l => l.includes('const handleGpxUpload ='))!;
+const line = readFileSync('App.tsx', 'utf8').split(/\r?\n/).find(l => l.includes('const loadGpxFile ='))!;
 const code = transformSync(line, { loader: 'ts' }).code;
 
 // xmldom non ha querySelector: basta la ricerca per nome locale, come fa il browser con «hr» su <gpxtpx:hr>
@@ -46,8 +46,8 @@ const read = (text: string, name = 'giro.gpx') => {
     ...Object.fromEntries(['setFocusedTrackId', 'setFilterByTrack', 'setIsTrackPanelOpen', 'setIsTrackPanelExpanded',
       'setIsTrailsMenuOpen', 'setIsSettingsOpen', 'setIsSidebarOpen', 'setIsDetailPanelOpen', 'centerOnTrack'].map(k => [k, nop])),
   };
-  const fn = new Function(...Object.keys(env), `${code}\nreturn handleGpxUpload;`)(...Object.values(env));
-  fn({ target: { files: [{ name, text }], value: 'x' } });
+  const fn = new Function(...Object.keys(env), `${code}\nreturn loadGpxFile;`)(...Object.values(env));
+  fn({ name, text });
   return { track: tracks[0], toasts };
 };
 const gpx = (pts: string) => `<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://t"><trk><trkseg>${pts}</trkseg></trk></gpx>`;

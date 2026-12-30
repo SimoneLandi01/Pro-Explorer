@@ -52,6 +52,7 @@ Consigliata la «Completa»: sono le cose che servono per decidere se dormirci. 
 ## Scelte del proprietario
 
 - 30/12/2026, rifugi e bivacchi: **Completa**. Fatta con la 1.9.35. Nell'archivio del 30/12/2026, su 1.902: telefono 540, posti letto 382, email 341, orari 161, costo 156, doccia 127, prenotazione 115, materassi 90, locale invernale 74, accesso limitato 38. Prezzo (5 casi) e orari invernali (nessuno) lasciati fuori. Codice: `utils/contacts.ts`, `HUT_FACTS` in `utils/mapPoint.ts`. Prove: `tests/schedaCompleta.test.tsx`, scenario `rifugio-info`.
+- 30/12/2026, dati durante la registrazione: **Tutto**; notifica a schermo bloccato: **Completa** (`docs/gruppo-5-apk-nuovo.md`).
 
 ## Acqua: com'è fatta (1.9.36)
 
@@ -71,4 +72,27 @@ Misura «Tutto», non scelta: fontana stagionale, borraccia, acqua da bollire.
 
 ## Da misurare e proporre
 
-Meteo, tracce GPX, neve e valanghe, segnale del telefono, impostazioni: non ancora guardati con questo metodo.
+Meteo (scheda), tracce GPX, neve e valanghe, segnale del telefono, impostazioni: non ancora guardati con questo metodo.
+
+## Avvisi meteo: quante volte suonerebbero (misurato il 30/12/2026)
+
+Un anno di previsioni vere di Open-Meteo, dal 1/12/2025 al 30/11/2026. «Volte» conta una sola volta i giorni di fila.
+
+| Pericolo | Passo Pordoi (2257 m) | Canazei (1463 m) |
+|---|---|---|
+| Temporale | 27 volte (44 giorni) | 29 volte (44 giorni) |
+| Pioggia forte, 10 mm in 3 ore | 13 | 15 |
+| Pioggia molto forte, 20 mm in 3 ore | 2 | 7 |
+| Neve, 10 cm in un giorno | 3 | 0 |
+| Neve, 20 cm in un giorno | 0 | 0 |
+| Raffiche da 60 km/h | 7 | 0 |
+| Raffiche da 70 km/h | 2 | 0 |
+| Sotto zero, ogni volta | 187 giorni | 157 giorni |
+| Primo gelo dopo tre notti senza | 5 | 8 |
+| Pioggia che gela | 3 | 1 |
+| Freddo percepito sotto −15° | 10 | 6 |
+| Nebbia, almeno 3 ore sotto 200 m | 14 | 1 |
+
+**Scelta del proprietario (30/12/2026): Tutto, configurabile.** Ogni pericolo ha il suo interruttore.
+
+Il gelo va avvisato solo quando arriva dopo giorni senza: in quota si va sotto zero metà dell'anno.

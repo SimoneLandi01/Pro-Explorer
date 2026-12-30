@@ -19,12 +19,13 @@ vi.mock('@capacitor/core', () => ({
 
 const store = new Map<string, string>();
 vi.stubGlobal('localStorage', { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v) });
-vi.stubGlobal('navigator', { onLine: true });
+const connection: { type?: string } = {};
+vi.stubGlobal('navigator', { onLine: true, connection });
 vi.stubGlobal('__WEB_VERSION__', '1.0.0');
 
 const { applyWebUpdateNow, checkForUpdates, isUpdateLater, updateLater } = await import('../services/appUpdater');
 
-beforeEach(() => { calls.length = 0; bundles = []; store.clear(); });
+beforeEach(() => { calls.length = 0; bundles = []; store.clear(); connection.type = undefined; });
 
 describe('aggiornamenti', () => {
   it('scarica la versione nuova ma non la attiva da sola', async () => {
@@ -46,5 +47,32 @@ describe('aggiornamenti', () => {
     updateLater('99.0.0');
     expect(isUpdateLater('99.0.0')).toBe(true);
     expect(isUpdateLater('99.0.1')).toBe(false);
+  });
+});
+
+// Richiesta 21: con i dati del telefono non si scarica niente da solo
+describe('aggiornamenti solo con il Wi-Fi', () => {
+  it('sui dati dice che c\'è la versione nuova ma non la scarica, e col Wi-Fi ricontrolla subito', async () => {
+    connection.type = 'cellular';
+    const r = await checkForUpdates();
+    expect([r.webReady, r.webWaiting, r.waitsWifi]).toEqual([null, '99.0.0', true]);
+    expect(calls).not.toContain('download');
+    connection.type = 'wifi';
+    expect((await checkForUpdates()).webReady).toBe('99.0.0');
+    expect(calls).toContain('download');
+  });
+  it('sui dati propone quella già scaricata', async () => {
+    connection.type = 'cellular';
+    bundles = [{ id: 'nuovo', version: '99.0.0', status: 'pending' }];
+    expect((await checkForUpdates()).webReady).toBe('99.0.0');
+    expect(calls).not.toContain('download');
+  });
+  it('sui dati scarica se lo chiede l\'utente o se la scelta è spenta', async () => {
+    connection.type = 'cellular';
+    expect((await checkForUpdates({ force: true, anyNetwork: true })).webReady).toBe('99.0.0');
+    store.set('mountpro_user_settings_v1', JSON.stringify({ updatesWifiOnly: false }));
+    calls.length = 0;
+    expect((await checkForUpdates({ force: true })).webReady).toBe('99.0.0');
+    expect(calls).toContain('download');
   });
 });

@@ -39,6 +39,7 @@ const V24 = '1.9.22';
 const V25 = '1.9.25';
 const V29 = '1.9.29';
 const V33 = '1.9.33';
+const V37 = '1.9.37';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -121,6 +122,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   layers: MAPS_LAYERS,
   trails: [
+    { id: 'trails.record', since: V37, target: 'record-start', title: 'Registra l\'uscita',
+      text: 'Segna la strada fatta anche a schermo spento e senza rete. In alto compare una barra con tempo e distanza: toccala per tutti i dati, Pausa e Ferma.' },
     { id: 'trails.mine', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
       text: 'Apre la pagina con tutte le tue tracce: distanza, salita e tempo di ognuna, da mostrare, nascondere o togliere.' },
     { id: 'trails.load', since: V, target: 'text:Carica GPX', title: 'Carica una traccia',
@@ -181,6 +184,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Accende due punti sul profilo, da trascinare: sotto leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
     { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
       text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
+    { id: 'track.follow', since: V37, target: 'track-follow', title: 'Segui un percorso',
+      text: 'Registra l\'uscita e ti dice quanto manca. Se ti allontani dalla traccia il telefono suona e vibra. La distanza si sceglie in Impostazioni → Registrazione.' },
     { id: 'track.export', since: '1.9.11', target: 'track-export', title: 'Esporta GPX',
       text: 'Crea una copia della traccia com\'è adesso, con i punti che hai aggiunto. Il file di partenza non cambia.' },
     { id: 'track.facts', since: '1.9.11', target: 'track-facts', title: 'Il percorso in breve',
@@ -227,6 +232,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Tutte le tracce che hai caricato, in una pagina sola. Si apre anche dal menu Percorsi sulla mappa.' },
     { id: 'settings.practiced', since: V21, target: 'text:Il mio profilo', title: 'Sport che pratichi',
       text: 'Nel profilo segni i tuoi sport: solo quelli compaiono nel menu dell\'omino.' },
+    { id: 'settings.record', since: V37, target: 'text:Registrazione', title: 'Registrazione',
+      text: 'Scegli tra precisione e batteria, a quanti metri avvisarti fuori percorso e se mostrare i dati a telefono bloccato.' },
     { id: 'settings.sport', since: V21, target: 'text:Preset sport', title: 'Preset sport',
       text: 'Accendi uno sport e decidi cosa cambia: mappa, livelli, filtri e passo. Al preset personale puoi dare il nome che vuoi.' },
     { id: 'settings.offline', since: V20, target: 'text:Mappe offline', title: 'Mappe offline',

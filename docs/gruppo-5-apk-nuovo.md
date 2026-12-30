@@ -1,6 +1,6 @@
 # Gruppo 5 – Un solo APK nuovo
 
-Richieste 6, 17, 18, 20, 21, 25, 26, 28, 30 e 33 di `docs/richieste-27-12-2026.md`. Non iniziato. Serve un APK nuovo perché cambia la cartella `android/`: farne **uno solo** per tutto il gruppo.
+Richieste 6, 17, 18, 20, 21, 25, 26, 28, 30 e 33 di `docs/richieste-27-12-2026.md`. Iniziato il 30/12/2026. Serve un APK nuovo perché cambia la cartella `android/`: farne **uno solo** per tutto il gruppo.
 
 ## Cosa vuole il proprietario
 
@@ -23,13 +23,53 @@ Richieste 6, 17, 18, 20, 21, 25, 26, 28, 30 e 33 di `docs/richieste-27-12-2026.m
 - Codice nativo nostro: `MainActivity.java` e `LocationEnablerPlugin.java`.
 - Posti del meteo: in `docs/gruppo-3-menu-profilo.md`, punto 13, c'è cosa aggiungere per le notifiche.
 
-## Da decidere con il proprietario prima di iniziare
+- Controllato il 30/12/2026: nel codice la posizione si segue solo ad app aperta (`startLocationWatch` in `App.tsx` si ferma quando l'app va in secondo piano). Il telefono di prova ha Android 13: per le notifiche serve il permesso `POST_NOTIFICATIONS`, chiesto solo quando si accende una funzione che le usa.
 
-1. Icona dell'app: proposte pronte in `docs/icona/` (solo sul PC), vedi l'ultima sezione di `docs/stato-lavori.md`. Manca la scelta.
-2. Cosa mostra il widget.
-3. Quali avvisi meteo, e quanto spesso controllare (pesa sulla batteria).
-4. Quanto deve durare la batteria durante la registrazione a schermo spento.
+## Decisioni del proprietario (30/12/2026)
 
-## Ordine proposto
+1. **Icona: G1 «Fedele»** (`docs/icona/proposta-G1.svg`, `proposte-g.png`): montagna verde scuro con la traccia arancione, ricavata dalla sua immagine. In piccolo ha molti dettagli: controllarla sul telefono alle dimensioni vere.
+2. **Widget: meteo e pulsanti.** Meteo di un posto scelto, con l'ora dell'ultimo dato, e due pulsanti: apri mappa e registra. Durante un'uscita mostra tempo, distanza e dislivello.
+3. **Avvisi meteo: solo pericoli, controllo ogni 3 ore.** Temporali, pioggia o neve forte, vento forte e gelo nelle prossime 24 ore. Si accendono o spengono per ogni posto salvato. Per la posizione si usa l'ultima vista dall'app, così non serve il permesso di seguire sempre il telefono.
+4. **Batteria: scelta nelle Impostazioni**, tre modalità: «Giornata intera» (già scelta, obiettivo 10-12 ore con riserva, un punto ogni pochi secondi), «Massima precisione» (un punto al secondo), «Due giorni» (punti più radi). Sono obiettivi: il consumo vero va misurato sul telefono.
+5. **Dati durante l'uscita: «Tutto»** (con la regola delle tre misure). Tempo, distanza, salita, quota, tempo in movimento, velocità di salita e discesa, passi, pressione dell'aria, pendenza del tratto, velocità massima, ora del tramonto. Se segue un GPX: km e salita che mancano, ora d'arrivo stimata.
+6. **Notifica a schermo bloccato: «Completa»**, configurabile. Tempo, distanza e salita; se segue un GPX quanto manca e quanto è lontano dalla traccia. Pulsanti Pausa e Ferma.
+7. **Fuori sentiero: «Normale»**, oltre 50 m per circa 20 secondi, con vibrazione e suono, e di nuovo al rientro. Nelle Impostazioni anche 30 m e 100 m.
+8. **Pulsante per registrare: nel menu Percorsi**, in cima accanto a «Pianifica». Mentre registra, una barra piccola con tempo e distanza; nessun pulsante nuovo sulla mappa.
 
-Prima 33 e 21, piccole; poi 17, 25 e 26, che usano lo stesso servizio di posizione; poi 18, 28 e 20; infine 6 e 30.
+Il telefono di prova ha GPS, barometro e contapassi. Su un telefono senza barometro o contapassi quelle voci non si mostrano.
+
+## Decisioni per il passo 3 (proprietario, 30/12/2026)
+
+- **Avvisi meteo:** «tutto, ma lo vorrei configurare». Otto pericoli, ognuno con il suo interruttore: temporali, pioggia forte, neve, raffiche, primo gelo, pioggia che gela, nebbia, freddo percepito. Soglie e misura di un anno in `docs/info-disponibili.md`.
+- **Rete presente o assente:** solo durante l'uscita, **spento di partenza**; si accende nelle Impostazioni.
+
+## Piano a passi
+
+Un passo alla volta, con l'app di prova; l'APK si pubblica una volta sola, alla fine.
+
+| Passo | Richieste | Cosa | Stato |
+|---|---|---|---|
+| 1 | 33, 21 | Aprire i GPX da Esplora file; aggiornamenti solo con il Wi-Fi | **fatto e provato il 30/12/2026**, non ancora pubblicato |
+| 2 | 17, 25, 26 | Registrazione e navigazione con lo stesso servizio di posizione, notifica a schermo bloccato, avviso fuori sentiero | scritto e provato con punti finti; manca una prova a schermo spento e una camminata vera |
+| 3 | 18, 28, 20 | Avvisi meteo, avviso di rete presente o assente, prova con l'orologio | da fare |
+| 4 | 6, 30, icona | Bassi consumi, widget, icona G1 | da fare |
+| 5 | tutte | Tutti gli scenari, APK 1.1.8, documenti, pubblicazione | da fare |
+
+## Passo 1, com'è fatto (30/12/2026)
+
+- **GPX da Esplora file (33):** `intent-filter` nel manifest, `GpxOpenPlugin.java` copia il file nella cache e avvisa la pagina, `services/gpxOpen.ts` lo legge, `App.tsx` chiude i pannelli e lo carica con lo stesso codice di «Carica GPX» (`loadGpxFile`). Aspetta che le tracce salvate siano rilette, se no verrebbe sostituito da quelle.
+- Sul telefono molti GPX hanno il tipo generico `application/octet-stream`: per questo Pro Explorer compare anche per altri file generici. Il plugin guarda dentro il file; se non è un GPX l'app lo dice.
+- **Solo Wi-Fi (21):** acceso di partenza, interruttore in Impostazioni › Informazioni. Sui dati l'app controlla ma non scarica; «Cerca aggiornamenti» propone «Scarica ora». Il tipo di rete lo dà già la pagina (`navigator.connection.type`), senza codice nativo.
+- **Prove:** `tests/aggiornamenti.test.ts`, `tests/gpxDaFuori.test.ts`, scenario `gpx-da-fuori` (app chiusa, app aperta sulle Impostazioni, file che non è un GPX, tracce già salvate, nessun doppione dopo il riavvio). Provato anche a mano da Esplora file di Samsung, ad app chiusa e in modalità aereo vera: il percorso si apre.
+- **Da vedere solo sull'app vera:** l'avviso «si scarica da sola con il Wi-Fi» con il pulsante «Scarica ora». Nell'app di prova gli aggiornamenti sono spenti: è provata la logica, non la schermata.
+
+## Passo 2, com'è fatto (30/12/2026)
+
+- **Chi fa cosa:** `RecorderService.java` (Android) prende i punti, scrive ogni punto su file, tiene la notifica e avvisa fuori percorso, anche con la pagina chiusa. `RecorderPlugin.java` prende i comandi della pagina. `Recording`, `TrackMath` e `RouteFollower` fanno i conti, senza Android dentro. Nella pagina: `services/recorder.ts`, `hooks/useRecorder.ts`, `components/RecordCard.tsx`, `components/RecordSettings.tsx`.
+- **App chiusa a metà:** riaprendola l'uscita riprende dai file. L'originale si cancella solo quando la traccia salvata è stata riletta dalla memoria del telefono.
+- **Pulsanti:** «Registra l'uscita» nel menu Percorsi, «Segui e registra» nella scheda di una traccia. Seguire vuol dire anche registrare: senza il servizio acceso l'avviso non funzionerebbe a schermo spento. Con un APK vecchio i pulsanti non compaiono.
+- **Quote:** in diretta quella del punto viene dal rilievo; salita e discesa dal barometro. Nella traccia salvata le differenze sono del barometro e l'altezza del rilievo.
+- **Telefono fermo:** il GPS in casa si sposta anche di 30 m, più della precisione che dichiara, ma la velocità misurata resta 0. Prima contava 15–44 m in 45 secondi, ora 0 (`minStep` in `TrackMath.java`, prove `fermoMentreIlGpsBalla` e `pianissimoSiContaLoStesso`).
+- **Dopo una pausa** la linea sulla mappa si interrompe, ma nella traccia salvata i due pezzi sono uniti da una linea dritta: il formato delle tracce dell'app ha una linea sola.
+- **«Mancano»** vale nel verso del percorso, dalla partenza all'arrivo.
+- **Prove:** 23 prove Java (`gradlew testDebugUnitTest --tests 'it.mountpro.explorer.*'`), `tests/registrazione.test.ts`, scenario `registrazione`. GPS vero in modalità aereo con l'app in secondo piano: riceve la posizione ogni secondo.

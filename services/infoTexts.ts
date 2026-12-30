@@ -13,6 +13,12 @@ export interface InfoText {
 }
 
 export const INFO_TEXTS = {
+  record: {
+    title: 'Registrazione dell\'uscita',
+    use: 'Segna la strada fatta anche a schermo spento e senza rete, con tempo, distanza e salita. Se segui un percorso ti avvisa quando te ne allontani e quando ci torni.',
+    source: 'Dal GPS e, se c\'è, dal barometro del telefono. A fine uscita le quote si allineano al rilievo delle mappe.',
+    limits: 'Tra le rocce e nel bosco fitto il GPS può sbagliare di decine di metri. L\'avviso dice solo che sei lontano dalla linea, non se il terreno è sicuro, e quanto manca vale nel verso del percorso.',
+  },
   slopes: {
     title: 'Pendenze oltre 30°',
     use: 'Colora i pendii ripidi a fasce: da 30°, da 35°, da 40° e da 45° in su. Sotto i 30° non c\'è colore.',

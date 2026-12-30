@@ -9,6 +9,12 @@ let forced = loadUserSettings().forceOfflineMode === true;
 /** Il telefono ha rete e l'utente non l'ha bloccata */
 export const isOnline = (): boolean => (typeof navigator === 'undefined' || Boolean(navigator.onLine)) && !forced;
 
+/** Collegato con il Wi-Fi (o il cavo)? Se il telefono non sa dire il tipo di rete vale sì, come prima della richiesta 21 */
+export const isOnWifi = (): boolean => {
+  const connection = typeof navigator === 'undefined' ? undefined : (navigator as { connection?: { type?: string } }).connection;
+  return connection?.type === undefined || connection.type === 'wifi' || connection.type === 'ethernet';
+};
+
 /** Da chiamare prima dei download fatti da Android, che non passano dal service worker */
 export const assertNetworkAllowed = () => {
   if (forced) throw new Error('Modalità offline forzata: spegnila da Impostazioni › Dati e backup.');

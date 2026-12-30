@@ -160,6 +160,7 @@ export const OVERLAY = {
   avalanche: 'ov-avalanche',
   offline: 'ov-offline',
   gpx: 'ov-gpx',
+  record: 'ov-record',
   tour: 'ov-tour',
   target: 'ov-target',
   repair: 'ov-repair',
@@ -243,6 +244,9 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
     id: 'ov-gpx-line', type: 'line', source: OVERLAY.gpx, layout: round,
     paint: { 'line-color': ['get', 'color'], 'line-width': 4, 'line-opacity': 0.9 },
   });
+  // Uscita in registrazione: bianca con bordo scuro, diversa dai colori delle tracce e dei sentieri
+  add({ id: 'ov-record-casing', type: 'line', source: OVERLAY.record, layout: round, paint: { 'line-color': '#09090b', 'line-width': 7, 'line-opacity': 0.85 } });
+  add({ id: 'ov-record-line', type: 'line', source: OVERLAY.record, layout: round, paint: { 'line-color': '#ffffff', 'line-width': 3.5 } });
   add({
     id: 'ov-tour-casing', type: 'line', source: OVERLAY.tour, layout: round, filter: ['==', ['get', 'kind'], 'route'],
     paint: { 'line-color': '#052e16', 'line-width': 7.5, 'line-opacity': 0.85 },

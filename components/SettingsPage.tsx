@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow } from 'lucide-react';
+import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow, CircleDot } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import HomePicker from './HomePicker.tsx';
@@ -12,6 +12,7 @@ import PaceSliders from './PaceSliders.tsx';
 import SportPage from './SportPage.tsx';
 import { PRACTICED, sportName, type PracticedId, type SportId, type SportState, type SportStore } from '../services/sportPresets.ts';
 import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import RecordSettings from './RecordSettings.tsx';
 import TrackList from './TrackList.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import UpdateChecker, { PendingUpdate } from './UpdateChecker.tsx';
@@ -22,12 +23,13 @@ import { dbService } from '../services/dbService.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
-export type SettingsSubPage = 'profile' | 'tracks' | 'sport' | 'sos' | 'map' | 'data' | 'guide' | 'info';
+export type SettingsSubPage = 'profile' | 'tracks' | 'record' | 'sport' | 'sos' | 'map' | 'data' | 'guide' | 'info';
 type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
 const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
 const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
   { id: 'profile', group: 'Tu', label: 'Il mio profilo', hint: 'Sport che pratichi, emergenza, casa, passo, peso', Icon: User, color: 'text-orange-400' },
   { id: 'tracks', group: 'Tu', label: 'I miei percorsi', hint: 'Le tracce GPX che hai caricato', Icon: Footprints, color: 'text-orange-400' },
+  { id: 'record', group: 'Tu', label: 'Registrazione', hint: 'Precisione, batteria, avviso fuori percorso, schermo bloccato', Icon: CircleDot, color: 'text-orange-400' },
   { id: 'sport', group: 'Tu', label: 'Preset sport', hint: 'Mappa, livelli, punti e passo di ogni sport', Icon: MountainSnow, color: 'text-orange-400' },
   { id: 'sos', group: 'Sicurezza', label: 'Sicurezza e SOS 112', hint: 'Coordinate, quota, rifugio vicino, chiama 112', Icon: ShieldAlert, color: 'text-red-400' },
   { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
@@ -229,6 +231,8 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {settingsPage === 'tracks' && (
                   <TrackList roomy tracks={tracks} onShow={props.showTrack} onStats={props.openTrackStats} onToggle={props.toggleTrackVisibility} onRemove={props.removeTrack} onLoad={props.loadGpx} />
                 )}
+
+                {settingsPage === 'record' && <RecordSettings settings={userSettings} update={updateUserSettings} />}
 
                 {settingsPage === 'sport' && (
                   <SportPage sport={props.sport} choose={props.chooseSport} state={props.currentSportState(props.sport.current)} edit={change => props.editSport(props.sport.current, change)} reset={() => props.resetSport(props.sport.current)} rename={props.renameSport} openProfile={() => setSettingsPage('profile')} home={props.home} />
@@ -856,6 +860,23 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {settingsPage === 'info' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <p className="text-sm text-zinc-200">Pro Explorer <span className="font-mono text-zinc-400">{__WEB_VERSION__}</span></p>
                   <UpdateChecker pending={pendingUpdate} />
+                  {/* Richiesta 21: scaricati da soli solo con il Wi-Fi, services/appUpdater.ts */}
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={userSettings.updatesWifiOnly}
+                    aria-label="Aggiornamenti solo con il Wi-Fi"
+                    onClick={() => updateUserSettings({ updatesWifiOnly: !userSettings.updatesWifiOnly })}
+                    className="w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3 text-left cursor-pointer"
+                  >
+                    <div>
+                      <div className="text-xs font-bold text-white">Aggiornamenti solo con il Wi-Fi</div>
+                      <div className="text-[11px] text-zinc-400">Con i dati del telefono non si scaricano da soli</div>
+                    </div>
+                    <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.updatesWifiOnly ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
+                      <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.updatesWifiOnly ? 'left-5' : 'left-0.5'}`} />
+                    </div>
+                  </button>
                   <VersionHistory />
                 </section>)}
               </div>

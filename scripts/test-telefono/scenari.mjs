@@ -566,6 +566,69 @@ const S = {
     await p.js(setTracks([])); await p.reload(); await sleep(800); ok(!((await p.js(getTracks)) || []).length, 'una traccia tolta apposta è tornata');
     return 'archivio cancellato: traccia di 3000 punti tornata intera; tolta apposta non torna';
   },
+  /** Richiesta 33: GPX aperto da un'altra app, con l'app chiusa e con un pannello aperto; le tracce salvate restano */
+  async 'gpx-da-fuori'(p, ctx) {
+    const write = (name, make) => p.js(`await Capacitor.nativePromise('Filesystem','writeFile',{path:'${name}',directory:'CACHE',encoding:'utf8',data:(${make})()})`);
+    // Tipo generico, come lo danno molte app; il file sta nella cache dell'app di prova, che può leggerlo da sola
+    const open = name => adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', `content://${PKG}.fileprovider/my_cache_images/${name}`, '-t', 'application/octet-stream', '-n', `${PKG}/it.mountpro.explorer.MainActivity`);
+    const names = async () => ((await p.js(getTracks)) || []).map(t => `${t.name}:${t.n}`).join(' ');
+    const sheet = name => `document.querySelector('[data-track-stats]')&&document.body.innerText.includes('${name}')`;
+    await load(p, 'salvata.gpx', gpx(300)); await p.until(sheet('salvata'), 8000, 'traccia di partenza'); await sleep(600);
+    await write('chiusa.gpx', gpx(500)); await write('aperta.gpx', gpx(700)); await write('finto.bin', `()=>'questo non e un percorso'`);
+    p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(500); open('chiusa.gpx'); await launch(); ctx.p = p = await Page.open(); await p.ready();
+    await p.until(sheet('chiusa'), 12000, 'scheda del file che ha avviato l\'app'); await sleep(800);
+    ok(await names() === 'salvata:300 chiusa:500', `app chiusa: ${await names()}`);
+    await p.tap('[aria-label="Chiudi traccia"]'); await sleep(600); await openSettings(p); open('aperta.gpx');
+    await p.until(`${sheet('aperta')}&&!/Sicurezza e SOS 112/.test(document.body.innerText)`, 8000, 'scheda al posto delle Impostazioni'); await sleep(800);
+    ok(await names() === 'salvata:300 chiusa:500 aperta:700', `app aperta: ${await names()}`);
+    open('finto.bin'); await p.until(`/non è un GPX/.test(document.body.innerText)`, 6000, 'avviso per un file che non è un GPX');
+    await p.reload(); await sleep(1500); ok(await names() === 'salvata:300 chiusa:500 aperta:700', `dopo il riavvio: ${await names()}`);
+    for (const f of ['chiusa.gpx', 'aperta.gpx', 'finto.bin']) await p.js(`await Capacitor.nativePromise('Filesystem','deleteFile',{path:'${f}',directory:'CACHE'}).catch(()=>{})`);
+    return 'app chiusa, app aperta sulle Impostazioni, file sbagliato con avviso, nessun doppione dopo il riavvio';
+  },
+  /** Richieste 17, 25 e 26: uscita registrata con punti finti. Pausa, app chiusa a metà, percorso seguito, avviso, salvataggio. */
+  async registrazione(p, ctx) {
+    for (const g of ['ACCESS_FINE_LOCATION', 'ACCESS_COARSE_LOCATION', 'POST_NOTIFICATIONS', 'ACTIVITY_RECOGNITION']) adb('shell', 'pm', 'grant', PKG, `android.permission.${g}`);
+    const rec = (method, args = {}) => p.js(`return await Capacitor.nativePromise('Recorder','${method}',${JSON.stringify(args)})`);
+    const card = `(document.querySelector('[data-record-card]')?.innerText||'')`, notes = () => adb('shell', `dumpsys notification | grep -A 70 'NotificationRecord(.*pkg=${PKG} ' | grep -E 'NotificationRecord|channel=|\\[[0-9]\\] "'; true`).split('NotificationRecord(').filter(n => n.includes(`pkg=${PKG} `));
+    const T0 = Date.now() - 3600000, M = 1 / 111195;
+    // Verso nord da un punto vicino a Canazei: 6 m ogni 5 secondi, un metro di salita ogni punto
+    const walk = (from, to, east = 0) => rec('feed', { fixes: Array.from({ length: to - from }, (_, k) => [T0 + (from + k) * 5000, 46.4769 + (from + k) * 6 * M, 11.7706 + east * M * 1.45, 5, 1400 + from + k, 1.2]) });
+    if ((await rec('status')).state !== 'none') { await rec('command', { action: 'ferma' }); await sleep(800); await rec('discard'); }
+    await p.js(setTracks([])); await p.reload();
+    await rec('feed', { fixes: [] });
+    await p.tap('[data-tour="trails"]'); await p.until(`document.querySelector('[data-record-start]')`, 4000, 'pulsante Registra'); await sleep(400); await p.tap('[data-record-start]');
+    await p.until(`${card}.includes('In attesa del GPS')`, 6000, 'barra dell\'uscita');
+    let s = await walk(0, 100);
+    ok(Math.abs(s.meters - 594) < 12 && Math.abs(s.up - 99) < 4, `100 punti: ${Math.round(s.meters)} m, salita ${Math.round(s.up)}`);
+    await p.until(`${card}.includes('0,6 km')`, 4000, 'distanza nella barra');
+    ok(notes().some(n => /Pausa/.test(n) && /Ferma/.test(n)), 'notifica con Pausa e Ferma');
+    // Pausa: i punti non contano
+    await p.tap('[data-record-toggle]'); await p.until(`document.querySelector('[data-record-pause]')`, 3000, 'dati aperti'); await sleep(300);
+    await p.tap('[data-record-pause]'); await p.until(`${card}.includes('In pausa')`, 4000, 'pausa'); await walk(100, 110);
+    ok((await rec('status')).count === s.count, 'in pausa niente punti');
+    await p.tap('[data-record-pause]'); await p.until(`document.querySelector('[data-record-pause]')?.innerText==='Pausa'`, 4000, 'ripresa');
+    s = await walk(110, 160); const before = [s.count, Math.round(s.meters), Math.round(s.up)].join();
+    // App chiusa con la forza: riaprendola l'uscita continua da sola
+    p.close(); adb('shell', 'am', 'force-stop', PKG); await sleep(700); await launch(); ctx.p = p = await Page.open(); await p.ready();
+    await p.until(`${card}.includes('km')`, 10000, 'uscita ripresa'); await sleep(1200); s = await rec('status');
+    ok(s.alive && s.state === 'recording' && [s.count, Math.round(s.meters), Math.round(s.up)].join() === before, `dopo la chiusura ${[s.count, Math.round(s.meters), Math.round(s.up)]} invece di ${before}`);
+    // Percorso seguito: 40 secondi a 90 m avvisano, il ritorno pure
+    const lat = Array.from({ length: 301 }, (_, i) => 46.4769 + i * 6 * M), m = lat.map((_, i) => i * 6);
+    await rec('follow', { route: { id: 'finto', name: 'Percorso di prova', lat, lng: lat.map(() => 11.7706), m, upLeft: m.map(v => 300 - v / 6) } });
+    s = await walk(160, 170); ok(!s.route.out && s.route.away < 3 && Math.abs(s.route.left - 786) < 15, `sul percorso: ${JSON.stringify(s.route)}`);
+    s = await walk(170, 178, 90); ok(s.route.out, 'fuori percorso non visto');
+    await p.until(`${card}.includes('Fuori percorso')`, 4000, 'barra rossa'); ok(notes().some(n => /channel=fuori-percorso/.test(n)), 'notifica fuori percorso');
+    s = await walk(178, 190); ok(!s.route.out, 'ritorno non visto');
+    // Fine: si salva e l'originale si cancella solo dopo
+    await p.tap('[data-record-toggle]'); await p.until(`document.querySelector('[data-record-stop]')`, 3000, 'pulsante Ferma'); await sleep(300); await p.tap('[data-record-stop]');
+    await p.until(`document.querySelector('[data-record-save]')`, 4000, 'pulsante Salva'); await sleep(300); const count = (await rec('status')).count; await p.tap('[data-record-save]');
+    await p.until(`!document.querySelector('[data-record-card]')&&document.querySelector('[data-track-stats]')`, 15000, 'traccia salvata al posto della barra'); await sleep(500);
+    const saved = (await p.js(getTracks)) || [];
+    ok(saved.length === 1 && saved[0].n === count && /^Uscita /.test(saved[0].name), `salvata: ${JSON.stringify(saved.map(t => [t.name, t.n]))}, punti ${count}`);
+    ok((await rec('status')).state === 'none' && !notes().length, 'uscita e notifiche chiuse');
+    return `${count} punti: pausa, chiusura forzata, percorso seguito, avviso fuori percorso, salvataggio`;
+  },
   async 'gpx-rotto'(p) {
     const cases = {
       vuoto: `()=>''`, 'non xml': `()=>'\\x00\\x01ciao'`, 'html': `()=>'<html><body>404</body></html>'`,
@@ -1616,6 +1679,7 @@ const S = {
     await p.js(`document.querySelector('[data-detail-page] [title^="Direzione e distanza"]').click()`); await sleep(900);
     await check('target', `String(!!document.querySelector('[aria-label="Togli destinazione"]'))`); await p.tap('[aria-label="Togli destinazione"]'); await sleep(300); await p.reload();
     await openSettings(p); await p.tap('Il mio profilo'); await sleep(500); await check('pace', `document.querySelectorAll('input[type=range]').length`);
+    await p.reload(); await openSettings(p); await p.tap('Registrazione'); await sleep(500); await check('record', `document.querySelectorAll('[data-record-settings] [aria-checked=true]').length`);
     await p.reload(); await openSettings(p); await p.tap('Dati e backup'); await sleep(500);
     for (const id of ['forceOffline', 'clearData']) await check(id, `(localStorage.getItem('mountpro_user_settings_v1')||'-')+/Tocca di nuovo/.test(document.body.innerText)`);
     const manca = ALL_INFO.filter(id => !seen.has(id)); ok(!manca.length, `mai trovati: ${manca}`);
@@ -1881,7 +1945,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, acqua: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 110, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
