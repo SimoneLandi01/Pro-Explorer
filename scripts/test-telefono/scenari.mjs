@@ -716,7 +716,7 @@ const S = {
     const ms = await p.until('__mlMap.queryRenderedFeatures().some(f=>/Canazei/.test(JSON.stringify(f.properties)))', 4000, 'nome Canazei');
     // Fuori zona c'è OpenStreetMap: chiara, non più a colori invertiti (difetto 201)
     await go(p, [2.4, 46.5], 9); await p.until("__mlMap.getLayoutProperty('base-osm','visibility')==='visible'", 5000, 'OpenStreetMap fuori zona');
-    ok(await p.js("return __mlMap.getPaintProperty('base-osm','raster-brightness-min')<__mlMap.getPaintProperty('base-osm','raster-brightness-max')"), 'fuori zona la mappa è scura');
+    ok(await p.js("return __mlMap.getPaintProperty('base-osm','raster-brightness-min')<__mlMap.getPaintProperty('base-osm','raster-brightness-max')"), 'fuori zona la mappa è scura'); await go(p, CANAZEI, 13); await sleep(800); // la posizione resta salvata per la prova dopo
     return `${n} elementi disegnati a Canazei senza rete, nome dopo ${ms} ms; fuori zona mappa chiara`;
   },
   async 'mappa-incompleta'(p) {

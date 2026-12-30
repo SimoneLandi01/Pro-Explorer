@@ -1,6 +1,7 @@
 // Prova con le tracce GPX vere del telefono (Download/GPX), modalità aereo vera e due dita che passano da Android, non dalla
 // pagina: touchscreen virtuale creato con `uinput`, lo strumento di Android per le prove; sparisce da solo alla fine. Uso: node scripts/test-telefono/tracce-vere.mjs. Alla fine rimette tracce, impostazioni e rete com'erano.
 // Non stampa nomi né luoghi: il repo è pubblico e le tracce sono del proprietario.
+import fs from 'node:fs';
 import { execFileSync, spawn } from 'node:child_process';
 import { Page, adb, inFront, launch, PKG, sleep } from './telefono.mjs';
 
@@ -25,13 +26,14 @@ const fingers = async (...paths) => {
   await sleep(paths.length * 40 + 8 * 20 + 250);
 };
 
+const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
 let p, tracks, saved, bad = 0;
 const check = (ok, what) => { if (!ok) { bad++; console.log('  FALLITO:', what); } };
 if (!inFront()) await launch();
 p = await Page.open(); saved = await p.js('return JSON.stringify(localStorage)');
 tracks = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
 try {
-  await p.js(setTracks([])); await p.js(`localStorage.setItem('proexplorer_profile_places_v1','1');localStorage.setItem('proexplorer_news_seen_v1','99.0.0')`);
+  await p.js(setTracks([])); await p.js(`localStorage.setItem('proexplorer_profile_places_v1','1');localStorage.setItem('proexplorer_news_seen_v1','99.0.0');localStorage.setItem('proexplorer_tour_seen_v1',${JSON.stringify(JSON.stringify(steps))})`); // la guida di una novità coprirebbe la scheda
   sh('cmd connectivity airplane-mode enable'); await sleep(1500);
   p.close(); adb('shell', 'am', 'force-stop', PKG); await launch(); p = await Page.open(); await p.ready();
   check(await p.js(`return !navigator.onLine && await fetch('https://github.com',{mode:'no-cors'}).then(()=>false,()=>true)`), 'la rete c\'è ancora');

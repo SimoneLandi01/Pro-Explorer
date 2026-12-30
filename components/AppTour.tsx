@@ -48,7 +48,7 @@ const MAPS_MAIN: TourStep[] = [
     text: 'Quattro mappe: Montagna, Satellite, Neve e Neve satellite. Per ognuna scegli cosa mostrare, e l\'app se lo ricorda. Montagna, Neve e Satellite si possono scaricare per l\'uso senza rete: Impostazioni › Mappe offline.' },
   { id: 'view3d', since: V13, target: 'view3d', title: 'Vista 3D',
     text: 'Un tocco alza le montagne e inclina la mappa, un altro la rimette piatta. Con due dita, su o giù insieme, cambi l\'inclinazione. Serve la mappa Montagna scaricata, oppure la rete.' },
-  { id: 'maps.online', since: V39, target: 'layers', title: 'Montagna anche senza scaricarla',
+  { id: 'online-map', since: V39, target: 'layers', title: 'Montagna anche senza scaricarla',
     text: 'Con la rete la mappa Montagna è uguale a quella scaricata: stessi sentieri, simboli e curve. Consuma circa 2 MB per zona, anche sui dati mobili; le parti già viste non si riscaricano.' },
 ];
 const MAPS_LAYERS: TourStep[] = [
