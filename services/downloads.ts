@@ -4,9 +4,13 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { AppPermissions, canAskPermissions } from './appPermissions.ts';
 import { assertNetworkAllowed } from './network.ts';
 
-export interface QueuedFile { id: string; url: string; label: string; total: number; single?: boolean }
+export interface QueuedFile {
+  id: string; url: string; label: string; total: number; single?: boolean;
+  /** Solo questi tratti del file, «inizio-byte,inizio-byte» (zone della mappa), e quanto è grande il file intero */
+  ranges?: string; fileBytes?: number;
+}
 export interface QueuedJob { id: string; url: string; label: string; total: number; done: number; /** pezzi già ritirati */ consumed: number; complete: boolean }
-export interface QueueStatus { jobs: QueuedJob[]; running: boolean; waiting: boolean; paused: boolean; pieceBytes: number; error?: string }
+export interface QueueStatus { jobs: QueuedJob[]; running: boolean; waiting: boolean; paused: boolean; pieceBytes: number; error?: string; /** Android sa scaricare solo alcuni tratti (APK 1.1.11) */ ranges?: boolean }
 /** Come va: serve alla pagina per dirlo e per offrire Pausa o Riprendi */
 export type DownloadPhase = 'corre' | 'attesa' | 'pausa';
 

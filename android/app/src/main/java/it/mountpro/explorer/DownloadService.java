@@ -316,23 +316,29 @@ public class DownloadService extends Service {
             tmp.delete();
             at = j.from(piece);
         }
-        if (at < to) {
+        while (at < to) {
+            // Una zona della mappa è fatta di tanti tratti dello stesso file: una richiesta per tratto
+            long end = Math.min(to, j.rangeEnd(at)), from = j.inFile(at);
+            String direct = j.direct;
+            boolean whole = false;
             if (tmp.getParentFile().getUsableSpace() < to - at + KEEP_FREE) throw new Refused("Spazio finito sul telefono: liberane un po' e riprova.");
-            HttpURLConnection c = (HttpURLConnection) new URL(j.url).openConnection();
+            HttpURLConnection c = (HttpURLConnection) new URL(direct == null ? j.url : direct).openConnection();
             open = c;
             try {
                 c.setConnectTimeout(15_000);
                 c.setReadTimeout(30_000);
-                c.setRequestProperty("Range", "bytes=" + at + "-" + (to - 1));
+                c.setRequestProperty("Range", "bytes=" + from + "-" + (from + end - at - 1));
                 c.setRequestProperty("Accept-Encoding", "identity");
                 int code = c.getResponseCode();
+                if (code != 206 && direct != null) continue; // indirizzo scaduto: si ripassa da quello della release
                 if (code >= 400 && code < 500 && code != 408 && code != 429) throw new Refused("Il file non si trova più: aggiorna l'app e riprova.");
-                if (code != 206 && !(code == 200 && at == 0 && to == j.total)) throw new IOException("risposta " + code);
+                if (code != 206 && !(code == 200 && from == 0 && end - at == j.fileBytes)) throw new IOException("risposta " + code);
                 String range = c.getHeaderField("Content-Range");
-                if (code == 206 && range != null && !range.endsWith("/" + j.total)) throw new Refused("Il file è cambiato: aggiorna l'app e riprova.");
+                if (code == 206 && range != null && !range.endsWith("/" + j.fileBytes)) throw new Refused("Il file è cambiato: aggiorna l'app e riprova.");
+                if (code == 206) j.direct = c.getURL().toString();
                 try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp, true)) {
                     byte[] b = new byte[64 * 1024];
-                    for (int n; at < to && (n = in.read(b, 0, (int) Math.min(b.length, to - at))) > 0; at += n) {
+                    for (int n; at < end && (n = in.read(b, 0, (int) Math.min(b.length, end - at))) > 0; at += n) {
                         if (stopped || q.paused() || q.job(j.id) != j) throw new IOException("fermato");
                         out.write(b, 0, n);
                         waiting = false;
@@ -340,11 +346,16 @@ public class DownloadService extends Service {
                     }
                     out.getFD().sync();
                 }
+                whole = at == end;
             } finally {
                 open = null;
-                c.disconnect();
+                // Letta tutta, la connessione serve per il tratto dopo; altrimenti si riparte dall'indirizzo della release
+                if (!whole) {
+                    c.disconnect();
+                    j.direct = null;
+                }
             }
-            if (at < to) throw new IOException("interrotto a " + at);
+            if (at < end) throw new IOException("interrotto a " + at);
         }
         q.finish(j, piece);
     }

@@ -10,7 +10,10 @@ const MAX_SOURCE_ZOOM = ONLINE_DEM_MAX_ZOOM;
 // Pendenze: al massimo il rilievo a 13 m (zoom 13), vicino ai 10 m delle carte valanghe svizzere. Quello a 6,6 m
 // colorerebbe ogni gradino di roccia
 const MAX_LOCAL_ZOOM = 13;
-const MIN_SOURCE_ZOOM = 9;
+const MIN_SOURCE_ZOOM = 10; // sotto c'è la vista generale, che ogni zona salvata contiene per intero
+// Dove il rilievo giusto manca si usa al massimo quello di uno zoom sopra (oltre 12 la rete non ne ha). Uno più grossolano
+// spiana i pendii e i versanti ripidi sembrerebbero sicuri: meglio non colorare niente
+const COARSER = 1;
 
 // Cache in memoria (LRU semplice) dei tasselli DEM decodificati in metri
 const demCache = new Map<string, Promise<Float32Array | null>>();
@@ -81,13 +84,14 @@ const loadDemTile = (z: number, x: number, y: number): Promise<Float32Array | nu
 
 
 // Ricava una griglia di quote (n+1 x n+1) per il tassello richiesto, anche oltre lo zoom nativo del DEM
-const buildElevationGrid = async (
+export const buildElevationGrid = async (
   z: number,
   x: number,
   y: number,
   n: number
 ): Promise<Float32Array | null> => {
-  for (let sz = Math.min(z, maxSourceZoom()); sz >= MIN_SOURCE_ZOOM; sz--) {
+  const best = Math.min(z, maxSourceZoom());
+  for (let sz = best; sz >= Math.max(MIN_SOURCE_ZOOM, best - COARSER); sz--) {
     const d = z - sz;
     const sx = x >> d;
     const sy = y >> d;

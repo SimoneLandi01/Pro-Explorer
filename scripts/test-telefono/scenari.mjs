@@ -791,6 +791,60 @@ const S = {
       await p.reload(`if(!sessionStorage.__mon){sessionStorage.__mon=1;for(const [k,v] of ${JSON.stringify(start)})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__mon")');
     }
   },
+  /** Richiesta 47: si scarica solo Belluno (circa 130 MB, più la rete per i percorsi) e senza rete deve essere uguale al file intero. Serve la rete vera */
+  async 'zone'(p, ctx) {
+    const FILES = ['montagna-nordest.pmtiles', 'rilievo-nordest.pmtiles', 'sentieri-nordest.bin.gz'], ONLINE = 'mountpro-mappa-online-v1', ARABBA = [11.874, 46.497], BOLZANO = [11.35, 46.5];
+    const KEYS = ['mountpro_startup_map_v1', 'mountpro_prova_mappe_v2', 'mountpro_offline_types_v1', 'mountpro_offline_zones_v1'];
+    const start = await p.js(`return ${JSON.stringify(KEYS)}.map(k=>[k,localStorage.getItem(k)])`), plane = on => adb('shell', 'cmd', 'connectivity', 'airplane-mode', on ? 'enable' : 'disable');
+    // Linee e aree della mappa e curve di livello, livello per livello: le scritte dipendono dall'ordine di arrivo
+    const lines = `(()=>{const o={};for(const f of __mlMap.queryRenderedFeatures()){if(f.layer.type==='symbol'||!['outdoor','contours'].includes(f.source))continue;(o[f.layer.id]??=new Set()).add(JSON.stringify(f.properties))}return Object.entries(o).map(([k,v])=>k+':'+[...v].sort().join()).sort()})()`;
+    const montagna = async () => { await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap('[aria-label="Mappa Montagna"]'); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
+    const view = async (at, what) => { await go(p, at, 13); await sleep(300); await p.until('__mlMap.areTilesLoaded()', 20000, what); await sleep(1200); return p.js(`return ${lines}`); };
+    const names = () => ctx.p.js(opfs(`const f=[]; for await (const n of d.keys()) f.push(n); return f.sort()`)), NOTE = `!!document.querySelector('[data-map-missing]')`;
+    const queue = () => ctx.p.js(`const s=await Capacitor.nativePromise('Downloads','status',{}); return s.jobs.map(j=>({id:j.id,fatto:j.done,totale:j.total}))`), sum = q => q.reduce((n, j) => n + j.fatto, 0);
+    const inView = async sel => { await ctx.p.js(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'center'})`); await sleep(300); await ctx.p.tap(sel); await sleep(400); };
+    await montagna(); const whole = await view(ARABBA, 'mappa intera'); ok(whole.length > 5, `solo ${whole.length} livelli disegnati`);
+    for (const f of FILES) await p.js(opfs(`await (await d.getFileHandle('${f}')).move(d,'${f}.buona')`));
+    try {
+      await p.js(`localStorage.removeItem('mountpro_offline_zones_v1');localStorage.setItem('mountpro_offline_types_v1','["montagna"]');await caches.delete('${ONLINE}')`); await p.reload(); p.errors.length = 0;
+      await openOffline(p); await p.until(`document.querySelector('[data-offline-zones]')`, 5000, 'scelta delle zone');
+      await p.js(`[...document.querySelectorAll('[data-offline-zones] [role=radio]')].find(b=>/Solo alcune zone/.test(b.innerText)).click()`); await sleep(400);
+      ok(await p.js(`return document.querySelector('[data-offline-download]').disabled`), 'senza zone scelte si può scaricare');
+      await inView('[data-offline-zone="bl"] [role=switch]'); const label = await p.js(`return document.querySelector('[data-offline-download]').innerText`); ok(/19\d MB/.test(label), `peso: ${label}`);
+      const t0 = Date.now(); await inView('[data-offline-download]');
+      const more = async n => { for (const t = Date.now(); Date.now() - t < 60000; await sleep(200)) { const q = await queue(); if (sum(q) > n) return q; } throw new Error('il download non va avanti'); };
+      const q1 = await more(15e6); ok(q1.map(j => j.id).join() === 'vectorbl,terrainbl,trails', `coda: ${q1.map(j => j.id)}`);
+      adb('shell', 'am', 'force-stop', PKG); await sleep(500); await launch(); ctx.p = p = await Page.open(); await p.ready();
+      for (const t = Date.now(); (await queue()).length; await sleep(700)) if (Date.now() - t > 150000) throw new Error(`download non finito: ${JSON.stringify(await queue())}`);
+      const s = ((Date.now() - t0) / 1000).toFixed(0); await sleep(1500); const have = await names();
+      ok(have.includes('vectorbl.zona') && have.includes('terrainbl.zona') && have.includes(FILES[2]) && !have.some(n => /scarico|part/.test(n)), `file: ${have}`);
+      // Ogni byte uguale a quello del file intero, allo stesso posto
+      for (const [z, f] of [['vectorbl.zona', FILES[0]], ['terrainbl.zona', FILES[1]]]) {
+        const bad = await p.js(opfs(`const a=await (await d.getFileHandle('${z}')).getFile(),b=await (await d.getFileHandle('${f}.buona')).getFile(),n=new DataView(await a.slice(-4).arrayBuffer()).getUint32(0),t=JSON.parse(await a.slice(a.size-4-n,a.size-4).text());let at=0;
+          const h=async x=>[...new Uint8Array(await crypto.subtle.digest('SHA-256',await x.arrayBuffer()))].join();for(const [o,l] of t.ranges){if(await h(a.slice(at,at+l))!==await h(b.slice(o,o+l)))return o;at+=l}return -1`)); ok(bad === -1, `${z}: tratto ${bad} diverso`);
+      }
+      plane(true); await sleep(1500); await p.js(`await caches.delete('${ONLINE}')`); await p.reload(); await montagna();
+      const zone = await view(ARABBA, 'zona senza rete'), diff = whole.filter(x => !zone.includes(x)).concat(zone.filter(x => !whole.includes(x))).map(x => x.split(':')[0]);
+      ok(!diff.length, `zona diversa dal file intero: ${[...new Set(diff)]}`); ok(!await p.js(`return ${NOTE}`), 'avviso anche dentro la zona');
+      await p.tap('[data-tour="view3d"]'); await sleep(1500); ok(await p.js('return !!__mlMap.getTerrain()'), '3D non parte con una zona'); await p.tap('[data-tour="view3d"]'); await sleep(900);
+      await go(p, BOLZANO, 13); await p.until(NOTE, 5000, 'avviso fuori dalla zona'); await go(p, ARABBA, 13); await p.until(`!${NOTE}`, 5000, 'avviso tolto tornando nella zona');
+      // Chi ha salvato delle aree con la vecchia mappa le rivede dove le zone non arrivano; dentro la zona resta la Montagna
+      await p.js(`await (await caches.open('mountpro-tiles-v1-offline')).put('https://tile.openstreetmap.org/prova/zone',new Response('x'))`); await p.reload(); await go(p, ARABBA, 13); await sleep(1500);
+      const OLD = `__mlMap.getLayoutProperty('base-osm','visibility')==='visible'`; ok(!await p.js(`return ${OLD}`), 'vecchie aree al posto della zona salvata');
+      await go(p, BOLZANO, 13); await p.until(OLD, 5000, 'vecchie aree fuori dalla zona'); await go(p, ARABBA, 13); await p.until(`!(${OLD})`, 5000, 'Montagna tornando nella zona');
+      ok(!p.errors.length, p.errors[0]);
+      plane(false); await sleep(2500); await openOffline(p); await inView('[aria-label="Elimina Belluno"]'); await p.tap('Tocca di nuovo per eliminare'); await sleep(1500);
+      const left = (await names()).filter(n => /zona/.test(n) || n === FILES[2]); ok(!left.length, `dopo «Elimina» restano ${left}`);
+      return `Belluno scaricato in ${s} s con l'app chiusa a forza a metà, identico byte per byte; senza rete ${zone.length} livelli uguali al file intero, 3D acceso, avviso solo fuori dalla zona; eliminata senza resti`;
+    } finally {
+      plane(false); p = ctx.p;
+      for (const id of ['vectorbl', 'terrainbl', 'trails']) await p.js(`await Capacitor.nativePromise('Downloads','remove',{id:'${id}'}); return 1`).catch(() => {});
+      await p.js(opfs(`for(const n of ['vectorbl.zona','terrainbl.zona','vectorbl.zona.scarico','terrainbl.zona.scarico','${FILES[2]}.scarico'])await d.removeEntry(n).catch(()=>{})`));
+      for (const f of FILES) await p.js(opfs(`await d.removeEntry('${f}').catch(()=>{}); await (await d.getFileHandle('${f}.buona')).move(d,'${f}')`));
+      await p.js(`await caches.delete('${ONLINE}');await (await caches.open('mountpro-tiles-v1-offline')).delete('https://tile.openstreetmap.org/prova/zone')`);
+      await p.reload(`if(!sessionStorage.__mon){sessionStorage.__mon=1;for(const [k,v] of ${JSON.stringify(start)})v===null?localStorage.removeItem(k):localStorage.setItem(k,v)}`); await p.js('sessionStorage.removeItem("__mon")');
+    }
+  },
   async 'rete-assente'(p) {
     // Con la mappa a centinaia di km (qui in Francia) i luoghi dell'elenco dentro l'app devono uscire lo stesso (difetto 165)
     await p.reload(SENZA_RETE); p.errors.length = 0; await go(p, [2.4, 46.5], 9); await sleep(800);
@@ -1146,7 +1200,10 @@ const S = {
       await fintaRete(p, false); await sleep(300); const off = await p.js(look), grey = await p.js(`return ${D}.querySelectorAll('[aria-disabled="true"]').length`); await fintaRete(p, true);
       ok(grey >= 2 && !off.fuori.length && !off.bassi.length && !off.piccoli.length, `senza rete: ${grey} siti grigi, fuori: ${off.fuori}, bassi: ${off.bassi}, piccoli: ${off.piccoli}`);
       // Fonte vicina, poi Indietro: prima il rifugio, poi la scheda in basso
-      await p.js(`document.querySelector('[data-water]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[data-water]'); await sleep(500); const arrow = await p.js(`return ${D}?.querySelector('[aria-label^="Torna a "]')?.ariaLabel ?? 'assente; '+(${D}?.innerText||'scheda chiusa').replace(/\\s+/g,' ').slice(0,160)`); ok(arrow === `Torna a ${name}`, `la freccia non torna al rifugio: ${arrow}`);
+      // Tornata la rete, meteo e siti si riscrivono e la scheda si sposta: si tocca solo quando la fonte sta ferma da un secondo
+      const top = () => p.js(`const e=document.querySelector('[data-water]');e.scrollIntoView({block:'center'});return [Math.round(e.getBoundingClientRect().top),${D}.lastElementChild.scrollHeight].join()`);
+      for (let at = await top(), same = 0; same < 5; await sleep(200)) { const now = await top(); if (now === at) same++; else { at = now; same = 0; } }
+      await p.tap('[data-water]'); await sleep(500); const arrow = await p.js(`return ${D}?.querySelector('[aria-label^="Torna a "]')?.ariaLabel ?? 'assente; '+(${D}?.innerText||'scheda chiusa').replace(/\\s+/g,' ').slice(0,160)`); ok(arrow === `Torna a ${name}`, `la freccia non torna al rifugio: ${arrow}`);
       back(); await sleep(700); ok(await title() === name && await p.js(`return ${shown}`), `dopo Indietro: ${await title()}`);
       back(); await p.until(card, 4000, 'Indietro torna alla scheda in basso'); await sleep(400);
       await p.tap('Dettagli'); await p.until(shown, 4000, 'scheda completa'); await sleep(400);
@@ -2114,7 +2171,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { zone: 260, info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };

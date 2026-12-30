@@ -3,6 +3,7 @@ package it.mountpro.explorer;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNotSame;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
@@ -90,6 +91,62 @@ public class DownloadQueueTest {
         q.add(map("https://b"));
         assertEquals(1, q.jobs().size());
         assertEquals(0, q.done(q.job("vector")));
+    }
+
+    /** Richiesta 47: una zona sono tratti sparsi dello stesso file, messi in fila */
+    @Test
+    public void unaZonaEFattaDiTrattiDelFile() throws IOException {
+        String tratti = "0-100,5000-50,90000-" + P;
+        DownloadQueue.Job j = new DownloadQueue.Job("vectorbz", "https://a", "Alto Adige", 150 + P, false, tratti, 90000 + P);
+        assertEquals(0, j.inFile(0));
+        assertEquals(99, j.inFile(99));
+        assertEquals(100, j.rangeEnd(99));
+        assertEquals(5000, j.inFile(100));
+        assertEquals(150, j.rangeEnd(100));
+        assertEquals(90000, j.inFile(150));
+        assertEquals(150 + P, j.rangeEnd(P)); // il secondo pezzo comincia a metà dell'ultimo tratto
+        assertEquals(90000 + P - 150, j.inFile(P));
+        DownloadQueue q = new DownloadQueue(tmp.getRoot());
+        q.add(j);
+        DownloadQueue.Job k = new DownloadQueue(tmp.getRoot()).job("vectorbz");
+        assertTrue(k.same(j));
+        assertEquals(90000 + P, k.fileBytes);
+        assertEquals(90000, k.inFile(150));
+    }
+
+    @Test
+    public void unaZonaConTrattiCambiatiRicomincia() throws IOException {
+        DownloadQueue q = new DownloadQueue(tmp.getRoot());
+        q.add(new DownloadQueue.Job("vectorbz", "https://a", "x", 200, false, "0-100,500-100", 1000));
+        write(q.partial(q.job("vectorbz"), 0), 120);
+        q.add(new DownloadQueue.Job("vectorbz", "https://a", "x", 200, false, "0-100,500-100", 1000));
+        assertEquals(120, q.done(q.job("vectorbz")));
+        q.add(new DownloadQueue.Job("vectorbz", "https://a", "x", 200, false, "0-100,600-100", 1000));
+        assertEquals(0, q.done(q.job("vectorbz")));
+    }
+
+    @Test
+    public void ricominciareFermaChiStavaScaricando() throws IOException {
+        DownloadQueue q = new DownloadQueue(tmp.getRoot());
+        q.add(new DownloadQueue.Job("vectorbz", "https://a", "x", 200, false, "0-100,500-100", 1000));
+        DownloadQueue.Job old = q.job("vectorbz");
+        write(q.partial(old, 0), 120);
+        q.restart("vectorbz");
+        assertNotSame(old, q.job("vectorbz"));
+        assertTrue(old.same(q.job("vectorbz")));
+        assertEquals(0, q.done(q.job("vectorbz")));
+        // Il vecchio finisce il suo pezzo: non deve entrare nel download ricominciato
+        write(q.partial(old, 0), 200);
+        q.finish(old, 0);
+        assertNull(q.ready(q.job("vectorbz"), 0));
+        assertEquals(0, q.done(q.job("vectorbz")));
+    }
+
+    @Test
+    public void iTrattiSbagliatiNonEntranoInCoda() {
+        for (String s : new String[] { "0-100", "0-100,950-100", "0-0,0-200", "x" }) {
+            assertThrows(s, RuntimeException.class, () -> new DownloadQueue.Job("vectorbz", "https://a", "x", 200, false, s, 1000));
+        }
     }
 
     @Test

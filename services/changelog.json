@@ -1,4 +1,12 @@
 [
+  { "version": "1.9.40", "date": "2026-12-30", "changes": [
+    ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per scaricare la mappa a zone."],
+    ["nuovo", "In Mappe offline la Montagna si scarica anche a zone: Alto Adige, Trentino, Belluno e Prealpi venete, una o più."],
+    ["migliorato", "Chi ha già tutta la mappa Montagna sul telefono non deve scaricare niente."],
+    ["nuovo", "Senza rete, dove la mappa non è salvata, l'app te lo dice."],
+    ["nuovo", "Il 3D funziona anche con la mappa letta dalla rete."],
+    ["corretto", "Senza rete, pendenze ed esposizione non si colorano più dove il rilievo salvato è troppo grossolano: potevano sembrare più dolci del vero."]
+  ] },
   { "version": "1.9.39", "date": "2026-12-30", "changes": [
     ["nuovo", "Installa la versione nuova dell'app da Impostazioni, Informazioni: serve per i download con la notifica."],
     ["nuovo", "I download continuano fuori dall'app e a schermo spento. Una notifica mostra a che punto sono, con Pausa e Annulla."],

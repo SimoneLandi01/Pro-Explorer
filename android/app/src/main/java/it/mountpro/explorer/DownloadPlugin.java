@@ -52,7 +52,7 @@ public class DownloadPlugin extends Plugin {
         for (DownloadQueue.Job j : q.jobs()) {
             jobs.put(new JSObject().put("id", j.id).put("url", j.url).put("label", j.label).put("total", j.total).put("done", q.done(j)).put("consumed", j.consumed).put("complete", q.next(j) < 0));
         }
-        JSObject s = new JSObject().put("jobs", jobs).put("running", DownloadService.running).put("waiting", DownloadService.waiting).put("paused", q.paused()).put("pieceBytes", DownloadQueue.PIECE);
+        JSObject s = new JSObject().put("jobs", jobs).put("running", DownloadService.running).put("waiting", DownloadService.waiting).put("paused", q.paused()).put("pieceBytes", DownloadQueue.PIECE).put("ranges", true);
         if (DownloadService.error != null) s.put("error", DownloadService.error);
         return s;
     }
@@ -75,7 +75,7 @@ public class DownloadPlugin extends Plugin {
         answer(call, () -> {});
     }
 
-    /** { jobs: [{ id, url, label, total, single? }] } */
+    /** { jobs: [{ id, url, label, total, single?, ranges?, fileBytes? }] }: con ranges si scaricano solo quei tratti del file */
     @PluginMethod
     public void add(PluginCall call) {
         answer(call, () -> {
@@ -84,7 +84,7 @@ public class DownloadPlugin extends Plugin {
                 JSONObject j = jobs.getJSONObject(i);
                 String id = j.getString("id");
                 if (!id.matches("[a-z0-9]+") || j.getLong("total") <= 0 || !j.getString("url").startsWith("https://")) throw new IOException("Download non valido.");
-                queue().add(new DownloadQueue.Job(id, j.getString("url"), j.getString("label"), j.getLong("total"), j.optBoolean("single")));
+                queue().add(new DownloadQueue.Job(id, j.getString("url"), j.getString("label"), j.getLong("total"), j.optBoolean("single"), j.has("ranges") ? j.getString("ranges") : null, j.optLong("fileBytes", j.getLong("total"))));
             }
             queue().setPaused(false);
             DownloadService.error = null;

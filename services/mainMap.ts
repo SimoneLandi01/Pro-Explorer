@@ -649,5 +649,7 @@ export function replaceBaseStyle(map: maplibregl.Map, style: StyleSpecification,
 
 /** Tornata la rete: MapLibre non richiede da solo i riquadri mancati, e resterebbero vuoti finché non si sposta la mappa */
 export function reloadOnlineTiles(map: maplibregl.Map) {
-  for (const [id, s] of Object.entries(map.getStyle()?.sources ?? {})) if ((s.type === 'raster' && s.tiles?.[0]?.startsWith('http')) || (s.type === 'vector' && s.tiles?.[0]?.startsWith('pmtiles-local'))) map.refreshTiles(id);
+  // Indirizzi web, mappa, rilievo, curve di livello («…-contour://»), pendenze ed esposizione
+  const online = /^(https?|pmtiles-local|dem-local|[\w-]+-contour|slope|aspect):/;
+  for (const [id, s] of Object.entries(map.getStyle()?.sources ?? {})) if ('tiles' in s && online.test(s.tiles?.[0] ?? '')) map.refreshTiles(id);
 }

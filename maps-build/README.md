@@ -36,7 +36,14 @@ Servono Java 21 e Node. I file grandi restano fuori dal repository (`maps-build/
    ```
    Esce `sentieri-nordest.bin.gz` (~70 MB): sentieri, carrarecce, ferrate e strade minori con grado SAC,
    fondo e numero del sentiero. Il formato è descritto in cima a `build-trails.mjs`.
-5. I file finiscono in `maps-build/out/`.
+5. Se è cambiata la mappa o il rilievo, rifare le zone (Alto Adige, Trentino, Belluno, Prealpi venete): di ognuna scrive in
+   `services/mapZones.json` quali byte servono dei file pubblicati. Non crea file da pubblicare. Va fatto **sui file identici a quelli
+   pubblicati** e insieme a `OUTDOOR_LATEST_SIZES`: `tests/zone.test.ts` fallisce se le dimensioni non tornano.
+   ```
+   node maps-build/confini.mjs maps-build/data/nord-est-latest.osm.pbf maps-build/out/confini.json
+   npm run maps:zone
+   ```
+6. I file finiscono in `maps-build/out/`.
 
 Lo stile (quali dati entrano nel file e da che zoom) è in `montagna.yml`. I colori sono in `services/maplibreStyle.ts`.
 

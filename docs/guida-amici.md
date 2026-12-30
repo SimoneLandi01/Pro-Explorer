@@ -24,6 +24,7 @@ e note restano.
 2. **Scarica la mappa offline:** tocca **Lista** in alto a sinistra, poi l'ingranaggio, poi **Mappe offline**.
    Lascia la spunta su **Montagna** e tocca **Scarica**. Sono circa 1,1 GB (tieni liberi almeno 3,5 GB): fallo con il
    **Wi-Fi**. Ci vogliono pochi minuti e la mappa resta nel telefono.
+   Hai poco spazio? Tocca **Solo alcune zone** e scegli quelle dove vai: ognuna pesa da 130 a 240 MB, più 67 MB una volta sola.
 3. Da quel momento sentieri, curve di livello e rilievo si vedono anche senza campo.
 4. **Imposta il contatto di emergenza:** tocca **Lista** in alto a sinistra, poi l'ingranaggio, poi **Il mio profilo**, poi scrivi nome e
    telefono del contatto. L'SMS di emergenza parte già indirizzato a lui.

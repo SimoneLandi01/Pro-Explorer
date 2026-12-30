@@ -6,6 +6,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.Properties;
 
 /**
@@ -24,13 +25,59 @@ final class DownloadQueue {
         final boolean single;
         /** Pezzi già ritirati dalla pagina */
         int consumed;
+        /** Solo alcuni tratti del file (una zona della mappa, richiesta 47), messi in fila: «inizio-byte,inizio-byte». null: tutto il file */
+        final String ranges;
+        /** Quanto è grande il file intero sul server */
+        final long fileBytes;
+        /** Dove rimanda l'indirizzo della release: vale per un po', poi si richiede */
+        volatile String direct;
+        private final long[] starts, ends;
 
         Job(String id, String url, String label, long total, boolean single) {
+            this(id, url, label, total, single, null, total);
+        }
+
+        Job(String id, String url, String label, long total, boolean single, String ranges, long fileBytes) {
             this.id = id;
             this.url = url;
             this.label = label;
             this.total = total;
             this.single = single;
+            this.ranges = ranges;
+            this.fileBytes = fileBytes;
+            String[] all = ranges == null ? new String[] { "0-" + total } : ranges.split(",");
+            starts = new long[all.length];
+            ends = new long[all.length];
+            long end = 0;
+            for (int i = 0; i < all.length; i++) {
+                String[] r = all[i].split("-");
+                long bytes = Long.parseLong(r[1]);
+                starts[i] = Long.parseLong(r[0]);
+                ends[i] = end += bytes;
+                if (bytes <= 0 || starts[i] + bytes > fileBytes) throw new IllegalArgumentException("tratto non valido: " + all[i]);
+            }
+            if (end != total) throw new IllegalArgumentException("i tratti sono " + end + " byte invece di " + total);
+        }
+
+        private int range(long at) {
+            int i = 0;
+            while (ends[i] <= at) i++;
+            return i;
+        }
+
+        /** Fin dove si può chiedere con una richiesta sola, a partire da un byte di questo download */
+        long rangeEnd(long at) {
+            return ends[range(at)];
+        }
+
+        /** Dove sta nel file del server un byte di questo download */
+        long inFile(long at) {
+            int i = range(at);
+            return starts[i] + at - (i == 0 ? 0 : ends[i - 1]);
+        }
+
+        boolean same(Job o) {
+            return url.equals(o.url) && total == o.total && Objects.equals(ranges, o.ranges);
         }
 
         long pieceBytes() {
@@ -67,7 +114,8 @@ final class DownloadQueue {
         paused = "si".equals(p.getProperty("pausa"));
         try {
             for (int i = 0; p.getProperty(i + ".id") != null; i++) {
-                Job j = new Job(p.getProperty(i + ".id"), p.getProperty(i + ".url"), p.getProperty(i + ".nome"), Long.parseLong(p.getProperty(i + ".byte")), "si".equals(p.getProperty(i + ".intero")));
+                String bytes = p.getProperty(i + ".byte");
+                Job j = new Job(p.getProperty(i + ".id"), p.getProperty(i + ".url"), p.getProperty(i + ".nome"), Long.parseLong(bytes), "si".equals(p.getProperty(i + ".intero")), p.getProperty(i + ".tratti"), Long.parseLong(p.getProperty(i + ".file", bytes)));
                 j.consumed = Integer.parseInt(p.getProperty(i + ".ritirati"));
                 jobs.add(j);
             }
@@ -87,6 +135,8 @@ final class DownloadQueue {
             p.setProperty(i + ".byte", String.valueOf(j.total));
             p.setProperty(i + ".intero", j.single ? "si" : "no");
             p.setProperty(i + ".ritirati", String.valueOf(j.consumed));
+            p.setProperty(i + ".file", String.valueOf(j.fileBytes));
+            if (j.ranges != null) p.setProperty(i + ".tratti", j.ranges);
         }
         File tmp = new File(dir, "coda.tmp"), f = new File(dir, "coda");
         try (FileOutputStream out = new FileOutputStream(tmp)) {
@@ -118,7 +168,7 @@ final class DownloadQueue {
     /** Lo stesso file già in coda continua da dov'era; una versione diversa prende il suo posto, da capo */
     synchronized void add(Job j) throws IOException {
         Job old = job(j.id);
-        if (old != null && old.url.equals(j.url) && old.total == j.total) return;
+        if (old != null && old.same(j)) return;
         if (old != null) drop(old);
         jobs.add(j);
         save();
@@ -147,7 +197,8 @@ final class DownloadQueue {
             tmp.delete();
             throw new IOException("pezzo di " + got + " byte invece di " + want);
         }
-        if (jobs.contains(j) && !tmp.renameTo(file(j, piece, ".ok"))) throw new IOException("pezzo non salvato");
+        if (!jobs.contains(j)) tmp.delete(); // annullato o ricominciato nel frattempo
+        else if (!tmp.renameTo(file(j, piece, ".ok"))) throw new IOException("pezzo non salvato");
     }
 
     /** Primo pezzo che manca, -1 se ci sono tutti */
@@ -181,7 +232,8 @@ final class DownloadQueue {
         Job j = job(id);
         if (j == null) return;
         wipe(j);
-        j.consumed = 0;
+        // Un Job nuovo: chi stava scaricando quello vecchio se ne accorge e smette, invece di continuare da metà in un file vuoto
+        jobs.set(jobs.indexOf(j), new Job(j.id, j.url, j.label, j.total, j.single, j.ranges, j.fileBytes));
         save();
     }
 

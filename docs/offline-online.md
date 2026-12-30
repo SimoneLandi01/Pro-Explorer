@@ -8,8 +8,8 @@ Zona coperta offline: il riquadro del Nord-Est (sud 44,75 – nord 47,25, ovest 
 
 | Cosa | Da dove | Stato |
 |---|---|---|
-| Mappa Montagna (sentieri CAI, ferrate, impianti, cime, laghi, icone) | `montagna-nordest.pmtiles`, Centro Mappe | fatto |
-| Rilievo, curve di livello, pendenze, esposizione, 3D | `rilievo-nordest.pmtiles` | fatto |
+| Mappa Montagna (sentieri CAI, ferrate, impianti, cime, laghi, icone) | `montagna-nordest.pmtiles`, tutta o, dalla 1.9.40, solo alcune zone (Alto Adige, Trentino, Belluno, Prealpi venete) | fatto |
+| Rilievo, curve di livello, pendenze, esposizione, 3D | `rilievo-nordest.pmtiles`, tutto o a zone come la mappa | fatto |
 | Foto dal satellite (dalla 1.9.18, se scaricata) | `satellite-nordest.pmtiles` 10 m ovunque; `satellite-dettaglio.pmtiles` 1,6 m solo Trentino e Alto Adige | fatto |
 | Calcolo dei percorsi (planner) e tempi | `sentieri-nordest.bin.gz` | fatto |
 | Punti utili: rifugi, bivacchi, ricoveri, fontane, sorgenti, picnic, panorami | `public/data/poi-nordest.json` (nell'app) | fatto |

@@ -161,3 +161,7 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 
 - Download portati avanti da Android con notifica, mappa Montagna letta dalla rete, via la mappa scura a colori invertiti (difetti 199-201). Dettagli in `docs/gruppo-7-download-e-mappe.md`.
 - Prova in modalità aereo vera della 1.9.18 passata il 28/12/2026 (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`).
+
+## Gruppo 7, passo 3 (1.9.40, 30/12/2026)
+
+- Montagna a zone (Alto Adige, Trentino, Belluno, Prealpi venete) senza pubblicare file nuovi, con l'APK 1.1.11; difetti 202-204. Dettagli in `docs/gruppo-7-download-e-mappe.md`.

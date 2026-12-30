@@ -196,7 +196,6 @@ import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DA
 import {
   cleanPartialArchives,
   queueArchives,
-  queuedArchives,
   type ProgressFn,
   openOfflineArchive,
   getOfflineArchiveInfo,
@@ -248,7 +247,7 @@ import InspectedPointCard from './components/InspectedPointCard.tsx';
 import TourPlannerPanel from './components/TourPlannerPanel.tsx';
 import TargetLockCard from './components/TargetLockCard.tsx';
 import SearchOverlay from './components/SearchOverlay.tsx';
-import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, outdoorDownloadBytes, outdoorFreeSpaceGB, outdoorStale, outdoorToDownload, OFFLINE_TYPE_FILES, type OfflineMapType, OUTDOOR_DOWNLOAD_URLS, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
+import { OUTDOOR_KIND_LABELS, OUTDOOR_RELEASE, OUTDOOR_VECTOR_RELEASE, OUTDOOR_LATEST_SIZES, OUTDOOR_UPDATE_DISMISSED_KEY, freeSpaceGB, outdoorStale, outdoorToDownload, OFFLINE_TYPE_FILES, type OfflineMapType, LEGACY_MOCK_POI_IDS, MapPointInfo, TapChoice } from './services/appShared.ts';
 import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
@@ -261,6 +260,7 @@ import { findAspects } from './services/aspectService.ts';
 import { mergeDownloaded } from './utils/poiMerge.ts';
 import { isOnline, setForcedOffline } from './services/network.ts';
 import { openOnlineArchive, trimOnlineStore } from './services/onlineArchive.ts';
+import { deleteZoneFiles, downloadZoneFile, mapFilesBytes, mapFileSpec, MAP_ZONES, montagnaToDownload, openZoneArchive, queuedMapFiles, savedZoneFiles, zonesInfo, type MapFileId, type MapZone, type OutdoorInfo, type ZonePick } from './services/mapZones.ts';
 import { pauseDownloads, queueStatus, removeDownload, type DownloadPhase } from './services/downloads.ts';
 import { useOnline } from './hooks/useOnline.ts';
 import { fixFoodLabel, KIND_OF_TYPE, listKind, placeKind } from './utils/placeKind.ts';
@@ -1301,17 +1301,21 @@ export default function App() {
   // false finché all'avvio non si è controllato se il file "OSM Montagna" c'è: intanto non si mostra
   // la mappa online di ripiego, che altrimenti compare per un attimo e poi viene sostituita
   const [outdoorChecked, setOutdoorChecked] = useState(false);
-  const [isTerrainOnline, setIsTerrainOnline] = useState(false);
-  const [outdoorInfo, setOutdoorInfo] = useState<Partial<Record<OfflineArchiveKind, OfflineArchiveInfo>>>({});
+  /** Da dove si legge il rilievo quando non c'è il file intero: 'online', le zone salvate, o '' */
+  const [terrainPartKey, setTerrainPartKey] = useState('');
+  const [outdoorInfo, setOutdoorInfo] = useState<OutdoorInfo>({});
   const [outdoorBusy, setOutdoorBusy] = useState<{ label: string; loaded: number; total: number | null; phase?: DownloadPhase } | null>(null);
   const outdoorAbortRef = useRef<AbortController | null>(null);
   const outdoorFileInputRef = useRef<HTMLInputElement | null>(null);
   // File mappa sul telefono più vecchi di quelli pubblicati (avviso «mappa aggiornata disponibile»)
   const outdoorStaleKinds = (['vector', 'terrain', 'trails', 'satellite', 'detail'] as const).filter(k => outdoorStale(k, outdoorInfo[k]));
   const outdoorDamaged = outdoorStaleKinds.some(k => outdoorInfo[k]?.damaged);
-  const outdoorUpdateSignature = outdoorStaleKinds.map(k => `${k}:${outdoorInfo[k]?.damaged ? 'danneggiata' : OUTDOOR_LATEST_SIZES[k]}`).join(',');
+  // Con un file intero le zone sono resti: si aggiorna quello (montagnaToDownload)
+  const outdoorStaleZones = outdoorInfo.vector || outdoorInfo.terrain ? [] : MAP_ZONES.flatMap(z => (outdoorInfo.zones?.[z.id]?.stale ? outdoorInfo.zones[z.id]!.todo : []));
+  const outdoorUpdateBytes = mapFilesBytes([...outdoorStaleKinds, ...outdoorStaleZones]);
+  const outdoorUpdateSignature = [...outdoorStaleKinds.map(k => `${k}:${outdoorInfo[k]?.damaged ? 'danneggiata' : OUTDOOR_LATEST_SIZES[k]}`), ...outdoorStaleZones.map(id => `${id}:${mapFileSpec(id).total}`)].join(',');
   const [outdoorUpdateDismissed, setOutdoorUpdateDismissed] = useState(() => localStorage.getItem(OUTDOOR_UPDATE_DISMISSED_KEY) || '');
-  const showOutdoorUpdateBanner = outdoorStaleKinds.length > 0 && outdoorUpdateDismissed !== outdoorUpdateSignature;
+  const showOutdoorUpdateBanner = outdoorStaleKinds.length + outdoorStaleZones.length > 0 && outdoorUpdateDismissed !== outdoorUpdateSignature;
   const dismissOutdoorUpdate = () => {
     localStorage.setItem(OUTDOOR_UPDATE_DISMISSED_KEY, outdoorUpdateSignature);
     setOutdoorUpdateDismissed(outdoorUpdateSignature);
@@ -1340,9 +1344,12 @@ export default function App() {
       satelliteInfo && !satelliteInfo.damaged ? openOfflineArchive('satellite') : Promise.resolve(null),
       detailInfo && !detailInfo.damaged ? openOfflineArchive('detail') : Promise.resolve(null),
     ]);
+    // C'è il file intero: le zone non servono più (richiesta 47)
+    if (savedVector || savedTerrain) await deleteZoneFiles(kind => !!(kind === 'vector' ? savedVector : savedTerrain));
+    const zones = await savedZoneFiles(), vectorZones = openZoneArchive('vector', zones), terrainZones = openZoneArchive('terrain', zones);
     // Quello che non è sul telefono si legge dalla rete, dallo stesso file (richiesta 46)
     const late = () => void refreshOutdoorArchives().catch(() => {});
-    const [vector, terrain] = await Promise.all([savedVector ?? openOnlineArchive('vector', late), savedTerrain ?? openOnlineArchive('terrain', late)]);
+    const [vector, terrain] = await Promise.all([savedVector ?? vectorZones?.archive ?? openOnlineArchive('vector', late), savedTerrain ?? terrainZones?.archive ?? openOnlineArchive('terrain', late)]);
     const terrainZooms = !terrain ? null : savedTerrain ? terrainInfo : await terrain.getHeader();
     // Prima il rilievo locale, poi la mappa: così rilievo e curve nascono già dal file salvato
     registerLocalProtocols(vector, terrain, satellite, detail);
@@ -1357,13 +1364,14 @@ export default function App() {
           }
         : null,
     );
-    setIsTerrainOnline(!!terrain && !savedTerrain);
+    setTerrainPartKey(savedTerrain || !terrain ? '' : terrainZones?.key ?? 'online');
     setOutdoorInfo({
       ...(vectorInfo ? { vector: vectorInfo } : {}),
       ...(terrainInfo ? { terrain: terrainInfo } : {}),
       ...(trailsInfo ? { trails: trailsInfo } : {}),
       ...(satelliteInfo ? { satellite: satelliteInfo } : {}),
       ...(detailInfo ? { detail: detailInfo } : {}),
+      zones: zonesInfo(zones),
     });
     setOutdoorArchive(vector);
     setOutdoorChecked(true);
@@ -1390,7 +1398,7 @@ export default function App() {
   };
 
   /** Scarica, uno dopo l'altro, i tipi scelti in Mappe offline: solo i file che mancano o sono più vecchi di quelli pubblicati. */
-  const downloadOfflineTypes = async (types: OfflineMapType[], fine: boolean) => {
+  const downloadOfflineTypes = async (types: OfflineMapType[], fine: boolean, zones: ZonePick) => {
     const ctrl = new AbortController();
     outdoorAbortRef.current = ctrl;
     // Prima la neve, piccola: la scarica la pagina, le mappe continuano anche fuori dall'app
@@ -1399,18 +1407,19 @@ export default function App() {
       await runOutdoorTask('Neve di oggi', onProgress =>
         saveSnow(part => onProgress(part * snow.neve.byte, snow.neve.byte), ctrl.signal));
     }
-    if (!ctrl.signal.aborted) await downloadArchives([...new Set(types.flatMap(t => outdoorToDownload(outdoorInfo, t, fine)))], ctrl);
+    if (!ctrl.signal.aborted) await downloadArchives([...new Set(types.flatMap<MapFileId>(t => (t === 'montagna' ? montagnaToDownload(outdoorInfo, zones) : outdoorToDownload(outdoorInfo, t, fine))))], ctrl);
     outdoorAbortRef.current = null;
   };
 
   /** queue: mette in coda e fa partire; senza, segue soltanto quello che c'è già (download in pausa) */
-  const downloadArchives = async (files: OfflineArchiveKind[], ctrl: AbortController, queue = true) => {
+  const downloadArchives = async (files: MapFileId[], ctrl: AbortController, queue = true) => {
     try {
-      if (queue) await queueArchives(files.map(kind => ({ kind, url: OUTDOOR_DOWNLOAD_URLS[kind], label: OUTDOOR_KIND_LABELS[kind], total: OUTDOOR_LATEST_SIZES[kind] })));
+      if (queue) await queueArchives(files.map(mapFileSpec));
     } catch (e: any) { showToast(e?.message || 'Download non riuscito'); return; }
-    for (const kind of files) {
-      const ok = await runOutdoorTask(OUTDOOR_KIND_LABELS[kind], onProgress =>
-        downloadOfflineArchive(kind, OUTDOOR_DOWNLOAD_URLS[kind], OUTDOOR_LATEST_SIZES[kind], onProgress, ctrl.signal),
+    for (const id of files) {
+      const { url, label, total, ranges } = mapFileSpec(id);
+      const ok = await runOutdoorTask(label, onProgress =>
+        ranges ? downloadZoneFile(id, onProgress, ctrl.signal) : downloadOfflineArchive(id as OfflineArchiveKind, url, total, onProgress, ctrl.signal),
       );
       if (ok) continue;
       // Annullata una, si annullano anche quelle in coda dopo di lei
@@ -1423,7 +1432,7 @@ export default function App() {
   useEffect(() => {
     if (!outdoorChecked) return;
     void (async () => {
-      const files = await queuedArchives().catch(() => []);
+      const files = await queuedMapFiles().catch(() => []);
       if (!files.length || outdoorAbortRef.current) return;
       const ctrl = outdoorAbortRef.current = new AbortController();
       await downloadArchives(files, ctrl, !(await queueStatus())?.paused);
@@ -1443,8 +1452,16 @@ export default function App() {
   const deleteOfflineType = async (type: OfflineMapType) => {
     if (type === 'neve') await deleteSavedSnow();
     for (const kind of OFFLINE_TYPE_FILES[type]) await deleteOfflineArchive(kind);
+    if (type === 'montagna') await deleteZoneFiles();
     await refreshOutdoorArchives();
     showToast({ montagna: 'Mappa Montagna eliminata', neve: 'Neve eliminata', satellite: 'Satellite eliminato' }[type] + ' dal telefono');
+  };
+  const deleteMapZone = async (zone: MapZone) => {
+    await deleteZoneFiles((_, id) => id === zone);
+    // Tolta l'ultima, la rete per i percorsi non serve più a nessuno
+    if (!outdoorInfo.vector && Object.keys(outdoorInfo.zones ?? {}).every(id => id === zone)) await deleteOfflineArchive('trails');
+    await refreshOutdoorArchives();
+    showToast(`${MAP_ZONES.find(z => z.id === zone)!.name}: mappa eliminata dal telefono`);
   };
   const [currentViewportBounds, setCurrentViewportBounds] = useState<{
     south: number;
@@ -3512,7 +3529,8 @@ export default function App() {
   // Con il 3D acceso due dita inclinano la mappa; in 2D no. Dopo un cambio di stile si riapplica.
   const [is3dTerrain, setIs3dTerrain] = useState(false);
   useEffect(() => { if (lowPower) setIs3dTerrain(false); }, [lowPower]);
-  const hasTerrainFile = !!outdoorInfo.terrain;
+  // Anche a zone o letto dalla rete: è lo stesso rilievo
+  const hasTerrainFile = !!outdoorInfo.terrain || !!terrainPartKey;
   useEffect(() => {
     const map = mapRef.current as maplibregl.Map | null;
     if (!map || !isMapReady) return;
@@ -3845,7 +3863,7 @@ export default function App() {
   const [styleEpoch, setStyleEpoch] = useState(0);
   const loadedArchiveRef = useRef<PMTiles | null | undefined>(undefined);
   // Anche il solo rilievo: isolinee, ombre e pendenze passano subito al dettaglio nuovo (difetto 102)
-  const terrainKey = outdoorInfo.terrain && !outdoorInfo.terrain.damaged ? `${outdoorInfo.terrain.sizeBytes}-${outdoorInfo.terrain.savedAt}` : isTerrainOnline ? 'online' : '';
+  const terrainKey = outdoorInfo.terrain && !outdoorInfo.terrain.damaged ? `${outdoorInfo.terrain.sizeBytes}-${outdoorInfo.terrain.savedAt}` : terrainPartKey;
   const loadedTerrainRef = useRef('');
   useEffect(() => {
     const map = mapRef.current;
@@ -3879,7 +3897,25 @@ export default function App() {
   useEffect(() => {
     if (isOffline) void caches.open(TILE_CACHE_NAME).then(c => c.keys()).then(k => setHasSavedAreas(k.length > 0), () => {});
   }, [isOffline]);
-  const useSavedAreas = isOffline && hasSavedAreas && !(outdoorInfo.vector && !outdoorInfo.vector.damaged);
+  const [mapMissing, setMapMissing] = useState(false);
+  const hasOldAreas = isOffline && hasSavedAreas && !(outdoorInfo.vector && !outdoorInfo.vector.damaged), hasZones = !!outdoorInfo.zones;
+  const useSavedAreas = hasOldAreas && (!hasZones || mapMissing);
+
+  // Senza rete, fuori dalle zone salvate e dalle parti già viste: la mappa resta sgranata, e va detto (richiesta 47)
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !isMapReady || !isOffline || !outdoorArchive || (hasOldAreas && !hasZones)) { setMapMissing(false); return; }
+    let last = 0;
+    const check = async () => {
+      const turn = ++last, c = map.getCenter(), z = Math.max(0, Math.min(14, Math.floor(map.getZoom()))), n = 2 ** z;
+      const x = Math.floor((c.lng + 180) / 360 * n), y = Math.floor((1 - Math.asinh(Math.tan(c.lat * Math.PI / 180)) / Math.PI) / 2 * n);
+      const there = await outdoorArchive.getZxy(z, x, y).then(() => true, () => false);
+      if (turn === last) setMapMissing(!there);
+    };
+    void check();
+    map.on('moveend', check);
+    return () => { last = -1; map.off('moveend', check); };
+  }, [isOffline, outdoorArchive, isMapReady, hasOldAreas, hasZones]);
 
   // Mappa di base e livelli invernali: sono tutti nello stile, qui si sceglie cosa mostrare
   useEffect(() => {
@@ -5206,6 +5242,12 @@ export default function App() {
                        <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-[10px] leading-tight text-zinc-400">solo salvato</span></span>
                      </button>
                    )}
+                   {mapMissing && !useSavedAreas && !cardPoint && (
+                     <button type="button" data-map-missing onClick={() => setIsOfflineManagerOpen(true)} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
+                       <WifiOff size={16} className="text-orange-300" />
+                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Mappa</span><span className="block text-[10px] leading-tight text-zinc-400">qui non salvata</span></span>
+                     </button>
+                   )}
                    {centerWeather && !isOffline && !cardPoint && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
@@ -5375,7 +5417,7 @@ export default function App() {
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-bold text-zinc-100">{outdoorDamaged ? 'Mappa danneggiata sul telefono' : 'Mappa aggiornata disponibile'}</div>
               <div className="text-[11.5px] text-zinc-400">
-                {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()).join(', ')}. {formatBytes(outdoorDownloadBytes([...outdoorStaleKinds]))}, meglio in Wi-Fi e con almeno {String(outdoorFreeSpaceGB([...outdoorStaleKinds])).replace('.', ',')} GB liberi.
+                {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{[...outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()), ...MAP_ZONES.filter(z => outdoorInfo.zones?.[z.id]?.stale).map(z => z.name)].join(', ')}. {formatBytes(outdoorUpdateBytes)}, meglio in Wi-Fi e con almeno {String(freeSpaceGB(outdoorUpdateBytes)).replace('.', ',')} GB liberi.
               </div>
               <div className="mt-2 flex gap-2">
                 <button
@@ -5573,7 +5615,7 @@ export default function App() {
       )}
 
       {/* --- [MODULAR FEATURE 5] PAGINA INTERA DEDICATA: GESTIONE MAPPE OFFLINE & AREE ALPINE --- */}
-      <OfflineManager backLabel={isSettingsOpen ? 'Torna alle Impostazioni' : 'Torna alla Mappa'} {...{ activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOfflineType, downloadedTypeFilter, downloadMapArea, downloadOfflineTypes, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload }} />
+      <OfflineManager backLabel={isSettingsOpen ? 'Torna alle Impostazioni' : 'Torna alla Mappa'} {...{ activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOfflineType, deleteMapZone, downloadedTypeFilter, downloadMapArea, downloadOfflineTypes, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload }} />
 
       {/* Hidden File Input for Full Backup JSON Import */}
       <input

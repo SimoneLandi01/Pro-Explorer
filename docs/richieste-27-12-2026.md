@@ -50,7 +50,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 44 | Schermate deboli: scheda completa del punto, Meteo, Lista, ricerca «rifugio», Filtri (dal piano, `docs/analisi-grafica.md`, punto 5) | 3 | fatti scheda completa del punto (1.9.27), Meteo (1.9.28), Lista (1.9.29), ricerca (1.9.30) e Filtri (1.9.31) |
 | 45 | Download delle mappe anche a schermo spento o fuori dall'app, con notifica di stato | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | **fatto, 1.9.39 e APK 1.1.10** |
-| 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | da fare |
+| 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | **fatto, 1.9.40 e APK 1.1.11** |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 
@@ -66,7 +66,7 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - «Casa» col pulsante della posizione, mentre è a casa.
 - Ricerca in modalità aereo vera.
 - Come trova cime e curve con le mappe nuove.
-- Installare l'APK 1.1.10 da Impostazioni › Informazioni (dopo la 1.9.39), poi scaricare una mappa uscendo dall'app: guardare la notifica e, sui sentieri, segnavia e scheda.
+- Installare l'APK 1.1.11 da Impostazioni › Informazioni (dopo la 1.9.40), poi scaricare una mappa uscendo dall'app: guardare la notifica e, sui sentieri, segnavia e scheda. In Mappe offline guardare «Solo alcune zone»: compare solo se la Montagna intera non è salvata.
 - Registrare una camminata vera, meglio seguendo un GPX: distanza, salita, avviso fuori percorso e batteria consumata.
 - Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
 - Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.

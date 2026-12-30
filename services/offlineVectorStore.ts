@@ -10,7 +10,7 @@
 //  - satellite: foto dal satellite per la mappa Satellite senza rete, 10 m (maps-build/satellite.py)
 //  - detail: foto aerea 1,6 m di Trentino e Alto Adige, sopra quella da 10 m (maps-build/satellite-dettaglio.py)
 
-import { canQueueDownloads, queueDownloads, queueStatus, receivePieces, removeDownload, type DownloadPhase } from './downloads.ts';
+import { canQueueDownloads, queueDownloads, queueStatus, receivePieces, removeDownload, type DownloadPhase, type QueuedFile } from './downloads.ts';
 import { assertNetworkAllowed } from './network.ts';
 import { PMTiles, FileSource } from 'pmtiles';
 import { Capacitor } from '@capacitor/core';
@@ -26,6 +26,8 @@ export const ARCHIVE_FILE_NAMES: Record<OfflineArchiveKind, string> = {
   satellite: 'satellite-nordest.pmtiles',
   detail: 'satellite-dettaglio.pmtiles',
 };
+/** File sul telefono di quello che sta in coda con quel nome: mappe intere e zone (services/mapZones.ts) */
+export const fileNameOf = (id: string): string => ARCHIVE_FILE_NAMES[id as OfflineArchiveKind] ?? `${id}.zona`;
 /** Nome scritto dentro il file della foto: rilievo e foto sono tutti e due immagini, si distinguono da qui */
 export const SATELLITE_FILE_NAME = 'Satellite Nord-Est';
 export const DETAIL_FILE_NAME = 'Satellite dettagliato';
@@ -52,7 +54,7 @@ export const isArchiveComplete = (
 export const isOpfsSupported = (): boolean =>
   typeof navigator !== 'undefined' && !!navigator.storage && typeof navigator.storage.getDirectory === 'function';
 
-const getDir = async (): Promise<FileSystemDirectoryHandle> => {
+export const mapsDir = async (): Promise<FileSystemDirectoryHandle> => {
   const root = await navigator.storage.getDirectory();
   return root.getDirectoryHandle(DIR_NAME, { create: true });
 };
@@ -60,7 +62,7 @@ const getDir = async (): Promise<FileSystemDirectoryHandle> => {
 const getExistingFile = async (kind: OfflineArchiveKind): Promise<File | null> => {
   if (!isOpfsSupported()) return null;
   try {
-    const dir = await getDir();
+    const dir = await mapsDir();
     const handle = await dir.getFileHandle(ARCHIVE_FILE_NAMES[kind]);
     const file = await handle.getFile();
     return file.size > 0 ? file : null;
@@ -120,9 +122,9 @@ const QUEUED = '.scarico';
 export const cleanPartialArchives = async (): Promise<void> => {
   if (!isOpfsSupported() || saving > 0) return;
   try {
-    const dir = await getDir(), names: string[] = [];
+    const dir = await mapsDir(), names: string[] = [];
     for await (const name of (dir as any).keys()) if (name.includes('.part') || name.endsWith(QUEUED)) names.push(name);
-    const queued = names.some(n => n.endsWith(QUEUED)) ? (await queueStatus())?.jobs.map(j => ARCHIVE_FILE_NAMES[j.id as OfflineArchiveKind] + QUEUED) ?? [] : [];
+    const queued = names.some(n => n.endsWith(QUEUED)) ? (await queueStatus())?.jobs.map(j => fileNameOf(j.id) + QUEUED) ?? [] : [];
     for (const name of names) if (!queued.includes(name)) await dir.removeEntry(name).catch(() => {});
   } catch {}
 };
@@ -181,7 +183,7 @@ const writeStream = async (
   await requestPersistence();
   const name = ARCHIVE_FILE_NAMES[kind];
   const tempName = name + '.part';
-  const dir = await getDir();
+  const dir = await mapsDir();
   const tmp = await dir.getFileHandle(tempName, { create: true });
   const writable = await (tmp as any).createWritable();
   let loaded = 0;
@@ -220,18 +222,28 @@ const adopt = async (kind: OfflineArchiveKind, dir: FileSystemDirectoryHandle, t
   }
 
   delete cached[kind];
+  await replaceFile(dir, tmp, name);
+  const info = await getOfflineArchiveInfo(kind);
+  if (!info) throw new Error('Salvataggio della mappa non riuscito.');
+  return info;
+};
+
+const adoptZone = async (dir: FileSystemDirectoryHandle, tmp: FileSystemFileHandle, name: string) => {
+  if (await checkMagic(await tmp.getFile())) return replaceFile(dir, tmp, name);
+  await dir.removeEntry(tmp.name).catch(() => {});
+  throw new Error('La zona scaricata non è una mappa valida: riprova.');
+};
+
+const replaceFile = async (dir: FileSystemDirectoryHandle, tmp: FileSystemFileHandle, name: string) => {
   if (typeof (tmp as any).move === 'function') {
     await dir.removeEntry(name).catch(() => {});
     await (tmp as any).move(dir, name);
   } else {
     const finalHandle = await dir.getFileHandle(name, { create: true });
     const out = await (finalHandle as any).createWritable();
-    await tmpFile.stream().pipeTo(out);
-    await dir.removeEntry(tempName).catch(() => {});
+    await (await tmp.getFile()).stream().pipeTo(out);
+    await dir.removeEntry(tmp.name).catch(() => {});
   }
-  const info = await getOfflineArchiveInfo(kind);
-  if (!info) throw new Error('Salvataggio della mappa non riuscito.');
-  return info;
 };
 
 const CHUNK_BYTES = 8 * 1024 * 1024;
@@ -313,40 +325,39 @@ const openPieceWriter = async (name: string) => {
   } catch (e) { worker.terminate(); throw e; }
 };
 
-/** Segue una mappa in coda fino in fondo (DownloadService). Annullata da qui o dalla notifica: si butta quello che era arrivato */
-const downloadQueued = async (kind: OfflineArchiveKind, onProgress?: ProgressFn, signal?: AbortSignal): Promise<OfflineArchiveInfo> => {
+/** Segue una mappa in coda fino in fondo (DownloadService). Annullata da qui o dalla notifica: si butta quello che era arrivato.
+ *  tail: da scrivere in fondo al file di una zona */
+export const downloadQueued = async (id: string, onProgress?: ProgressFn, signal?: AbortSignal, tail?: ArrayBuffer): Promise<void> => {
   await requestPersistence();
-  const temp = ARCHIVE_FILE_NAMES[kind] + QUEUED, dir = await getDir();
+  const temp = fileNameOf(id) + QUEUED, dir = await mapsDir();
   saving++;
   try {
     const store = await openPieceWriter(temp);
     let total: number | undefined;
     try {
-      total = await receivePieces(kind, store, onProgress, signal);
+      const got = await receivePieces(id, store, onProgress, signal);
+      if (tail) await store.write(got, tail.slice(0));
+      total = got + (tail?.byteLength ?? 0);
     } catch (e: any) {
       if (e?.name === 'AbortError') {
         await store.close().catch(() => {});
         await dir.removeEntry(temp).catch(() => {});
-        await removeDownload(kind).catch(() => {});
+        await removeDownload(id).catch(() => {});
       }
       throw e;
     } finally {
       await store.close(total).catch(() => {});
     }
-    const info = await adopt(kind, dir, await dir.getFileHandle(temp), total).catch(async e => { await removeDownload(kind).catch(() => {}); throw e; });
-    await removeDownload(kind, true);
-    return info;
+    const tmp = await dir.getFileHandle(temp);
+    await (tail ? adoptZone(dir, tmp, fileNameOf(id)) : adopt(id as OfflineArchiveKind, dir, tmp, total)).catch(async e => { await removeDownload(id).catch(() => {}); throw e; });
+    await removeDownload(id, true);
   } finally { saving--; }
 };
 
 /** Mette in coda le mappe tutte insieme: così continuano da sole anche se la pagina si ferma */
-export const queueArchives = async (files: { kind: OfflineArchiveKind; url: string; label: string; total: number }[]) => {
-  if (canQueueDownloads() && files.length) await queueDownloads(files.map(({ kind, ...f }) => ({ id: kind, ...f })));
+export const queueArchives = async (files: QueuedFile[]) => {
+  if (canQueueDownloads() && files.length) await queueDownloads(files);
 };
-
-/** Mappe rimaste in coda da prima (app chiusa a metà) */
-export const queuedArchives = async (): Promise<OfflineArchiveKind[]> =>
-  ((await queueStatus())?.jobs ?? []).map(j => j.id).filter((id): id is OfflineArchiveKind => id in ARCHIVE_FILE_NAMES);
 
 /** Scarica un archivio da un indirizzo web e lo salva sul telefono. */
 export const downloadOfflineArchive = async (
@@ -387,7 +398,7 @@ export const importOfflineArchiveFile = async (file: File, onProgress?: Progress
 
 export const deleteOfflineArchive = async (kind: OfflineArchiveKind): Promise<void> => {
   if (!isOpfsSupported()) return;
-  const dir = await getDir();
+  const dir = await mapsDir();
   const name = ARCHIVE_FILE_NAMES[kind];
   await dir.removeEntry(name).catch(() => {});
   delete cached[kind];

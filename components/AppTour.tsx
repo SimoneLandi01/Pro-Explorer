@@ -42,6 +42,7 @@ const V33 = '1.9.33';
 const V37 = '1.9.37';
 const V38 = '1.9.38';
 const V39 = '1.9.39';
+const V40 = '1.9.40';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -140,6 +141,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'È la base: mappa, rilievo e rete sentieri. Si scarica una volta (meglio in Wi-Fi). Quando esce una versione nuova te lo dice qui.' },
     { id: 'offline.types', since: V22, target: 'offline-types', title: 'Scegli cosa scaricare',
       text: 'Tocca Montagna, Neve o Satellite per metterci la spunta, poi «Scarica»: vedi subito quanto pesa. Per il Satellite scegli anche la qualità. Il cestino toglie dal telefono solo quella mappa.' },
+    { id: 'offline.zones', since: V40, target: 'offline-types', title: 'Montagna a zone',
+      text: 'Per risparmiare spazio, sotto Montagna tocca «Solo alcune zone» e scegli quali tenere: il resto si vede con la rete. Non c\'è? O hai già la mappa intera, o serve la versione nuova dell\'app.' },
     { id: 'offline.import', since: V, target: 'text:Importa file', title: 'Importa un file',
       text: 'Se hai già il file .pmtiles (per esempio copiato dal computer) lo carichi da qui senza scaricarlo.' },
   ],

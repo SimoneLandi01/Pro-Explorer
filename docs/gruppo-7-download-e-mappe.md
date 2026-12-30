@@ -2,7 +2,7 @@
 
 Richieste 45, 46 e 47 di `docs/richieste-27-12-2026.md`. Il proprietario, 30/12/2026: «scarico le mappe ed esco dall'app o spengo lo schermo, ci dovrebbe essere una notifica di stato download»; «la online la vorrei come la offline», con «qualcosa in più» quando c'è rete; «la mappa montagna pesa, sarebbe meglio dividerla, così ognuno decide quante cose avere offline».
 
-## Misure del 30/12/2026
+## Misure del 30/12/2026, prima di iniziare
 
 **Perché online e offline sono diverse.** Senza `montagna-nordest.pmtiles` sul telefono la mappa Montagna non c'è: `applyBaseVisibility` (`services/mainMap.ts`) mostra le immagini di OpenStreetMap, disegnate da altri. Lo stesso vale per la Neve.
 
@@ -44,34 +44,37 @@ Il rilievo a 26 m di prima pesa 122 MB in tutto.
 
 ## Scelte del proprietario (30/12/2026)
 
-- **Divisione:** per zone e, per ogni zona, rilievo fine o leggero.
+- **Divisione:** quattro zone, sempre con il rilievo più preciso (la scelta «fine o leggero» è stata tolta lo stesso giorno).
 - **Con la rete, «Completa»:** dettaglio massimo ovunque anche senza scaricare, mappa del mondo fuori zona, più webcam, valanghe e pioggia che si accendono sulla stessa mappa.
 - **Dati mobili:** sì, la mappa si legge dalla rete anche lì; le parti già viste restano in memoria. Misurare il consumo e dirglielo.
 
-## Prossimo lavoro: Montagna divisa per zone (richiesta 47)
+## Come è fatta la Montagna a zone (richiesta 47, 1.9.40 e APK 1.1.11)
 
-I passi 1 e 2 (richieste 45 e 46) sono pubblicati con la 1.9.39. Resta questo.
+**Nessun file nuovo pubblicato.** Il file su GitHub è ordinato: una zona sta in poche decine di tratti. `npm run maps:zone` (`maps-build/build-zone.mjs`, confini da `maps-build/confini.mjs`) li scrive in `services/mapZones.json`. **Dopo ogni mappa nuova va rilanciato**: se no `tests/zone.test.ts` fallisce.
 
-**Proposta tecnica: nessun file nuovo da pubblicare.** Si scaricano solo i pezzi della zona dallo stesso file già su GitHub, come fa già la mappa online. Il file è ordinato, quindi una zona sta in poche decine di pezzi contigui. Misurato il 30/12/2026 con `maps-build/misura-zone.mjs`, unendo i buchi fino a 64 KB. Riquadri approssimati che si sovrappongono, per questo pesano più della stima sopra:
+- **Android:** `DownloadQueue.java` accetta un elenco di tratti; con l'APK vecchio si può scaricare solo tutta la Montagna.
+- **Sul telefono:** un file per zona e per tipo (`vectorbz.zona`, `terrainbz.zona`…), con in fondo la mappa di provenienza e i suoi tratti. `services/mapZones.ts`: `ZoneSource` legge da lì e chiede alla rete quello che manca, dallo stesso posto. Quindi al bordo la mappa non cambia.
+- **Aggiungere o togliere una zona** non tocca le altre. Le tessere di confine sono salvate in tutte e due le zone vicine: tutte e quattro insieme occupano circa 790 MB, non i 648 della tabella, che le conta una volta sola. Chi le vuole tutte fa prima a scaricare la mappa intera.
+- **Chi ha già il file intero** non riscarica niente. Quando il file intero è a posto, i file delle zone si cancellano da soli.
+- **Mappa nuova:** le zone salvate si aggiornano insieme. Se l'aggiornamento resta a metà, ogni zona si legge dalla mappa che ha.
+- **Senza rete e fuori dalle zone:** avviso «Mappa qui non salvata» accanto al meteo; pendenze ed esposizione non si colorano (difetto 202); chi ha vecchie aree salvate rivede quelle.
+- **Prove:** `tests/zone.test.ts`, `tests/pendenze.test.ts`, `DownloadQueueTest`, scenario `zone` (Belluno, circa 200 MB dalla rete vera: app chiusa a forza a metà, file identico byte per byte, modalità aereo vera, stessi livelli della mappa intera).
 
-| Zona | Mappa | Rilievo leggero (zoom 12) | Rilievo medio (zoom 13) | Rilievo fine (zoom 14) |
-|---|---|---|---|---|
-| Alto Adige | 85 MB, 30 pezzi | 46 MB, 35 pezzi | 97 MB, 53 pezzi | 294 MB, 97 pezzi |
-| Trentino | 100 MB, 56 pezzi | 35 MB, 27 pezzi | 70 MB, 53 pezzi | 200 MB, 128 pezzi |
-| Belluno | 66 MB, 78 pezzi | 26 MB, 26 pezzi | 49 MB, 55 pezzi | 133 MB, 113 pezzi |
+### Misure e scelta
 
-La mappa di una zona comprende la vista generale (zoom 0-9). La rete per i percorsi (70 MB) resta un file unico: i giri passano da una zona all'altra.
+Misurato di nuovo il 30/12/2026 con i **confini veri** delle province (`maps-build/confini.mjs`, da OpenStreetMap, 14 secondi) più un riquadro di margine (circa 1,7 km). I riquadri approssimati di prima gonfiavano i pesi:
 
-**Come farlo (da verificare, niente è ancora scritto):**
+| Zona | Mappa | Rilievo 26 m (zoom 12) | Rilievo 13 m (zoom 13) | Rilievo 6,6 m (zoom 14) | Totale 26 / 13 / 6,6 m |
+|---|---|---|---|---|---|
+| Alto Adige | 66 MB, 45 pezzi | 33 MB | 63 MB | 176 MB, 149 pezzi | 99 / 129 / 242 MB |
+| Trentino | 65 MB, 66 pezzi | 27 MB | 52 MB | 145 MB, 116 pezzi | 92 / 117 / 210 MB |
+| Belluno | 39 MB, 70 pezzi | 19 MB | 34 MB | 88 MB, 97 pezzi | 58 / 73 / 127 MB |
+| Prealpi venete (Verona, Vicenza, Treviso) | 113 MB, 101 pezzi | 23 MB | 38 MB | 94 MB, 110 pezzi | 136 / 151 / 207 MB |
+| Tutte e quattro | 234 MB | 71 MB | 142 MB | 414 MB | 305 / 376 / 648 MB |
+| Tutto il file | 329 MB | 117 MB | 246 MB | 757 MB | 446 / 575 / 1086 MB |
 
-1. Dal file pubblicato leggere intestazione e indice (0,06 MB), scegliere le tessere della zona e unirle in pezzi.
-2. Salvarli in un file compatto con l'elenco «posto nel file originale, lunghezza, posto nel file salvato». Una `Source` di pmtiles legge da lì; quello che manca lo chiede a `RangeSource` (`services/onlineArchive.ts`). Così zona salvata e resto online sono la stessa mappa, senza bordi.
-3. `DownloadQueue.java` oggi taglia un file intero in pezzi da 8 MB: deve accettare un elenco di tratti. Quindi APK nuovo; con l'APK vecchio lasciare solo «tutta la Montagna».
-4. Aggiungere o togliere una zona non deve rovinare le altre: le tessere in comune si tengono finché servono a una zona.
-5. Chi ha già il file intero resta com'è e non riscarica niente.
-6. Se esce una mappa nuova, i tratti cambiano: la zona salvata vale solo per la versione da cui viene, e va riproposta come oggi (`outdoorStale`).
-7. Senza rete e fuori dalle zone salvate: dirlo, non lasciare vuoto senza spiegazione. Controllare anche quote (`fetchAltitudes`), Neve, Satellite e copertura, che usano la Montagna o il rilievo.
+In più, una volta sola, la rete per i percorsi (67 MB). Zone dimezzate (Alto Adige e Trentino in ovest ed est): 115-140 MB l'una col rilievo a 6,6 m. MB da 1024×1024, come li mostra l'app.
 
-**Da chiedere al proprietario prima di scrivere codice:** quali zone proporre (Alto Adige, Trentino, Belluno, resto; oppure più piccole) e se bastano due dettagli, leggero e fine, come ha scelto, visto che esiste anche quello medio. Mostrare i pesi della tabella.
+**Deciso dal proprietario (30/12/2026):** quattro zone (Alto Adige, Trentino, Belluno, Prealpi venete), una o più a scelta, oppure tutto il file. **Niente rilievo leggero:** «per montagna va bene la massima precisione»; fine e leggero restano solo per il satellite. Supera la scelta «rilievo fine o leggero» scritta sopra.
 
-**Prove:** tutti gli scenari (cambia la memoria delle mappe), più uno nuovo: zona salvata, modalità aereo vera, disegno identico al file intero dentro la zona, avviso fuori.
+La mappa di una zona comprende la vista generale (zoom 0-9). La rete per i percorsi (70 MB) è un file solo per tutte: i giri passano da una zona all'altra.

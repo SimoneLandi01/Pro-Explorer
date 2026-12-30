@@ -5,6 +5,7 @@ import { getOfflineMapStyleMeta } from '../services/offlineMapService.ts';
 import { Map as MapIcon, ChevronLeft, Loader2, Trash2 } from 'lucide-react';
 import { formatBytes } from '../services/offlineVectorStore.ts';
 import type { OfflineMapType } from '../services/appShared.ts';
+import type { MapZone, ZonePick } from '../services/mapZones.ts';
 import OfflineTypes, { savedTypeBytes } from './OfflineTypes.tsx';
 import { POI } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
@@ -15,9 +16,10 @@ export interface OfflineManagerProps {
   currentViewportBounds: any;
   customAreaNameDraft: any;
   deleteOfflineType: (type: OfflineMapType) => Promise<void>;
+  deleteMapZone: (zone: MapZone) => Promise<void>;
   downloadedTypeFilter: any;
   downloadMapArea: () => Promise<void>;
-  downloadOfflineTypes: (types: OfflineMapType[], fine: boolean) => Promise<void>;
+  downloadOfflineTypes: (types: OfflineMapType[], fine: boolean, zones: ZonePick) => Promise<void>;
   focusOfflinePackageOnMap: any;
   handleDeleteOfflinePackage: any;
   importOutdoorFiles: (files: FileList | null) => Promise<void>;
@@ -52,7 +54,7 @@ export interface OfflineManagerProps {
 }
 
 export default function OfflineManager(props: OfflineManagerProps) {
-  const { backLabel, activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteOfflineType, downloadedTypeFilter, downloadMapArea, downloadOfflineTypes, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
+  const { backLabel, activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, deleteMapZone, deleteOfflineType, downloadedTypeFilter, downloadMapArea, downloadOfflineTypes, focusOfflinePackageOnMap, handleDeleteOfflinePackage, importOutdoorFiles, isDownloading, isOffline, isOfflineManagerOpen, mapRef, offlineDownloadStyle, offlineManagerTab, outdoorAbortRef, outdoorBusy, outdoorFileInputRef, outdoorInfo, regionSearchFilter, savedOfflinePackages, selectedMacroZone, setCustomAreaNameDraft, setCustomAreaSelecting, setDownloadedTypeFilter, setIsOfflineManagerOpen, setOfflineManagerTab, setRegionSearchFilter, setSelectedMacroZone, setShowOfflineBoundsOnMap, setViewMode, showOfflineBoundsOnMap, showToast, startOfflinePackageDownload } = props;
   // Problema 25: i contatori contano tutte le mappe sul telefono, non solo i vecchi pacchetti a tessere
   const used = savedTypeBytes(outdoorInfo);
   const totalMapsCount = savedOfflinePackages.length + used.length;
@@ -187,7 +189,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
           {/* Corpo Principale Scorrevole a Pagina Intera */}
           <div className="flex-1 overflow-y-auto touch-scroll">
             <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-6 pb-24 space-y-5">
-              <OfflineTypes info={outdoorInfo} busy={outdoorBusy} abortRef={outdoorAbortRef} fileInputRef={outdoorFileInputRef} isOffline={isOffline} download={downloadOfflineTypes} remove={deleteOfflineType} importFiles={importOutdoorFiles} />
+              <OfflineTypes info={outdoorInfo} busy={outdoorBusy} abortRef={outdoorAbortRef} fileInputRef={outdoorFileInputRef} isOffline={isOffline} download={downloadOfflineTypes} remove={deleteOfflineType} removeZone={deleteMapZone} importFiles={importOutdoorFiles} />
 
               {/* I vecchi pacchetti a tessere non si scaricano più (i server lo vietano): chi li ha può usarli o eliminarli */}
                 <>
