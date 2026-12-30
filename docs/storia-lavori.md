@@ -141,3 +141,13 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
    - Deve funzionare offline. Si tocca la mappa per aggiungere tappe, che si possono trascinare.
    - Deve mostrare profilo altimetrico, tipo di fondo, grado SAC e tempo (formula CAI/DIN).
    - Usa il file della rete dei sentieri `sentieri-nordest.bin.gz` (circa 70 MB dal 28/12/2026).
+
+## Spostato da `docs/stato-lavori.md` il 30/12/2026
+
+- **Richieste del 21/12/2026 (sera), tutte fatte** (difetti 42, 49–57 e 59 in `docs/problemi-minori.md`; il 42 dipende dai server Overpass ed è aggirato):
+  - Controllare gli aggiornamenti a ogni apertura dell'app (se c'è internet), non più al massimo ogni 15 minuti; pulsante per forzare la ricerca di aggiornamenti.
+  - Correggere i difetti 42 (server Overpass) e 49 (etichette) di `docs/problemi-minori.md`.
+  - L'icona di caricamento si muove su e giù: va sistemata.
+  - Togliere «© OpenStreetMap contributors» dal mezzo della mappa: spostarlo in «Mappa e Livelli» o nella pagina delle mappe offline.
+  - Come Mapy e OsmAnd, mostrare anche panchine, tavoli da picnic ecc. Studiare bene Mapy e OsmAnd sul telefono.
+  - Test della ricerca da utente vero e sotto stress (vedi «Come vuole lavorare»).

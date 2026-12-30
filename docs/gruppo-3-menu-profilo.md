@@ -36,7 +36,7 @@ Richieste 1, 2, 4, 5, 7, 8, 13, 14, 24, 31, 36 e 44 di `docs/richieste-27-12-202
    - **Legenda (31): fatta con la 1.9.19** (28/12/2026). Scelte del proprietario: si apre in fondo al menu Mappe e da Impostazioni › Guida dell'app; parte dalla mappa accesa, un pulsante passa a «Tutte le mappe».
      - Dati in `services/mapLegend.ts`, pagina in `components/LegendPage.tsx`. Colori, spessori e tratteggi si calcolano dallo stile vero (`buildOutdoorStyle`, `WINTER_PAINT`, `WINTER_LINES`): cambiando lo stile la legenda si aggiorna da sola. I nomi dei punti sono quelli di `MAP_POI_LABELS`.
      - I gradi T1–T6 sono la scala svizzera di OpenStreetMap, non quella del CAI: la pagina lo dice.
-     - **Nomi e numeri dei sentieri non ci sono** (ricordato dal proprietario il 28/12/2026): sulla mappa mancano ancora. Aggiungere la riga nella sezione `sentieri` quando si fa il gruppo 4 del piano.
+     - **Nomi e numeri dei sentieri:** fatto con la 1.9.33, riga «Segnavia del sentiero» nella sezione `sentieri` (`docs/gruppo-4-sentieri.md`).
      - Il menu Mappe sta in `document.body`: una pagina che si apre da lì deve starci anche lei (`createPortal`), altrimenti il menu la copre; oppure il menu va chiuso, come per Mappe offline (151).
      - Prove: `tests/legenda.test.tsx` (fallisce se un simbolo o una linea della mappa resta senza voce) e scenario `legenda`.
    - **«Info» (8): fatto con la 1.9.22.** Com'è fatto e testi: `docs/info-funzioni.md`.

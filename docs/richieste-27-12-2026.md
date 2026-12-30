@@ -63,4 +63,5 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - «Casa» col pulsante della posizione, mentre è a casa.
 - Ricerca in modalità aereo vera.
 - Come trova cime e curve con le mappe nuove.
+- In Wi-Fi: scaricare la mappa Montagna nuova (345 MB) dalla 1.9.33 e guardare segnavia e scheda di un sentiero.
 - Scelta dell'icona dell'app.

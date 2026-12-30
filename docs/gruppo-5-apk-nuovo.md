@@ -25,7 +25,7 @@ Richieste 6, 17, 18, 20, 21, 25, 26, 28, 30 e 33 di `docs/richieste-27-12-2026.m
 
 ## Da decidere con il proprietario prima di iniziare
 
-1. Icona dell'app: scelta ancora da fare.
+1. Icona dell'app: proposte pronte in `docs/icona/` (solo sul PC), vedi l'ultima sezione di `docs/stato-lavori.md`. Manca la scelta.
 2. Cosa mostra il widget.
 3. Quali avvisi meteo, e quanto spesso controllare (pesa sulla batteria).
 4. Quanto deve durare la batteria durante la registrazione a schermo spento.

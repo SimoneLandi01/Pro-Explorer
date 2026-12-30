@@ -23,8 +23,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 - **Versione pubblicata: web 1.9.33** (30/12/2026), APK 1.1.7 (versionCode 9). «Pro Explorer Test» ha la stessa 1.9.33, con la mappa nuova. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
 - Prova in modalità aereo vera della 1.9.18: **passata il 28/12/2026** (`mappa-offline satellite-salvato centro-mappe`, `bash scripts/test-telefono/aereo.sh`). Se dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** in `docs/gruppo-5-apk-nuovo.md`: prima le decisioni del proprietario scritte lì. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico.
-- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa e rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
+- **Prossimo lavoro: richieste 6, 17, 18, 21, 25, 26, 28, 30 e 33** in `docs/gruppo-5-apk-nuovo.md`: prima le decisioni del proprietario scritte lì. Il 29/12 gli scenari `info` e `scheda-completa` sono caduti due volte e poi sempre passati: causa non trovata. Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. Non provato: lo scaricamento vero dentro l'app della mappa del 29/12 (345 MB, il telefono era in 4G); file pubblicato identico a quello provato.
+- Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
 
@@ -73,7 +73,7 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 - Non premere «Chiama 112». Non confermare mai l'installazione di un APK al posto del proprietario. Non mandare nulla con «Condividi».
 - Le chiavi di firma non vanno mai mostrate né salvate nel repository: `android/pro-explorer.keystore`, `android/keystore.properties`, `keys/live-update-private.pem`.
 - Il token GitHub si usa solo con `git credential fill` dentro uno script, senza stamparlo.
-- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16`, `mappe-2026-12-17` e `mappe-2026-12-21-laghi`; per `mappe-2026-12-28` il via libera valeva solo per la rete dei sentieri a 0,5 m, già caricata.
+- Pubblicare gli aggiornamenti dell'app (`publish-update.mjs`, commit, push) è approvato una volta per tutte dal 21/12/2026: farlo subito dopo modifiche e test. Altre pubblicazioni (nuove release di mappe, file diversi) richiedono il via libera. Già approvati: lo script `publish-update.mjs`, i file delle mappe sulle release `mappe-2026-12-16`, `mappe-2026-12-17` e `mappe-2026-12-21-laghi`; per `mappe-2026-12-28` il via libera valeva solo per la rete dei sentieri a 0,5 m, già caricata, e per `mappe-2026-12-29-sentieri` solo per la mappa Montagna, già caricata.
 
 ## Pubblicare un aggiornamento
 
@@ -144,6 +144,7 @@ Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegam
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
 | `docs/gruppo-5-apk-nuovo.md` | Schede dei prossimi lavori, in ordine |
 | `services/gpxFile.ts`, `services/trackWaypoints.ts`, `services/trackFacts.ts` | GPX: leggere ed esportare, punti aggiunti, percorso in breve (`docs/gruppo-2bis-gpx-punti-e-dati.md`) |
+| `services/trailSign.ts`, `maps-build/build-sentieri.mjs`, `maps-build/sentieri.mjs` | Segnavia e sentieri interi (`docs/gruppo-4-sentieri.md`) |
 | `services/trackMatch.ts`, `services/trailGraph.ts`, `maps-build/build-trails.mjs` | «Ripara», rete dei sentieri e come si rigenera |
 | `services/profilePlaces.ts`, `docs/gruppo-2-scheda-gpx.md` | Punti sul percorso; com'è fatta la scheda GPX |
 | `docs/offline-online.md` | Cosa funziona sempre offline e cosa solo online; piano della ricerca offline |
@@ -160,7 +161,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 ## Stato di git
 
 - Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
-- Al 28/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
+- Al 30/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
 - I flussi «Neve di oggi» e «Webcam» aggiornano da soli le release `neve` e `webcam`. L'indirizzo «latest» deve restare quello dell'app.
 
 ## Decisioni prese (in ordine di tempo)
@@ -168,14 +169,6 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - **Richieste del 21/12/2026 (sera, proprietario):** barra dello zoom stile Mapy allineata in basso con i pulsanti a destra; poi difetto 57; nomi delle stazioni degli impianti e icona dei laghetti; **percorsi MTB per ora no**; più avanti rivedere gli stili delle mappe. Overpass: piano in 4 punti in `docs/piano-qualita.md` (server Overpass nostro scartato per ora, costi).
 - **Mappe con i dettagli di Mapy (21/12/2026, proprietario):** confrontare bene con Mapy (anche icone differenziate) guardando le schermate delle due app, poi rigenerare le mappe. Fatto: release `mappe-2026-12-21`. Pubblicare nuove release di mappe richiede ancora il via libera, caso per caso.
 - **Distribuzione (21/12/2026, decisione del proprietario):** niente Play Store per ora. L'app resta privata per lui e pochi amici: APK + aggiornamenti da GitHub (`publish-update.mjs`). In futuro forse un test interno di Play solo su invito.
-
-- **Richieste del 21/12/2026 (sera), tutte fatte** (difetti 42, 49–57 e 59 in `docs/problemi-minori.md`; il 42 dipende dai server Overpass ed è aggirato):
-  - Controllare gli aggiornamenti a ogni apertura dell'app (se c'è internet), non più al massimo ogni 15 minuti; pulsante per forzare la ricerca di aggiornamenti.
-  - Correggere i difetti 42 (server Overpass) e 49 (etichette) di `docs/problemi-minori.md`.
-  - L'icona di caricamento si muove su e giù: va sistemata.
-  - Togliere «© OpenStreetMap contributors» dal mezzo della mappa: spostarlo in «Mappa e Livelli» o nella pagina delle mappe offline.
-  - Come Mapy e OsmAnd, mostrare anche panchine, tavoli da picnic ecc. Studiare bene Mapy e OsmAnd sul telefono.
-  - Test della ricerca da utente vero e sotto stress (vedi «Come vuole lavorare»).
 
 - **15–16/12/2026, avvio.**
   - Solo Android, APK privato, niente store.
@@ -197,6 +190,8 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 - **3D.** Desiderato come in PeakVisor, anche con il satellite 3D. Dalla 1.2.15 è nella mappa principale (interruttore «Rilievo 3D» in Mappa e Livelli). Il 22/12/2026 il proprietario ha chiesto anche un pulsante 3D sulla mappa: fatto lo stesso giorno, vedi `docs/stili-mappe.md`.
 - **Icone e punti (17/12/2026).** Vedi `docs/storia-lavori.md`, «Prossimi lavori» punti 1 e 2.
 - **Plugin (17/12/2026).** Disinstallati quelli non usati per consumare meno. Il proprietario può spegnere su claude.ai i connettori che non usa (Vercel, engineering, design e altri).
+
+- **Stile nostro (30/12/2026, proprietario):** «se un giorno pubblico l'app non deve essere uguale alle altre, usiamo le altre app per prendere le cose migliori». Dai confronti si prende come funziona una cosa, non colori e aspetto.
 
 ## Guida dell'app (tour) — pubblicata come 1.2.5 il 17/12/2026
 - File: `components/AppTour.tsx`, oggetto `TOURS` con una guida per sezione: main, filters, list, layers, trails, offline, planner, card (scheda del punto), detail (scheda completa), weather, settings.
