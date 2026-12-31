@@ -1,4 +1,13 @@
 [
+  { "version": "1.18.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Sistemi le schermate come la home del telefono: trascini i pulsanti, togli quelli che non usi. Si fa da Impostazioni, Aspetto."],
+    ["nuovo", "Anche i numeri della scheda di una traccia e dell'uscita registrata si scelgono e si spostano. Quello che togli dalla mappa resta in cima alla Lista."],
+    ["nuovo", "Tasto valanghe sulla mappa: vedi il grado di pericolo e con un tocco apri il bollettino."],
+    ["nuovo", "Il pulsante Sport mostra lo sport che stai usando. Simboli nuovi per corsa, scialpinismo e ciaspole."],
+    ["migliorato", "Filtri accesi e avviso senza rete stanno in alto, in mezzo ai pulsanti: la mappa resta libera."],
+    ["migliorato", "La scheda di una traccia e i pulsanti si muovono in modo fluido quando apri e chiudi."],
+    ["corretto", "I numeri della scala non sono più tagliati, e in cima alla Lista non c'è più lo spazio vuoto."]
+  ] },
   { "version": "1.17.0", "date": "2026-12-31", "changes": [
     ["nuovo", "«Proponi un giro» cerca anche giri da due a cinque giorni, con la notte in posti diversi: solo rifugi, solo bivacchi o entrambi. Al massimo un incrocio."],
     ["nuovo", "Cerca «parcheggi», «rifugi» o «panchine»: vedi quelli della mappa che stai guardando, e spostandola arrivano gli altri."],

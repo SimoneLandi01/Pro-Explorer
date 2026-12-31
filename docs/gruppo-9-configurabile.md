@@ -1,6 +1,6 @@
 # Gruppo 9: app configurabile (richieste 62 e 66)
 
-Aggiornato: 31 dicembre 2026, sera. **Misura Completa scritta e provata sul telefono, non ancora pubblicata:** si aspetta il sì del proprietario sulle immagini, mandate in chat il 31/12/2026 (non nel repository: si vede il gestore telefonico). Al sì: versione 1.18.0, novità, scenario `novita`, pubblicazione.
+Aggiornato: 31 dicembre 2026, sera. **Misura Completa pubblicata con la 1.18.0**, provata sul telefono; sì del proprietario il 31/12/2026.
 
 ## Che cosa c'è adesso
 
