@@ -56,6 +56,8 @@ export interface UserAppSettings {
   weatherAlertKinds: AlertKind[];
   /** Avvisi anche per l'ultima posizione vista dall'app. */
   weatherAlertHere: boolean;
+  /** Notifica al mattino se cambia il grado di pericolo valanghe nei posti scelti. */
+  weatherAlertAvalanche: boolean;
   /** Posto del widget (services/homeWidget.ts): '' = il primo dell'elenco, 'qui' = vicino a te. */
   widgetPlace: string;
 }
@@ -179,6 +181,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   recordNetworkAlert: false,
   weatherAlertKinds: ALL_ALERTS,
   weatherAlertHere: false,
+  weatherAlertAvalanche: true,
   widgetPlace: '',
 };
 

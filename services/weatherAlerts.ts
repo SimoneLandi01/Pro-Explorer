@@ -2,6 +2,8 @@
 // app chiusa: WeatherWatchJob.java, dall'APK 1.1.8. Nomi e soglie sono gli stessi di WeatherRisk.java.
 import { Capacitor, registerPlugin } from '@capacitor/core';
 import { getDistance } from '../utils/geo.ts';
+import { regionOf } from './avalancheHistory.ts';
+import { findMicroRegionId, loadMicroRegions, type MicroRegionFeature } from './avalancheService.ts';
 import type { WeatherPlace } from './weatherPlaces.ts';
 
 /** «Tutto, ma configurabile» (proprietario, 30/12/2026): soglie misurate su un anno in docs/info-disponibili.md */
@@ -18,11 +20,12 @@ export const ALERT_KINDS = [
 export type AlertKind = (typeof ALERT_KINDS)[number]['id'];
 export const ALL_ALERTS: AlertKind[] = ALERT_KINDS.map(k => k.id);
 
-export interface AlertPlace { name: string; lat: number; lng: number; here?: boolean }
-export interface AlertStatus { at?: number; dangers?: { place: string; kind: AlertKind; text: string }[]; allowed?: boolean }
+/** zone e region: microzona e regione del bollettino valanghe, dall'APK 1.1.12 */
+export interface AlertPlace { name: string; lat: number; lng: number; here?: boolean; zone?: string; region?: string }
+export interface AlertStatus { at?: number; dangers?: { place: string; kind: AlertKind; text: string }[]; allowed?: boolean; avalanche?: { at?: number; zones?: { place: string; level: number; text: string }[] } }
 
 interface WeatherAlertsPlugin {
-  configure(o: { places: AlertPlace[]; kinds: AlertKind[]; checkNow?: boolean }): Promise<void>;
+  configure(o: { places: AlertPlace[]; kinds: AlertKind[]; avalanche: boolean; checkNow?: boolean }): Promise<void>;
   allow(): Promise<{ allowed: boolean }>;
   status(): Promise<AlertStatus>;
 }
@@ -52,6 +55,20 @@ export const alertPlaces = (places: WeatherPlace[], here: boolean, spot = hereSp
   ...places.filter(p => p.alerts).map(p => ({ name: p.name, lat: p.lat, lng: p.lng })),
 ];
 
+export const withZones = (places: AlertPlace[], regions: MicroRegionFeature[]): AlertPlace[] => places.map(p => {
+  const zone = findMicroRegionId(regions, p.lat, p.lng);
+  return zone ? { ...p, zone, region: regionOf(zone)! } : p;
+});
+
 /** Con «Offline forzato» l'app non usa la rete: nemmeno gli avvisi, che riprendono quando si spegne */
-export const syncAlerts = (places: WeatherPlace[], s: { weatherAlertKinds: AlertKind[]; weatherAlertHere: boolean; forceOfflineMode: boolean }): Promise<void> =>
-  canAlert() ? WeatherAlerts.configure({ places: s.forceOfflineMode ? [] : alertPlaces(places, s.weatherAlertHere), kinds: s.weatherAlertKinds }) : Promise.resolve();
+/** I confini delle zone possono arrivare dopo un'altra scelta: vale sempre l'ultima */
+let lastSync = 0;
+export async function syncAlerts(places: WeatherPlace[], s: { weatherAlertKinds: AlertKind[]; weatherAlertHere: boolean; weatherAlertAvalanche: boolean; forceOfflineMode: boolean }): Promise<void> {
+  if (!canAlert()) return;
+  const mine = ++lastSync;
+  const chosen = s.forceOfflineMode ? [] : alertPlaces(places, s.weatherAlertHere);
+  // Senza i confini delle zone restano gli avvisi meteo
+  const regions = s.weatherAlertAvalanche && chosen.length ? await loadMicroRegions().catch(() => []) : [];
+  if (mine !== lastSync) return;
+  return WeatherAlerts.configure({ places: withZones(chosen, regions), kinds: s.weatherAlertKinds, avalanche: s.weatherAlertAvalanche });
+}

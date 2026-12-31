@@ -165,3 +165,16 @@ Il primo piano del progetto (definire il prodotto, base sicura, dati affidabili,
 ## Gruppo 7, passo 3 (1.9.40, 30/12/2026)
 
 - Montagna a zone (Alto Adige, Trentino, Belluno, Prealpi venete) senza pubblicare file nuovi, con l'APK 1.1.11; difetti 202-204. Dettagli in `docs/gruppo-7-download-e-mappe.md`.
+
+## Piano del 27/12/2026: gruppi finiti
+
+Spostato da `docs/stato-lavori.md` il 31/12/2026.
+
+1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
+2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
+   - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
+3. **Menu e profilo**, finito (`docs/gruppo-3-menu-profilo.md`). Fatti: senza rete in grigio (24, 1.9.24), posti del meteo (13, 1.9.25), vibrazione (36, 1.9.26), schermate deboli (44, da 1.9.27 a 1.9.32). Pulsanti «i» fatti con la 1.9.22. Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Con la 1.9.19: legenda della mappa. Resta:
+   - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
+4. **Nomi e numeri dei sentieri**, finito con la 1.9.33 e la mappa `mappe-2026-12-29-sentieri` (`docs/gruppo-4-sentieri.md`): segnavia piccolo, da vicino con il numero (1.9.34); toccando un sentiero si evidenzia **tutto il sentiero**, con salita, tempo e profilo nella scheda; schede dei punti larghe come lo schermo; acqua potabile separata dalle fontane (150).
+5. **Un solo APK nuovo**, finito con la 1.9.37 e l'APK 1.1.8, permessi con la 1.9.38 e l'APK 1.1.9 (`docs/gruppo-5-apk-nuovo.md`): registrazione e navigazione a schermo bloccato, fuori percorso, avvisi meteo, rete, bassi consumi, widget, GPX da Esplora file, icona G1. Resta la prova con l'orologio (20), del proprietario.
+6. **Download e mappe**, finito (`docs/gruppo-7-download-e-mappe.md`): download con notifica e mappa online con la 1.9.39, Montagna a zone con la 1.9.40 e l'APK 1.1.11. Poi il pianificatore, **prossimo: richiesta 32** (`docs/gruppo-6-pianificatore.md`): schermata nuova con la 1.10.0, giri ad anello con la 1.11.0, «Dettagli» e notte in rifugio con la 1.12.0, pannelli a più altezze con la 1.13.0.

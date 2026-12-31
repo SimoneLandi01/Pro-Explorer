@@ -143,6 +143,13 @@ input[type=range]::-webkit-slider-runnable-track {
   .touch, .touch-all { position: relative; }
   .touch::after, .touch-all::after { content: ''; position: absolute; inset: -5px 0; }
   .touch-all::after { inset: -5px; }
+  /* Testata di una scheda che si trascina (difetto 227). Il gesto è nostro anche sopra i nomi e le righe che scorrono,
+     altrimenti Android lo annulla; in mezzo si prende anche 16 px sopra il bordo, dove di solito cade il pollice */
+  .sheet-grip { position: relative; }
+  .sheet-grip, .sheet-grip * { touch-action: none; }
+  .sheet-grip .overflow-x-auto, .sheet-grip .overflow-x-auto * { touch-action: pan-x; }
+  .sheet-grip::before { content: ''; position: absolute; inset: -16px 30% auto; height: 16px; }
+  .sheet-grip:disabled::before { display: none; }
 }
 
 @layer base {

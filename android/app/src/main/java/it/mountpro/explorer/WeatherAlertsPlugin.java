@@ -24,10 +24,11 @@ public class WeatherAlertsPlugin extends Plugin {
     public void configure(PluginCall call) {
         JSArray places = call.getArray("places", new JSArray()), kinds = call.getArray("kinds", new JSArray());
         try {
-            String config = new JSONObject().put("places", places).put("kinds", kinds).toString();
+            boolean avalanche = call.getBoolean("avalanche", false);
+            String config = new JSONObject().put("places", places).put("kinds", kinds).put("avalanche", avalanche).toString();
             boolean changed = !config.equals(WeatherWatchJob.store(getContext()).getString("config", ""));
             WeatherWatchJob.store(getContext()).edit().putString("config", config).apply();
-            WeatherWatchJob.schedule(getContext(), places.length() > 0 && kinds.length() > 0, changed && call.getBoolean("checkNow", true));
+            WeatherWatchJob.schedule(getContext(), places.length() > 0 && (kinds.length() > 0 || avalanche), changed && call.getBoolean("checkNow", true));
             call.resolve();
         } catch (JSONException e) {
             call.reject("Avvisi non salvati.", e);
@@ -46,11 +47,12 @@ public class WeatherAlertsPlugin extends Plugin {
         call.resolve(new JSObject().put("allowed", NotificationManagerCompat.from(getContext()).areNotificationsEnabled()));
     }
 
-    /** Ultimo controllo: { at, dangers: [{ place, kind, text }] }, vuoto se non c'è ancora stato */
+    /** Ultimo controllo: { at, dangers: [{ place, kind, text }], avalanche: { at, zones: [{ place, level, text }] } }, vuoto se non c'è ancora stato */
     @PluginMethod
     public void status(PluginCall call) {
         try {
             call.resolve(JSObject.fromJSONObject(new JSONObject(WeatherWatchJob.store(getContext()).getString("result", "{}")))
+                .put("avalanche", new JSONObject(WeatherWatchJob.store(getContext()).getString("resultAvalanche", "{}")))
                 .put("allowed", NotificationManagerCompat.from(getContext()).areNotificationsEnabled()));
         } catch (JSONException e) {
             call.resolve(new JSObject());
@@ -65,12 +67,13 @@ public class WeatherAlertsPlugin extends Plugin {
             return;
         }
         if (call.getBoolean("forget", false)) {
-            WeatherWatchJob.store(getContext()).edit().remove("known").remove("result").apply();
+            WeatherWatchJob.store(getContext()).edit().remove("known").remove("result").remove("knownAvalanche").remove("resultAvalanche").apply();
             NotificationManagerCompat.from(getContext()).cancelAll();
         }
         new Thread(() -> {
             try {
-                WeatherWatchJob.check(getContext(), call.getString("reply"));
+                if (call.getString("today") != null) AvalancheWatch.check(getContext(), call.getString("today"), call.getString("yesterday", "{}"));
+                else WeatherWatchJob.check(getContext(), call.getString("reply"));
                 status(call);
             } catch (IOException | JSONException | RuntimeException e) {
                 call.reject(String.valueOf(e), (Exception) e);

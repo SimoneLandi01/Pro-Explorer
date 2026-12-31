@@ -13,6 +13,8 @@ import { fmtDuration, fmtKm, fmtNum } from '../utils/poiText.ts';
 import { canSleepAt, hutAt, legMarks, MORNING, nightAt, nightOf, passageAt, percents, terrainKm, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan.ts';
 import { drinkableText } from '../utils/water.ts';
 import { DayArrival } from './DayArrivals.tsx';
+import type { AvalancheData } from '../services/avalancheService.ts';
+import AvalancheRouteBox from './AvalancheRouteBox.tsx';
 import DepartureFields from './DepartureFields.tsx';
 import { KindIcon } from './KindIcon.tsx';
 import { Box, ColorLegend, InfoButton, NEEDS_NET } from './PanelUi.tsx';
@@ -34,6 +36,7 @@ export interface PlannerDetailsProps {
   onSleep: (hut: ProfilePlace | null) => void;
   onMorning: (time: string) => void;
   onShowPlace: (at: { lat: number; lng: number }) => void;
+  avalanche: AvalancheData;
 }
 
 const HUTS = [POIType.REFUGE, POIType.BIVOUAC];
@@ -43,7 +46,7 @@ const gapText = (g: Stretch | null, none: string) => (g ? `${fmtKm(g.km)}, dal k
 
 type Weather = { state: 'calcolo' | 'errore' } | { state: 'pronto'; checks: Check[] };
 
-export default function PlannerDetails({ route, stops, loop, places, points, date, time, onDate, onTime, offline, onSleep, onMorning, onShowPlace }: PlannerDetailsProps) {
+export default function PlannerDetails({ route, stops, loop, places, points, date, time, onDate, onTime, offline, onSleep, onMorning, onShowPlace, avalanche }: PlannerDetailsProps) {
   const st = route.stats, total = route.points[route.points.length - 1].dist;
   const trip = useMemo(() => {
     const marks = legMarks(points, route.legBreaks, route.legs) ?? [[0, 0], [total, st.totalTimeSeconds]] as [number, number][];
@@ -125,6 +128,9 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
           : weather.state === 'errore' ? <p data-weather-error className="text-xs text-amber-300">Meteo non disponibile per questa partenza. Riprova più tardi o scegli un altro giorno.</p>
           : <WeatherPassages checkpoints={weather.checks} alerts={weatherAlerts(weather.checks)} onPick={onShowPlace} />}
       </section>
+
+      <AvalancheRouteBox avalanche={avalanche} points={points} onShowPlace={onShowPlace}
+        whenAt={km => passageAt(days, km, timed ? valueAt(trip.dists, trip.clock, km) : 0).when} />
 
       <Box title="Acqua e rifugi" aside="entro 100 m dal percorso">
         <dl className="mb-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-xs">

@@ -59,10 +59,10 @@ it('ogni link a un sito passa da SiteLink; ogni voce solo online è collegata al
 
 it('bollettino mai scaricato, senza rete: si dice che serve la rete, non che per la zona non esiste', async () => {
   vi.stubGlobal('localStorage', { getItem: () => null, setItem() {}, removeItem() {} });
-  const { default: AvalancheCard } = await import('../components/AvalancheCard');
+  const { default: AvalanchePage } = await import('../components/AvalanchePage');
   const square = [[[11, 46], [12, 46], [12, 47], [11, 47], [11, 46]]];
   const regions = [{ type: 'Feature', properties: { id: 'IT-32-BZ-01' }, geometry: { type: 'MultiPolygon', coordinates: [square] } }] as any;
-  const card = () => renderToStaticMarkup(<AvalancheCard lat={46.5} lng={11.5} bulletins={null} regions={regions} loading={false} error={null} onRefresh={() => {}} />);
+  const card = () => renderToStaticMarkup(<AvalanchePage spot={{ lat: 46.5, lng: 11.5 }} onClose={() => {}} avalanche={{ set: null, regions, loading: false, error: null, refresh() {}, open() {} }} />);
   net(true);
   expect(card()).toContain('Nessun bollettino per questa zona');
   net(false);

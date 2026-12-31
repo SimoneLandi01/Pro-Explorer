@@ -1,4 +1,11 @@
 [
+  { "version": "1.15.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Bollettino valanghe con una pagina sua: grado per quota, problemi, testi completi, oggi e domani, ultimi sette giorni, altre zone."],
+    ["nuovo", "Il grado di pericolo valanghe si vede nel meteo e nella scheda di ogni punto: toccalo per leggere il bollettino."],
+    ["nuovo", "Nei Dettagli del pianificatore vedi i tratti ripidi nelle quote e nei versanti critici del bollettino."],
+    ["nuovo", "Avviso al mattino se il grado valanghe cambia nei posti scelti in Impostazioni, Avvisi meteo. Serve la versione nuova dell'app."],
+    ["corretto", "Le schede si trascinano da tutta la parte alta, non solo dalla barretta grigia. Un tocco sulla barretta le allarga."]
+  ] },
   { "version": "1.14.0", "date": "2026-12-31", "changes": [
     ["nuovo", "Cerca «bagno», «farmacia», «bancomat» o altri servizi: vedi i più vicini e, con un tocco, tutti sulla mappa. Anche senza rete."],
     ["nuovo", "Anche rifugi, laghi, cime e gli altri tipi cercati si mostrano tutti insieme sulla mappa. La X in alto li toglie."],

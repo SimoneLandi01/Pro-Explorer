@@ -143,6 +143,14 @@ Dove metterlo, proposta: **una pagina sola**, aperta da tre posti: una riga nel 
 | **Completa (consigliata)** | anche oggi e domani, tendenza, testi completi, altre zone da scegliere, e per un punto se la sua quota ed esposizione sono tra quelle critiche. Senza rete resta l'ultimo salvato, con la data |
 | Tutto | anche andamento degli ultimi sette giorni, bollettino lungo un percorso (tratti nelle quote ed esposizioni critiche) nel pianificatore, notifica al mattino se il grado cambia |
 
+**Scelta: Tutto (31/12/2026). Fatto con la 1.15.0 e l'APK 1.1.12.**
+
+- Pagina: `components/AvalanchePage.tsx`. Si apre dalla riga nel Meteo, nella scheda di un punto e nella scheda completa (`components/AvalancheRow.tsx`), dal pulsante in Mappe e toccando una zona colorata, solo da lontano (zoom sotto 12): da vicino il colore riempie lo schermo e ogni tocco la aprirebbe.
+- La riga non c'è fuori dalle zone, d'estate e se il bollettino è scaduto da più di dieci giorni. Scaduto da poco: lo dice, senza grado.
+- Sette giorni: `services/avalancheHistory.ts`, dai file dei giorni passati di tutte e cinque le regioni; un giorno passato si scarica una volta sola e resta sul telefono.
+- Percorso: `services/avalancheRoute.ts`, un controllo ogni 30 m; critico è un pendio da 30° in su con quota e versante di un problema del bollettino che vale all'ora del passaggio. Non guarda i pendii sopra la linea, e l'app lo scrive.
+- Notifica: `AvalancheWatch.java`, svegliato dal controllo degli avvisi meteo. Dalle 6 confronta il grado di oggi con quello di ieri nei posti scelti per gli avvisi; se il bollettino viene corretto in giornata avvisa di nuovo.
+
 ## Pulsanti della mappa (richiesta 62)
 
 Da rivedere con il proprietario: spostare i pulsanti e scegliere quali vedere. SOS dovrebbe restare sempre visibile.

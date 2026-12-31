@@ -39,9 +39,9 @@ export function InfoButton({ id, className = '' }: { id: InfoId; className?: str
 /** «i» sul lato destro di un riquadro che è già un pulsante: gli sta sopra, perché un pulsante non può contenerne un altro. */
 export const INFO_CORNER = 'absolute right-0 top-1/2 -translate-y-1/2';
 
-/** Maniglia: solo dove il pannello si trascina davvero. */
+/** Maniglia: solo dove il pannello si trascina davvero. Sempre al centro della scheda: accanto a una X si sposta di metà dello spazio che la X occupa. */
 export function SheetHandle({ className = '' }: { className?: string }) {
-  return <span aria-hidden="true" className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
+  return <span aria-hidden="true" data-sheet-handle className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
 }
 
 /** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.

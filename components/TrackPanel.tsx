@@ -146,11 +146,11 @@ export default function TrackPanel(props: TrackPanelProps) {
 
   return (
     <>
-      <div data-sheet-box data-track-sheet={trackSize} className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-transform duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? '' : 'h-0 translate-y-full'}`}>
+      <div data-sheet-box data-track-sheet={trackSize} className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-transform duration-300 ease-out flex flex-col ${isTrackPanelOpen && tracks.length > 0 ? '' : 'h-0 translate-y-full overflow-hidden'}`}>
          
          {/* DRAG HANDLE & HEADER */}
          <div 
-            className="w-full flex flex-col items-center pt-2 pb-1 bg-zinc-900 border-b border-zinc-800/50 cursor-grab active:cursor-grabbing touch-none shrink-0"
+            className="w-full flex flex-col items-center pt-2 pb-1 bg-zinc-900 border-b border-zinc-800/50 cursor-grab active:cursor-grabbing sheet-grip shrink-0"
             {...drag.handle}
             onClick={() => { if (drag.tapped()) setTrackSize(trackSize === 'third' ? 'mid' : 'third'); }}
          >

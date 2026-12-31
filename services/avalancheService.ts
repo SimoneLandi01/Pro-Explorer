@@ -191,13 +191,13 @@ const parseBulletin = (b: any): MicroRegionBulletin[] => {
   return (b.regions || []).map((r: any) => ({ regionId: r.regionID, regionName: r.name, ...common }));
 };
 
-const dayString = (d: Date) => {
+export const dayString = (d: Date) => {
   // Giorno di calendario in Italia, quello usato nei nomi dei file
   const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Rome', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
   return parts; // YYYY-MM-DD
 };
 
-const fetchRegionDay = async (region: string, day: string, signal?: AbortSignal): Promise<MicroRegionBulletin[]> => {
+export const fetchRegionDay = async (region: string, day: string, signal?: AbortSignal): Promise<MicroRegionBulletin[]> => {
   const res = await fetch(`${BASE_URL}/${day}/${day}-${region}.it.json`, { signal, cache: 'no-cache' });
   if (res.status === 404) return [];
   if (!res.ok) throw new Error(`Bollettino ${region}: HTTP ${res.status}`);
@@ -299,6 +299,23 @@ export interface MicroRegionFeature {
   properties: { id: string };
   geometry: { type: 'MultiPolygon'; coordinates: number[][][][] };
 }
+
+/** Quello che serve a righe e pagina del bollettino; lo prepara App.tsx */
+export interface AvalancheData {
+  set: BulletinSet | null;
+  regions: MicroRegionFeature[] | null;
+  loading: boolean;
+  error: string | null;
+  refresh: () => void;
+  open: (spot: { lat: number; lng: number; point?: boolean }) => void;
+}
+
+/** Centro del riquadro della zona: basta per dire quale è più vicina */
+export const zoneCenter = (f: MicroRegionFeature): { lat: number; lng: number } => {
+  let w = 180, s = 90, e = -180, n = -90;
+  for (const poly of f.geometry.coordinates) for (const [x, y] of poly[0]) { w = Math.min(w, x); e = Math.max(e, x); s = Math.min(s, y); n = Math.max(n, y); }
+  return { lat: (s + n) / 2, lng: (w + e) / 2 };
+};
 
 let regionsPromise: Promise<MicroRegionFeature[]> | null = null;
 

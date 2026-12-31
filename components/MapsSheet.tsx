@@ -142,7 +142,8 @@ interface Props {
   avalancheLoading: boolean;
   avalancheError: any;
   refreshAvalanche: () => void;
-  inspectCenter: () => void;
+  /** Bollettino e pendio al centro della mappa */
+  bulletinAtCenter: () => void;
   openLegend: () => void;
   showToast: (msg: string, action?: { label: string; run: () => void }) => void;
   onView: (v: MapsView) => void;
@@ -389,14 +390,14 @@ export default function MapsSheet(p: Props) {
           type="button"
           data-tour="maps-drag"
           aria-label={full ? 'Riduci e mostra la mappa' : 'Apri a schermo intero'}
-          className="flex-1 touch-none px-4 pb-2 pt-2 text-left"
+          className="flex-1 sheet-grip px-4 pb-2 pt-2 text-left"
           onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, h: height }; }}
           onPointerMove={e => { if (drag.current && Math.abs(e.clientY - drag.current.y) > 8) setDragY(Math.min(window.innerHeight, Math.max(120, drag.current.h - (e.clientY - drag.current.y)))); }}
           onPointerUp={e => endDrag(e.clientY)}
           onPointerCancel={() => { drag.current = null; setDragY(null); }}
           onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setFull(!full); }}
         >
-          <SheetHandle className="mb-2 translate-x-6" />
+          <SheetHandle className="mb-2 translate-x-[26px]" />
           <span className={PANEL_TITLE}>Mappe</span>
         </button>
         <CloseButton label="Chiudi mappe" onClick={() => setOpen(false)} className="mr-2" />
@@ -464,12 +465,12 @@ export default function MapsSheet(p: Props) {
               {p.avalancheLoading ? 'Scarico il bollettino...'
                 : p.avalancheError && !p.avalancheSet ? `Bollettino non disponibile: ${p.avalancheError}`
                 : allBulletinsExpired(p.avalancheSet) ? 'Bollettini scaduti: zone in grigio. Servono rete e un nuovo scaricamento.'
-                : 'Tieni premuto su un punto per bollettino e controllo del pendio.'}
+                : 'Tocca una zona colorata per leggere il bollettino.'}
             </p>
           </>
         )}
         </div>
-        <button type="button" onClick={() => { setOpen(false); p.inspectCenter(); }} className="mt-3 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
+        <button type="button" onClick={() => { setOpen(false); p.bulletinAtCenter(); }} className="mt-3 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Snowflake className="h-4 w-4 text-sky-400" /> Bollettino e pendio al centro mappa
         </button>
         <button type="button" data-tour="maps-legend" onClick={p.openLegend} className="mt-2 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">

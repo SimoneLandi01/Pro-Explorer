@@ -174,7 +174,7 @@ describe('quello che si legge in «Dettagli»', async () => {
   const place = (p: POI, dist: number, kind: string) => ({ id: p.id, kind, name: p.name, lat: 46.5, lng: 11.8, dist, poi: p });
   const huts = [place(poi('Rifugio Uno', POIType.REFUGE), 5, 'rifugio'), place(poi('Fontana', POIType.FOUNTAIN, { drinkable: true }), 2, 'drinking')].reverse();
   const route = { points: line, legs: legs.map(l => ({ ...l, fromName: '', toName: '', distanceKm: 5, elevationGain: 500, elevationLoss: 500 })), legBreaks: [0, 50, 100], stats: { totalTimeSeconds: 19200, totalDistance: 10 }, segments: [{ fromKm: 0, toKm: 4, attr: 2 << 6, ref: '' }] } as unknown as ComputedTourRoute;
-  const show = (stops: TourWaypoint[], o = {}) => renderToStaticMarkup(<PlannerDetails route={route} points={line} stops={stops} loop={false} places={huts} date="2026-12-31" time="08:00" offline={false}
+  const show = (stops: TourWaypoint[], o = {}) => renderToStaticMarkup(<PlannerDetails avalanche={{ set: null, regions: null, loading: false, error: null, refresh() {}, open() {} }} route={route} points={line} stops={stops} loop={false} places={huts} date="2026-12-31" time="08:00" offline={false}
     onDate={() => {}} onTime={() => {}} onSleep={() => {}} onMorning={() => {}} onShowPlace={() => {}} {...o} />).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
   it('un giorno: arrivo e tramonto, acqua e rifugi con l\'ora, terreno col pezzo fuori sentiero', () => {
     const t = show(ABC);

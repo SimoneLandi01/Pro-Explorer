@@ -1,5 +1,7 @@
 // Scheda completa di un punto (richiesta 44, 1.9.27): nome, quota e azioni in alto; poi dati, meteo, luce, acqua vicina,
 // segnale, note e il resto in fondo. Un solo livello di riquadri, con gli stessi pezzi della scheda in basso.
+import AvalancheRow from './AvalancheRow.tsx';
+import type { AvalancheData } from '../services/avalancheService.ts';
 import React from 'react';
 import { AlertCircle, BookOpen, ChevronLeft, ChevronRight, Compass, Download, Globe, Heart, List, Map as MapIcon, Navigation, Mail, Phone, Route } from 'lucide-react';
 import { formatDataDate } from '../services/poiBundle.ts';
@@ -19,6 +21,7 @@ import SiteLink from './SiteLink.tsx';
 import WeatherNow, { DaylightBox } from './WeatherNow.tsx';
 
 export interface PoiDetailPanelProps {
+  avalanche: AvalancheData;
   mobileOperator: NetworkId | '';
   detailPanelRef: any;
   detailScrollRef: any;
@@ -53,7 +56,7 @@ export interface PoiDetailPanelProps {
 const NOTE_TAGS = ['Acqua attiva', 'Fonte secca', 'Legna presente', 'Coperte presenti', 'Stufa funzionante', 'Sentiero agibile'];
 
 export default function PoiDetailPanel(props: PoiDetailPanelProps) {
-  const { gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
+  const { avalanche, gpxPoint, mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis, saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft } = props;
   const previous = poiDetailHistory[poiDetailHistory.length - 1];
   const toTop = () => { if (detailScrollRef.current) detailScrollRef.current.scrollTop = 0; };
   const goBack = () => {
@@ -135,6 +138,8 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
             )}
           </WeatherNow>
         </Box>
+
+        <AvalancheRow avalanche={avalanche} spot={{ lat, lng, point: true }} />
 
         <DaylightBox lat={lat} lng={lng} />
 

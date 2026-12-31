@@ -31,6 +31,8 @@ Disposizione scelta dal proprietario il 30/12/2026, provata da lui (misure in `d
 
 - **Tocco su un segnaposto** (rifugio, bivacco, fontana, punto panoramico…): apre la scheda in basso, uguale per tutti i punti (scelta del proprietario, 23/12/2026; prima un fumetto sopra la mappa). Mentre si disegna aggiunge una tappa; mentre si sceglie la casa non fa nulla.
 - **Tocco singolo** sulla mappa: chiude il menu aperto, se c'è. Non apre informazioni e non nasconde i pulsanti.
+- **Zona del pericolo valanghe** (proprietario, 31/12/2026): con il livello acceso e la mappa lontana (zoom sotto 12) il tocco apre il bollettino della zona. Non con una scheda o un menu aperti.
+- **Trascinare una scheda** (difetto 227): la testata intera ha la classe `sheet-grip` (`index.css`), che prende anche 16 px sopra il bordo, in mezzo. Un tocco sulla barretta allarga o riduce. Una scheda nuova usa la stessa classe e si prova con dita vere (scenario `maniglie`).
 - **Pressione lunga**: apre la scheda di quello che c'è sotto il dito (punti, tracce, sentieri, ferrate, impianti; sul vuoto quota, coordinate e meteo). Una nuova pressione lunga sostituisce la scheda aperta. I punti non accesi nei Filtri si aprono solo così, non col tocco singolo (confermato dal proprietario, 23/12/2026).
 - Eccezioni dove il tocco agisce: disegno del percorso (mette tappe), scelta della casa (porta lì il mirino), scelta della destinazione di «Punta», segnaposto grandi dei tipi scelti nei Filtri, icone delle webcam (per ora solo in «Pro Explorer Test»).
 
@@ -41,6 +43,18 @@ Disposizione scelta dal proprietario il 30/12/2026, provata da lui (misure in `d
 - Aprire un menu (Livelli, Percorsi, Filtri): il menu si apre sopra, la scheda resta; chiuso il menu, la scheda è ancora lì.
 - Aprire una pagina intera (Impostazioni, Centro Mappe, SOS): copre tutto; tornando, la scheda è ancora lì.
 - La mia posizione, + e −: agiscono sulla mappa, la scheda resta.
+
+## Stile scelto
+
+Scelto dal proprietario il 31/12/2026 sulla pagina campione (`docs/stile/campione.html`). Vale per tutto quello che si disegna da qui in poi.
+
+- **Testi:** cinque grandezze, 11, 12, 13, 15 e 18 px («piccoli»); la persona potrà ingrandirli dalle Impostazioni.
+- **Arancione e verde:** quelli di oggi, in poche tonalità: arancione pieno, testo, bordo e sfondo leggero; verde pieno, testo e sfondo, solo per «va bene» e percorso pianificato.
+- **Angoli:** 16 px le schede, 12 px pulsanti e riquadri, tondo il resto.
+- **Testata delle schede:** una sola per tutte, titolo a sinistra, barretta al centro della scheda, X a destra.
+- **Pulsanti:** alti 36 px con la zona di tocco da 44; uno solo principale per scheda, arancione pieno.
+- **Schermate nuove o molto cambiate:** mandare l'immagine al proprietario prima di pubblicare. Le correzioni piccole si pubblicano come sempre.
+- **App configurabile:** è la direzione dei prossimi lavori. Per ogni cosa nuova chiedersi se la persona vorrebbe regolarla, e proporlo.
 
 ## Aspetto uguale
 

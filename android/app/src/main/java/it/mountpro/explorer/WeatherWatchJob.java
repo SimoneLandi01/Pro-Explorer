@@ -14,6 +14,7 @@ import android.content.SharedPreferences;
 import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import java.io.BufferedReader;
+import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -62,6 +63,15 @@ public class WeatherWatchJob extends JobService {
     public boolean onStartJob(JobParameters params) {
         new Thread(() -> {
             boolean again = false;
+            // Uno alla volta: se la previsione non arriva, il bollettino si guarda lo stesso
+            try {
+                AvalancheWatch.check(this, null, null);
+            } catch (IOException e) {
+                Log.w(TAG, "bollettino non scaricato", e);
+                again = params.getJobId() == NOW;
+            } catch (JSONException | RuntimeException e) {
+                Log.w(TAG, "bollettino non letto", e);
+            }
             try {
                 check(this, null);
             } catch (IOException e) {
@@ -85,7 +95,7 @@ public class WeatherWatchJob extends JobService {
         SharedPreferences store = store(c);
         JSONObject config = new JSONObject(store.getString("config", "{}"));
         JSONArray places = config.optJSONArray("places"), names = config.optJSONArray("kinds");
-        if (places == null || places.length() == 0 || names == null) return;
+        if (places == null || places.length() == 0 || names == null || names.length() == 0) return;
         Set<String> kinds = new HashSet<>();
         for (int i = 0; i < names.length(); i++) kinds.add(names.getString(i));
 
@@ -133,6 +143,7 @@ public class WeatherWatchJob extends JobService {
         http.setConnectTimeout(15_000);
         http.setReadTimeout(30_000);
         try {
+            if (http.getResponseCode() == 404) throw new FileNotFoundException(url);
             if (http.getResponseCode() != 200) throw new IOException("risposta " + http.getResponseCode());
             StringBuilder out = new StringBuilder();
             try (BufferedReader in = new BufferedReader(new InputStreamReader(http.getInputStream(), StandardCharsets.UTF_8))) {
@@ -166,7 +177,7 @@ public class WeatherWatchJob extends JobService {
         return v;
     }
 
-    private static void tell(Context c, int id, String place, String text) {
+    static void tell(Context c, int id, String place, String text) {
         NotificationManager nm = c.getSystemService(NotificationManager.class);
         NotificationChannel channel = new NotificationChannel(CHANNEL, "Avvisi meteo", NotificationManager.IMPORTANCE_DEFAULT);
         channel.setDescription("Pericoli nelle prossime 24 ore nei posti che hai scelto");

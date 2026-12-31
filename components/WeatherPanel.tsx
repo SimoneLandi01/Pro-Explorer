@@ -5,6 +5,8 @@ import type { GeoAnalysis } from '../services/analysisService.ts';
 import type { WeatherTarget } from '../services/weatherPlaces.ts';
 import { fmtNum } from '../utils/poiText.ts';
 import { airLevel, uvLevel } from '../utils/weatherText.ts';
+import AvalancheRow from './AvalancheRow.tsx';
+import type { AvalancheData } from '../services/avalancheService.ts';
 import HourlyStrip from './HourlyStrip.tsx';
 import { Box, CloseButton, LINK, PANEL_TITLE, Value } from './PanelUi.tsx';
 import SiteLink from './SiteLink.tsx';
@@ -13,6 +15,7 @@ import WeatherNow, { DaylightBox } from './WeatherNow.tsx';
 import WeatherPlaces from './WeatherPlaces.tsx';
 
 export interface WeatherPanelProps {
+  avalanche: AvalancheData;
   areaWeatherInfo: GeoAnalysis | null;
   isLoadingAreaWeather: boolean;
   isWeatherPanelOpen: boolean;
@@ -31,7 +34,7 @@ const num = (value: number | null | undefined, unit: string, digits = 0) => (val
 const DATA = 'grid grid-cols-2 gap-3';
 
 export default function WeatherPanel(props: WeatherPanelProps) {
-  const { areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching } = props;
+  const { avalanche, areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching } = props;
   if (!isWeatherPanelOpen) return null;
   const mapCenter = () => mapRef.current?.getCenter() ?? { lat: 46.2, lng: 11.4 };
   const { lat, lng } = weatherTarget ?? mapCenter();
@@ -61,6 +64,8 @@ export default function WeatherPanel(props: WeatherPanelProps) {
             )}
           </WeatherNow>
         </Box>
+
+        <AvalancheRow avalanche={avalanche} spot={{ lat, lng }} />
 
         {w && (
           <>

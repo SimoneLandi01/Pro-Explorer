@@ -183,7 +183,7 @@ import { describeFeature, describeTrails, traceLine, formatLength, pointsAt, lin
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
 import type { MapTheme } from './services/mapThemes.ts';
 import { loadMapsPrefs, loadSatelliteContent, loadWinterContent, mapIdOf, saveMapsPrefs, saveSatelliteContent, saveWinterContent, type MapContent, type WinterContent } from './services/mapContent.ts';
-import AvalancheCard from './components/AvalancheCard.tsx';
+import AvalanchePage, { type BulletinSpot } from './components/AvalanchePage.tsx';
 import SosSheet from './components/SosSheet.tsx';
 import { ensureLocationEnabled } from './services/locationEnabler.ts';
 import { fmtMax } from './utils/poiText.ts';
@@ -194,7 +194,7 @@ import InfoSheet from './components/InfoSheet.tsx';
 import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isApkQueued, isUpdateLater, updateLater } from './services/appUpdater.ts';
-import { bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
+import { type AvalancheData, findMicroRegionId, bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   cleanPartialArchives,
   queueArchives,
@@ -1240,6 +1240,7 @@ export default function App() {
   const [skiTour, setSkiTour] = useState<SkiTour | null>(null);
   const [webcams, setWebcams] = useState<Webcam[] | null>(null);
   const webcamTapRef = useRef<(pt: { x: number; y: number }) => 'scheda' | 'gruppo' | null>(() => null);
+  const tapBulletinRef = useRef<(lat: number, lng: number) => boolean>(() => false); // riempito più sotto
   const tapWebcamRef = useRef<(pt: { x: number; y: number }) => boolean>(() => false); // riempito più sotto
   const [showContours, setShowContours] = useState<boolean>(() => {
     try {
@@ -1368,6 +1369,10 @@ export default function App() {
   }, []);
   // Si riscaricano all'apertura, quando torna la rete e quando si rientra nell'app, se mancano o hanno più
   // di 3 ore (i bollettini escono alle 17 e a volte si aggiornano al mattino). Così l'ultimo resta salvato.
+  /** Pagina del bollettino aperta, con il posto da cui si è partiti */
+  const [bulletinSpot, setBulletinSpot] = useState<BulletinSpot | null>(null);
+  const avalanche = useMemo<AvalancheData>(() => ({ set: avalancheSet, regions: microRegions, loading: avalancheLoading, error: avalancheError, refresh: refreshAvalanche, open: setBulletinSpot }),
+    [avalancheSet, microRegions, avalancheLoading, avalancheError, refreshAvalanche]);
   const avalancheSetRef = useRef(avalancheSet);
   avalancheSetRef.current = avalancheSet;
   const [avalancheClock, setAvalancheClock] = useState(0); // ridisegna la mappa se nel frattempo sono scaduti
@@ -3335,21 +3340,21 @@ export default function App() {
     if (mapRef.current && isMapReady) setOverlayData(mapRef.current, OVERLAY.record, featureCollection(linesOf(recorder.points).map(l => lineFeature(l, {}))));
   }, [recorder.points, isMapReady]);
   // Avvisi meteo e widget (richieste 18 e 30): Android riceve posti e pericoli ogni volta che cambiano. Vicino a te: l'ultima posizione vista
-  const { weatherAlertKinds, weatherAlertHere, widgetPlace, forceOfflineMode } = withLowPower(userSettings);
+  const { weatherAlertKinds, weatherAlertHere, weatherAlertAvalanche, widgetPlace, forceOfflineMode } = withLowPower(userSettings);
   const usesHere = weatherAlertHere || widgetPlace === 'qui';
   const alertSpot = usesHere && userLocation ? `${userLocation.lat.toFixed(2)},${userLocation.lng.toFixed(2)}` : '';
   useEffect(() => {
     if (!usesHere) forgetHere();
     if (alertSpot && userLocation) noteHere(userLocation);
     const sync = () => {
-      syncAlerts(loadPlaces(), { weatherAlertKinds, weatherAlertHere, forceOfflineMode }).catch(e => console.warn('Avvisi meteo:', e));
+      syncAlerts(loadPlaces(), { weatherAlertKinds, weatherAlertHere, weatherAlertAvalanche, forceOfflineMode }).catch(e => console.warn('Avvisi meteo:', e));
       syncWidget(loadPlaces(), { widgetPlace, weatherAlertKinds, forceOfflineMode }).catch(e => console.warn('Widget:', e));
     };
     sync();
     window.addEventListener(PLACES_CHANGED, sync);
     return () => window.removeEventListener(PLACES_CHANGED, sync);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [weatherAlertKinds, weatherAlertHere, widgetPlace, forceOfflineMode, alertSpot]);
+  }, [weatherAlertKinds, weatherAlertHere, weatherAlertAvalanche, widgetPlace, forceOfflineMode, alertSpot]);
   // Tocchi sul widget: anche questi possono arrivare con qualsiasi pannello aperto
   const widgetTapRef = useRef<(what: WidgetTap) => void>(() => {});
   widgetTapRef.current = what => {
@@ -3912,6 +3917,7 @@ export default function App() {
                 .catch(() => {});
               return;
             }
+            if (!menuOpenRef.current && Date.now() - lastMenuClosedAtRef.current >= 600 && tapBulletinRef.current(e.lngLat.lat, e.lngLat.lng)) return;
             // Regole in docs/regole-interazione.md: il tocco chiude solo i menu (lo fa il tocco fuori);
             // le schede si chiudono solo con la X o con Indietro, i pulsanti restano
           });
@@ -4902,6 +4908,15 @@ export default function App() {
     if (hit === 'scheda') { vibrateOnPoint(); clearInspectedLocation(); setSelectedPoi(null); setSkiTour(null); setIsTrackPanelOpen(false); }
     return !!hit;
   };
+  // Pericolo valanghe acceso: un tocco sulla zona apre il bollettino. Da vicino no: il colore riempie lo schermo e ogni tocco lo aprirebbe
+  tapBulletinRef.current = (lat, lng) => {
+    const map = mapRef.current;
+    if (!showAvalancheLayer || !map || map.getZoom() >= 12 || trackEditActive || inspectedLocation || isTrackSheetVisible) return false;
+    const zone = microRegions && findMicroRegionId(microRegions, lat, lng);
+    if (!zone || !currentBulletinFor(avalancheSet, zone)) return false;
+    setBulletinSpot({ lat, lng });
+    return true;
+  };
   useEffect(() => {
     if (menuOpenRef.current && !menuOpen) lastMenuClosedAtRef.current = Date.now();
     menuOpenRef.current = menuOpen;
@@ -4916,6 +4931,7 @@ export default function App() {
     isSettingsOpen ||
     isOfflineManagerOpen ||
     isLegendOpen ||
+    !!bulletinSpot ||
     showSuggestions ||
     isWeatherPanelOpen ||
     isDetailOverlayOpen ||
@@ -4957,6 +4973,7 @@ export default function App() {
       return true;
     }
     if (showSuggestions) { setShowSuggestions(false); return true; }
+    if (bulletinSpot) { setBulletinSpot(null); return true; } // sta sopra al meteo e alla scheda da cui si apre
     if (isWeatherPanelOpen && weatherSearching) { setWeatherSearching(false); return true; }
     if (isWeatherPanelOpen) { setIsWeatherPanelOpen(false); return true; }
     if (isDetailOverlayOpen) {
@@ -5380,7 +5397,7 @@ export default function App() {
              )}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
-             <InspectedPointCard {...{ walkSpeeds, gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, weatherOverlayActive }}
+             <InspectedPointCard {...{ walkSpeeds, gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalanche, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, pickingTargetOrigin, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, weatherOverlayActive }}
                planning={isDrawingTour}
                toggleWaypointInTour={(wp: TourWaypoint) => { toggleWaypointInTour(wp); if (isDrawingTour) closePointCard(); }}
                onClose={closePointCard}
@@ -5407,11 +5424,9 @@ export default function App() {
                 setOfflineManagerTab('downloaded');
                 setIsOfflineManagerOpen(true);
               }}
-              inspectCenter={() => {
+              bulletinAtCenter={() => {
                 const c = mapRef.current?.getCenter();
-                if (!c) return;
-                handleSelectMapPoint(c.lat, c.lng);
-                setIsInspectedExpanded(true);
+                if (c) avalanche.open({ lat: c.lat, lng: c.lng, point: true });
               }}
             />
           </React.Suspense>
@@ -5557,7 +5572,7 @@ export default function App() {
           onProfilePoint={showProfilePointOnMap}
           onNight={sleepAtStop} pois={allPois} favorites={favorites}
           details={{
-            date: planDeparture.date, time: planDeparture.time, offline: isOffline,
+            date: planDeparture.date, time: planDeparture.time, offline: isOffline, avalanche,
             onDate: date => setPlanDeparture(d => ({ ...d, date, chosen: true })), onTime: time => setPlanDeparture(d => ({ ...d, time, chosen: true })),
             onSleep: sleepAtHut, onMorning: time => setTourWaypoints(prev => prev.map(s => (s.night ? { ...s, night: time } : s))),
             onShowPlace: at => { viewBeforeSheetRef.current = null; setPlannerView('bar'); centerAtCrossRef.current(at.lat, at.lng, toMapZoom(14)); },
@@ -5673,11 +5688,12 @@ export default function App() {
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <PoiDetailPanel {...{ gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis: () => setAnalysisTry(n => n + 1), saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
+      <PoiDetailPanel {...{ avalanche, gpxPoint, mobileOperator: userSettings.mobileOperator, detailPanelRef, detailScrollRef, exportPoisToGpx, favorites, geoAnalysis, handleShowInList, handleShowOnMap, isDetailPanelOpen, isLoadingAnalysis, nearestWaterSources, poiDetailHistory, retryAnalysis: () => setAnalysisTry(n => n + 1), saveUserNote, selectedPoi, setIsDetailPanelOpen, setPoiDetailHistory, setSelectedPoi, setUserNoteDraft, setViewMode, targetLock, toggleFavorite, toggleTarget, toggleWaypointInTour, tourWaypoints, userNoteDraft }} />
 
       {/* --- [LOCKED FEATURE] WEATHER PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
-      <WeatherPanel {...{ areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching }} />
+      {bulletinSpot && <AvalanchePage key={`${bulletinSpot.lat},${bulletinSpot.lng}`} avalanche={avalanche} spot={bulletinSpot} onClose={() => setBulletinSpot(null)} />}
+      <WeatherPanel {...{ avalanche, areaWeatherInfo, isLoadingAreaWeather, isWeatherPanelOpen, mapRef, setIsWeatherPanelOpen, weatherTarget, handleOpenWeatherPanel, weatherSearching, setWeatherSearching }} />
 
 
       {/* --- [MODULAR FEATURE 5] MIRINO INTERATTIVO SELEZIONE RIQUADRO AREA PERSONALIZZATA (STILE OSMAND / KOMOOT) --- */}

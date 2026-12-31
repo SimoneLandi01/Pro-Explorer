@@ -18,7 +18,7 @@ const rest = {
 const daily = { time: ['2026-12-29'], uv_index_max: [1.9] };
 const read = (hourly: object, d: object = daily) => weatherFromForecast({ hourly, daily: d }, NOW, 46.48, 11.77);
 const full = read({ ...essential, ...rest }), poor = read(essential, {});
-const page = (more: object = {}) => renderToStaticMarkup(<WeatherPanel {...{
+const page = (more: object = {}) => renderToStaticMarkup(<WeatherPanel avalanche={{ set: null, regions: null, loading: false, error: null, refresh() {}, open() {} }} {...{
   isWeatherPanelOpen: true, areaWeatherInfo: { exposure: 'Sud', terrainType: '', aqi: 29, weather: full }, isLoadingAreaWeather: false, setIsWeatherPanelOpen: () => {}, handleOpenWeatherPanel: () => {},
   weatherSearching: false, setWeatherSearching: () => {}, mapRef: { current: null }, weatherTarget: { lat: 46.48, lng: 11.77, onMap: true }, ...more,
 }} />);

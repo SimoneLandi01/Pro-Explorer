@@ -2,7 +2,8 @@
 // dell'elenco, cime, sentieri, punti vuoti. Ridotta: nome, quota, meteo, segnale. Allargata: tutto il resto.
 import React from 'react';
 import { ChevronDown, ChevronUp, Compass, Copy, Heart, Info, Loader2, MapPin, Mountain, Plus, Route, Sun, Sunrise } from 'lucide-react';
-import AvalancheCard from './AvalancheCard.tsx';
+import { SlopeAndBulletin } from './AvalancheRow.tsx';
+import type { AvalancheData } from '../services/avalancheService.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 import type { CardPoint } from '../utils/mapPoint.ts';
 import type { POI } from '../types.ts';
@@ -34,16 +35,12 @@ export interface InspectedPointCardProps {
   toggleTarget: (poi: POI) => void;
   isInRoute: (id: string) => boolean;
   mobileOperator: NetworkId | '';
-  avalancheError: any;
-  avalancheLoading: any;
-  avalancheSet: any;
+  avalanche: AvalancheData;
   handleOpenWeatherPanel: (place?: WeatherTarget) => Promise<void>;
   handleSaveWaypointFromPoint: () => Promise<void>;
   inspectedSwipeRef: any;
   isInspectedExpanded: any;
-  microRegions: any;
   pickingTargetOrigin: any;
-  refreshAvalanche: any;
   setIsInspectedExpanded: any;
   setPickingTargetOrigin: any;
   showToast: (msg: string) => void;
@@ -94,7 +91,7 @@ const measureCard = (card: HTMLDivElement) => {
 };
 
 export default function InspectedPointCard(props: InspectedPointCardProps) {
-  const { walkSpeeds, gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, planning, weatherOverlayActive } = props;
+  const { walkSpeeds, gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalanche, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, pickingTargetOrigin, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, planning, weatherOverlayActive } = props;
   if (!point) return null;
   const { lat, lng, weather } = point;
   // Senza nome il titolo è solo il tipo: «Cima», oppure «Passo» per «Passo o forcella»
@@ -119,8 +116,8 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
       }}
       className={`absolute left-2.5 right-2.5 sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-[22rem] max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
     >
-      {/* Maniglia: trascinando si allarga o riduce la scheda */}
-      <SheetHandle className="-mt-1 mb-1.5" />
+      {/* Maniglia: trascinando o toccandola si allarga o riduce la scheda */}
+      <div data-card-grip className="sheet-grip -mx-3 -mt-3 pb-1.5 pt-2" onClick={() => setIsInspectedExpanded(!isInspectedExpanded)}><SheetHandle /></div>
       <div className="flex items-start justify-between gap-1">
         <div className="min-w-0 flex-1">
           <h2 className={`${PANEL_TITLE} line-clamp-2 leading-snug`}>
@@ -233,16 +230,8 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
             </button>
           </div>
 
-          {/* Bollettino valanghe della microzona e controllo del pendio nel punto */}
-          <AvalancheCard
-            lat={lat}
-            lng={lng}
-            bulletins={avalancheSet}
-            regions={microRegions}
-            loading={avalancheLoading}
-            error={avalancheError}
-            onRefresh={refreshAvalanche}
-          />
+          {/* Pendio del punto e grado del bollettino: il testo è nella sua pagina */}
+          <SlopeAndBulletin avalanche={avalanche} lat={lat} lng={lng} />
 
           <SignalBox lat={lat} lng={lng} operator={mobileOperator} />
 

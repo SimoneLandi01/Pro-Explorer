@@ -137,7 +137,7 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         {/* Avvisi sopra la barra, non dentro: la barra resta alta uguale e il mirino fermo */}
         {view === 'bar' && (place || held || note) && (
-          <div data-cross-extra className="absolute bottom-full left-0 right-14 mb-2">
+          <div data-cross-extra className="absolute z-10 bottom-full left-0 right-14 mb-2">
             {place ? (
               <div data-draw-place className="flex gap-1.5">
                 <button type="button" onClick={props.onAddPlace} className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl bg-emerald-700 px-3 text-sm font-bold text-white shadow-xl">
@@ -158,7 +158,7 @@ export default function PlannerBar(props: PlannerBarProps) {
         )}
 
         {view === 'menu' && (
-          <div data-planner-menu className="absolute bottom-full left-0 mb-2 max-h-[70vh] w-[290px] max-w-full overflow-y-auto scroll-tondo rounded-2xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
+          <div data-planner-menu className="absolute z-10 bottom-full left-0 mb-2 max-h-[70vh] w-[290px] max-w-full overflow-y-auto scroll-tondo rounded-2xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
             <button type="button" data-tour="draw-loop" onClick={props.onProposeLoop} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-semibold text-emerald-300 active:bg-zinc-800"><Route size={18} /> Proponi un giro</button>
             <div className="my-1 border-t border-zinc-800" />
             <Item icon={<ArrowUpDown size={18} className="text-zinc-400" />} label="Inverti il verso" onClick={props.onReverse} off={!two} />
@@ -184,10 +184,10 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         <div className="flex h-14 items-center">
           <button type="button" data-planner-head aria-expanded={size !== 'low'} aria-label={inLoop ? 'Pannello dei giri' : sheet ? 'Chiudi tappe, profilo e dettagli' : 'Tappe, profilo e dettagli'} disabled={!stops.length && !sheet}
-            className="flex h-full min-w-0 flex-1 touch-none flex-col justify-center gap-1.5 text-left"
+            className="flex h-full min-w-0 flex-1 sheet-grip flex-col justify-center gap-1.5 text-left"
             {...drag.handle}
             onClick={() => { if (drag.tapped()) resize(size === 'mid' ? 'low' : 'mid'); }}>
-            <SheetHandle className={stops.length || sheet ? '' : 'opacity-0'} />
+            <SheetHandle className={`translate-x-7 ${stops.length || sheet ? '' : 'opacity-0'}`} />
             <span data-planner-stats className="flex h-6 w-full items-center justify-between gap-2 whitespace-nowrap pr-1 text-white">
               {view === 'loop' ? <span className="text-[15px] font-black">Proponi un giro</span> : st ? (
                 <>

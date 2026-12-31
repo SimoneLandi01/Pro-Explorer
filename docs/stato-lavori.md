@@ -6,22 +6,17 @@ Aggiornato: 31 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 
 Elenco completo, una riga per richiesta, con schermate descritte e controlli che aspettano il proprietario: `docs/richieste-27-12-2026.md` (da aggiornare a ogni richiesta fatta). Approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
 
-1. **Correzioni: fatte con la 1.9.6** (difetti 120-123: dislivello, peso, aggiornamenti, filtro vicino al percorso; 224 test e 16 scenari sul telefono passati). Nero della tastiera: per il proprietario con la 1.9.5 va molto meglio.
-2. **Scheda GPX: fatta con la 1.9.7** (`docs/gruppo-2-scheda-gpx.md`): ridotta a un terzo di schermo, due punti a confronto, punti principali sul profilo e sulla mappa. Dalla 1.9.8 anche «Ripara» sui sentieri.
-   - **2 bis: fatto con la 1.9.11** (`docs/gruppo-2bis-gpx-punti-e-dati.md`): riparazione, punti dentro il GPX, percorso in breve; con la 1.9.12 partenza da calendario e orologio.
-3. **Menu e profilo**, finito (`docs/gruppo-3-menu-profilo.md`). Fatti: senza rete in grigio (24, 1.9.24), posti del meteo (13, 1.9.25), vibrazione (36, 1.9.26), schermate deboli (44, da 1.9.27 a 1.9.32). Pulsanti «i» fatti con la 1.9.22. Fatto con la 1.9.15: Impostazioni nella Lista e divise in gruppi, «I miei percorsi». Con la 1.9.16: sport dall'omino, mappe offline solo nelle Impostazioni, conferma di «Rimuovi». Con la 1.9.17: sport praticati scelti nel profilo e preset personale con nome a scelta. Con la 1.9.18: mappe offline a scelta (Montagna, Neve, Satellite) e Impostazioni solo nella Lista. Con la 1.9.19: legenda della mappa. Resta:
-   - Impostazioni: voci meteo e notifiche insieme alle loro funzioni;
-4. **Nomi e numeri dei sentieri**, finito con la 1.9.33 e la mappa `mappe-2026-12-29-sentieri` (`docs/gruppo-4-sentieri.md`): segnavia piccolo, da vicino con il numero (1.9.34); toccando un sentiero si evidenzia **tutto il sentiero**, con salita, tempo e profilo nella scheda; schede dei punti larghe come lo schermo; acqua potabile separata dalle fontane (150).
-5. **Un solo APK nuovo**, finito con la 1.9.37 e l'APK 1.1.8, permessi con la 1.9.38 e l'APK 1.1.9 (`docs/gruppo-5-apk-nuovo.md`): registrazione e navigazione a schermo bloccato, fuori percorso, avvisi meteo, rete, bassi consumi, widget, GPX da Esplora file, icona G1. Resta la prova con l'orologio (20), del proprietario.
-6. **Download e mappe**, finito (`docs/gruppo-7-download-e-mappe.md`): download con notifica e mappa online con la 1.9.39, Montagna a zone con la 1.9.40 e l'APK 1.1.11. Poi il pianificatore, **prossimo: richiesta 32** (`docs/gruppo-6-pianificatore.md`): schermata nuova con la 1.10.0, giri ad anello con la 1.11.0, «Dettagli» e notte in rifugio con la 1.12.0, pannelli a più altezze con la 1.13.0.
-7. **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
-8. **Alla fine:** armadio virtuale e controllo di tutto il codice.
+Gruppi 1-6 finiti, tranne il pianificatore (sotto, «Prossimo lavoro»); come sono andati: `docs/storia-lavori.md`, «Piano del 27/12/2026». Restano:
+
+- Pianificatore, **prossimo: richiesta 32** (`docs/gruppo-6-pianificatore.md`).
+- **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
+- **Alla fine:** armadio virtuale e controllo di tutto il codice.
 
 In parallelo: radar (il proprietario sa che non è semplice, si affronta più avanti).
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.14.0** (31/12/2026), APK 1.1.11 (versionCode 13). «Pro Explorer Test» ha la stessa 1.14.0. Novità: bagni e servizi nella ricerca, scheda traccia a più altezze, pulsantini uguali sotto ogni profilo. Blocchi di 20 s nelle prove: era il cavo che si staccava, lo scenario lo riconosce e si ripete da solo.
+- **Versione pubblicata: web 1.15.0** (31/12/2026), APK 1.1.12 (versionCode 14). «Pro Explorer Test» ha la stessa 1.15.0. Novità: bollettino valanghe con pagina propria, sette giorni, tratti critici del percorso e notifica (63); schede che si trascinano da tutta la testata (64).
 - Se una prova dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
 - **Prossimo lavoro: richiesta 32** in `docs/gruppo-6-pianificatore.md` (pianificatore): scelta la misura **Tutto**. Passi 1 e 2 e la parte «Completa» del 3 pubblicati; **da fare il resto di «Tutto»** (quota massima nei giri, fino a cinque giorni, giri di più giorni) e le richieste da decidere col proprietario: **58** (regole e blocchi), **62** (pulsanti della mappa), **63** (bollettino valanghe). Poi la **tenda** (48, `docs/gruppo-8-tenda.md`). Caduti e poi sempre passati, causa ignota: `info` (29/12), `sport-profilo` e `sport-backup` una volta (30/12: la pagina non trovava un suo file; 3 ripetizioni buone). Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. **Non provato:** download su Android 14 e 15; scaricamento vero dentro l'app della mappa del 29/12 (345 MB), provati invece la rete dei sentieri (70 MB, identica) e 1,7 GB a schermo spento.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
@@ -76,42 +71,18 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Pubblicare un aggiornamento
 
-1. Aumentare `version` in `package.json` e scrivere la voce in cima a `services/changelog.json`: `nuovo`, `migliorato` o `corretto`, frasi semplici e senza parole tecniche. L'app la mostra dopo l'aggiornamento e in Informazioni; senza, test e pubblicazione si fermano.
-2. Aggiornare i documenti **prima** di pubblicare, poi `npm run documenti`: controlla versione, date, file citati e prossimo lavoro. Se qualcosa non torna, la pubblicazione si ferma. Legge le righe «Aggiornato», «Versione pubblicata», «Prossimo lavoro» e «prossimo:» nel piano: cambiarne i valori, non la forma.
-3. `npm run build`.
-4. `node scripts/publish-update.mjs` (la nota è la voce del registro).
-5. Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
+- Aumentare `version` in `package.json` e scrivere la voce in cima a `services/changelog.json`: `nuovo`, `migliorato` o `corretto`, frasi semplici e senza parole tecniche. L'app la mostra dopo l'aggiornamento e in Informazioni; senza, test e pubblicazione si fermano.
+- Aggiornare i documenti **prima** di pubblicare, poi `npm run documenti`: controlla versione, date, file citati e prossimo lavoro. Se qualcosa non torna, la pubblicazione si ferma. Legge le righe «Aggiornato», «Versione pubblicata», «Prossimo lavoro» e «prossimo:» nel piano: cambiarne i valori, non la forma.
+- `npm run build`.
+- `node scripts/publish-update.mjs` (la nota è la voce del registro).
+- Commit in italiano e `git push` su `main`. Regola del proprietario (21/12/2026): «pubblica» vuol dire tutti questi passi insieme, senza chiedere ogni comando.
 
 Serve un APK nuovo solo se cambiano i plugin nativi o la cartella `android/`: aumentare `versionCode` e `versionName` in `android/app/build.gradle`, poi `bash scripts/apk.sh` (crea `release/ProExplorer.apk` firmato). Con `--prova` installa lo stesso codice compresso al posto di «Pro Explorer Test», per fare gli scenari prima di pubblicare.
 Il link fisso dell'APK è `.../releases/latest/download/ProExplorer.apk`.
 
 ## Come si prova sul telefono
 
-- **App di prova (dal 21/12/2026, metodo normale):** `bash scripts/test-telefono/prova.sh` compila e installa «Pro Explorer Test» (`it.mountpro.explorer.test`, build debug) in circa un minuto e apre la porta 9333. Ha dati, impostazioni e mappe separati dall'app vera, e gli aggiornamenti automatici sono spenti (`isTestApp` in `services/appUpdater.ts`). Mappe copiate via cavo con `bash scripts/test-telefono/mappe.sh`: serve solo la prima volta o quando cambiano. Le note sotto su `CapacitorUpdater.reset()` e sui pacchetti scaricati valgono solo per l'app vera.
-- **Tailwind** legge le classi da `App.tsx`, `services/` e `components/` (`tailwind.config.js`): un file con classi in un'altra cartella va aggiunto lì, altrimenti le classi mancano (es. pannello sotto i pulsanti).
-- **Tasto Indietro nelle prove:** i clic fatti via CDP (`el.click()`) non contano come tocchi veri, e Android non torna alla voce di cronologia del pannello: l'Indietro chiude l'app. Per provare l'Indietro aprire il pannello con un tocco vero (`input tap`). Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`), per non toccare altre app.
-
-- Telefono collegato via cavo: `adb -d` prende quello, senza scrivere il numero di serie (il repo è pubblico).
-- adb: `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d`.
-- Node: `export PATH="/c/Program Files/nodejs:$PATH"`.
-- Il debug della pagina (CDP) passa dalla porta 9333, con `scripts/test-telefono/cdp.mjs`. In pagina la mappa è `window.__mlMap`.
-- **Prove con adb**: niente `input swipe` che parte sotto y≈2250 (è il gesto Home di Android: l'app va in background e i tocchi dopo finiscono sulla Home). Indietro con niente aperto apre la domanda «Uscire da Pro Explorer?». Prima di ogni tocco controllare che l'app sia in primo piano (`dumpsys activity activities | grep topResumedActivity`).
-- **App vera, dopo una pubblicazione:** il pacchetto nuovo si scarica da solo e dalla 1.9.6 si attiva solo con «Riavvia ora». Una build installata a mano sull'app vera non gira finché non si fa `CapacitorUpdater.reset()` (successo il 21/12/2026: prove fatte per sbaglio sul codice pubblicato). Controllare sempre `CapacitorUpdater.current()` prima di provare.
-- Attenzione: il telefono usa il pacchetto web scaricato (l'ultimo attivato), non quello dell'APK appena installato. Per provare la build: `Capacitor.Plugins.CapacitorUpdater.reset()` via CDP; finita la prova, rimettere il pacchetto con `CapacitorUpdater.set({id})` (l'id si legge con `CapacitorUpdater.list()`).
-- Per provare il download automatico: cancellare `proexplorer_update_last_check_v2` da localStorage, aspettare qualche secondo, poi uscire e rientrare nell'app (non chiuderla di forza: la modifica a localStorage andrebbe persa e il controllo salterebbe per il limite di un minuto). Dalla 1.9.6 scarica e mostra l'avviso, senza attivare.
-- **Provare la mappa offline nel browser integrato:** avviare `maps-files` (porta 8090) e `pro-explorer-preview`, poi nella pagina copiare `montagna-nordest.pmtiles` e `rilievo-nordest.pmtiles` con `fetch` + `createWritable` nella cartella OPFS `offline-maps` e ricaricare. Il pannello del browser deve essere visibile, altrimenti la mappa non finisce di caricare. A fine prova cancellare `offline-maps`.
-- **Pubblicazione:** se `publish-update.mjs` dà «Connect Timeout» verso api.github.com, rilanciarlo con `NODE_OPTIONS="--dns-result-order=ipv4first"` (21/12/2026).
-- **Gradle «Unable to establish loopback connection»** (21/12/2026): Java non riesce a creare i socket locali nella cartella temporanea. Soluzione, da PowerShell fuori sandbox: `$env:JAVA_TOOL_OPTIONS='-Djdk.net.unixdomain.tmpdir=C:\Claude\Pro-Explorer\android\.gtmp'` poi `.\gradlew.bat assembleDebug -q --no-daemon`. Script CDP minimo: `scripts/test-telefono/cdp.mjs` (`node cdp.mjs "<espressione>"`, porta 9333); il 21/12 la porta di debug non rispondeva con il telefono bloccato.
-- Il filtro dei punti dell'app vera è del proprietario: non toccarlo e non rimettere valori vecchi. Le prove si fanno in «Pro Explorer Test», che ha un filtro suo: se una prova lo cambia, leggere prima il valore (`localStorage` `mountpro_startup_filters_v1`) e alla fine rimetterlo. Attenzione: nelle prove con CDP cercare i pulsanti solo dentro il pannello giusto (un pulsante «Bivacco» del filtro esiste anche a pannello chiuso).
-- **Indietro (21/12/2026):** in `index.tsx` c'era un secondo ascoltatore `backButton` che faceva `minimizeApp`: toglieva effetto a ogni gestione in `App.tsx`. Ora c'è un solo ascoltatore, in `App.tsx`. La posizione del telefono si può accendere senza chiedere quando serve a una prova (decisione del 24/12/2026), poi si rimette com'era: vedi `CLAUDE.md`.
-- Nelle prove si può aprire il selettore file e caricare i GPX di `Download/GPX` (permesso del proprietario, 21/12/2026, ripetuto il 27/12/2026: **usare tracce vere, non solo finte**). Mai scrivere nei documenti nomi, luoghi o coordinate di quelle tracce.
-- **Dati mobili illimitati** (proprietario, 30/12/2026): sul telefono si possono scaricare anche file grandi senza chiedere e senza aspettare il Wi-Fi, che non usa perché più lento.
-- **Comandi della notifica dei download:** `annulla-download` li manda con `run-as`, che c'è solo nella build di debug (`prova.sh`): con `apk.sh --prova` quello scenario cade, non è un difetto. Per la prova a schermo spento controllare che nessuno lo riaccenda (`dumpsys power`, `mLastWakeTime`).
-- **Modalità aereo vera: si può accendere senza chiedere** quando serve a una prova (permesso del proprietario, 27/12/2026). Prima leggere `adb shell cmd connectivity airplane-mode`, poi `... enable`, e alla fine rimettere il valore letto. Il cavo e adb continuano a funzionare.
-- Prove con Android-MCP (21/12/2026): `Type` prova a installare una tastiera e fallisce, usare `adb shell input text`; `LongClick` non fa la pressione lunga nella mappa, usare `input swipe x y x y 900`. Scorrere le pagine partendo da un punto senza cursori (uno scorrimento sopra un cursore cambia il valore). Il tocco su «Aggiungi Traccia GPX» apre il selettore dei file del telefono: chiuderlo con Indietro senza scegliere.
-- Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
-
-Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegamento alla WebView con `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`, lettura della pagina, tocchi per testo, misure dei tempi).
+Tutto in `docs/prove-telefono.md`: leggerlo prima di usare il telefono.
 
 ## Dove sono le cose
 

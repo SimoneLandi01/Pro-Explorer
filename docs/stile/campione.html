@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<title>Stile di Pro Explorer</title>
+<meta name="claude:search" content="Pagina campione per scegliere lo stile di un'app di montagna: grandezza dei testi, arancione, verde, angoli, testata delle schede e pulsanti. Una finta schermata dell'app cambia mentre si sceglie, e alla fine si copiano le scelte. Aspetto scuro con arancione. Simile a una guida di stile o a un configuratore.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+*{box-sizing:border-box;min-width:0}
+body{color-scheme:dark;margin:0;background:#09090b;color:#f4f4f5;font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;
+--t1:11px;--t2:12px;--t3:13px;--t4:15px;--t5:18px;--or:#ea580c;--ort:#fb923c;--orb:#f97316;--ors:#f9731626;--ve:#059669;--vet:#34d399;--ves:#022c2299;--r1:16px;--r2:12px;--h:36px}
+h1{font-size:clamp(30px,7vw,46px);line-height:1.05;margin:0 0 10px;font-weight:800;letter-spacing:-.02em}
+h2{font-size:22px;line-height:1.15;margin:0 0 4px;font-weight:700}
+p{margin:0}.soft{color:#a1a1aa;font-size:15px}
+.page{max-width:1120px;margin:auto;padding:28px max(4vw,16px) 64px}
+.split{display:grid;gap:28px;margin-top:22px}
+.stage{position:sticky;top:0;z-index:5;background:#09090b;padding:8px 0 10px;margin-inline:-4px}
+.phone{width:min(100%,380px);margin:auto;height:372px;border-radius:26px;overflow:hidden;position:relative;border:1px solid #3f3f46;background:#e9dfc6}
+.phone svg.map{position:absolute;inset:0;width:100%;height:100%}
+.tabs{display:flex;gap:6px;width:min(100%,380px);margin:0 auto 8px}
+.tabs button{flex:1;min-height:44px;border:0;border-bottom:2px solid transparent;background:none;color:#a1a1aa;font:600 14px Inter,sans-serif;cursor:pointer}
+.tabs button[aria-selected=true]{color:#fff;border-color:#f97316}
+.sheet{position:absolute;inset:auto 0 0;background:#18181b;border-top:1px solid #3f3f46;border-radius:var(--r1) var(--r1) 0 0;padding:0 12px 12px;color:#f4f4f5}
+.bar{position:absolute;left:50%;top:7px;width:40px;height:4px;margin-left:-20px;border-radius:9px;background:#71717a}
+.head{display:flex;align-items:center;gap:8px;padding:15px 0 2px;min-height:52px}
+.head b{flex:1;font-size:var(--t4);line-height:1.2;font-weight:700}
+.head.mid{padding-left:44px}.head.mid b{text-align:center}
+.x{width:44px;height:36px;margin-right:-10px;display:grid;place-items:center;color:#a1a1aa}
+.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.stats span{display:block;font-size:var(--t1);color:#a1a1aa}.stats strong{font-size:var(--t4);font-weight:700;white-space:nowrap}
+.up{color:var(--ort)}.down{color:#38bdf8}
+.box{border:1px solid #3f3f46;background:#27272a99;border-radius:var(--r2);padding:8px 10px;margin-bottom:8px}
+.box small{display:block;font-size:var(--t2);color:#a1a1aa}.box strong{font-size:var(--t3)}
+.pills{display:flex;gap:6px;margin-bottom:9px}
+.pill{border:1px solid #3f3f46;border-radius:99px;padding:3px 10px;font-size:var(--t2);color:#d4d4d8}
+.pill.on{border-color:var(--orb);background:var(--ors);color:#fff}
+.acts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.act{height:var(--h);display:grid;place-items:center;border-radius:var(--r2);border:1px solid #3f3f46;background:#27272a;font-size:var(--t2);font-weight:600;color:#e4e4e7}
+.act.main{background:var(--or);border-color:var(--orb);color:#fff}
+.act.ok{background:var(--ve);border-color:var(--ve);color:#fff}
+.line .act.main{background:var(--ors)}.line .act.ok{background:var(--ves);color:var(--vet)}
+.row{display:flex;align-items:center;gap:10px;border-top:1px solid #3f3f46;padding:8px 0}
+.row:first-of-type{border:0}.row div{flex:1}.row strong{display:block;font-size:var(--t3);line-height:1.3}.row small{display:block;font-size:var(--t2);color:#a1a1aa;line-height:1.3}
+.row em{font-style:normal;font-size:var(--t2);color:var(--ort);font-weight:600}
+.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:#fff;color:#18181b;font-size:12px;font-weight:800;flex:none}
+fieldset{border:0;border-top:1px solid #27272a;margin:0;padding:20px 0 22px}
+legend{float:left;width:100%;font-size:19px;font-weight:700;padding:0}
+fieldset .soft{clear:both;margin-bottom:12px}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:8px}
+.opts label{position:relative;display:flex;flex-direction:column;justify-content:center;gap:6px;min-height:76px;padding:10px 12px;border:1px solid #3f3f46;border-radius:14px;cursor:pointer;font-size:14px;font-weight:600;line-height:1.25}
+.opts input{position:absolute;opacity:0;inset:0;width:100%;height:100%;margin:0;cursor:pointer}
+.opts label:has(:checked){border-color:#f97316;background:#f9731622}
+.opts label:has(:focus-visible){outline:2px solid #fff;outline-offset:2px}
+.opts small{font-weight:400;color:#a1a1aa;font-size:13px}
+.sw{display:flex;gap:4px}.sw i{flex:1;height:22px;border-radius:5px}
+.now{background:#18181b;margin-inline:calc(50% - 50vw);padding:36px max(4vw,16px)}
+.now>div{max-width:1120px;margin:auto}
+.inv{display:grid;gap:26px;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));margin-top:20px}
+.inv h3{margin:0 0 10px;font-size:16px}
+.sizes{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px}.sizes span{white-space:nowrap}
+.sws{display:grid;grid-template-columns:repeat(auto-fill,minmax(34px,1fr));gap:4px}.sws i{height:34px;border-radius:6px;display:block}
+.out{margin-top:34px}
+pre{white-space:pre-wrap;background:#18181b;border:1px solid #3f3f46;border-radius:14px;padding:14px 16px;font:15px/1.6 Inter,sans-serif;margin:12px 0}
+.go{min-height:48px;width:100%;border:0;border-radius:14px;background:#ea580c;color:#fff;font:700 16px Inter,sans-serif;cursor:pointer}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px}
+@media(min-width:860px){.split{grid-template-columns:400px minmax(0,1fr);gap:48px;align-items:start}.stage{top:20px}.phone{height:600px}.go{width:auto;padding:0 28px}}
+</style>
+</head>
+<body>
+<main class="page">
+<h1>Lo stile dell'app, scelto da te</h1>
+<p class="soft">Tocca una scelta: la finta schermata cambia subito. In fondo copi le scelte e me le mandi. Dati di esempio.</p>
+<div class="split">
+  <div class="stage">
+    <div class="tabs" role="tablist" aria-label="Schermata">
+      <button role="tab" data-s="0">Traccia</button><button role="tab" data-s="1">Punto</button><button role="tab" data-s="2">Elenco</button>
+    </div>
+    <div class="phone" id="phone"></div>
+  </div>
+  <form id="form"></form>
+</div>
+<section class="out">
+  <h2>Le tue scelte</h2>
+  <pre id="res" aria-live="polite"></pre>
+  <button class="go" id="copy" type="button">Copia le scelte</button>
+</section>
+</main>
+<section class="now"><div>
+  <h2>Com'è oggi</h2>
+  <p class="soft">Contato nel codice della versione 1.15.0. È da qui che nascono le differenze tra una pagina e l'altra.</p>
+  <div class="inv">
+    <div><h3>19 grandezze di testo (le 9 più usate)</h3><div class="sizes" id="sizes"></div></div>
+    <div><h3>19 arancioni</h3><div class="sws" id="oranges"></div></div>
+    <div><h3>23 verdi</h3><div class="sws" id="greens"></div></div>
+  </div>
+</div></section>
+<script>
+{
+const $ = s => document.querySelector(s);
+const Q = [
+  { id: 'testo', name: 'Grandezza dei testi', why: 'Cinque grandezze al posto di diciannove. Più grandi si leggono meglio al sole, ma ci sta meno.', def: 1, opts: [
+    ['Piccoli', '11, 12, 13, 15, 18', ['--t1:11px', '--t2:12px', '--t3:13px', '--t4:15px', '--t5:18px']],
+    ['Medi', 'consigliati: 12, 13, 14, 16, 20', ['--t1:12px', '--t2:13px', '--t3:14px', '--t4:16px', '--t5:20px']],
+    ['Grandi', '13, 14, 16, 18, 22', ['--t1:13px', '--t2:14px', '--t3:16px', '--t4:18px', '--t5:22px']]] },
+  { id: 'arancio', name: 'Arancione', why: 'Quattro tonalità: pieno, testo, bordo e sfondo leggero.', def: 0, sw: 1, opts: [
+    ['Di oggi', 'consigliato', ['--or:#ea580c', '--ort:#fb923c', '--orb:#f97316', '--ors:#f9731626']],
+    ['Più acceso', '', ['--or:#f26a00', '--ort:#ffa040', '--orb:#ff8210', '--ors:#ff821026']],
+    ['Più scuro', '', ['--or:#c2410c', '--ort:#f58a4b', '--orb:#dc5a1c', '--ors:#dc5a1c2b']]] },
+  { id: 'verde', name: 'Verde', why: 'Tre tonalità, solo per «va bene» e per il percorso pianificato.', def: 0, sw: 1, opts: [
+    ['Di oggi', 'consigliato', ['--ve:#047857', '--vet:#34d399', '--ves:#022c2299']],
+    ['Bosco', '', ['--ve:#3b7a3a', '--vet:#86c67c', '--ves:#17301799']],
+    ['Acqua', '', ['--ve:#0f766e', '--vet:#2dd4bf', '--ves:#042f2e99']]] },
+  { id: 'angoli', name: 'Angoli', why: 'Una misura per le schede, una per pulsanti e riquadri.', def: 1, opts: [
+    ['Poco tondi', '10 e 7', ['--r1:10px', '--r2:7px']], ['Di oggi', 'consigliati: 16 e 12', ['--r1:16px', '--r2:12px']], ['Molto tondi', '26 e 18', ['--r1:26px', '--r2:18px']]] },
+  { id: 'testata', name: 'Testata delle schede', why: 'Una sola per tutte: barretta sempre al centro della scheda, X a destra. Si trascina da tutta la testata.', def: 0, opts: [
+    ['Titolo a sinistra', 'consigliato, ci stanno nomi più lunghi', []], ['Titolo al centro', '', []]] },
+  { id: 'pulsanti', name: 'Pulsante principale', why: 'Uno solo per scheda.', def: 0, opts: [['Pieno', 'consigliato, si trova subito', []], ['Leggero', 'solo bordo e sfondo tenue', []]] },
+  { id: 'altezza', name: 'Altezza dei pulsanti', why: 'Quella che si vede. La zona di tocco resta di 44 in ogni caso.', def: 0, opts: [['36', 'di oggi, consigliata', ['--h:36px']], ['40', '', ['--h:40px']], ['44', '', ['--h:44px']]] },
+  { id: 'prima', name: 'Schermate nuove', why: 'Vuoi vederle prima che pubblichi?', def: 0, opts: [['Solo quelle nuove o molto cambiate', 'consigliato', []], ['Tutte', '', []], ['Nessuna', 'guardo nell\'app', []]] }
+];
+const KEY = 'stile-pro-explorer';
+let st = { s: 0, v: Object.fromEntries(Q.map(q => [q.id, q.def])) };
+const X = '<span class="x"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg></span>';
+const MAP = '<svg class="map" viewBox="0 0 380 600" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><path d="M0 0H380V600H0z" fill="#e7ddc2"/><path d="M0 0h170q-30 60-90 78T0 150z" fill="#c9d6a8"/><path d="M380 60q-70 30-88 90t88 110z" fill="#c9d6a8"/><g fill="none" stroke="#c3a878" stroke-width="1.2"><path d="M60 230Q110 90 230 70t170 60"/><path d="M90 240Q140 120 235 100t150 50"/><path d="M125 250q45-95 115-115t120 45"/><path d="M160 255q35-70 85-85t90 40"/></g><path d="M20 210q60-20 90-70t90-40 60-50 100-20" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round"/><path d="M20 210q60-20 90-70t90-40 60-50 100-20" fill="none" stroke="var(--or)" stroke-width="4.5" stroke-linecap="round"/><path d="m243 60 11 18h-22z" fill="#5b3a1e"/><text x="262" y="82" font-family="Inter,sans-serif" font-size="13" font-weight="600" fill="#3f2a14">Sass Becè 2534</text></svg>';
+const PROFILE = '<svg viewBox="0 0 330 62" width="100%" height="62" preserveAspectRatio="none" aria-hidden="true"><path d="M0 50 40 40 90 44 140 18 180 24 225 8 270 30 330 38V62H0z" fill="var(--ors)"/><path d="M0 50 40 40 90 44 140 18 180 24 225 8 270 30 330 38" fill="none" stroke="var(--orb)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>';
+const head = t => `<i class="bar"></i><div class="head ${st.v.testata ? 'mid' : ''}"><b>${t}</b>${X}</div>`;
+const SCREENS = [
+  () => head('Pordoi – Viel dal Pan') + '<div class="stats"><div><span>Distanza</span><strong>10,4 km</strong></div><div><span>Tempo</span><strong>3 h 55</strong></div><div><span>Salita</span><strong class="up">448 m</strong></div><div><span>Discesa</span><strong class="down">634 m</strong></div></div>' + PROFILE + '<div class="pills"><span class="pill on">Punti</span><span class="pill">Confronto</span><span class="pill">Pendenza</span></div><div class="acts"><span class="act">Meteo</span><span class="act ok">Modifica</span><span class="act main">Segui</span></div>',
+  () => head('Rifugio Fredarola') + '<div class="box"><small>Meteo, adesso</small><strong>−4°, neve debole, vento 18 km/h</strong></div><div class="box"><small>Valanghe</small><strong>3 Marcato sopra 2200 m</strong></div><div class="acts"><span class="act">Dettagli</span><span class="act ok">Percorso</span><span class="act main">Salva</span></div>',
+  () => head('Rifugi') + [['R', 'Rifugio Fredarola', '2388 m · Canazei', '1,2 km'], ['R', 'Rifugio Sass Becè', '2423 m · Canazei', '1,6 km'], ['F', 'Fontana del Pordoi', '2239 m · potabile', '2,1 km']].map(r => `<div class="row"><span class="dot">${r[0]}</span><div><strong>${r[1]}</strong><small>${r[2]}</small></div><em>${r[3]}</em></div>`).join('') + '<div class="acts" style="grid-template-columns:1fr 1fr"><span class="act">Filtri</span><span class="act main">Sulla mappa</span></div>'
+];
+$('#form').innerHTML = Q.map(q => `<fieldset><legend>${q.name}</legend><p class="soft">${q.why}</p><div class="opts">${q.opts.map((o, i) => `<label><input type="radio" id="${q.id}-${i}" name="${q.id}" value="${i}">${q.sw ? `<span class="sw">${o[2].map(c => `<i style="background:${c.split(':')[1]}"></i>`).join('')}</span>` : ''}<span>${o[0]}</span>${o[1] ? `<small>${o[1]}</small>` : ''}</label>`).join('')}</div></fieldset>`).join('');
+const text = () => Q.map(q => `${q.name}: ${q.opts[st.v[q.id]][0].toLowerCase()}`).join('\n');
+const draw = () => {
+  for (const q of Q) { for (const c of q.opts[st.v[q.id]][2]) { const [k, v] = c.split(':'); document.body.style.setProperty(k, v); } $(`#${q.id}-${st.v[q.id]}`).checked = true; }
+  document.querySelectorAll('[data-s]').forEach(b => b.setAttribute('aria-selected', String(+b.dataset.s === st.s)));
+  $('#phone').innerHTML = MAP + `<div class="sheet ${st.v.pulsanti ? 'line' : ''}">${SCREENS[st.s]()}</div>`;
+  $('#res').textContent = text();
+  try { localStorage.setItem(KEY, JSON.stringify(st)); } catch {}
+};
+const start = d => {
+  let old = d; if (!old || !old.v) { try { old = JSON.parse(localStorage.getItem(KEY)); } catch {} }
+  if (old && old.v) { st.s = [0, 1, 2].includes(old.s) ? old.s : 0; for (const q of Q) if (q.opts[old.v[q.id]]) st.v[q.id] = old.v[q.id]; }
+  draw();
+};
+$('#form').addEventListener('change', e => { st.v[e.target.name] = +e.target.value; draw(); });
+document.querySelectorAll('[data-s]').forEach(b => b.addEventListener('click', () => { st.s = +b.dataset.s; draw(); }));
+$('#copy').addEventListener('click', async e => {
+  const b = e.currentTarget;
+  try { await navigator.clipboard.writeText('Stile scelto:\n' + text()); b.textContent = 'Copiate: incollale in chat'; }
+  catch { const r = document.createRange(); r.selectNodeContents($('#res')); getSelection().removeAllRanges(); getSelection().addRange(r); b.textContent = 'Testo selezionato: copialo a mano'; }
+  setTimeout(() => { b.textContent = 'Copia le scelte'; }, 2500);
+});
+$('#sizes').innerHTML = [[9, 17], [10, 21], [11, 85], [12, 334], [13, 21], [14, 106], [15, 7], [16, 21], [18, 3]].map(([n, k]) => `<span style="font-size:${n}px">${n} px, ${k} volte</span>`).join('');
+const sws = (list, base) => list.map(([c, a]) => `<i style="background:${base[c]}${a < 100 ? Math.round(a * 2.55).toString(16).padStart(2, '0') : ''}"></i>`).join('');
+$('#oranges').innerHTML = sws([[100, 100], [300, 100], [400, 100], [500, 100], [600, 100], [700, 100], [600, 95], [500, 80], [500, 70], [500, 60], [500, 50], [500, 40], [500, 30], [500, 20], [500, 15], [500, 10], [600, 20], [950, 60], [950, 30]], { 100: '#ffedd5', 300: '#fdba74', 400: '#fb923c', 500: '#f97316', 600: '#ea580c', 700: '#c2410c', 950: '#431407' });
+$('#greens').innerHTML = sws([[100, 100], [200, 100], [300, 100], [400, 100], [400, 90], [500, 100], [600, 100], [700, 100], [800, 100], [900, 100], [900, 60], [500, 70], [500, 60], [500, 50], [500, 40], [500, 30], [500, 15], [500, 10], [600, 25], [950, 70], [950, 60], [950, 50], [950, 40]], { 100: '#d1fae5', 200: '#a7f3d0', 300: '#6ee7b7', 400: '#34d399', 500: '#10b981', 600: '#059669', 700: '#047857', 800: '#065f46', 900: '#064e3b', 950: '#022c22' });
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => st);
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>

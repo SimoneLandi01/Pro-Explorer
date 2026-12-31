@@ -61,12 +61,15 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 55 | 31/12/2026: «In proponi giro, se abbasso le tre proposte si chiude completamente, occupa molto spazio, non vedi bene la mappa: basta poterla rimpicciolire e riaprire. Tutta l'app deve essere più sfruttabile: chiudo, riapro pagine, finestre, menù. Nel settaggio proponi giro va bene anche tutto lo schermo. In planner il popup meglio largo come lo schermo, poi espanderlo a 2/3 in altezza e se voglio tutto lo schermo: pagine più dinamiche» | 6 | fatto: pianificatore e giri con la 1.13.0, scheda della traccia con la 1.14.0 (solo il nome, un terzo, due terzi, tutto schermo). La scheda del punto ha già le sue: ridotta, allargata, «Dettagli» a tutto schermo |
 | 56 | 31/12/2026: «Il fondo del profilo non funziona molto bene» | 6 | fatto con la 1.13.0: ora «Terreno» (difetto 220) |
 | 57 | 31/12/2026: «In planner se tengo premuto non vedo le info del punto selezionato: per le tappe basta il singolo clic, se tengo premuto posso vedere i punti mappa» | 6 | fatto con la 1.13.0 (difetto 223) |
-| 58 | 31/12/2026: rivedere insieme regole e blocchi che non lasciano lavorare al meglio. «Dobbiamo cercare di avere un'app unica e meglio delle altre app» | 6 | da fare |
+| 58 | 31/12/2026: rivedere insieme regole e blocchi che non lasciano lavorare al meglio. «Dobbiamo cercare di avere un'app unica e meglio delle altre app» | 6 | **fatto il 31/12/2026**: context-mode spento anche in `C:\Claude\.claude\settings.json`, `docs/stato-lavori.md` alleggerito, ogni prova sul telefono parte da un'app pulita |
 | 59 | 31/12/2026: «Quando uso due dita nel profilo, i valori delta stando sotto non si vedono: meglio sopra il profilo» | 6 | fatto con la 1.13.0 (difetto 221) |
 | 60 | 31/12/2026: «Per pendenza o fondo ti avevo detto di sostituire il vecchio piccolo pulsante, tu ne hai fatti due e grandi. Queste cose devono essere più minimali» | 6 | fatto con la 1.13.0: un solo pulsantino sopra il profilo |
 | 61 | 31/12/2026: «Manca la coerenza: i tasti del profilo per vedere i punti o usare due dita non ci sono (nel pianificatore), e sono troppo ingombranti, possono essere più minimali». Dove: «no, sotto il profilo» | 6 | fatto con la 1.14.0: gli stessi tre pulsantini sotto ogni profilo (`components/RouteProfile.tsx`), una scelta sola per tutti |
 | 62 | 31/12/2026: «Aggiungi da rivedere: possibilità di personalizzare posizione e pulsanti della mappa» | 3 | da rivedere insieme |
-| 63 | 31/12/2026: «Valutiamo se avere il bollettino valanghe a parte, o nel meteo. In PeakVisor è carino com'è fatto. E magari per ogni punto un tasto che porta alla pagina del bollettino» | 5 | da decidere, proposta in `docs/info-disponibili.md` |
+| 63 | 31/12/2026: «Valutiamo se avere il bollettino valanghe a parte, o nel meteo. In PeakVisor è carino com'è fatto. E magari per ogni punto un tasto che porta alla pagina del bollettino» | 5 | **fatto, 1.15.0 e APK 1.1.12**, misura Tutto |
+| 64 | 31/12/2026: «Il ridimensionamento delle schede non funziona molto bene, spesso non prende il tocco, forse l'area di tocco della barretta grigia in alto è piccola» | 3 | **fatto, 1.15.0** (difetto 227) |
+| 65 | 31/12/2026: «Possiamo definire insieme regole e stile dell'app, o modo di fare le cose, per evitare sbagli di questo tipo». Misurato: 19 grandezze di testo, 22 arancioni, 26 verdi, 9 angoli, 4 testate di scheda fatte ognuna per conto suo | 3 | scelte fatte il 31/12/2026 (in `docs/regole-interazione.md`, «Stile scelto»); da portare nell'app con la 1.16.0 |
+| 66 | 31/12/2026: «Ho messo testi piccoli, ma non sarebbe male poterlo configurare. È la via che dobbiamo prendere prossimamente, rendere configurabile e personalizzata l'app» | 3 | la grandezza dei testi entra nella 1.16.0; il resto da proporre insieme alla 62 (pulsanti della mappa) |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 
@@ -82,7 +85,8 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 - «Casa» col pulsante della posizione, mentre è a casa.
 - Ricerca in modalità aereo vera.
 - Come trova cime e curve con le mappe nuove.
-- Installare l'APK 1.1.11 da Impostazioni › Informazioni (dopo la 1.9.40), poi scaricare una mappa uscendo dall'app: guardare la notifica e, sui sentieri, segnavia e scheda. In Mappe offline guardare «Solo alcune zone»: compare solo se la Montagna intera non è salvata.
+- Installare l'APK 1.1.12 da Impostazioni › Informazioni (dopo la 1.9.40), poi scaricare una mappa uscendo dall'app: guardare la notifica e, sui sentieri, segnavia e scheda. In Mappe offline guardare «Solo alcune zone»: compare solo se la Montagna intera non è salvata.
+- Avviso valanghe (dalla 1.15.0 con l'APK 1.1.12): attivare un posto in Impostazioni › Avvisi meteo e guardare se la notifica arriva la mattina in cui il grado cambia.
 - Registrare una camminata vera, meglio seguendo un GPX: distanza, salita, avviso fuori percorso e batteria consumata.
 - Avvisi sull'orologio (richiesta 20): guardare se arrivano «Fuori percorso» e gli avvisi meteo. Se no, nell'app dell'orologio va acceso Pro Explorer tra le notifiche.
 - Widget: metterlo sulla schermata da Impostazioni › Widget e dire come si legge.

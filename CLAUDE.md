@@ -4,9 +4,9 @@ App Android privata (React 19, Vite, Capacitor, MapLibre) per montagna in Trenti
 Rispondere in italiano, semplice e breve. Commit in italiano.
 
 ## Prima di tutto
-- Leggere `docs/stato-lavori.md` (piano, stato, regole, comandi del telefono), **tutto, in due parti**: `offset 1 limit 100`, poi `offset 101 limit 150`. Senza `offset` e `limit` un plugin blocca la lettura dei file grandi. Poi la scheda del prossimo lavoro indicata lì. Piano generale: `docs/piano-fasi.md`.
+- Leggere `docs/stato-lavori.md` tutto (piano, stato, regole), poi la scheda del prossimo lavoro indicata lì. Prima di usare il telefono: `docs/prove-telefono.md`. Piano generale: `docs/piano-fasi.md`.
 - Salvare ogni scoperta o decisione nei file `docs/` subito, non a fine lavoro.
-- Una chat per compito: a fine compito aggiornare `docs/stato-lavori.md` (tenerlo sotto i 30 KB: i lavori chiusi vanno in `docs/storia-lavori.md`).
+- Una chat per compito: a fine compito aggiornare `docs/stato-lavori.md` (solo stato e prossimi lavori, circa 20 KB: quelli chiusi vanno in `docs/storia-lavori.md`).
 - **Prima di proporre una chat nuova** (richiesta del proprietario, 27/12/2026): documenti completi e riletti, scheda del prossimo lavoro pronta, tutto su GitHub, versione pubblicata uguale a quella provata, `npm run documenti` senza errori. Altrimenti non proporla.
 
 ## Lavorare come un professionista senior (richiesta del proprietario, 27/12/2026)
@@ -33,11 +33,11 @@ Rispondere in italiano, semplice e breve. Commit in italiano.
 - APK nuovo (solo se cambia `android/`): `bash scripts/apk.sh --prova` per gli scenari, `bash scripts/apk.sh` per `release/ProExplorer.apk`.
 - Quali prove fare (decisione del 22/12/2026): non sempre tutti gli scenari di `scripts/test-telefono/scenari.mjs`, ma `npm run verifica` + `avvio mappa-offline indietro` + quelli della parte toccata:
   - Aggiornamenti: `aggiornamento`; profilo personale: `peso`; Impostazioni e «I miei percorsi»: `impostazioni svuota`; permessi: `permessi`; rete e modalità offline: `senza-rete offline-forzato bassi-consumi` (serve la rete vera); preset sport: `sport sport-profilo sport-backup`
-  - GPX e tracce: `scheda-traccia traccia-altezze punti-gpx partenza ripara dislivello gpx-valido gpx-da-fuori registrazione gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
+  - GPX e tracce: `scheda-traccia traccia-altezze maniglie punti-gpx partenza ripara dislivello gpx-valido gpx-da-fuori registrazione gpx-rotto gpx-enorme chiusura-forzata copia-personale`, poi `node scripts/test-telefono/tracce-vere.mjs` (tracce vere, modalità aereo vera, due dita vere; un minuto)
   - Mappe e livelli: `sentieri legenda montagna-assente rilievo invernale avviso-neve 3d bussola webcam copertura filtri preferiti acqua mappa-incompleta centro-mappe annulla-download mappa-online zone` (gli ultimi tre vogliono la rete vera)
   - Scheda di un punto, segnale: `scheda scheda-completa rifugio-info meteo-in-ritardo quota goccia vibrazione vibrazione-segnaposto ricovero gruppi segnale`; casa e distanza: `casa`
   - Ricerca: `ricerca ricerca-tipo servizi rete-assente`; Lista: `lista` (posizione spenta)
-  - Meteo: `meteo radar meteo-scaduto posti-meteo avvisi-meteo widget` (serve la rete vera)
+  - Meteo: `meteo radar meteo-scaduto posti-meteo avvisi-meteo widget bollettino` (serve la rete vera)
   - Disegno percorso: `disegno disegno-avviso pulsanti pianificatore giri giornata finestre`; posizione dei pulsanti: `disposizione bussola`; posizione: `gps`; pannelli e tocchi: `tocchi-veloci pulsanti`; guida e novità: `guida novita`; pulsanti «i»: `info`
   - Tutti: modifiche grandi o su più parti, librerie aggiornate, o se non è chiaro cosa è coinvolto. Un APK nuovo li richiede solo se cambia parti comuni: mappa, rete, permessi, posizione, memoria dell'app o `MainActivity` (proprietario, 30/12/2026: «cerchiamo di ottimizzare i tempi»); altrimenti bastano i tre fissi e quelli della parte toccata.
   - Si lanciano una volta sola, a lavoro finito. Se poi si corregge qualcosa, si rifanno solo gli scenari caduti e quelli toccati dalla correzione.

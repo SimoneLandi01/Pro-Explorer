@@ -428,6 +428,38 @@ const S = {
   },
   /** Richieste 3, 9 e 10 del 27/12/2026: scheda a un terzo di schermo, due punti a confronto, punti sul profilo; tutto senza rete */
   /** Scheda della traccia a più altezze (richiesta 55): si trascina, in fondo resta il nome, il tocco la riapre */
+  // Difetto 227: con dita vere (adb), da tutta la testata e poco sopra il bordo. I tocchi simulati della pagina non vedono i gesti annullati da Android
+  async maniglie(p) {
+    const d = await p.js('return devicePixelRatio'), told = [];
+    const swipe = async (x, y, dy) => { adb('shell', 'input', 'swipe', ...[x, y, x, y + dy].map(v => String(Math.round(v * d))), '180'); await sleep(500); };
+    const box = k => p.js(`const r=document.querySelector('${k}')?.getBoundingClientRect();return r?{y:Math.round(r.top),h:Math.round(r.height)}:null`);
+    /** Difetto 229: barretta al centro della scheda, anche accanto a una X */
+    const centro = async (nome, k) => { const v = await p.js(`const s=document.querySelector('${k}'),h=s.querySelector('[data-sheet-handle]'),a=s.getBoundingClientRect(),b=h.getBoundingClientRect();return Math.round((b.left+b.right-a.left-a.right)/2)`); ok(Math.abs(v) <= 1, `${nome}: barretta a ${v} px dal centro`); };
+    /** Su da ogni punto della testata, poi giù dalla barretta: deve cambiare altezza ogni volta */
+    const tira = async (nome, k, ys, xs = [180, 70], giu = 180) => {
+      await centro(nome, k);
+      for (const x of xs) for (const dy of ys) {
+        if (dy < 0 && x !== 180) continue; // sopra il bordo solo in mezzo: ai lati ci sono i pulsanti della mappa
+        const a = await box(k); await swipe(x, a.y + dy, -170); const b = await box(k); ok(b.h > a.h + 40, `${nome}: da x ${x}, ${dy} px dal bordo non si alza (${a.h} → ${b.h})`);
+        for (let i = 0; i < 3 && (await box(k)).h > a.h + 20; i++) await swipe(180, (await box(k)).y + 10, giu); const c = await box(k); ok(Math.abs(c.h - a.h) < 20, `${nome}: non torna bassa (${a.h} → ${c.h})`);
+      }
+      told.push(nome);
+    };
+    await go(p, [11.8155, 46.4985], 15); await load(p, 'maniglie.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=200;i++)s+='<trkpt lat="'+(46.4785+i*0.00009).toFixed(7)+'" lon="11.8130"><ele>'+(2100+i)+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
+    await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+    await tira('traccia', '[data-track-sheet]', [-10, 6, 26, 38]);
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(600);
+    await go(p, [11.8155, 46.4985], 15); await sleep(500); await press(p, 180, 300); await p.until(`document.querySelector('[data-point-card]')`, 5000, 'scheda del punto'); await sleep(900);
+    await tira('punto', '[data-point-card]', [-10, 6, 30]);
+    const prima = (await box('[data-point-card]')).h; await p.tapXY(180, (await box('[data-point-card]')).y + 10); await sleep(500); ok((await box('[data-point-card]')).h > prima + 40, 'il tocco sulla barretta non allarga la scheda del punto');
+    // Mappe e pianificatore
+    await p.js(`document.querySelector('[data-point-card] [aria-label^="Chiudi"]').click()`); await sleep(400); await p.tap('[data-tour="layers"]'); await p.until(`document.querySelector('[data-maps-sheet]')`, 4000, 'menu Mappe'); await sleep(500); await centro('Mappe', '[data-maps-sheet]'); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(400);
+    await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[{id:'m1',name:'Partenza',lat:46.4878,lng:11.8122,altitude:null},{id:'m2',name:'Arrivo',lat:46.4830,lng:11.8225,altitude:null}],updatedAt:Date.now()}))`));
+    await p.reload(); await p.until(`document.querySelector('[data-tour="tour-header"] button')`, 8000, 'percorso in sospeso'); await sleep(1500); await p.tap('[data-tour="tour-header"] button.flex-1'); await p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')`, 20000, 'percorso calcolato'); await sleep(600);
+    if (await p.js(`return !!document.querySelector('[data-planner-sheet]')`)) { await p.tap('[data-planner-head]'); await sleep(500); }
+    await tira('pianificatore', '[data-sheet-box][data-tour="draw-bar"]', [-10, 10, 36]);
+    ok(!p.errors.length, p.errors[0]); return `${told.join(', ')}: si alzano da tutta la testata e da 10 px sopra il bordo`;
+  },
   async 'traccia-altezze'(p) {
     await p.reload(SENZA_RETE); p.errors.length = 0; await go(p, CANAZEI, 13);
     const box = `document.querySelector('[data-track-sheet]')`;
@@ -888,6 +920,47 @@ const S = {
     return `${count} punti: pausa, chiusura forzata, percorso seguito, avviso fuori percorso, salvataggio`;
   },
   /** Richiesta 18: posto con gli avvisi accesi, previsione finta con un temporale, notifica una volta sola, stato in Impostazioni */
+  // Bollettino valanghe (richiesta 63): dati finti, uguali per tutte le zone, così la prova vale anche d'estate
+  async bollettino(p) {
+    const T = k => `[data-tour="${k}"]`, PAGE = '[data-avalanche-page]', H = 3600000, now = Date.now(), iso = t => new Date(t).toISOString();
+    const ids = JSON.parse(fs.readFileSync(new URL('../../public/data/avalanche-regions.json', import.meta.url), 'utf8')).features.map(f => f.properties.id);
+    const day = (id, from, to, top) => ({ regionId: id, regionName: `Zona ${id}`, provider: 'Prova', providerUrl: '', validFrom: iso(from), validTo: iso(to), publishedAt: iso(from), maxDanger: top, ratings: [{ level: top, period: 'all_day', lower: 1200 }, { level: 1, period: 'all_day', upper: 1200 }], problems: [{ type: 'wind_slab', aspects: [], size: 2, frequency: 'some', period: 'all_day', lower: 1200 }], highlights: 'Frase principale.', activity: 'Testo valanghe.', snowpack: 'Testo manto.', tendency: 'Testo tendenza.' });
+    const set = JSON.stringify({ fetchedAt: iso(now), byRegion: Object.fromEntries(ids.map(id => [id, [day(id, now - 6 * H, now + 14 * H, 3), day(id, now + 14 * H, now + 38 * H, 2)]])) });
+    const seed = () => p.js(`localStorage.setItem('mountpro_avalanche_bulletins_v1',${JSON.stringify(set)});localStorage.setItem('mountpro_avalanche_layer_v1','1')`);
+    const text = k => p.js(`return document.querySelector(${JSON.stringify(k)})?.innerText.replace(/\\s+/g,' ')||''`), gone = m => p.until(`!document.querySelector('${PAGE}')`, 3000, m);
+    try {
+      // Dal meteo: riga, pagina, domani, altra zona, Indietro torna al meteo
+      await seed(); await p.reload(); await go(p, [11.7706, 46.4769], 10); await p.tap(T('weather-chip')); await p.until(`document.querySelector('[data-weather-page] [data-avalanche-row]')`, 5000, 'riga nel meteo'); await sleep(500);
+      ok(/3|Marcato sopra 1200 m/.test(await text('[data-weather-page] [data-avalanche-row]')), 'grado nella riga');
+      await p.tap('[data-weather-page] [data-avalanche-row]'); await p.until(`document.querySelector('${PAGE}')`, 3000, 'pagina dal meteo'); await sleep(700); scatta('bollettino');
+      const zone = await p.js(`return document.querySelector('${PAGE}').dataset.zone`); let page = await text(PAGE);
+      for (const t of ['Vale fino a', '3 Marcato', 'Neve ventata', 'Frase principale', 'Testo manto']) ok(page.includes(t), `manca «${t}»`);
+      const small = await p.js(`${FINGER}return [...document.querySelectorAll('${PAGE} button')].filter(e=>{const r=e.getBoundingClientRect();return r.top>60&&r.bottom<innerHeight-60&&!e.disabled&&(f=>f.h<43.5||f.w<43.5)(finger(e))}).map(e=>e.innerText||e.ariaLabel).join()`); ok(!small, `pulsanti piccoli: ${small}`);
+      await p.tap('[data-bulletin-day="domani"]'); await sleep(300); ok((await text(PAGE)).includes('2 Moderato'), 'domani non cambia il grado');
+      await p.js(`document.querySelector('[data-other-zone]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[data-other-zone]'); await sleep(500);
+      ok(await p.js(`return document.querySelector('${PAGE}').dataset.zone`) !== zone && await p.js(`return document.querySelector('[data-avalanche-scroll]').scrollTop`) === 0, 'l\'altra zona non si apre dall\'inizio');
+      back(); await gone('Indietro non chiude la pagina'); ok(await p.js(`return !!document.querySelector('[data-weather-page]')`), 'Indietro ha chiuso anche il meteo'); back(); await sleep(600);
+      // Dalla mappa: il tocco apre la zona da lontano, da vicino no
+      const middle = await p.js(`const r=document.querySelector('.maplibregl-canvas').getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2]`);
+      await p.tapXY(...middle); await p.until(`document.querySelector('${PAGE}')`, 3000, 'pagina dal tocco sulla zona'); await sleep(400); ok(!await p.js(`return !!document.querySelector('[data-point-slope]')`), 'controllo di un punto che nessuno ha scelto');
+      await p.tap('[aria-label="Chiudi bollettino"]'); await gone('la X non chiude la pagina');
+      await go(p, [11.7706, 46.4769], 14); await p.tapXY(...middle); await sleep(800); ok(!await p.js(`return !!document.querySelector('${PAGE}')`), 'da vicino il tocco apre il bollettino');
+      // Da un punto ripido sotto il Sass Pordoi: pendio nella scheda, giudizio nella pagina
+      await go(p, [11.8155, 46.4985], 15); await press(p, ...middle); await p.until(`document.querySelector('[data-point-card]')`, 5000, 'scheda del punto'); await sleep(600);
+      await p.js(`document.querySelector('[data-point-card] .lucide-chevron-up')?.closest('button').click()`); await p.until(`/\\d+°/.test(document.querySelector('[data-slope]')?.innerText||'')`, 8000, 'pendio nella scheda'); await sleep(300); scatta('bollettino-punto');
+      const slope = await text('[data-slope]'); await p.js(`document.querySelector('[data-point-card] [data-avalanche-row]').click()`); await p.until(`document.querySelector('${PAGE} [data-verdict]')`, 8000, 'giudizio sul pendio');
+      const verdict = await p.js(`return document.querySelector('[data-verdict]').dataset.verdict`), deg = parseInt(slope); ok(deg < 30 || verdict !== 'ok', `${slope}: ${verdict}`);
+      back(); await gone('Indietro dalla scheda'); ok(await p.js(`return !!document.querySelector('[data-point-card]')`), 'Indietro ha chiuso anche la scheda');
+      // Nel pianificatore: tratti critici
+      await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[{id:'b1',name:'Partenza',lat:46.4878,lng:11.8122,altitude:null},{id:'b2',name:'Arrivo',lat:46.4590,lng:11.8625,altitude:null}],updatedAt:Date.now()}));await q(st('readwrite').put({key:'tour_loop_v1',value:false,updatedAt:Date.now()}))`));
+      await p.reload(); await go(p, [11.835, 46.475], 13); await p.until(`document.querySelector('${T('tour-header')} button')`, 8000, 'percorso in sospeso'); await sleep(1500); await p.tap(`${T('tour-header')} button.flex-1`); await p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')`, 20000, 'percorso calcolato');
+      await sleep(600); if (!await p.js(`return !!document.querySelector('[data-planner-sheet]')`)) await p.tap('[data-planner-head]');
+      await p.until(`document.querySelector('[data-planner-sheet] [role="tablist"]')`, 4000, 'scheda del pianificatore'); await p.js(`[...document.querySelectorAll('[data-planner-sheet] [role="tablist"] button')].find(b=>b.innerText.startsWith('Dettagli')).click()`);
+      await p.until(`!['cerco',undefined].includes(document.querySelector('[data-avalanche-route]')?.dataset.avalancheRoute)`, 15000, 'tratti critici'); await p.js(`document.querySelector('[data-avalanche-route]').scrollIntoView({block:'center'})`); await sleep(400); scatta('bollettino-percorso');
+      const route = await p.js(`return document.querySelector('[data-avalanche-route]').dataset.avalancheRoute`); ok(/^\d+$/.test(route), `percorso: ${route}`);
+      return `riga, pagina, domani, altra zona, tocco sulla zona; ${slope}: ${verdict}; ${route} tratti critici sul percorso`;
+    } finally { await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)); }
+  },
   async 'avvisi-meteo'(p) {
     adb('shell', 'pm', 'grant', PKG, 'android.permission.POST_NOTIFICATIONS');
     const call = (method, args = {}) => p.js(`return await Capacitor.nativePromise('WeatherAlerts','${method}',${JSON.stringify(args)})`), KEY = 'mountpro_weather_places_v1';
@@ -898,7 +971,7 @@ const S = {
     try {
       await p.js(`localStorage.setItem('${KEY}',JSON.stringify([{name:'Canazei',lat:46.4769,lng:11.7706}]))`); await p.reload(); await call('feed', { forget: true, reply: reply(false) }).catch(() => {});
       await openSettings(p); await tapRow(p, 'Avvisi meteo'); await p.until(`document.querySelector('[data-alert-settings]')`, 4000, 'pagina degli avvisi'); await sleep(400);
-      ok(await p.js(`return document.querySelectorAll('[data-alert-settings] [role=switch][aria-checked=true]').length`) === 8, 'gli otto pericoli non sono accesi');
+      ok(await p.js(`return document.querySelectorAll('[data-alert-settings] [role=switch][aria-checked=true]').length`) === 9, 'gli otto pericoli e le valanghe non sono accesi');
       await p.tap('[data-alert-settings] [aria-label="Canazei"]'); await p.until(`document.querySelector('[data-alert-status]')`, 4000, 'stato del controllo'); await sleep(2500);
       ok(adb('shell', `dumpsys jobscheduler | grep 'JOB #' | grep '${PKG}/.*WeatherWatchJob'; true`), 'controllo ogni 3 ore non pianificato');
       await call('feed', { forget: true, reply: reply(false) }); await sleep(500); ok(notes() === 0, 'avviso senza pericoli');
@@ -907,9 +980,17 @@ const S = {
       await p.until(`/Canazei: Temporali/.test(document.querySelector('[data-alert-status]')?.innerText)`, 7000, 'pericolo in Impostazioni');
       await p.tap('[data-alert-settings] [aria-label="Temporali"]'); await sleep(500);
       ok(!(await call('feed', { reply: reply(true) })).dangers.length, 'pericolo spento ma segnalato'); await p.tap('[data-alert-settings] [aria-label="Temporali"]'); await sleep(300);
+      // Valanghe (richiesta 63): un avviso solo se il grado cambia rispetto a ieri
+      const zone = await p.js(`const f=(await (await fetch('/data/avalanche-regions.json')).json()).features;const ins=(x,y,r)=>{let i=false;for(let a=0,b=r.length-1;a<r.length;b=a++){const [xi,yi]=r[a],[xj,yj]=r[b];if(yi>y!==yj>y&&x<((xj-xi)*(y-yi))/(yj-yi)+xi)i=!i}return i};return f.find(z=>z.geometry.coordinates.some(c=>ins(11.7706,46.4769,c[0]))).properties.id`);
+      const danger = v => JSON.stringify({ bulletins: [{ regions: [{ regionID: zone }], dangerRatings: [{ mainValue: 'low', elevation: { upperBound: '2200' } }, { mainValue: v, elevation: { lowerBound: '2200' } }] }] });
+      await call('feed', { forget: true, reply: reply(false) });
+      await call('feed', { today: danger('moderate'), yesterday: danger('moderate') }); await sleep(500); ok(notes() === 0, 'avviso valanghe senza cambiamenti');
+      const a = await call('feed', { today: danger('considerable'), yesterday: danger('moderate') }); ok(a.avalanche?.zones?.[0]?.level === 3, `valanghe: ${JSON.stringify(a.avalanche)}`);
+      await sleep(500); ok(notes() === 1 && /in aumento: da 2 Moderato a 3 Marcato sopra 2200 m/.test(adb('shell', `dumpsys notification --noredact | grep -A 70 'pkg=${PKG} ' | grep 'android.text'; true`)), 'avviso valanghe in aumento');
+      await call('feed', { today: danger('considerable'), yesterday: danger('moderate') }); await sleep(400); ok(notes() === 1, 'avviso valanghe ripetuto');
       await p.tap('[data-alert-settings] [aria-label="Canazei"]'); await sleep(600);
       ok(!adb('shell', `dumpsys jobscheduler | grep 'JOB #' | grep '${PKG}/.*WeatherWatchJob'; true`), 'senza posti il controllo resta pianificato');
-      return `${s.dangers[0].text}: una notifica, poi pericolo spento e posto spento`;
+      return `${s.dangers[0].text}: una notifica, poi pericolo spento; valanghe da 2 a 3: una notifica; posto spento`;
     } finally { await p.js(prima === null ? `localStorage.removeItem('${KEY}')` : `localStorage.setItem('${KEY}',${JSON.stringify(prima)})`); await call('feed', { forget: true, reply: reply(false) }).catch(() => {}); await p.reload(); }
   },
   async 'gpx-rotto'(p) {
@@ -2171,8 +2252,12 @@ const S = {
     // Senza la traccia di prima, che prenderebbe il tocco
     await p.js(setTracks([])); await p.reload();
     await go(p, CANAZEI, 14); await sleep(600); await press(p, 180, 400); await p.until(`document.querySelector('[data-point-card]')`, 5000, 'scheda del punto'); await sleep(500);
-    if (!await p.js(`return !!document.querySelector('[data-info="avalanche"]')`)) { await p.js(`document.querySelector('[data-point-card] .lucide-chevron-up').closest('button').click()`); await sleep(500); }
-    await check('avalanche', `String(!!document.querySelector('[data-point-card]'))`);
+    // La «i» delle valanghe sta nella pagina del bollettino, aperta dalla riga della scheda (1.15.0)
+    const ROW = '[data-point-card] [data-avalanche-row]';
+    if (!await p.js(`return !!document.querySelector('${ROW}')`)) { await p.js(`document.querySelector('[data-point-card] .lucide-chevron-up').closest('button').click()`); await sleep(500); }
+    await p.until(`document.querySelector('${ROW}')`, 5000, 'riga delle valanghe'); await p.js(`document.querySelector('${ROW}').click()`); await p.until(`document.querySelector('[data-avalanche-page]')`, 5000, 'bollettino'); await sleep(600);
+    await check('avalanche', `document.querySelector('[data-avalanche-page]')?.dataset.zone`);
+    back(); await p.until(`!document.querySelector('[data-avalanche-page]')`, 3000, 'bollettino chiuso'); await sleep(400);
     await p.js(`document.querySelector('[data-point-card] [aria-label^="Chiudi"]').click()`); await sleep(500);
     await p.tap('[data-tour="list"]'); await sleep(800); await p.js(`document.querySelector('[id^="poi-card-"]').click()`); await sleep(900);
     await p.js(`document.querySelector('[data-detail-page] [title^="Direzione e distanza"]').click()`); await sleep(900);
@@ -2448,7 +2533,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { zone: 260, info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 60, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { maniglie: 110, bollettino: 100, zone: 260, info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 70, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
@@ -2457,12 +2542,21 @@ const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx
 // La guida che si apre alla prima visita di un menu coprirebbe i pulsanti: la si segna come già vista
 const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
 const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0'); localStorage.setItem('proexplorer_permissions_seen_v1', '1')`; // e niente finestra «Novità»
+/** Ogni prova parte dallo stesso stato (proprietario, 31/12/2026): una caduta a metà non trascina le altre.
+ *  Via registrazione, tracce, tappe e filtri lasciati; le impostazioni tornano quelle trovate all'inizio */
+const FILTERS = 'mountpro_startup_filters_v1';
+const clean = async p => {
+  await p.js(`const r=(m,a={})=>Capacitor.nativePromise('Recorder',m,a);try{if((await r('status')).state!=='none'){await r('command',{action:'ferma'});await new Promise(f=>setTimeout(f,800));await r('discard')}}catch{}`);
+  await p.js(setTracks([])); await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
+  await p.js(`sessionStorage.removeItem('__pulito')`);
+  await p.reload(`if(!sessionStorage.__pulito){sessionStorage.__pulito=1;localStorage.clear();for(const [k,v] of Object.entries(${saved}))if(k!=='${FILTERS}')localStorage.setItem(k,v);${seen}}`);
+};
 let failed = 0;
 const queue = want.length ? want : Object.keys(S), again = {};
 for (const name of queue) {
   const t0 = Date.now(); let res;
   try {
-    if (name !== 'avvio') { await ctx.p.js(setTracks([])); await ctx.p.js(seen); await ctx.p.reload(); }
+    if (name !== 'avvio') { await clean(ctx.p); }
     const limit = (LIMITE[name] ?? 40) * 1000; let timer;
     const detail = await Promise.race([S[name](ctx.p, ctx), new Promise((_, ko) => { timer = setTimeout(() => ko(new Error(`oltre ${limit / 1000} s`)), limit); })]).finally(() => clearTimeout(timer));
     res = `PASSATO  ${name}: ${detail}`;

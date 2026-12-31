@@ -63,9 +63,9 @@ export const INFO_TEXTS = {
   },
   avalanche: {
     title: 'Valanghe',
-    use: 'Confronta pendenza, quota e versante di questo punto con il bollettino. Nel cerchietto i versanti critici sono arancioni.',
+    use: 'Mostra il bollettino della zona e lo confronta con pendenza, quota e versante del punto scelto. Nel cerchietto i versanti critici sono arancioni.',
     source: 'Pericolo e problemi vengono dal bollettino ufficiale della zona, il pendio dal rilievo delle quote.',
-    limits: 'Verde non vuol dire sicuro: il confronto guarda solo questo punto, non i pendii sopra di te né la neve vera. Il bollettino vale per tutta la zona, non per il singolo pendio.',
+    limits: 'Verde non vuol dire sicuro: il confronto guarda solo il punto o la linea del percorso, non i pendii sopra di te né la neve vera. Il bollettino vale per tutta la zona, non per il singolo pendio.',
   },
   grade: {
     title: 'Fondo e difficoltà',

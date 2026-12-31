@@ -11,6 +11,7 @@ export default function AlertSettings({ settings, update }: { settings: UserAppS
   const [places, setPlaces] = useState(loadPlaces);
   const [status, setStatus] = useState<AlertStatus>({});
   const able = canAlert(), kinds = settings.weatherAlertKinds;
+  const checkedAt = status.at ?? status.avalanche?.at, dangers = !!status.dangers?.length || (settings.weatherAlertAvalanche && !!status.avalanche?.zones?.length);
   const active = settings.weatherAlertHere || places.some(p => p.alerts);
   useEffect(() => {
     if (!able) return;
@@ -53,11 +54,13 @@ export default function AlertSettings({ settings, update }: { settings: UserAppS
           {ALERT_KINDS.map(k => (
             <Tile key={k.id} label={k.label} note={k.note} on={kinds.includes(k.id)} onToggle={() => update({ weatherAlertKinds: kinds.includes(k.id) ? kinds.filter(x => x !== k.id) : [...kinds, k.id] })} />
           ))}
+          <Tile wide label="Pericolo valanghe" note={able && status.allowed !== undefined && !status.avalanche ? "Serve la versione nuova dell'app" : 'Al mattino, se il grado cambia'} on={settings.weatherAlertAvalanche} onToggle={() => update({ weatherAlertAvalanche: !settings.weatherAlertAvalanche })} />
         </div>
       </div>
-      {able && active && kinds.length > 0 && (
+      {able && active && (kinds.length > 0 || settings.weatherAlertAvalanche) && (
         <div data-alert-status className="space-y-1 text-xs text-zinc-400">
-          <p>{withLowPower(settings).forceOfflineMode ? `${settings.lowPower ? 'Bassi consumi' : 'Offline forzato'}: gli avvisi sono in pausa.` : status.at ? `Ultimo controllo ${Date.now() - status.at < 60000 ? 'adesso' : agoText(status.at)}${status.dangers?.length ? ':' : ': nessun pericolo.'}` : 'Primo controllo appena c\'è rete.'}</p>
+          <p>{withLowPower(settings).forceOfflineMode ? `${settings.lowPower ? 'Bassi consumi' : 'Offline forzato'}: gli avvisi sono in pausa.` : checkedAt ? `Ultimo controllo ${Date.now() - checkedAt < 60000 ? 'adesso' : agoText(checkedAt)}${dangers ? ':' : ': nessun pericolo.'}` : 'Primo controllo appena c\'è rete.'}</p>
+          {settings.weatherAlertAvalanche && status.avalanche?.zones?.map(z => <p key={z.place} className="text-zinc-200"><b>{z.place}:</b> {z.text}</p>)}
           {status.dangers?.map(d => <p key={d.place + d.kind} className="text-zinc-200"><b>{d.place}:</b> {d.text}</p>)}
         </div>
       )}

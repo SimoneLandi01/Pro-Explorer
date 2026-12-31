@@ -17,6 +17,7 @@ const weather = { temp: 1.4, conditionCode: 0, night: false, description: 'Cielo
 const analysis: any = { exposure: 'Sud', terrainType: 'Versante Aperto', aqi: 20, weather };
 const nothing = () => {};
 const page = (poi: any, more = {}) => renderToStaticMarkup(<PoiDetailPanel {...{
+  avalanche: { set: null, regions: null, loading: false, error: null, refresh() {}, open() {} },
   gpxPoint: null, mobileOperator: 'iliad', detailPanelRef: null, detailScrollRef: null, exportPoisToGpx: nothing, favorites: new Set<string>(), geoAnalysis: analysis,
   handleShowInList: nothing, handleShowOnMap: nothing, isDetailPanelOpen: true, isLoadingAnalysis: false, nearestWaterSources: [{ ...fountain(), distance: 0.18 }], poiDetailHistory: [],
   saveUserNote: async () => {}, selectedPoi: poi, setIsDetailPanelOpen: nothing, setPoiDetailHistory: nothing, setSelectedPoi: nothing, setUserNoteDraft: nothing, setViewMode: nothing,

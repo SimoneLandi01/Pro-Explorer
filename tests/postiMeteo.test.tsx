@@ -23,7 +23,7 @@ const forecast = (temp: number) => ({
 });
 const answer = (body: unknown) => ({ ok: true, json: async () => body });
 const panel = (target: object | null) => renderToStaticMarkup(
-  <WeatherPanel isWeatherPanelOpen areaWeatherInfo={null} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
+  <WeatherPanel avalanche={{ set: null, regions: null, loading: false, error: null, refresh() {}, open() {} }} isWeatherPanelOpen areaWeatherInfo={null} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
     mapRef={{ current: { getCenter: () => ({ lat: 45, lng: 10 }) } }} weatherTarget={target as any} />);
 
 beforeEach(() => {
@@ -163,7 +163,7 @@ it('difetto 164: Meteoblue apre il punto del meteo, non il centro della mappa', 
   vi.stubGlobal('fetch', async (url: string) => answer(url.includes('air-quality') ? {} : forecast(4)));
   await refreshPlacesWeather([PORDOI]);
   const html = renderToStaticMarkup(
-    <WeatherPanel isWeatherPanelOpen areaWeatherInfo={{ exposure: '', terrainType: '', aqi: 0, weather: savedWeatherFor([PORDOI])[0] }} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
+    <WeatherPanel avalanche={{ set: null, regions: null, loading: false, error: null, refresh() {}, open() {} }} isWeatherPanelOpen areaWeatherInfo={{ exposure: '', terrainType: '', aqi: 0, weather: savedWeatherFor([PORDOI])[0] }} isLoadingAreaWeather={false} setIsWeatherPanelOpen={() => {}} handleOpenWeatherPanel={() => {}} weatherSearching={false} setWeatherSearching={() => {}}
       mapRef={{ current: { getCenter: () => ({ lat: 45, lng: 10 }) } }} weatherTarget={PORDOI} />);
   expect(html).toContain('settimana/46.4870N11.8130E');
 });
