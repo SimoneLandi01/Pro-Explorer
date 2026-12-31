@@ -989,9 +989,21 @@ const S = {
     const lat = Array.from({ length: 301 }, (_, i) => 46.4769 + i * 6 * M), m = lat.map((_, i) => i * 6);
     await rec('follow', { route: { id: 'finto', name: 'Percorso di prova', lat, lng: lat.map(() => 11.7706), m, upLeft: m.map(v => 300 - v / 6) } });
     s = await walk(160, 170); ok(!s.route.out && s.route.away < 3 && Math.abs(s.route.left - 786) < 15, `sul percorso: ${JSON.stringify(s.route)}`);
-    s = await walk(170, 178, 90); ok(s.route.out, 'fuori percorso non visto');
+    // Richiesta 70: la misura accesa, ritoccata, spegne l'avviso; accesa di nuovo avvisa, tutto a uscita in corso
+    const alarm = async on => {
+      await p.tap('[data-tour="list"]'); await p.until(`document.querySelector('[data-tour="settings"]')`, 4000, 'Lista'); await sleep(400); await p.tap('[data-tour="settings"]'); await sleep(500); await p.tap('Registrazione');
+      const lit = `[...document.querySelectorAll('[aria-label="Avviso fuori percorso"] [aria-checked="true"]')].map(e=>e.innerText.trim()).join()`;
+      await p.until(`document.querySelector('[data-record-settings]')`, 4000, 'pagina Registrazione'); await sleep(400);
+      if ((await p.js(`return ${lit}`) === '50 m') !== on) { await p.js(`document.querySelector('[aria-label="Avviso fuori percorso"]').scrollIntoView({block:'center'})`); await sleep(300); await p.tap('[aria-label="Avviso fuori percorso"] button:nth-child(2)'); await sleep(500); }
+      ok(await p.js(`return ${lit}`) === (on ? '50 m' : ''), `avviso ${on ? 'acceso' : 'spento'}: ${await p.js(`return ${lit}`) || 'niente'}`);
+      ok(await p.js(`return document.querySelector('[data-record-settings]').innerText.includes('Nessun avviso quando ti allontani')`) !== on, 'il testo non dice se l\'avviso è spento');
+      back(); await sleep(500); back(); await sleep(500); await p.tap('[data-tour="list"]'); await p.until(`document.querySelector('[data-record-card]')`, 4000, 'ritorno alla mappa'); await sleep(400);
+    };
+    await alarm(false); s = await walk(170, 178, 90); ok(!s.route.out && s.route.away > 80 && !notes().some(n => /channel=fuori-percorso/.test(n)), `avviso spento, ma avvisa: ${JSON.stringify(s.route)}`);
+    await walk(178, 186); await alarm(true);
+    s = await walk(186, 194, 90); ok(s.route.out, 'fuori percorso non visto');
     await p.until(`${card}.includes('Fuori percorso')`, 4000, 'barra rossa'); ok(notes().some(n => /channel=fuori-percorso/.test(n)), 'notifica fuori percorso');
-    s = await walk(178, 190); ok(!s.route.out, 'ritorno non visto');
+    s = await walk(194, 206); ok(!s.route.out, 'ritorno non visto');
     // Fine: si salva e l'originale si cancella solo dopo
     await p.tap('[data-record-toggle]'); await p.until(`document.querySelector('[data-record-stop]')`, 3000, 'pulsante Ferma'); await sleep(300); await p.tap('[data-record-stop]');
     await p.until(`document.querySelector('[data-record-save]')`, 4000, 'pulsante Salva'); await sleep(300); const count = (await rec('status')).count; await p.tap('[data-record-save]');
@@ -999,7 +1011,7 @@ const S = {
     const saved = (await p.js(getTracks)) || [];
     ok(saved.length === 1 && saved[0].n === count && /^Uscita /.test(saved[0].name), `salvata: ${JSON.stringify(saved.map(t => [t.name, t.n]))}, punti ${count}`);
     ok((await rec('status')).state === 'none' && !notes().length, 'uscita e notifiche chiuse');
-    return `${count} punti: pausa, chiusura forzata, percorso seguito, avviso fuori percorso, salvataggio`;
+    return `${count} punti: pausa, chiusura forzata, percorso seguito, avviso fuori percorso spento e riacceso, salvataggio`;
   },
   /** Richiesta 18: posto con gli avvisi accesi, previsione finta con un temporale, notifica una volta sola, stato in Impostazioni */
   // Bollettino valanghe (richiesta 63): dati finti, uguali per tutte le zone, così la prova vale anche d'estate

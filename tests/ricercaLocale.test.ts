@@ -29,7 +29,7 @@ describe('ricerca tra i punti dell\'app', () => {
         expect(performance.now() - t, word.slice(0, n)).toBeLessThan(500);
       }
     }
-  });
+  }, 20000); // conta il limite per lettera: il totale dipende da quanto va veloce il PC
   it('trova tutte le parole, senza badare ad accenti e maiuscole', () => {
     const hits = search(pois, 'RIFÙGIO canazei');
     expect(hits.length).toBeGreaterThan(0);

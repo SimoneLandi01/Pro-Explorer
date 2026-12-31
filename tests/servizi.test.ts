@@ -6,7 +6,9 @@ import { getDistance } from '../utils/geo.ts';
 import { searchKindOf } from '../services/searchKinds.ts';
 
 const images = readFileSync('services/mapImages.ts', 'utf8');
-const file = (name: string) => JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'));
+// Ogni file (3-4 MB) si legge una volta sola: riletto per ogni categoria, col PC a batteria la prova superava i 5 secondi
+const files = new Map<string, any>();
+const file = (name: string) => files.get(name) ?? files.set(name, JSON.parse(readFileSync(`public/data/${name}.json`, 'utf8'))).get(name);
 const data = { ...file('servizi-nordest'), kinds: Object.assign({}, ...['servizi-nordest', 'parcheggi-nordest', 'icone-nordest'].map(f => file(f).kinds)) } as { kinds: Record<string, [number, number, string, string | number, Record<string, string>?][]> };
 
 describe('servizi nella ricerca', () => {
