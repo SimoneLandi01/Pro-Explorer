@@ -1,14 +1,16 @@
 // Profilo altimetrico colorato per pendenza, uguale in tutta l'app: visualizzatore GPX, disegno del percorso
 // e pianificatore (scelta del proprietario, 23/12/2026: aspetto del visualizzatore GPX). Tenendo il dito sopra
 // si leggono quota, km, pendenza, tempo dalla partenza e tipo di sentiero; il punto si vede anche sulla mappa.
-import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
 import { profileData, TERRAINS, terrainRuns, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
 import { thinPlaces, type ProfilePlace } from '../services/profilePlaces.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { percents, terrainKm } from '../utils/tripPlan.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
-import { ArrowLeftRight } from 'lucide-react';
+import { ArrowLeftRight, Mountain, MoveHorizontal } from 'lucide-react';
+import { useProfilePlaces } from '../hooks/useProfilePlaces.ts';
+import { climbBetween } from '../utils/climb.ts';
 
 export type { ProfilePoint };
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -24,13 +26,16 @@ interface Props {
   /** Punto scelto, se lo tiene chi usa il profilo: resta anche a dito staccato (serve a «Taglia»). */
   index?: number | null;
   onIndex?: (i: number | null) => void;
-  /** Punto sotto il dito; null quando il dito si stacca. */
-  onHover?: (p: ProfilePoint | null) => void;
-  /** Secondo punto del confronto: sotto il grafico si legge la differenza. */
+  /** Punto sotto il dito; null quando il dito si stacca. Col confronto p è il punto blu e second quello bianco,
+   *  e restano anche a dito staccato (held false) */
+  onHover?: (p: ProfilePoint | null, second?: ProfilePoint | null, held?: boolean) => void;
+  /** Secondo punto del confronto, se lo tiene chi usa il profilo (insieme a `index`): sopra il grafico si legge la differenza. */
   pair?: number | null;
-  /** Se c'è, due dita sul profilo mettono i due punti; null: confronto finito. */
+  /** Con `index`: due dita mettono i due punti; null: confronto finito. Se manca, niente confronto. Senza `index` ci pensa il profilo */
   onPair?: (i: number | null) => void;
-  /** Salita e discesa tra due km (climbBetween); senza, al loro posto «–». */
+  /** Quote non credibili: salita e discesa restano «–» */
+  eleUnknown?: boolean;
+  /** Salita e discesa tra due km (climbBetween), da dati più fitti di `points`. */
   climb?: (fromKm: number, toKm: number) => { up: number; down: number };
   /** Cime, rifugi, acqua... da segnare sopra la linea. */
   places?: ProfilePlace[];
@@ -55,7 +60,17 @@ const eleAt = (points: ProfilePoint[], km: number) => {
   return len > 0 ? a.ele + ((km - a.dist) / len) * (b.ele - a.ele) : b.ele;
 };
 
-export default function RouteProfile({ points, segments: known, findSegments, totalSeconds, heightClass = 'h-20', index, onIndex, onHover, pair, onPair, climb, places, favorites, compact = false }: Props) {
+/** Pulsantino del profilo: basso da vedere, 44 px per il dito. on: acceso o spento; senza, è un'azione */
+function Pill({ label, tour, on, onClick, children }: { label: string; tour: string; on?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" data-tour={tour} aria-label={label} title={label} aria-pressed={on} onClick={onClick}
+      className={`relative flex h-6 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full border px-2 text-[11px] font-bold after:absolute after:-inset-x-[3px] after:-inset-y-2.5 after:content-[''] ${on ? 'border-orange-500 bg-orange-500/15 text-orange-400' : 'border-zinc-700 bg-zinc-800 text-zinc-300'}`}>
+      {children}
+    </button>
+  );
+}
+
+export default function RouteProfile({ points, segments: known, findSegments, totalSeconds, heightClass = 'h-20', index, onIndex, onHover, pair: pairGiven, onPair: onPairGiven, eleUnknown, climb: climbGiven, places, favorites, compact = false }: Props) {
   const gradId = useId().replace(/\W/g, '');
   const [ownIdx, setOwnIdx] = useState<number | null>(null);
   const [touching, setTouching] = useState(0); // dita sul profilo
@@ -63,6 +78,16 @@ export default function RouteProfile({ points, segments: known, findSegments, to
   const moving = useRef<'index' | 'pair'>('index');
   const controlled = index !== undefined;
   const idx = controlled ? index : ownIdx;
+  const [ownPair, setOwnPair] = useState<number | null>(null);
+  const pair = controlled ? pairGiven : ownPair, onPair = controlled ? onPairGiven : compact ? undefined : setOwnPair;
+  // Percorso cambiato o profilo chiuso: i due punti non valgono più, nemmeno sulla mappa
+  const leave = useRef(() => {});
+  leave.current = () => { if (!controlled && ownPair != null) onHover?.(null, null); };
+  useEffect(() => {
+    if (!controlled) { setOwnPair(null); setOwnIdx(null); }
+    return () => leave.current();
+  }, [points]);
+  const [placesOn, togglePlaces] = useProfilePlaces();
   // Colori per pendenza o per terreno: la scelta vale per tutti i profili che conoscono i sentieri
   const [found, setFound] = useState<{ by: unknown; segments: ProfileSegment[] | null } | null>(null);
   const segments = known ?? (found?.by === findSegments ? found?.segments ?? undefined : undefined);
@@ -92,7 +117,13 @@ export default function RouteProfile({ points, segments: known, findSegments, to
   }, [data, points, floor, segments]);
   const floorPct = useMemo(() => { const f = floor && data ? terrainKm(segments, data.total) : null; return f && percents(f); }, [floor, segments, data]);
 
-  const shown = useMemo(() => (data && places?.length ? thinPlaces(places, data.total * PLACE_GAP) : []), [data, places]);
+  // I punti scritti dentro un GPX si vedono sempre
+  const shown = useMemo(() => {
+    const some = placesOn ? places : places?.filter(p => p.own);
+    return data && some?.length ? thinPlaces(some, data.total * PLACE_GAP) : [];
+  }, [data, places, placesOn]);
+  const pairing = pair != null;
+  const climb = useMemo(() => climbGiven ?? (pairing && !controlled && !eleUnknown ? climbBetween(points.map(p => p.ele), points.map(p => p.dist)) : undefined), [climbGiven, pairing, controlled, eleUnknown, points]);
 
   if (!data) return null;
   const second = pair != null && idx != null && points[pair] && points[idx] ? points[pair] : null;
@@ -108,7 +139,8 @@ export default function RouteProfile({ points, segments: known, findSegments, to
     moving.current = role;
     if (role === 'pair') onPair?.(i);
     else { setOwnIdx(i); onIndex?.(i); }
-    onHover?.(points[i]);
+    const [a, b] = role === 'pair' ? [idx, i] : [i, pair];
+    if (a != null && b != null) onHover?.(points[a], points[b]); else onHover?.(points[i], null);
   };
   const press = (e: PointerEvent<HTMLDivElement>) => {
     const down = fingers.current;
@@ -131,7 +163,19 @@ export default function RouteProfile({ points, segments: known, findSegments, to
   const release = (e: PointerEvent<HTMLDivElement>) => {
     if (!fingers.current.delete(e.pointerId)) return;
     setTouching(fingers.current.size);
-    if (!fingers.current.size) { setOwnIdx(null); onHover?.(null); }
+    if (fingers.current.size) return;
+    if (controlled || !second) setOwnIdx(null);
+    onHover?.(null, null);
+    if (!controlled && second) onHover?.(points[idx!], second, false);
+  };
+  /** Il punto già scelto resta; l'altro parte dalla metà opposta del percorso */
+  const togglePair = () => {
+    const set = (i: number | null, other: number | null) => { setOwnIdx(i); onIndex?.(i); onPair?.(other); };
+    if (second) { set(null, null); onHover?.(null, null); return; }
+    const near = (km: number) => points.reduce((b, p, i) => (Math.abs(p.dist - km) < Math.abs(points[b].dist - km) ? i : b), 0);
+    const first = idx != null && points[idx] ? idx : near(data.total / 4), other = near(points[first].dist < data.total / 2 ? data.total * 0.75 : data.total / 4);
+    set(first, other);
+    if (!controlled) onHover?.(points[first], points[other], false);
   };
 
   const xOf = (km: number) => Math.min(100, Math.max(0, (km / data.total) * 100));
@@ -170,7 +214,7 @@ export default function RouteProfile({ points, segments: known, findSegments, to
   return (
     <div className="select-none" data-profile>
       {/* Riga sopra il grafico, sempre alta uguale: sotto, le dita coprivano la differenza tra i due punti (difetto 221) */}
-      <div className={`mb-1 flex items-center justify-between gap-2 whitespace-nowrap text-xs ${compact ? 'h-5' : 'h-6'}`}>
+      <div className="mb-1 flex h-5 items-center justify-between gap-2 whitespace-nowrap text-xs">
         {span ? (
           <div data-profile-span className="flex min-w-0 flex-1 items-center justify-between gap-2 font-bold text-white">
             <span>{fmtKm(span.km)}</span>
@@ -181,12 +225,6 @@ export default function RouteProfile({ points, segments: known, findSegments, to
           </div>
         ) : (
           <span className="min-w-0 truncate text-[11px] text-zinc-400">{compact ? `Un dito: dati del punto${onPair ? ' · due dita: confronto' : ''}` : `Quota ${Math.round(data.min)}–${Math.round(data.max)} m · tieni premuto`}</span>
-        )}
-        {hasFloor && !span && (
-          <button type="button" data-profile-colors data-tour="profile-colors" aria-label={`Colori del profilo: ${floor ? 'terreno' : 'pendenza'}. Cambia`} onClick={() => pickColors(!floor)}
-            className="relative flex h-6 shrink-0 items-center gap-1 rounded-full after:absolute after:-inset-2.5 after:content-[''] border border-zinc-700 bg-zinc-800 px-2 text-[11px] font-bold text-zinc-300">
-            {floor ? 'Terreno' : 'Pendenza'} <ArrowLeftRight size={11} className="text-zinc-500" />
-          </button>
         )}
       </div>
       <div
@@ -259,11 +297,23 @@ export default function RouteProfile({ points, segments: known, findSegments, to
         ) : null}
       </div>
 
+      {/* Gli stessi comandi sotto ogni profilo (proprietario, 31/12/2026). Nella scheda ridotta bastano le dita */}
+      {!compact && (places || onPair || hasFloor) && (
+        <div data-profile-pills className="mt-2 flex items-center gap-2">
+          {places && <Pill label="Punti sul percorso" tour="track-places" on={placesOn} onClick={togglePlaces}><Mountain size={13} /></Pill>}
+          {onPair && <Pill label="Confronta due punti" tour="track-compare" on={!!span} onClick={togglePair}><MoveHorizontal size={13} /></Pill>}
+          {hasFloor && (
+            <Pill label={`Colori del profilo: ${floor ? 'terreno' : 'pendenza'}. Cambia`} tour="profile-colors" onClick={() => pickColors(!floor)}>
+              {floor ? 'Terreno' : 'Pendenza'} <ArrowLeftRight size={11} className="text-zinc-500" />
+            </Pill>
+          )}
+        </div>
+      )}
       {missing && !floorPct && (
-        <div data-floor-note role="status" className="mt-1 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
+        <div data-floor-note role="status" className="mt-2 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
       )}
       {floorPct && (
-        <div data-floor-legend className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-zinc-400">
+        <div data-floor-legend className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-zinc-400">
           {floorPct.map((_, i) => i).filter(i => floorPct[i] > 0).sort((a, b) => floorPct[b] - floorPct[a]).map(i => (
             <div key={i} className="flex items-center gap-1 whitespace-nowrap">
               <span style={{ backgroundColor: TERRAINS[i].color }} className="h-2 w-2 shrink-0 rounded-full" />
@@ -273,7 +323,7 @@ export default function RouteProfile({ points, segments: known, findSegments, to
         </div>
       )}
       {!compact && !floor && (
-        <div data-slope-legend className="mt-1 flex flex-wrap justify-between gap-x-2 text-[11px] text-zinc-400">
+        <div data-slope-legend className="mt-2 flex flex-wrap justify-between gap-x-2 text-[11px] text-zinc-400">
           {SLOPE_BANDS.map((b, i) => (
             <div key={b.label} className="flex items-center gap-1 whitespace-nowrap">
               <span style={{ backgroundColor: b.color }} className="h-2 w-2 shrink-0 rounded-full" />

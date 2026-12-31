@@ -33,7 +33,7 @@ if (!inFront()) await launch();
 p = await Page.open(); saved = await p.js('return JSON.stringify(localStorage)');
 tracks = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
 try {
-  await p.js(setTracks([])); await p.js(`localStorage.setItem('proexplorer_profile_places_v1','1');localStorage.setItem('proexplorer_news_seen_v1','99.0.0');localStorage.setItem('proexplorer_tour_seen_v1',${JSON.stringify(JSON.stringify(steps))})`); // la guida di una novità coprirebbe la scheda
+  await p.js(setTracks([])); await p.js(`localStorage.setItem('proexplorer_profile_places_v2','1');localStorage.setItem('proexplorer_news_seen_v1','99.0.0');localStorage.setItem('proexplorer_tour_seen_v1',${JSON.stringify(JSON.stringify(steps))})`); // la guida di una novità coprirebbe la scheda
   sh('cmd connectivity airplane-mode enable'); await sleep(1500);
   p.close(); adb('shell', 'am', 'force-stop', PKG); await launch(); p = await Page.open(); await p.ready();
   check(await p.js(`return !navigator.onLine && await fetch('https://github.com',{mode:'no-cors'}).then(()=>false,()=>true)`), 'la rete c\'è ancora');

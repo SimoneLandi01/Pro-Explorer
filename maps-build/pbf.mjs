@@ -20,7 +20,7 @@ function fields(b) {
   return out;
 }
 
-/** Regola: { type?, key, values?, any? }: l'elemento ha `key` (con uno dei `values`) e almeno uno dei campi `any`. */
+/** Regola (per i nodi `type` è obbligatorio): { type?, key, values?, any? }: l'elemento ha `key` (con uno dei `values`) e almeno uno dei campi `any`. */
 const matches = (x, r) => (!r.type || x.type === r.type) && x.tags?.[r.key] && (!r.values || r.values.includes(x.tags[r.key]))
   && (!r.any || r.any.some(k => x.tags[k]));
 
@@ -38,13 +38,13 @@ if (!isMainThread && workerData?.pbf) {
       if (!rules) { for (const x of items) if (want.has(x.id)) found.push(x); continue; }
       // Ogni blocco del file contiene un solo tipo di elementi
       found.push({ block: index, blockType: items[0]?.type });
-      for (const x of items) if (x.type !== 'node' && rules.some(r => matches(x, r))) found.push(x);
+      for (const x of items) if (rules.some(r => (x.type !== 'node' || r.type === 'node') && matches(x, r))) found.push(x); // nodi solo se chiesti
     }
     parentPort.postMessage(found);
   });
 }
 
-/** Vie e relazioni che rispettano le regole, più le vie delle relazioni scelte da `routesOf`, con le coordinate dei nodi. */
+/** Vie e relazioni che rispettano le regole, più le vie delle relazioni scelte da `routesOf`, con le coordinate dei nodi. points: i nodi scelti. */
 export async function readOsm(pbf, rules, routesOf) {
   const fd = fs.openSync(pbf, 'r'), end = fs.fstatSync(fd).size, blocks = [];
   for (let p = 0; p < end;) {
@@ -79,6 +79,6 @@ export async function readOsm(pbf, rules, routesOf) {
     for (const w of await byId('way', missing)) ways.set(w.id, w);
     const nodeIds = new Set(); for (const w of ways.values()) for (const n of w.refs) nodeIds.add(n);
     const nodes = new Map((await byId('node', nodeIds)).map(n => [n.id, [n.lon, n.lat]]));
-    return { ways, routes, nodes };
+    return { ways, routes, nodes, points: first.filter(x => x.type === 'node') };
   } finally { await Promise.all(workers.map(w => w.terminate())); }
 }

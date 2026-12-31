@@ -2,9 +2,9 @@
 import RouteProfile from './RouteProfile';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, MoveHorizontal, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, TrendingUp, CloudSun, Navigation } from 'lucide-react';
+import { Download, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, CloudSun, Navigation } from 'lucide-react';
 import WeatherPassages from './WeatherPassages.tsx';
-import { CloseButton, GRID, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { CloseButton, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
@@ -14,6 +14,9 @@ import { distsOf, elesUnknown, fullPoints, measuredVam } from '../services/track
 import { segmentsOnTrailGraph } from '../services/trailRouting.ts';
 import { gradeSourceNote } from '../utils/gradeNote.ts';
 import { climbBetween } from '../utils/climb.ts';
+import { useProfilePlaces } from '../hooks/useProfilePlaces.ts';
+import { useSheetDrag, type SheetSize } from '../hooks/useSheetDrag.ts';
+import { trackSheetHeight } from '../utils/sheetHeight.ts';
 import { lineKey } from '../utils/routeMarks.ts';
 import type { POI } from '../types.ts';
 import TrackFacts from './TrackFacts.tsx';
@@ -34,7 +37,6 @@ export interface TrackPanelProps {
   walkSpeeds: { horizKmh: number; ascentMh: number };
   recorder: Pick<ReturnType<typeof useRecorder>, 'available' | 'status' | 'start' | 'unfollow'>;
   allPois: POI[];
-  endCompare: () => void;
   isMapReady: boolean;
   favorites: Set<string>;
   selectedPoiId?: string;
@@ -63,21 +65,20 @@ export interface TrackPanelProps {
   setGpxWeatherDepartureTime: any;
   setHoveredTrackIndex: any;
   setProfileTouching: (v: boolean) => void;
-  setIsTrackPanelExpanded: any;
+  trackSize: SheetSize;
+  setTrackSize: (s: SheetSize) => void;
   setIsTrackPanelOpen: any;
-  touchStartRef: any;
   tracks: any;
 }
 
-const PLACES_KEY = 'proexplorer_profile_places_v1';
 const NO_PLACES: ProfilePlace[] = [];
 
 export default function TrackPanel(props: TrackPanelProps) {
-  const { walkSpeeds, recorder, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, endCompare, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, setIsTrackPanelExpanded, setIsTrackPanelOpen, touchStartRef, tracks } = props;
+  const { walkSpeeds, recorder, gpxWeatherError, mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, allPois, isMapReady, favorites, selectedPoiId, setRoutePinIds, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, trackSize, setTrackSize, setIsTrackPanelOpen, tracks } = props;
   const track: LoadedTrack | null = currentStatsTrack;
   const following = !!track && recorder.status.route?.id === track.id;
-  const [showPlaces, setShowPlaces] = useState(() => localStorage.getItem(PLACES_KEY) === '1');
-  useEffect(() => { localStorage.setItem(PLACES_KEY, showPlaces ? '1' : '0'); }, [showPlaces]);
+  const [showPlaces] = useProfilePlaces();
+  const drag = useSheetDrag(trackSize, setTrackSize, 58, trackSheetHeight);
 
   // Traccia intera, non i 400 punti del disegno: stessa salita della scheda e chilometro giusto per i punti
   const pairing = pairTrackIndex != null;
@@ -143,39 +144,15 @@ export default function TrackPanel(props: TrackPanelProps) {
     return () => { map.off('moveend', thin); markers.forEach(m => m.remove()); hideSmall([]); };
   }, [pins, isMapReady, favorites, selectedPoiId]);
 
-  const togglePair = () => {
-    if (pairing || !track) { endCompare(); return; }
-    const pts = track.points, total = pts[pts.length - 1].dist;
-    const at = (km: number) => pts.reduce((b, p, i) => (Math.abs(p.dist - km) < Math.abs(pts[b].dist - km) ? i : b), 0);
-    // Il punto già scelto resta; l'altro parte dalla metà opposta del percorso
-    const first = hoveredTrackIndex != null && pts[hoveredTrackIndex] ? hoveredTrackIndex : at(total / 4);
-    setHoveredTrackIndex(first);
-    setPairTrackIndex(at(pts[first].dist < total / 2 ? total * 0.75 : total / 4));
-  };
   return (
     <>
-      <div className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-all duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? (isTrackPanelExpanded ? 'h-full' : 'h-[var(--scheda-traccia)]') : 'h-0 translate-y-full'}`}>
+      <div data-sheet-box data-track-sheet={trackSize} className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-transform duration-300 ease-out flex flex-col overflow-hidden ${isTrackPanelOpen && tracks.length > 0 ? '' : 'h-0 translate-y-full'}`}>
          
          {/* DRAG HANDLE & HEADER */}
          <div 
             className="w-full flex flex-col items-center pt-2 pb-1 bg-zinc-900 border-b border-zinc-800/50 cursor-grab active:cursor-grabbing touch-none shrink-0"
-            onClick={() => setIsTrackPanelExpanded(!isTrackPanelExpanded)}
-            onTouchStart={(e) => { touchStartRef.current = e.touches[0].clientY; }}
-            onTouchEnd={(e) => { 
-                if (touchStartRef.current !== null) {
-                    const diff = touchStartRef.current - e.changedTouches[0].clientY;
-                    if (diff > 50 && !isTrackPanelExpanded) setIsTrackPanelExpanded(true); // Swipe Up
-                    else if (diff < -50) {
-                        if (isTrackPanelExpanded) {
-                            setIsTrackPanelExpanded(false); // Swipe Down (Expanded -> Collapsed)
-                        } else {
-                            setIsTrackPanelOpen(false); // Swipe Down (Collapsed -> Closed)
-                            if (currentStatsTrack) centerOnTrack(currentStatsTrack, false); // Recenter map without offset
-                        }
-                    }
-                    touchStartRef.current = null;
-                }
-            }}
+            {...drag.handle}
+            onClick={() => { if (drag.tapped()) setTrackSize(trackSize === 'third' ? 'mid' : 'third'); }}
          >
             <SheetHandle className="mb-2" />
             <div className="w-full flex items-center justify-between px-4 pb-1">
@@ -220,31 +197,31 @@ export default function TrackPanel(props: TrackPanelProps) {
          </div>
 
          {/* CONTENT */}
-         <div className={`flex-1 overflow-y-auto ${isTrackPanelExpanded ? 'p-4 space-y-4' : 'px-3 pt-1.5 pb-1 space-y-1.5'}`}>
+         <div ref={drag.area} style={drag.style} className={`shrink-0 overflow-y-auto overscroll-contain ${trackSize === 'low' && !drag.dragging ? 'hidden' : ''} ${isTrackPanelExpanded ? 'px-4 py-3 space-y-3' : 'px-3 pt-1.5 pb-1 space-y-1.5'}`}>
             {currentStatsTrack && (
                <>
                  {/* GRID STATS - Optimized for Expanded/Collapsed */}
-                 <div data-track-stats className={`grid ${isTrackPanelExpanded ? 'grid-cols-4 gap-2 mb-4' : 'grid-cols-5 gap-0'} transition-all duration-300`}>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Distanza</span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
+                 <div data-track-stats className={`grid ${isTrackPanelExpanded ? 'grid-cols-4 gap-1.5 mb-1.5' : 'grid-cols-5 gap-0'} transition-all duration-300`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Distanza</span>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
                              {fmtNum(currentStatsTrack.stats.totalDistance)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">km</span>
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Salita</span>
-                        <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Salita</span>
+                        <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
                             {currentStatsTrack.stats.elevationUnknown || (noEle && !currentStatsTrack.stats.elevationGain) ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>Tempo</span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Tempo</span>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
                             {fmtDuration((currentStatsTrack.stats.totalTimeSeconds || 0) / 60)}
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 p-3 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs mb-1' : 'text-[11px] whitespace-nowrap'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>
                           <span>Quota max</span>
                           {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.maxElevationSource === 'osm_peak' && (
                             <span className="text-[8px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-400 border border-orange-500/40 font-mono" title={`Quota ufficiale Cima OSM: ${gpxTrailAnalysis[currentStatsTrack.id]?.summitName || 'Vetta'}`}>
@@ -252,7 +229,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                             </span>
                           )}
                         </span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-lg' : 'text-xs'}`}>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
                              {noEle && !currentStatsTrack.stats.maxElevation ? '–' : Math.round(currentStatsTrack.stats.maxElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                         {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.summitName && (
@@ -273,20 +250,20 @@ export default function TrackPanel(props: TrackPanelProps) {
 
                  {/* EXTRA STATS (If Expanded) */}
                  {isTrackPanelExpanded && (
-                     <div className="grid grid-cols-4 gap-2 animate-in fade-in slide-in-from-bottom-2">
-                        <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
-                            <span className="text-xs text-zinc-500 font-bold">Pendenza Max</span>
+                     <div className="grid grid-cols-4 gap-1.5 animate-in fade-in slide-in-from-bottom-2">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                            <span className="text-xs text-zinc-500 font-bold">Pend. max</span>
                             <span className="text-sm font-bold text-orange-400">{steepest ? `${Math.abs(Math.round(steepest.max))}%` : '–'}</span>
                         </div>
-                        <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="flex items-center text-xs text-zinc-500 font-bold">VAM<InfoButton id="trackNumbers" className="-my-3.5 -mr-4" /></span>
                             <span className="text-sm font-bold text-white">{measuredVam(currentStatsTrack.stats) ? <>{measuredVam(currentStatsTrack.stats)}<span className="text-[10px] font-normal text-zinc-500">m/h</span></> : '–'}</span>
                         </div>
-                         <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                         <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Discesa</span>
                             <span className="text-sm font-bold text-sky-400">-{Math.round(currentStatsTrack.stats.elevationLoss)}<span className="text-[10px] font-normal text-zinc-400">m</span></span>
                         </div>
-                        <div className="bg-zinc-800/30 p-2 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Velocità</span>
                             <span className="text-sm font-bold text-white">{fmtNum(currentStatsTrack.stats.avgSpeedKmh || 0)}<span className="text-[10px] font-normal text-zinc-500">km/h</span></span>
                         </div>
@@ -300,18 +277,12 @@ export default function TrackPanel(props: TrackPanelProps) {
                  {/* INTERACTIVE CHART (KOMOOT SLOPE-COLORED OR CLASSIC) */}
                  {/* Durante l'anteprima di «Ripara» il profilo lascia il posto alla scelta: conta la mappa */}
                  {(isTrackPanelExpanded || trackEditActive !== 'repair') && <div className="space-y-2">
-                   {isTrackPanelExpanded && <div className="flex items-center justify-between px-0.5">
-                     <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                       <TrendingUp size={12} className="text-orange-500" /> Profilo altimetrico
-                     </span>
-                   </div>}
-
                    {/* Dito sul profilo: i pulsanti a destra spariscono e tornano quando si stacca (docs/regole-interazione.md).
                        Il punto resta scelto anche dopo: serve a «Taglia» */}
                    <RouteProfile
                      points={currentStatsTrack.points}
                      totalSeconds={currentStatsTrack.stats.totalTimeSeconds || 0}
-                     heightClass={isTrackPanelExpanded ? 'h-48' : 'h-[7.75rem]'}
+                     heightClass={trackSize === 'full' ? 'h-48' : isTrackPanelExpanded ? 'h-36' : 'h-[7.75rem]'}
                      compact={!isTrackPanelExpanded}
                      segments={track?.plan?.key === lineKey(currentStatsTrack.latlngs) ? track.plan.segments : undefined}
                      findSegments={findSegments}
@@ -324,14 +295,6 @@ export default function TrackPanel(props: TrackPanelProps) {
                      places={places}
                      favorites={favorites}
                    />
-                   {/* Pulsanti solo a scheda intera, sotto il profilo: nella ridotta bastano le dita (proprietario, 27/12/2026).
-                       Mentre si taglia conta un punto solo: niente confronto */}
-                   {isTrackPanelExpanded && (
-                     <div className={GRID}>
-                       {!trackEditActive && <div data-tour="track-compare" className="grid"><Tile label="Confronta due punti" icon={<MoveHorizontal size={18} className="shrink-0" />} on={pairing} onToggle={togglePair} /></div>}
-                       <div data-tour="track-places" className="grid"><Tile label="Punti sul percorso" icon={<Mountain size={18} className="shrink-0" />} on={showPlaces} onToggle={() => setShowPlaces(v => !v)} /></div>
-                     </div>
-                   )}
                  </div>}
 
                  {/* Seguire vuol dire anche registrare: l'avviso fuori percorso deve funzionare a schermo spento (richiesta 26) */}

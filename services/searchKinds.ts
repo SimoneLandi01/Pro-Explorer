@@ -40,6 +40,8 @@ const KINDS: KindWords[] = [
   { words: ['albergo', 'alberghi', 'hotel'], labels: ['Albergo'] },
   { words: ['ristorante', 'ristoranti'], labels: ['Ristorante'] },
   { words: ['bar'], labels: ['Bar'] },
+  { words: ['funivia', 'funivie', 'seggiovia', 'seggiovie', 'impianto', 'impianti'], labels: ['Stazione impianto', 'Impianto di risalita'] },
+  { words: ['ufficio turistico', 'uffici turistici', 'informazioni'], labels: ['Ufficio turistico'] },
   { words: ['chiesa', 'chiese'], labels: ['Chiesa'] },
 ];
 

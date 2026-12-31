@@ -113,6 +113,8 @@ Oggi i bagni sono solo disegnati sulla mappa Montagna: non hanno nome e la ricer
 
 Ogni categoria con la sua icona, la stessa sulla mappa, nella ricerca e nella scheda. **Scelta del proprietario (31/12/2026): Tutto.**
 
+Fatto con la 1.14.0. Elenco dentro l'app: `public/data/servizi-nordest.json` (3,3 MB, si carica solo cercando un servizio), rifatto con `node scripts/build-servizi.mjs` (18 secondi) dall'estratto di OpenStreetMap. Restano fuori i posti chiusi al pubblico e i doppioni, quindi i numeri sono quasi tutti più bassi di quelli della tabella (gli alimentari di più: ci sono anche panifici, macellerie e vendita in fattoria). L'estratto copre il Nord-est italiano: oltre il confine con l'Austria e in Lombardia non c'è niente. Contati: bagni 2.106, farmacie 2.125, banche 3.625, alimentari 8.120, treni 419, fermate 18.192, defibrillatori 1.705, benzinai 3.019, ricariche 1.722, ospedali 307, negozi di sport 582. Funivie e uffici turistici si cercavano già per nome: ora anche per categoria. «Gratis» si scrive solo se i dati lo dicono.
+
 ## Più giorni di meteo (richiesta 51, misura del 30/12/2026)
 
 La scheda Meteo scarica 3 giorni e mostra le prossime 24 ore. Open-Meteo ne dà fino a 16, gratis; per quattro dati all'ora la risposta passa da 3 KB (3 giorni) a 6 (7 giorni) e 14 (16 giorni).
@@ -124,3 +126,23 @@ La scheda Meteo scarica 3 giorni e mostra le prossime 24 ore. Open-Meteo ne dà 
 | Tutto | 16 giorni, con gli ultimi solo come tendenza |
 
 **Scelta del proprietario (31/12/2026): 7 giorni**, cioè la misura Completa.
+
+## Bollettino valanghe (richiesta 63, misura del 31/12/2026)
+
+Oggi il bollettino si vede in due posti: il livello colorato nel menu Mappe e un riquadro lungo dentro la scheda allargata di un punto sulla mappa. Manca nel Meteo e nella scheda completa.
+
+Dati ufficiali delle cinque regioni (`static.avalanche.report`, in italiano, 59 KB in tutto), guardati nei bollettini del 31/12/2026: grado per quota, problemi con quote ed esposizioni, frase principale, testo sulle valanghe (500–1.100 caratteri) e tendenza ci sono in tutte e cinque; il testo sul manto nevoso in 11 bollettini su 12. L'andamento dei sette giorni prima c'è solo per Trentino e Alto Adige; per le altre si può ricostruire dai file dei giorni passati, che restano in rete (provato fino a febbraio 2026). I consigli di comportamento non ci sono in nessuna.
+
+PeakVisor: regioni colorate con l'icona del grado, riassunto corto quando si apre un punto, pagina del bollettino con validità, grado per quota, rosa delle esposizioni e problemi.
+
+Dove metterlo, proposta: **una pagina sola**, aperta da tre posti: una riga nel Meteo, una riga con il grado nella scheda di ogni punto (al posto del riquadro lungo), il tocco sulla zona colorata della mappa. Le righe compaiono solo dove c'è un bollettino in vigore, quindi in estate niente.
+
+| Misura | Cosa si vedrebbe |
+|---|---|
+| Essenziale | grado per quota, validità, frase principale, problemi con rosa delle esposizioni |
+| **Completa (consigliata)** | anche oggi e domani, tendenza, testi completi, altre zone da scegliere, e per un punto se la sua quota ed esposizione sono tra quelle critiche. Senza rete resta l'ultimo salvato, con la data |
+| Tutto | anche andamento degli ultimi sette giorni, bollettino lungo un percorso (tratti nelle quote ed esposizioni critiche) nel pianificatore, notifica al mattino se il grado cambia |
+
+## Pulsanti della mappa (richiesta 62)
+
+Da rivedere con il proprietario: spostare i pulsanti e scegliere quali vedere. SOS dovrebbe restare sempre visibile.

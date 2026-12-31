@@ -19,6 +19,11 @@ async function wideCard(p) {
   ok(Math.abs(r.side[0] - r.side[2]) < 2 && Math.abs(r.side[1] - r.side[2]) < 2, `scheda non larga come lo schermo: ${r.side}`);
   ok(!r.bad.length && r.sos, `pulsanti coperti con la scheda aperta: ${r.bad}`);
 }
+/** Schermata, solo se FOTO dice in quale cartella */
+const foto = process.env.FOTO;
+const scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+/** Comandi sotto il profilo, uguali ovunque: nomi in ordine se stanno sotto il grafico, bassi da vedere e comodi per il dito */
+const PULSANTINI = p => p.js(`${FINGER}const g=[...document.querySelectorAll('[data-profile]')].find(e=>e.getBoundingClientRect().width),b=g.querySelector('svg').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-profile-pills] button')].filter(e=>e.getBoundingClientRect().width).map(e=>{const r=e.getBoundingClientRect(),h=finger(e).h;return e.dataset.tour+(r.top>=b&&r.height<=26&&h>=40?'':' MALE '+[Math.round(r.top-b),r.height,h])}).join(' ')`);
 const SENZA_RETE = `Object.defineProperty(navigator,'onLine',{get:()=>false,configurable:true});
   window.__bloccate=[]; { const f=window.fetch; window.fetch=(u,o)=>{ const s=String(u?.url??u);
   if(/^https?:/.test(s)&&new URL(s).hostname!=='localhost'){ window.__bloccate.push(s); return Promise.reject(new TypeError('Failed to fetch')); } return f.call(window,u,o); }; }`;
@@ -222,7 +227,6 @@ const S = {
   },
   /** Disposizione dei pulsanti scelta dal proprietario il 30/12/2026: ognuno al suo posto, mai uno sopra l'altro, dritto e girato */
   async disposizione(p) {
-    const foto = process.env.FOTO, scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
     const N = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'weather-chip'];
     const posti = () => p.js(`const o={},add=(k,e)=>{if(!e||!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return;const r=e.getBoundingClientRect();if(r.width)o[k]=[r.x,r.y,r.width,r.height].map(Math.round)};
       for(const k of ${JSON.stringify(N)})add(k,document.querySelector('[data-tour="'+k+'"]'));add('zoom',document.querySelector('[data-zoom]'));add('bussola',document.querySelector('[title^="Riporta la mappa con il Nord"]'));add('scala',document.querySelector('[aria-label^="Scala:"]'));add('rete',document.querySelector('[data-offline-tag]'));
@@ -266,7 +270,7 @@ const S = {
   /** «Proponi un giro»: tre giri dal Pordoi senza rete, visti sulla mappa; quello scelto diventa tappe con gli stessi km */
   async giri(p) {
     const T = k => `[data-tour="${k}"]`, wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), foto = process.env.FOTO;
-    const vuoto = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`)), scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    const vuoto = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
     try {
       await vuoto(); await p.js(`localStorage.removeItem('proexplorer_loop_form_v1')`); await p.reload(); await go(p, [11.8122, 46.4878], 14); await sleep(800);
       await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'pianificatore'); await sleep(900);
@@ -295,7 +299,7 @@ const S = {
   },
   /** «Dettagli» del pianificatore: acqua e rifugi con l'ora, notte in un rifugio trovato lungo il percorso, meteo, fondo; la notte resta dopo «Salva» */
   async giornata(p) {
-    const T = k => `[data-tour="${k}"]`, foto = process.env.FOTO, scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    const T = k => `[data-tour="${k}"]`;
     const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), metti = w => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:${JSON.stringify(w)},updatedAt:Date.now()}));await q(st('readwrite').put({key:'tour_loop_v1',value:false,updatedAt:Date.now()}))`));
     const tracce = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`)), testo = k => p.js(`return document.querySelector('${k}')?.innerText.replace(/\\s+/g,' ')||''`);
     const pronto = m => p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')&&!document.querySelector('${T('draw-bar')} .animate-spin')`, 20000, m);
@@ -306,8 +310,13 @@ const S = {
       await p.reload(); await go(p, [11.835, 46.475], 13); await p.until(`document.querySelector('${T('tour-header')} button')`, 8000, 'percorso in sospeso'); await sleep(1500); await p.tap(`${T('tour-header')} button.flex-1`); await sleep(900); scatta('giornata-apri'); await p.until(`document.querySelector('${T('draw-done')}')`, 5000, 'pianificatore'); await pronto('percorso');
       const km = await testo('[data-planner-stats]');
       await p.tap('[data-planner-head]'); await sleep(500); await scheda('Profilo'); await p.until('document.querySelector("[data-planner-sheet] [data-profile-place]")', 6000, 'punti sul profilo'); await sleep(400); scatta('giornata-profilo');
+      // Stessi comandi della scheda traccia (31/12/2026): il confronto lascia due punti sulla mappa e si spegne
+      ok(await PULSANTINI(p) === 'track-places track-compare profile-colors', `pulsantini del profilo: ${await PULSANTINI(p)}`);
+      const dueSegni = () => p.js(`return{riga:!!document.querySelector('[data-profile-span]'),mappa:new Set(__mlMap.queryRenderedFeatures({layers:['ov-highlight-point']}).map(f=>JSON.stringify(f.properties))).size,punti:document.querySelectorAll('[data-planner-sheet] [data-profile-place]').length}`);
+      await p.tap('[data-tour="track-compare"]'); await sleep(600); let conf = await dueSegni(); ok(conf.riga && conf.mappa === 2, `confronto nel pianificatore: ${JSON.stringify(conf)}`); scatta('giornata-confronto');
+      await p.tap('[data-tour="track-compare"]'); await p.tap('[data-tour="track-places"]'); await sleep(500); conf = await dueSegni(); ok(!conf.riga && !conf.mappa && !conf.punti, `spento resta qualcosa: ${JSON.stringify(conf)}`); await p.tap('[data-tour="track-places"]'); await sleep(300);
       const colori = () => p.js(`return [...new Set([...document.querySelectorAll('[data-planner-sheet] [data-profile] svg path[stroke]')].map(e=>e.getAttribute('stroke')).filter(c=>c.startsWith('#')))].join()`), pend = await colori();
-      await p.js(`const b=()=>document.querySelector('[data-profile-colors]');if(/terreno/.test(b().getAttribute('aria-label')))b().click()`); await sleep(300); await p.js(`document.querySelector('[data-profile-colors]').click()`); await sleep(400); ok(await p.js('return !!document.querySelector("[data-floor-legend]")') && await colori() !== pend, 'il profilo non cambia colori per terreno'); scatta('giornata-fondo');
+      await p.js(`const b=()=>document.querySelector('[data-tour="profile-colors"]');if(/terreno/.test(b().getAttribute('aria-label')))b().click()`); await sleep(300); await p.js(`document.querySelector('[data-tour="profile-colors"]').click()`); await sleep(400); ok(await p.js('return !!document.querySelector("[data-floor-legend]")') && await colori() !== pend, 'il profilo non cambia colori per terreno'); scatta('giornata-fondo');
       await scheda('Dettagli'); await p.until('document.querySelector("[data-planner-details] [data-sleep]")', 8000, 'rifugi lungo il percorso'); await sleep(500); scatta('giornata-uno');
       ok(/Arrivo circa alle \d\d:\d\d/.test(await testo('[data-trip-day="1"]')), `arrivo: ${await testo('[data-trip-day="1"]')}`); ok(/%/.test(await testo('[data-floor]')), 'terreno assente');
       await p.until('document.querySelectorAll("[data-planner-weather] [data-weather-day] button, [data-planner-weather] .grid button").length===3', 20000, 'meteo in tre punti');
@@ -343,7 +352,7 @@ const S = {
   },
   /** Finestre che si riducono e si riaprono, tocco tra Cerca e 3D, info tenendo premuto nel pianificatore (richieste 54, 55, 57) */
   async finestre(p) {
-    const T = k => `[data-tour="${k}"]`, foto = process.env.FOTO, scatta = n => { if (foto) execFileSync('bash', ['-c', `"$LOCALAPPDATA/Android/Sdk/platform-tools/adb.exe" -d exec-out screencap -p > "${foto}/${n}.png"`]); };
+    const T = k => `[data-tour="${k}"]`;
     const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), metti = w => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:${JSON.stringify(w)},updatedAt:Date.now()}));await q(st('readwrite').put({key:'tour_loop_v1',value:false,updatedAt:Date.now()}))`));
     const dito = (type, x, y) => p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
     const trascina = async (x, y0, y1) => { await dito('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await dito('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(25); } await dito('touchEnd'); await sleep(450); };
@@ -418,8 +427,29 @@ const S = {
     return `3000 punti, ${t.stats.totalDistance.toFixed(1)} km, resta dopo il riavvio`;
   },
   /** Richieste 3, 9 e 10 del 27/12/2026: scheda a un terzo di schermo, due punti a confronto, punti sul profilo; tutto senza rete */
+  /** Scheda della traccia a più altezze (richiesta 55): si trascina, in fondo resta il nome, il tocco la riapre */
+  async 'traccia-altezze'(p) {
+    await p.reload(SENZA_RETE); p.errors.length = 0; await go(p, CANAZEI, 13);
+    const box = `document.querySelector('[data-track-sheet]')`;
+    await load(p, 'altezze.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=200;i++)s+='<trkpt lat="'+(46.4785+i*0.00009).toFixed(7)+'" lon="11.8130"><ele>'+(2100+i)+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+    const at = () => p.js(`const b=${box},r=b.getBoundingClientRect();return{size:b.dataset.trackSheet,h:+((innerHeight-r.top)/innerHeight).toFixed(2),y:r.top+10,sos:Math.round(r.top-document.querySelector('[data-map-side]').getBoundingClientRect().bottom)}`);
+    const swipe = async to => {
+      const { y } = await at(), end = to * await p.js('return innerHeight'), send = (type, v) => p.send('Input.dispatchTouchEvent', { type, touchPoints: v == null ? [] : [{ x: 190, y: v }] });
+      await send('touchStart', y); for (let i = 1; i <= 8; i++) { await send('touchMove', y + (end - y) * i / 8); await sleep(16); } await send('touchEnd'); await sleep(700);
+    };
+    const told = [];
+    let s = await at(); ok(s.size === 'third' && Math.abs(s.h - 0.33) < 0.03, `all'inizio: ${JSON.stringify(s)}`);
+    for (const [to, size, min, max] of [[0.98, 'low', 0.04, 0.12], [0.67, 'third', 0.3, 0.37], [0.33, 'mid', 0.6, 0.72], [0.02, 'full', 0.93, 1.01], [0.97, 'low', 0.04, 0.12]]) {
+      await swipe(to); s = await at(); ok(s.size === size && s.h >= min && s.h <= max, `trascinata a ${to}: ${JSON.stringify(s)}`); told.push(`${size} ${Math.round(s.h * 100)}%`);
+      if (size === 'low') { ok(s.sos >= 4 && s.sos < 40, `pulsanti a ${s.sos} px dalla scheda ridotta`); scatta('traccia-ridotta'); }
+    }
+    await p.tapXY(190, (await at()).y); await sleep(500); ok((await at()).size === 'third', 'il tocco non riapre la scheda');
+    await swipe(0.98); await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(700); ok(await p.js(`return ${box}.getBoundingClientRect().height<=2`), 'la X non chiude la scheda');
+    ok((await at()).size === 'third', 'riaperta resterebbe ridotta al nome');
+    ok(!p.errors.length, p.errors[0]); return told.join(', ');
+  },
   async 'scheda-traccia'(p) {
-    await p.js(`localStorage.removeItem('proexplorer_profile_places_v1')`); await p.reload(SENZA_RETE);
+    await p.js(`localStorage.setItem('proexplorer_profile_places_v2','0')`); await p.reload(SENZA_RETE);
     // Verso nord sopra il Passo Pordoi, 6 km: su 300 m fino al km 3, poi giù 300
     await load(p, 'scheda.gpx', `()=>{let s='<?xml version="1.0"?><gpx xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>';for(let i=0;i<=600;i++)s+='<trkpt lat="'+(46.4875+(i-300)*0.0000899322).toFixed(7)+'" lon="11.8130"><ele>'+(2239-Math.abs(300-i))+'</ele></trkpt>';return s+'</trkseg></trk></gpx>'}`);
     const sheet = `document.querySelector('[aria-label="Chiudi traccia"]').closest('.fixed')`;
@@ -448,20 +478,20 @@ const S = {
     const fit = await p.js(`const c=${sheet}.lastElementChild;return c.scrollHeight-c.clientHeight`); ok(fit <= 0, `con la differenza la scheda è tagliata di ${fit} px`);
     await drag([0.5, 0.5]); ok(!await span() && await marks() === 1, 'con un dito solo resta il confronto');
     // Intera: pulsanti sotto il profilo, un dito sposta il punto più vicino
-    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700);
-    const under = await p.js(`${FINGER}const b=document.querySelector('[data-profile]').getBoundingClientRect().bottom;return [...document.querySelectorAll('[data-tour="track-compare"] button,[data-tour="track-places"] button')].map(e=>{const h=finger(e).h,r=e.getBoundingClientRect();return {sotto:r.top>=b,h}})`);
-    ok(under.length === 2 && under.every(b => b.sotto && b.h >= 43), `pulsanti non sotto il profilo o troppo piccoli: ${JSON.stringify(under)}`);
+    await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(700); scatta('traccia-mezza');
+    // A due terzi il profilo e i suoi comandi si vedono senza scorrere
+    ok(await PULSANTINI(p) === 'track-places track-compare profile-colors', `pulsantini del profilo: ${await PULSANTINI(p)}`);
     // Tipo di profilo al posto di «Colori: sì/no» (30/12/2026): il fondo si trova anche in un GPX importato
-    await p.js(`const b=()=>document.querySelector('[data-profile-colors]');if(/terreno/.test(b().getAttribute('aria-label')))b().click()`); await sleep(300); await p.js(`document.querySelector('[data-profile-colors]').click()`); await p.until(`document.querySelector('[data-floor-legend]')||/non ha sentieri/.test(document.querySelector('[data-floor-note]')?.innerText)`, 15000, 'fondo della traccia importata');
-    await p.js(`document.querySelector('[data-profile-colors]').click()`); ok(await p.js(`return !!document.querySelector('[data-slope-legend]')`), 'tornando a Pendenza manca la legenda');
-    await p.tap('Confronta due punti'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
+    await p.js(`const b=()=>document.querySelector('[data-tour="profile-colors"]');if(/terreno/.test(b().getAttribute('aria-label')))b().click()`); await sleep(300); await p.js(`document.querySelector('[data-tour="profile-colors"]').click()`); await p.until(`document.querySelector('[data-floor-legend]')||/non ha sentieri/.test(document.querySelector('[data-floor-note]')?.innerText)`, 15000, 'fondo della traccia importata');
+    await p.js(`document.querySelector('[data-tour="profile-colors"]').click()`); ok(await p.js(`return !!document.querySelector('[data-slope-legend]')`), 'tornando a Pendenza manca la legenda');
+    await p.tap('[data-tour="track-compare"]'); await sleep(400); ok(await span(), 'il pulsante non apre il confronto');
     await drag([0.75, 0.999]); await drag([0.5, 0.001]); t = await span(); ok(/^6,0 km \+(29|30)\d m -(29|30)\d m .*media 0%/.test(t), `scheda intera: ${t}`);
     const over = await p.js(`return [...document.querySelector('[data-slope-legend]').children].filter(e=>e.scrollWidth>e.clientWidth+1).map(e=>e.innerText)`); ok(!over.length, `legenda accavallata: ${over}`);
     // «Taglia» non deve prendere un punto messo dal confronto
     await p.tap('Taglia'); await sleep(500); ok(!await p.js(`return /Taglio a/.test(document.body.innerText)`) && !await span() && await marks() === 0, '«Taglia» usa il punto del confronto');
     await p.tap('Taglia'); await sleep(300);
     // Punti sul profilo: il passo sta al km 3, e restano nella scheda ridotta
-    await p.tap('Punti sul percorso'); await p.until(`document.querySelector('[data-profile-place="saddle"]')`, 15000, 'Passo Pordoi sul profilo');
+    await p.tap('[data-tour="track-places"]'); await p.until(`document.querySelector('[data-profile-place="saddle"]')`, 15000, 'Passo Pordoi sul profilo');
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').closest('.w-full').parentElement.click()`); await sleep(600);
     const km = await p.js(`return [...document.querySelectorAll('[data-profile-place]')].map(e=>[e.dataset.profilePlace,+e.dataset.km])`);
     ok(km.some(([k, d]) => k === 'saddle' && Math.abs(d - 3) < 0.15), `punti: ${JSON.stringify(km)}`);
@@ -605,7 +635,7 @@ const S = {
     await p.reload(SENZA_RETE); await p.tap('[data-tour="trails"]'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await sleep(1000);
     await intera(); await p.tap('Annulla'); await sleep(1500); ok(JSON.stringify(await linea()) === JSON.stringify(prima), 'dopo il riavvio «Annulla» non rimette l\'originale');
     // Solo tra due punti: l'inizio e la fine non si toccano
-    await p.tap('Confronta due punti'); await sleep(400); await p.tap('Ripara'); await pronta(); await p.tap('Usa quella verde'); await sleep(1500);
+    await p.tap('[data-tour="track-compare"]'); await sleep(400); await p.tap('Ripara'); await pronta(); await p.tap('Usa quella verde'); await sleep(1500);
     const pezzo = await linea(), uguali = (a, b, n) => JSON.stringify(a.slice(0, n)) === JSON.stringify(b.slice(0, n));
     ok(uguali(pezzo, prima, 20) && uguali([...pezzo].reverse(), [...prima].reverse(), 20) && JSON.stringify(pezzo) !== JSON.stringify(prima), 'il tratto scelto non è rispettato');
     await p.js(setTracks([])); await p.reload(); ok(!p.errors.length, p.errors[0]);
@@ -826,7 +856,7 @@ const S = {
     await p.js(setTracks([])); await p.reload();
     await rec('feed', { fixes: [] });
     await p.tap('[data-tour="trails"]'); await p.until(`document.querySelector('[data-record-start]')`, 4000, 'pulsante Registra'); await sleep(400); await p.tap('[data-record-start]');
-    await p.until(`${card}.includes('In attesa del GPS')`, 6000, 'barra dell\'uscita');
+    await p.until(`/In attesa del GPS|Posizione spenta/.test(${card})`, 6000, 'barra dell\'uscita'); // i punti li dà la prova: la posizione del telefono può restare spenta
     let s = await walk(0, 100);
     ok(Math.abs(s.meters - 594) < 12 && Math.abs(s.up - 99) < 4, `100 punti: ${Math.round(s.meters)} m, salita ${Math.round(s.up)}`);
     await p.until(`${card}.includes('0,6 km')`, 4000, 'distanza nella barra');
@@ -1738,6 +1768,32 @@ const S = {
     } finally { await p.js(`${JSON.stringify([[KEY, saved]])}.forEach(([k,v])=>v===null?localStorage.removeItem(k):localStorage.setItem(k,v))`); await p.reload(); }
   },
   /** Difetto 182: una parola generica vale come tipo, i più vicini per primi; un nome vero si cerca come prima */
+  /** Bagni e servizi (richiesta 49): categoria in cima, tutti sulla mappa, tocco e pressione aprono la scheda; anche senza rete */
+  async servizi(p) {
+    await p.reload(SENZA_RETE); p.errors.length = 0; await go(p, CANAZEI, 14); await sleep(600);
+    const write = q => p.js(`const i=document.activeElement.tagName==='INPUT'?document.activeElement:document.querySelector('input[type=text],input[type=search]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(i,${JSON.stringify(q)});i.dispatchEvent(new Event('input',{bubbles:true}))`);
+    const dito = (type, q) => p.send('Input.dispatchTouchEvent', { type, touchPoints: q ? [{ x: q.x, y: q.y, id: 1 }] : [] });
+    const told = [];
+    await p.tap('[data-tour="search"]'); await sleep(700);
+    for (const [q, kind] of [['farmacia', 'pharmacy'], ['bancomat', 'bank'], ['fermata', 'bus'], ['bagno', 'toilets']]) {
+      await write(q); await p.until(`document.querySelector('[data-found-row]')`, 8000, `categoria di «${q}»`); await sleep(500);
+      const r = await p.js(`return{riga:document.querySelector('[data-found-row]').innerText.replace(/\\s+/g,' '),icone:[...document.querySelectorAll('[data-poi-row] [data-kind-icon]')].slice(0,8).map(e=>e.dataset.kindIcon)}`);
+      ok(r.icone.length === 8 && r.icone.every(k => k === kind), `«${q}»: ${JSON.stringify(r)}`); told.push(r.riga);
+    }
+    scatta('servizi-ricerca');
+    await p.tap('[data-found-row]'); await p.until(`document.querySelector('[data-found-chip]')`, 5000, 'categoria sulla mappa'); await sleep(2500);
+    const shown = () => p.js(`const m=__mlMap,c=m.getContainer().getBoundingClientRect();return[...new Map(m.queryRenderedFeatures({layers:['ov-found']}).map(f=>[f.properties.id,m.project(f.geometry.coordinates)])).values()].map(q=>({x:q.x+c.x,y:q.y+c.y})).filter(q=>q.y>150&&q.y<innerHeight-170&&q.x>60&&q.x<innerWidth-60)`);
+    let at = await shown(); ok(at.length >= 1, 'nessun bagno sulla mappa'); scatta('servizi-mappa');
+    // Stesso posto, stessa scheda: tocco e pressione lunga
+    for (const hold of [40, 700]) {
+      at = await shown(); await dito('touchStart', at[0]); await sleep(hold); await dito('touchEnd'); await p.until(`/Bagno pubblico/.test(document.querySelector('[data-point-card]')?.innerText)`, 5000, hold > 100 ? 'scheda tenendo premuto' : 'scheda col tocco');
+      await p.until(`/\\d{3,4} m/.test(document.querySelector('[data-point-card]').innerText)`, 8000, 'quota dal rilievo'); if (hold < 100) scatta('servizi-scheda');
+      back(); await sleep(700);
+    }
+    ok(await p.js(`return !!document.querySelector('[data-found-chip]')`), 'chiudendo la scheda la categoria sparisce');
+    back(); await sleep(600); ok(!await p.js(`return document.querySelector('[data-found-chip]')`) && !(await shown()).length, 'Indietro non toglie la categoria');
+    ok(!p.errors.length, p.errors[0]); return told.join('; ');
+  },
   async 'ricerca-tipo'(p) {
     await p.reload(); p.errors.length = 0; await go(p, CANAZEI, 13); await sleep(600);
     await p.tap('[data-tour="search"]'); await sleep(700);

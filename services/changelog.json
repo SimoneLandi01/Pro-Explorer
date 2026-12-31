@@ -1,4 +1,11 @@
 [
+  { "version": "1.14.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Cerca «bagno», «farmacia», «bancomat» o altri servizi: vedi i più vicini e, con un tocco, tutti sulla mappa. Anche senza rete."],
+    ["nuovo", "Anche rifugi, laghi, cime e gli altri tipi cercati si mostrano tutti insieme sulla mappa. La X in alto li toglie."],
+    ["nuovo", "La scheda della traccia si trascina a più altezze: solo il nome, un terzo, due terzi, tutto schermo. Abbassandola non si chiude più."],
+    ["migliorato", "Sotto ogni profilo ci sono gli stessi tre pulsantini: punti sul percorso, confronto tra due punti, colori. Anche nel pianificatore e nei giri proposti."],
+    ["migliorato", "Una traccia mostra subito i punti lungo il percorso: il pulsantino con la montagna li nasconde."]
+  ] },
   { "version": "1.13.0", "date": "2026-12-31", "changes": [
     ["nuovo", "Meteo a 7 giorni: una riga per giorno, toccala per vederla ora per ora con vento, raffiche, zero termico e neve."],
     ["nuovo", "Il pannello del pianificatore è largo come lo schermo e si trascina: ridotto, due terzi o tutto schermo."],

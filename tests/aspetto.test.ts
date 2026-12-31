@@ -22,8 +22,8 @@ describe('formati', () => {
 
 describe('elementi uguali in tutta l\'app', () => {
   it('una X sola, in PanelUi: le altre non chiudono, tolgono qualcosa', () => {
-    // SearchOverlay: cancella il testo
-    const allowed = ['components/PanelUi.tsx', 'components/SearchOverlay.tsx'];
+    // SearchOverlay: cancella il testo. FoundChip: toglie dalla mappa la categoria cercata
+    const allowed = ['components/PanelUi.tsx', 'components/SearchOverlay.tsx', 'components/FoundChip.tsx'];
     const found = lines.filter(l => /<X /.test(l.text)).map(l => l.f);
     expect(found.sort()).toEqual([...allowed].sort());
   });

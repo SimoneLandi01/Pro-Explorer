@@ -43,9 +43,9 @@ describe('dati del punto', () => {
     expect(poiToPoint(p, null, false).facts?.slice(0, 3).map(f => f.label)).toEqual(['Posti letto', 'Orari', 'Telefono']); // scheda piccola: le prime righe
     const html = page(p);
     expect(html).toContain('href="tel:+390471000000"');
-    expect(html).toContain('conferma con il rifugio');
+    expect(html).toContain('conferma prima di partire');
     expect(html).not.toContain('Accesso privato/chiavi');
-    expect(page(hut())).not.toContain('conferma con il rifugio');
+    expect(page(hut())).not.toContain('conferma prima di partire');
   });
   it('rifugio: valori sconosciuti o vuoti non diventano righe; numeri esteri senza lo zero italiano', () => {
     expect(labels(hut({ winter_room: 'boh', fee: 'unknown', access: 'yes', beds: '0', capacity: 'no', email: 'niente' }))).toEqual(['Acqua', 'Stufa']);

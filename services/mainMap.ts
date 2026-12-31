@@ -168,6 +168,7 @@ export const OVERLAY = {
   target: 'ov-target',
   repair: 'ov-repair',
   huts: 'ov-huts',
+  found: 'ov-found',
   highlight: 'ov-highlight',
 } as const;
 
@@ -236,9 +237,9 @@ export function ensureOverlayLayers(map: maplibregl.Map) {
     filter: ['==', ['geometry-type'], 'Point'],
     paint: {
       'circle-radius': ['case', ['boolean', ['get', 'spot'], false], 6, 15],
-      'circle-color': '#e11d48',
+      'circle-color': ['coalesce', ['get', 'fill'], '#e11d48'],
       'circle-opacity': ['case', ['boolean', ['get', 'spot'], false], 0.95, 0.2],
-      'circle-stroke-color': ['case', ['boolean', ['get', 'spot'], false], '#ffffff', '#e11d48'],
+      'circle-stroke-color': ['case', ['boolean', ['get', 'spot'], false], ['coalesce', ['get', 'ring'], '#ffffff'], '#e11d48'],
       'circle-stroke-width': ['case', ['boolean', ['get', 'spot'], false], 2.5, 2],
     },
   }, labels);
@@ -331,6 +332,15 @@ function addHutLayers(add: (layer: LayerSpecification, below?: string) => void, 
     },
     paint: { 'text-color': '#5a4632', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
   }, below);
+  // Categoria cercata («bagni») mostrata tutta sulla mappa: sopra gli altri simboli, ogni posto col suo
+  add({
+    id: 'ov-found', type: 'symbol', source: OVERLAY.found,
+    layout: {
+      'icon-image': ['get', 'image'], 'icon-size': ['interpolate', ['linear'], ['zoom'], 8, 0.6, 13, 0.85, 16, 1], 'icon-padding': 0, 'symbol-sort-key': ['get', 'order'],
+      'text-field': ['step', ['zoom'], '', 14.5, ['get', 'name']] as ExpressionSpecification, 'text-font': ['Noto Sans Regular'], 'text-size': 10, 'text-anchor': 'top', 'text-offset': [0, 1], 'text-optional': true, 'text-max-width': 8,
+    },
+    paint: { 'text-color': '#37474f', 'text-halo-color': '#ffffff', 'text-halo-width': 1.4 },
+  });
 }
 
 /** I rifugi stanno sopra le icone dei punti e i nomi di strade, sotto cime e paesi. */

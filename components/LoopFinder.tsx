@@ -31,7 +31,7 @@ export interface LoopFinderProps {
   /** Per segnare cime, rifugi e acqua sul profilo del giro scelto */
   pois?: POI[];
   favorites?: Set<string>;
-  onProfilePoint?: (p: ProfilePoint | null) => void;
+  onProfilePoint?: (p: ProfilePoint | null, second?: ProfilePoint | null, held?: boolean) => void;
   /** Altezza del pannello: trovati i giri si abbassa per far vedere la mappa, «Cambia» lo riapre tutto */
   size?: SheetSize;
   onSize?: (s: SheetSize) => void;
@@ -131,7 +131,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
             );
           })}
         </div>
-        {shown && <div data-loop-profile className="mt-2"><RouteProfile key={loops[selected]?.key} points={shown.points} segments={shown.segments} totalSeconds={shown.stats.totalTimeSeconds} heightClass="h-24" onHover={onProfilePoint} places={places} favorites={favorites} /></div>}
+        {shown && <div data-loop-profile className="mt-2"><RouteProfile key={loops[selected]?.key} points={shown.points} segments={shown.segments} totalSeconds={shown.stats.totalTimeSeconds} heightClass="h-24" eleUnknown={shown.profileUnknown} onHover={onProfilePoint} places={places} favorites={favorites} /></div>}
         {noMore ? <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">Non ce ne sono altri così da qui.</p> : loops.length < 3 && <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">{seen.current.length > loops.length ? 'Altri così da qui non ce ne sono. Con «Cambia» e una nuova ricerca tornano i primi.' : <>{loops.length === 1 ? 'Da qui trovo solo questo' : 'Da qui trovo solo questi'}: per averne altri cambia misura, difficoltà o partenza.</>}</p>}
       </div>
         {/* Pannello ridotto: un giro alla volta, con la mappa libera */}

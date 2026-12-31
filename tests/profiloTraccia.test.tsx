@@ -51,11 +51,17 @@ describe('due punti a confronto', () => {
     const html = renderToStaticMarkup(<RouteProfile points={north(6, () => 0)} totalSeconds={7200} index={100} pair={400} />);
     expect(html.match(/data-profile-span.*?<\/div>/)![0]).not.toMatch(/%|\d m</);
   });
-  it('il pianificatore non ha il confronto; ha i punti lungo il percorso (proprietario, 30/12/2026)', () => {
+  it('stessi comandi su ogni profilo, piccoli e sotto il grafico; nella scheda ridotta bastano le dita (proprietario, 31/12/2026)', () => {
     const html = renderToStaticMarkup(<RouteProfile points={north(2, () => 1000)} totalSeconds={60} />);
     expect(html).toContain('tieni premuto'); expect(html).toContain('&gt;30%');
     expect(html).not.toMatch(/data-profile-(span|place|cursor)/);
-    expect(readFileSync('components/PlannerBar.tsx', 'utf8')).not.toMatch(/\bpair=/);
+    const pills = (p: object) => [...renderToStaticMarkup(<RouteProfile points={north(2, () => 1000)} totalSeconds={60} places={[]} findSegments={async () => null} {...p} />).matchAll(/<button[^>]*data-tour="([^"]+)"/g)].map(m => m[1]);
+    expect(pills({})).toEqual(['track-places', 'track-compare', 'profile-colors']); // pianificatore e giri proposti
+    expect(pills({ index: null, onPair: () => {} })).toEqual(['track-places', 'track-compare', 'profile-colors']); // traccia
+    const all = renderToStaticMarkup(<RouteProfile points={north(2, () => 1000)} totalSeconds={60} places={[]} />); expect(all.indexOf('data-profile-pills')).toBeGreaterThan(all.indexOf('</svg>'));
+    expect(pills({ index: null })).toEqual(['track-places', 'profile-colors']); // mentre si taglia conta un punto solo
+    expect(pills({ index: null, onPair: () => {}, compact: true })).toEqual([]);
+    for (const f of ['TrackPanel', 'PlannerBar', 'LoopFinder']) expect(readFileSync(`components/${f}.tsx`, 'utf8')).not.toMatch(/label="(Confronta due punti|Punti sul percorso)"/);
   });
 });
 

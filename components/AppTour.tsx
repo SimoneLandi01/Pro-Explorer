@@ -47,6 +47,7 @@ const V41 = '1.10.0';
 const V42 = '1.11.0';
 const V43 = '1.12.0';
 const V44 = '1.13.0';
+const V45 = '1.14.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -85,6 +86,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Ti mostro le cose principali. Ogni menu ha poi la sua guida, che parte la prima volta che lo apri. Puoi saltare quando vuoi e rivedere tutto dalle Impostazioni.' },
     { id: 'layout-v42', since: V42, title: 'Pulsanti spostati',
       text: 'Più mappa libera ai lati. In alto: Lista, Cerca, 3D e Filtri, con Sport e Percorsi subito sotto. In basso a destra: Mappe, posizione, + e −. In basso a sinistra: SOS, sopra il meteo.' },
+    { id: 'search.services', since: V45, target: 'search', title: 'Bagni e servizi',
+      text: 'Scrivi «bagno», «farmacia», «bancomat», «benzina», «autobus» o «alimentari»: la riga arancione li mostra tutti sulla mappa. Tocca un simbolo per la scheda, la X in alto li toglie. Funziona anche senza rete.' },
     { id: 'search.button', since: V41, target: 'search', title: 'Cerca',
       text: 'La ricerca ora è un pulsante, uguale su Mappa e Lista: luoghi, cime, rifugi e bivacchi. Puoi anche incollare coordinate GPS (gradi decimali o gradi-minuti-secondi). Senza rete compare qui accanto una targhetta: toccala per sapere che cosa funziona.' },
     { id: 'list', since: V, target: 'list', title: 'Mappa o lista',
@@ -193,12 +196,14 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Apre la previsione di Meteoblue per lo stesso punto: se le due non vanno d\'accordo, il tempo è incerto.' },
   ],
   track: [
+    { id: 'track.sizes', since: V45, title: 'Scheda a più altezze',
+      text: 'Trascina la maniglia: solo il nome, un terzo, due terzi o tutto schermo. Abbassandola non si chiude più: per chiuderla c\'è la X.' },
     { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',
-      text: 'Accende due punti sul profilo, da trascinare: sopra il profilo leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
+      text: 'Il pulsantino con la freccia doppia accende due punti sul profilo, da trascinare; oppure appoggia due dita. Vale per tracce, percorsi e giri proposti. Sopra il profilo leggi distanza, salita, discesa, tempo e pendenza media tra i due.' },
     { id: 'track.colors', since: V43, target: 'profile-colors', title: 'Colori del profilo',
       text: 'Un tocco cambia i colori: «Pendenza» per quanto è ripido, «Terreno» per asfalto, carrareccia, sentiero, roccia o ferrata. Il terreno viene dai sentieri della mappa Montagna scaricata: fuori sentiero resta grigio.' },
     { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
-      text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
+      text: 'Il pulsantino con la montagna mostra o nasconde cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
     { id: 'track.follow', since: V37, target: 'track-follow', title: 'Segui un percorso',
       text: 'Registra l\'uscita e ti dice quanto manca. Se ti allontani dalla traccia il telefono suona e vibra. La distanza si sceglie in Impostazioni → Registrazione.' },
     { id: 'track.export', since: '1.9.11', target: 'track-export', title: 'Esporta GPX',

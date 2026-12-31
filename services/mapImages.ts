@@ -3,7 +3,7 @@
 // disegnano su un canvas. Tutto pronto prima di creare la mappa, poi aggiunto a ogni stile.
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine } from 'lucide-react';
+import { Backpack, Banknote, Fuel, HeartPulse, Hospital, Pill, PlugZap, ShoppingCart, Droplet, Droplets, Caravan, Binoculars, Bus, CableCar, Mountain, Signpost, Pickaxe, Wind, CircleParking, UtensilsCrossed, Umbrella, Info, Coffee, Wine, Bed, Toilet, Church, RadioTower, Phone, Waves, MapPin, Building2, Landmark, LayoutGrid, Crosshair, Footprints, Route, Snowflake, Soup, TrainFront, TreePine } from 'lucide-react';
 import type { Map as MlMap } from 'maplibre-gl';
 import { COMMON_SIGN, SIGN_PREFIX, trailSignSvg } from './trailSign.ts';
 
@@ -92,6 +92,15 @@ const PLACE_ICONS: Record<string, { icon: typeof Droplet; color: string }> = {
   track: { icon: Route, color: '#546e7a' },
   piste: { icon: Snowflake, color: '#1565c0' },
   train: { icon: TrainFront, color: '#2f5fb3' },
+  // Servizi della ricerca (services/publicServices.ts)
+  pharmacy: { icon: Pill, color: '#2e7d32' },
+  bank: { icon: Banknote, color: '#00695c' },
+  groceries: { icon: ShoppingCart, color: '#ad1457' },
+  defibrillator: { icon: HeartPulse, color: '#c62828' },
+  fuel: { icon: Fuel, color: '#4e342e' },
+  charging: { icon: PlugZap, color: '#00838f' },
+  hospital: { icon: Hospital, color: '#c62828' },
+  sports: { icon: Backpack, color: '#6a1b9a' },
   reserve: { icon: TreePine, color: '#2e7d32' },
 };
 /** Punti dell'app e dei Filtri: lo stesso disegno della mappa, col colore del loro filtro (proprietario, 27/12/2026: tavolo e binocolo ovunque) */
@@ -210,6 +219,20 @@ export const prepareMapImages = (): Promise<void> => {
     })();
   }
   return ready;
+};
+
+/** Risultati di una ricerca sulla mappa: il simbolo di sempre in un tondo cerchiato d'arancione, per distinguerli da quelli già disegnati */
+export const kindImage = (kind: string) => `found-${kind}`;
+const foundSvg = (kind: string) => {
+  const { color, paths } = poiGlyph(kind);
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="0 0 36 36"><circle cx="18" cy="18" r="16" fill="#fff" stroke="#ea580c" stroke-width="2.5"/><g transform="translate(8.4 8.4) scale(.8)" fill="none" stroke="${color}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${paths}</g></svg>`;
+};
+export const loadKindImages = async (map: MlMap, kinds: string[]): Promise<void> => {
+  await Promise.all(kinds.map(async kind => {
+    const id = kindImage(kind);
+    if (!cache.has(id)) cache.set(id, await loadSvg(foundSvg(kind)));
+    if (!map.hasImage(id)) map.addImage(id, cache.get(id) as any, { pixelRatio: 2 });
+  }));
 };
 
 /** Trama della mappa come immagine per una pagina; vuota se la mappa non è ancora stata preparata */

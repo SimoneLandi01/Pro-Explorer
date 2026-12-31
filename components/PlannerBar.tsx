@@ -65,7 +65,7 @@ export interface PlannerBarProps {
   onRemove: (index: number) => void;
   onToggleStraight: (index: number) => void;
   onShow: (stop: TourWaypoint) => void;
-  onProfilePoint: (p: ProfilePoint | null) => void;
+  onProfilePoint: (p: ProfilePoint | null, second?: ProfilePoint | null, held?: boolean) => void;
   onNight: (index: number | null) => void;
   /** «Dettagli»: partenza, meteo, acqua, rifugi e notte */
   details: Omit<PlannerDetailsProps, 'route' | 'stops' | 'loop' | 'places' | 'points'>;
@@ -222,7 +222,7 @@ export default function PlannerBar(props: PlannerBarProps) {
               ) : st && route && route.points.length >= 2 ? (
                 <div className={computing ? 'opacity-50' : ''}>
                   <div data-tour="planner-profile">
-                    <RouteProfile points={route.points} segments={route.segments} totalSeconds={st.totalTimeSeconds} heightClass="h-28" onHover={props.onProfilePoint} places={shownRoute === route ? places : undefined} favorites={props.favorites} />
+                    <RouteProfile points={route.points} segments={route.segments} totalSeconds={st.totalTimeSeconds} heightClass="h-28" eleUnknown={route.profileUnknown} onHover={props.onProfilePoint} places={shownRoute === route ? places : undefined} favorites={props.favorites} />
                   </div>
                   <dl className="mt-3 grid grid-cols-2 gap-x-3">
                     <div><dt className="text-xs text-zinc-400">Quota</dt><dd className="text-sm font-bold text-zinc-100">{route.profileUnknown ? '–' : `${st.minElevation}–${st.maxElevation} m`}</dd></div>

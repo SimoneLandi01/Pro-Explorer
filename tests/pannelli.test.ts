@@ -15,6 +15,13 @@ describe('pannello trascinato', () => {
     expect(snapSize('mid', 300, H, -40)).toBe('low');
     expect(snapSize('full', 600, H, 30)).toBe('full');
   });
+  it('scheda della traccia: anche un terzo, e in fondo resta il nome, non si chiude', () => {
+    const T = { low: 0, third: 200, mid: 420, full: 640 };
+    expect(snapSize('third', 230, T, 30)).toBe('mid');
+    expect(snapSize('third', 170, T, -30)).toBe('low');
+    expect(snapSize('low', 0, T, -40)).toBe('low');
+    expect(snapSize('full', 190, T, -450)).toBe('third');
+  });
 });
 
 it('distanza del tocco dalla linea di un giro, non solo dai suoi punti', () => {

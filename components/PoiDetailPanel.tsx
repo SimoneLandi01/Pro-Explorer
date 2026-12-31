@@ -110,7 +110,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
           </dl>
         )}
 
-        {poi.hours && <p className="-mt-1 text-xs text-zinc-400">Orari scritti da volontari: conferma con il rifugio prima di partire.</p>}
+        {poi.hours && <p className="-mt-1 text-xs text-zinc-400">Orari scritti da volontari: conferma prima di partire.</p>}
         {contacts.length > 0 && (
           <div data-contacts className="grid grid-cols-2 gap-2">
             {contacts.map(f => (

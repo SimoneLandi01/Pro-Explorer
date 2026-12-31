@@ -132,9 +132,9 @@ describe('profilo colorato per terreno', () => {
   });
   it('un solo pulsantino cambia i colori, pendenza o terreno; senza sentieri non c\'è (proprietario, 31/12/2026)', () => {
     const html = (p: object) => renderToStaticMarkup(<RouteProfile points={line} totalSeconds={100} {...p} />);
-    expect(html({})).not.toContain('data-profile-colors');
-    const on = html({ findSegments: async () => null }); expect(on.match(/<button/g)).toHaveLength(1); expect(on).toMatch(/Colori del profilo: pendenza/);
-    expect(html({ findSegments: async () => null, compact: true })).not.toContain('data-profile-colors');
+    expect(html({})).not.toContain('profile-colors');
+    const on = html({ findSegments: async () => null }); expect(on).toMatch(/Colori del profilo: pendenza/);
+    expect(html({ findSegments: async () => null, compact: true })).not.toContain('profile-colors');
   });
 });
 

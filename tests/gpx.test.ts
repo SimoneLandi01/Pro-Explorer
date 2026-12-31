@@ -43,7 +43,7 @@ const read = (text: string, name = 'giro.gpx') => {
     setTracks: (f: (p: LoadedTrack[]) => LoadedTrack[]) => { tracks = f(tracks); },
     FileReader: class { onload: any; readAsText(f: any) { this.onload({ target: { result: f.text } }); } },
     console: { error: nop },
-    ...Object.fromEntries(['setFocusedTrackId', 'setFilterByTrack', 'setIsTrackPanelOpen', 'setIsTrackPanelExpanded',
+    ...Object.fromEntries(['setFocusedTrackId', 'setFilterByTrack', 'setIsTrackPanelOpen', 'setTrackSize',
       'setIsTrailsMenuOpen', 'setIsSettingsOpen', 'setIsSidebarOpen', 'setIsDetailPanelOpen', 'centerOnTrack'].map(k => [k, nop])),
   };
   const fn = new Function(...Object.keys(env), `${code}\nreturn loadGpxFile;`)(...Object.values(env));
