@@ -1,5 +1,5 @@
 // Lista dei punti (richiesta 44, 1.9.29): prima quelli inquadrati nella mappa, poi gli altri, sempre dal più vicino, con la stessa riga e la stessa partenza della ricerca.
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ArrowUpDown, Check, ChevronDown, Heart } from 'lucide-react';
 import { enrichPoiWithOsmAndMeta } from '../services/localSearch.ts';
 import type { POI } from '../types.ts';
@@ -36,7 +36,10 @@ export function groupPois(sorted: POI[], first: POI | null, view: MapView | null
   return groups.filter(g => g.pois.length).map(g => { const at = before; before += g.pois.length; return { ...g, before: at }; });
 }
 
-export default function PoiList({ pois, position, center, mapShape, first, firstAt, orderOpen, setOrderOpen, anyType, favorites, highlightedId, onOpen, toggleFavorite, openFilters }: {
+export default function PoiList({ top, pois, position, center, mapShape, first, firstAt, orderOpen, setOrderOpen, anyType, favorites, highlightedId, onOpen, toggleFavorite, openFilters }: {
+  key?: React.Key;
+  /** Sopra l'elenco: i pulsanti tolti dalla mappa */
+  top?: React.ReactNode;
   pois: POI[];
   /** Dove si trova il telefono, se si sa; altrimenti si parte dal centro della mappa */
   position: LatLng | null;
@@ -83,6 +86,15 @@ export default function PoiList({ pois, position, center, mapShape, first, first
   }, []);
 
   const page = useRef<HTMLDivElement>(null);
+  // Comincia subito sotto i pulsanti in alto, e più giù se sotto c'è l'uscita in corso o un percorso da riprendere
+  const [below, setBelow] = useState(64); // poi si misura
+  useLayoutEffect(() => {
+    const header = page.current?.closest('main')?.querySelector<HTMLElement>(':scope > header');
+    if (!header) return;
+    const set = () => setBelow(header.offsetTop + header.offsetHeight + 6), watch = new ResizeObserver(set);
+    set(); watch.observe(header);
+    return () => watch.disconnect();
+  }, []);
   useEffect(() => { if (firstAt) page.current?.scrollTo(0, 0); }, [firstAt]);
 
   // La bussola ridisegna l'app più volte al secondo: le righe si rifanno solo se cambia quello che mostrano
@@ -116,7 +128,8 @@ export default function PoiList({ pois, position, center, mapShape, first, first
 
   return (
     <div ref={page} data-poi-list className="h-full w-full touch-scroll overflow-y-auto bg-zinc-950">
-      <div className="mx-auto min-h-full max-w-3xl pb-32 pt-28">
+      <div style={{ paddingTop: below }} className="mx-auto min-h-full max-w-3xl pb-32">
+        {top}
         {total > 0 ? (
           <div className="px-4 pb-3">
             <div className="flex min-h-11 items-center justify-between gap-3">

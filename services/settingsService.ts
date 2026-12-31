@@ -12,6 +12,7 @@ import { POI, POIType, Exposure } from '../types.ts';
 import { fmtNum } from '../utils/poiText.ts';
 import type { RecordMode } from './recorder.ts';
 import { ALL_ALERTS, type AlertKind } from './weatherAlerts.ts';
+import { cleanLayout, DEFAULT_LAYOUT, type LayoutChoices } from './layoutChoices.ts';
 
 export type UserPacePreset = 'relaxed' | 'standard' | 'fast' | 'trail_running' | 'custom';
 
@@ -64,6 +65,8 @@ export interface UserAppSettings {
   weatherAlertAvalanche: boolean;
   /** Posto del widget (services/homeWidget.ts): '' = il primo dell'elenco, 'qui' = vicino a te. */
   widgetPlace: string;
+  /** Pulsanti della mappa, numeri delle schede e schermata di partenza (services/layoutChoices.ts). */
+  layout: LayoutChoices;
 }
 
 export interface SavedStartupMapState {
@@ -188,6 +191,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   weatherAlertHere: false,
   weatherAlertAvalanche: true,
   widgetPlace: '',
+  layout: DEFAULT_LAYOUT,
 };
 
 export const loadUserSettings = (): UserAppSettings => {
@@ -228,6 +232,7 @@ export const loadUserSettings = (): UserAppSettings => {
       bodyWeightKg: Math.max(35, Math.min(160, Number(parsed.bodyWeightKg) || 75)),
       backpackWeightKg: Math.max(0, Math.min(45, Number(parsed.backpackWeightKg) ?? 8)),
       mobileOperator: NETWORKS.some(n => n.id === parsed.mobileOperator) ? parsed.mobileOperator : '',
+      layout: cleanLayout(parsed.layout),
     };
   } catch {
     return { ...DEFAULT_USER_SETTINGS };

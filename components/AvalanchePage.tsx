@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, ArrowUpRight, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import {
-  ASPECT_LABELS, type AvalancheData, type BulletinSet, DANGER_COLORS, DANGER_LABELS, type DangerLevel, type DangerRating, type MicroRegionBulletin, PROBLEM_LABELS,
+  ASPECT_LABELS, type AvalancheData, type BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, type DangerLevel, type DangerRating, type MicroRegionBulletin, PROBLEM_LABELS,
   checkSlopeAgainstBulletin, currentBulletinFor, elevationLabel, findMicroRegionId, frequencyLabel, isBulletinExpired, nextBulletinFor, officialBulletinUrl, periodLabel, zoneCenter,
 } from '../services/avalancheService.ts';
 import { type DayDanger, HISTORY_DAYS, dayOf, highLow, loadHistory, savedHistory } from '../services/avalancheHistory.ts';
@@ -60,13 +60,27 @@ function periods(ratings: DangerRating[]): { label: string; ratings: DangerRatin
 
 /** La montagna divisa alla quota del bollettino, con il colore del grado sopra e sotto */
 function DangerMountain({ ratings }: { ratings: DangerRating[] }) {
-  const [high, low] = highLow(ratings), split = ratings.some(r => r.lower != null || r.upper != null || r.lowerTreeline || r.upperTreeline);
+  const [high, below] = highLow(ratings), low = ratings.some(r => r.lower != null || r.upper != null || r.lowerTreeline || r.upperTreeline) ? below : high;
   return (
     <svg width="92" height="62" viewBox="0 0 92 62" className="shrink-0" aria-hidden="true">
       <path d="M46 3 L62 29 H30 Z" fill={DANGER_COLORS[high]} />
-      <path d="M29 31 H63 L82 60 H10 Z" fill={DANGER_COLORS[split ? low : high]} />
+      <path d="M29 31 H63 L82 60 H10 Z" fill={DANGER_COLORS[low]} />
       <text x="46" y="25" textAnchor="middle" fontSize="13" fontWeight="900" fill={high === 5 ? '#fff' : '#000'}>{high || '–'}</text>
-      <text x="46" y="51" textAnchor="middle" fontSize="13" fontWeight="900" fill={(split ? low : high) === 5 ? '#fff' : '#000'}>{(split ? low : high) || '–'}</text>
+      <text x="46" y="51" textAnchor="middle" fontSize="13" fontWeight="900" fill={low === 5 ? '#fff' : '#000'}>{low || '–'}</text>
+    </svg>
+  );
+}
+/** Segnale del grado, libero sulla mappa (proprietario: «bello anche senza il quadrato nero»): rombo con montagna e numero, sotto
+ *  cinque trattini accesi fino al grado. Il bordo scuro lo stacca da neve, prati e satellite */
+export function DangerSign({ level }: { level: DangerLevel }) {
+  const color = level ? DANGER_COLORS[level] : DANGER_EXPIRED;
+  return (
+    <svg data-danger={level} width="44" height="50" viewBox="-1 -1 42 48" className="drop-shadow-md" aria-hidden="true">
+      <path d="M20 2 L37.5 19 L20 36 L2.5 19 Z" fill={color} stroke="#18181b" strokeWidth="3" strokeLinejoin="round" />
+      <path d="M20 2 L37 18.5 H3 Z" fill="#18181b" />
+      <path d="M20 3 L26.5 9.3 L23 11.6 L20 9 L17 11.6 L13.5 9.3 Z" fill="#fff" />
+      <text x="20" y="31" textAnchor="middle" fontSize="13.5" fontWeight="900" fill={level === 5 ? '#fff' : '#000'}>{level || '–'}</text>
+      {[1, 2, 3, 4, 5].map(n => <rect key={n} x={n * 8 - 7.5} y="40.5" width="7" height="4.5" rx="1.5" fill={n <= level ? color : '#fff'} stroke="#18181b" />)}
     </svg>
   );
 }

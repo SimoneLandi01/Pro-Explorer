@@ -1,7 +1,7 @@
 // Riga con il grado del bollettino: stessa nel Meteo, nella scheda di un punto e nella scheda completa. Si tocca per aprire la pagina.
 import { ChevronRight, Snowflake, TrendingDown } from 'lucide-react';
 import { useMemo } from 'react';
-import { type AvalancheData, type MicroRegionBulletin, checkSlopeAgainstBulletin, currentBulletinFor, elevationLabel, findMicroRegionId, isBulletinExpired } from '../services/avalancheService.ts';
+import { type AvalancheData, type MicroRegionBulletin, checkSlopeAgainstBulletin, currentBulletinFor, elevationLabel, findMicroRegionId, isBulletinExpired, isBulletinLater } from '../services/avalancheService.ts';
 import type { TerrainSample } from '../services/contourLayer.ts';
 import { useOnline } from '../hooks/useOnline.ts';
 import { slopeText, useTerrain } from '../hooks/useTerrain.ts';
@@ -17,20 +17,28 @@ const summary = (b: MicroRegionBulletin) => {
   return `${dangerName(b.maxDanger)}${top && b.ratings.length > 1 ? ` ${elevationLabel(top)}` : ''}`;
 };
 
-export default function AvalancheRow({ avalanche, spot, terrain }: { avalanche: AvalancheData; spot: BulletinSpot; terrain?: TerrainSample | null }) {
-  const offline = !useOnline(), { set, regions, error, open } = avalanche;
-  const zone = useMemo(() => (regions ? findMicroRegionId(regions, spot.lat, spot.lng) : null), [regions, spot.lat, spot.lng]);
+/** Il bollettino di un posto, o niente dove non va mostrato. b null: c'è la zona ma non è mai stato scaricato */
+export function useZoneBulletin({ set, regions, error }: AvalancheData, lat: number, lng: number) {
+  const offline = !useOnline();
+  const zone = useMemo(() => (regions ? findMicroRegionId(regions, lat, lng) : null), [regions, lat, lng]);
   if (!zone) return null;
   const b = currentBulletinFor(set, zone), expired = !!b && isBulletinExpired(b);
   if (b ? expired && Date.now() - Date.parse(b.validTo) > OLD_MS : !!set || !winter() || !(offline || error)) return null;
-  const critical = b && !expired && terrain && terrain.slopeDeg >= 30 && checkSlopeAgainstBulletin(b, terrain).matchingProblems.length > 0;
+  return { zone, b, expired, later: !!b && isBulletinLater(b) };
+}
+
+export default function AvalancheRow({ avalanche, spot, terrain }: { avalanche: AvalancheData; spot: BulletinSpot; terrain?: TerrainSample | null }) {
+  const here = useZoneBulletin(avalanche, spot.lat, spot.lng), { open } = avalanche;
+  if (!here) return null;
+  const { zone, b, expired, later } = here, now = !!b && !expired && !later;
+  const critical = now && terrain && terrain.slopeDeg >= 30 && checkSlopeAgainstBulletin(b, terrain).matchingProblems.length > 0;
   return (
     <button type="button" data-avalanche-row={zone} onClick={() => open(spot)} title="Apri il bollettino valanghe"
       className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-zinc-700/50 bg-zinc-800/60 p-2 text-left active:bg-zinc-700">
-      {b && !expired ? <DangerBadge level={b.maxDanger} small /> : <Snowflake size={16} className="shrink-0 text-sky-400" />}
+      {now ? <DangerBadge level={b.maxDanger} small /> : <Snowflake size={16} className="shrink-0 text-sky-400" />}
       <span className="min-w-0 flex-1">
         <span className="block truncate text-xs text-zinc-400">Valanghe{b ? ` · ${zoneName(b)}` : ''}</span>
-        <span className={`block text-xs font-bold ${b && !expired ? 'text-zinc-100' : 'text-amber-300'}`}>{!b ? 'Bollettino mai scaricato: serve la rete' : expired ? 'Bollettino scaduto' : summary(b)}</span>
+        <span className={`block text-xs font-bold ${now ? 'text-zinc-100' : 'text-amber-300'}`}>{!b ? 'Bollettino mai scaricato: serve la rete' : expired ? 'Bollettino scaduto' : later ? `Vale dalle ${new Date(b.validFrom).toLocaleString('it-IT', { hour: '2-digit', minute: '2-digit', day: 'numeric', month: 'short' })}` : summary(b)}</span>
         {critical && <span data-critical className="block text-xs text-amber-300">Qui pendio, quota e versante critici</span>}
       </span>
       <ChevronRight size={16} className="shrink-0 text-zinc-500" />

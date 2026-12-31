@@ -49,6 +49,7 @@ const V43 = '1.12.0';
 const V44 = '1.13.0';
 const V45 = '1.14.0';
 const V47 = '1.17.0';
+const V48 = '1.18.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -85,8 +86,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   main: [
     { id: 'welcome', since: V, title: 'Benvenuto in Pro Explorer',
       text: 'Ti mostro le cose principali. Ogni menu ha poi la sua guida, che parte la prima volta che lo apri. Puoi saltare quando vuoi e rivedere tutto dalle Impostazioni.' },
-    { id: 'layout-v42', since: V42, title: 'Pulsanti spostati',
-      text: 'Più mappa libera ai lati. In alto: Lista, Cerca, 3D e Filtri, con Sport e Percorsi subito sotto. In basso a destra: Mappe, posizione, + e −. In basso a sinistra: SOS, sopra il meteo.' },
+    { id: 'layout-v42', since: V42, title: 'Pulsanti della mappa',
+      text: 'Più mappa libera ai lati. In alto: Lista, Cerca, 3D e Filtri, con Sport e Percorsi subito sotto. In basso a destra: Mappe, posizione, + e −. In basso a sinistra: SOS, sopra il meteo. In Impostazioni › Aspetto li togli, li cambi di posto o li sposti sull\'altro lato.' },
     { id: 'search.services', since: V45, target: 'search', title: 'Bagni e servizi',
       text: 'Scrivi «parcheggio», «bagno», «farmacia», «benzina», «fontana» o «rifugio»: la riga arancione li mostra sulla mappa che stai guardando, e spostandola arrivano gli altri. Tocca un simbolo per la scheda, la X in alto li toglie. Funziona anche senza rete.' },
     { id: 'search.button', since: V41, target: 'search', title: 'Cerca',
@@ -103,17 +104,19 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Con la mappa Montagna aggiornata i sentieri segnati hanno il loro segnavia, come lo trovi dipinto sul posto; da vicino c\'è anche il numero. Tieni premuto su un sentiero: si colora tutto intero e leggi difficoltà, salita, tempo e profilo. Se ne passano più d\'uno, scegli dalla lista.' },
     { id: 'weather-chip', since: V, target: 'weather-chip', title: 'Meteo dell\'area',
       text: 'Temperatura e umidità al centro della mappa. Tocca per la previsione ora per ora, vento, zero termico e alba/tramonto.' },
+    { id: 'avalanche', since: V48, target: 'avalanche', title: 'Bollettino valanghe',
+      text: 'Il segnale mostra il grado di pericolo nella zona al centro della mappa. Toccalo per leggere il bollettino. Compare solo dove il bollettino c\'è.' },
     { id: 'trails', since: V, target: 'trails', title: 'Percorsi',
       text: 'Carica le tue tracce (da Garmin, Komoot, altri), guardane il profilo e trova i punti d\'appoggio vicino al percorso.' },
     ...MAPS_MAIN,
     { id: 'sport', since: V21, target: 'profile', title: 'Sport',
-      text: 'L\'omino sceglie lo sport: Explorer sono le tue scelte di sempre, poi ci sono gli sport che pratichi e un preset tuo. Ognuno ha mappa, livelli, filtri e passo; tornando a Explorer ritrovi tutto com\'era.' },
+      text: 'Questo pulsante sceglie lo sport e ne mostra il simbolo: Explorer sono le tue scelte di sempre, poi ci sono gli sport che pratichi e un preset tuo. Ognuno ha mappa, livelli, filtri e passo; tornando a Explorer ritrovi tutto com\'era.' },
     { id: 'settings-in-list', since: V22, target: 'list', title: 'Impostazioni',
       text: 'Si aprono dalla Lista: tocca qui, poi l\'ingranaggio accanto ai Filtri. Un pallino arancione vuol dire che c\'è un aggiornamento pronto.' },
     { id: 'sos', since: V, target: 'sos', title: 'SOS',
       text: 'In emergenza: chiamata al 112 e messaggio con posizione, quota e coordinate già pronte da dettare.' },
     { id: 'locate', since: V, target: 'locate', title: 'La tua posizione',
-      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita, in basso a destra, sopra Mappe, compare la bussola: toccala per rimettere il nord in alto.' },
+      text: 'Centra la mappa su di te. Se ruoti la mappa con due dita, sopra Mappe e posizione compare la bussola: toccala per rimettere il nord in alto.' },
     { id: 'end', since: V, title: 'Pronto!',
       text: 'Quando arrivano funzioni nuove te le mostro qui, con l\'etichetta «Novità». Le guide si rivedono dalle Impostazioni.' },
   ],
@@ -252,7 +255,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'settings.tracks', since: V19, target: 'text:I miei percorsi', title: 'I miei percorsi',
       text: 'Tutte le tracce che hai caricato, in una pagina sola. Si apre anche dal menu Percorsi sulla mappa.' },
     { id: 'settings.practiced', since: V21, target: 'text:Il mio profilo', title: 'Sport che pratichi',
-      text: 'Nel profilo segni i tuoi sport: solo quelli compaiono nel menu dell\'omino.' },
+      text: 'Nel profilo segni i tuoi sport: solo quelli compaiono nel menu Sport.' },
     { id: 'settings.record', since: V37, target: 'text:Registrazione', title: 'Registrazione',
       text: 'Scegli tra precisione e batteria, a quanti metri avvisarti fuori percorso e se mostrare i dati a telefono bloccato.' },
     { id: 'settings.sport', since: V21, target: 'text:Preset sport', title: 'Preset sport',
@@ -263,6 +266,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Metti la casa nel punto preciso sulla mappa: appare un\'icona, e nei Filtri puoi vedere solo i punti entro una certa distanza. Resta solo su questo telefono.' },
     { id: 'settings.operator', since: V14, target: 'text:Il mio profilo', title: 'Il tuo operatore',
       text: 'Scegli TIM, Vodafone, WindTre o Iliad: nella scheda di un punto vedi se la tua rete dovrebbe prendere, quanto è lontana l\'antenna e se c\'è una montagna o un bosco in mezzo.' },
+    { id: 'settings.look', since: V48, target: 'text:Aspetto', title: 'Sistemala come vuoi',
+      text: 'In Aspetto apri una schermata e la sistemi come la home del telefono: trascini un pulsante per spostarlo, lo tocchi per toglierlo. I pulsanti tolti li ritrovi in cima alla Lista.' },
     { id: 'settings.permissions', since: V38, target: 'text:Permessi', title: 'Permessi',
       text: 'Qui vedi quali permessi hai dato e puoi dare gli altri, anche quello per scaricare e avvisarti a schermo spento.' },
     { id: 'settings.widget', since: V37, target: 'text:Widget', title: 'Widget',

@@ -105,8 +105,9 @@ export function Box({ title, aside, children }: { title: string; aside?: React.R
 }
 
 /** Dato con il nome sopra, più d'uno per riga: va dentro un <dl>. */
-export const Value = ({ label, children }: { label: string; children: React.ReactNode }) => (
-  <div className="min-w-0">
+/** id: numero che si può togliere o spostare (ArrangeScreens) */
+export const Value = ({ id, label, children }: { key?: React.Key; id?: string; label: string; children: React.ReactNode }) => (
+  <div data-number={id} className="min-w-0">
     <dt className="text-xs text-zinc-400">{label}</dt>
     <dd className="text-sm font-bold text-zinc-100">{children}</dd>
   </div>
@@ -125,6 +126,13 @@ export function ColorLegend({ items }: { items: [label: string, color: string][]
 }
 
 /** Scelta corta in riga (km, posti letto, esposizione, rete). radio: una sola; switch: anche più d'una. */
+/** Interruttore disegnato in fondo a una riga: il pulsante è tutta la riga. */
+export const SwitchMark = ({ on }: { on: boolean }) => (
+  <div aria-hidden="true" className={`relative h-5 w-10 shrink-0 rounded-full transition-colors ${on ? 'bg-emerald-600' : 'bg-zinc-700'}`}>
+    <div className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${on ? 'left-5' : 'left-0.5'}`} />
+  </div>
+);
+
 /** Quante scelte sono accese in un gruppo chiuso */
 export const BADGE = 'text-xs font-bold text-orange-400';
 

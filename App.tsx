@@ -2,7 +2,7 @@
 // This file contains the core logic for Map, List, GPX, Weather, and UI.
 // Modifications should be minimal to preserve established functionality.
 
-import React, { useState, useMemo, useEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
+import React, { useState, useMemo, useEffect, useLayoutEffect, useRef, useCallback, useSyncExternalStore, startTransition } from 'react';
 import Supercluster, { ClusterProperties, PointFeature } from 'supercluster';
 import { fetchOsmPois, dropFarNamesakes, sameKindSamePlace, searchOsmPoisByName, resolvePoiLocality, enrichPoisWithAltitude, fetchAltitudeForCoordinate, analyzeGpxTrailAndPeaks, GpxTrailAnalysisResult, computeHikingTourRoute, TourWaypoint, ComputedTourRoute, preloadOfflineAreaTrailNetwork, seedElevationCacheFromPois, seedElevationCacheFromPoints } from './services/osmService.ts'; 
 import { nameParts, nearestSettlement, normalizeName } from './services/nameIndex.ts';
@@ -58,11 +58,8 @@ import {
   ChevronLeft, 
   Info,
   Wind,
-  Filter,
-  Layers,
   CloudRain,
   Loader2,
-  Search,
   Compass,
   ImageIcon,
   Zap,
@@ -89,7 +86,6 @@ import {
   Save,
   Unlock,
   Coins,
-  Footprints,
   Route,
   Activity,
   ArrowUpRight,
@@ -134,7 +130,6 @@ import {
   Repeat,
   PenLine,
   Check,
-  User as UserIcon,
   CircleDot,
 } from 'lucide-react';
 import * as maplibregl from 'maplibre-gl';
@@ -177,7 +172,12 @@ import { generateLoopsOffline, resetTrailRouter, routeOnTrailGraph } from './ser
 import type { LoopProposal } from './services/loopGenerator.ts';
 import LoopFinder, { type ShownLoop } from './components/LoopFinder.tsx';
 import { asPlanned, bedsFrom, loopRequest, loopStops, loopVia, searchLoops } from './utils/loopForm.ts';
+import AvalancheButton from './components/AvalancheButton.tsx';
 import ScaleBar from './components/ScaleBar.tsx';
+import { useColumnSlide } from './hooks/useColumnSlide.ts';
+import { cleanLayout, placeTop, shown, TOP_BUTTONS, type TopButton, type ScalePlace } from './services/layoutChoices.ts';
+import { buttonIcon, MAP_BUTTONS, RemovedButtons, type MapButtonId } from './components/mapButtons.tsx';
+import ArrangeScreens, { type ArrangeScreen } from './components/ArrangeScreens.tsx';
 import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, describeTrails, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
 import { attachMapImages, prepareMapImages } from './services/mapImages.ts';
@@ -194,7 +194,7 @@ import InfoSheet from './components/InfoSheet.tsx';
 import { closeInfo, currentInfo, subscribeInfo } from './services/infoTexts.ts';
 import { markNewsSeen, pendingNews, type Release } from './services/whatsNew.ts';
 import { ApkUpdateInfo, applyWebUpdateNow, checkForUpdates, downloadAndInstallApk, isApkQueued, isUpdateLater, updateLater } from './services/appUpdater.ts';
-import { type AvalancheData, findMicroRegionId, bulletinsNeedRefresh, isBulletinExpired, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
+import { type AvalancheData, findMicroRegionId, bulletinsNeedRefresh, isBulletinExpired, isBulletinLater, BulletinSet, DANGER_COLORS, DANGER_EXPIRED, DANGER_LABELS, DangerLevel, MicroRegionFeature, currentBulletinFor, fetchAvalancheBulletins, loadCachedBulletins, loadMicroRegions } from './services/avalancheService.ts';
 import {
   cleanPartialArchives,
   queueArchives,
@@ -338,7 +338,7 @@ export default function App() {
   const [selectedPoi, setSelectedPoi] = useState<POI | null>(null);
   const [isDetailPanelOpen, setIsDetailPanelOpen] = useState(false);
   const [analysisTry, setAnalysisTry] = useState(0); // «Riprova» del meteo nella scheda completa
-  const [viewMode, setViewMode] = useState<'list' | 'map'>('map'); 
+  const [viewMode, setViewMode] = useState<'list' | 'map'>(() => userSettings.layout.start); 
   const [geoAnalysis, setGeoAnalysis] = useState<GeoAnalysis | null>(null); 
   const [isLoadingAnalysis, setIsLoadingAnalysis] = useState(false);
   const isOffline = !useOnline();
@@ -1057,7 +1057,7 @@ export default function App() {
     if (!map || !bar) return;
     const r = map.getContainer().getBoundingClientRect(), beside = bar.right < r.left + r.width * 0.7;
     const box = coords.reduce((b, [la, ln]) => b.extend([ln, la]), new maplibregl.LngLatBounds());
-    map.fitBounds(box, { padding: { top: r.height < 480 ? 72 : 170, right: 64, bottom: beside ? 24 : r.bottom - bar.top + 24, left: beside ? bar.right - r.left + 24 : 28 }, duration: 300 });
+    map.fitBounds(box, { padding: { top: r.height < 480 ? 72 : 170, right: mirrored ? 28 : 64, bottom: beside ? 24 : r.bottom - bar.top + 24, left: beside ? bar.right - r.left + (mirrored ? 72 : 24) : mirrored ? 64 : 28 }, duration: 300 });
   }, 350); // il pannello finisce prima di abbassarsi
   // Pannello con tappe e profilo aperto: il percorso si inquadra nella mappa che resta sopra; chiudendolo si torna dov'era
   const viewBeforeSheetRef = useRef<{ center: maplibregl.LngLat; zoom: number } | null>(null);
@@ -1385,19 +1385,25 @@ export default function App() {
   const [avalancheClock, setAvalancheClock] = useState(0); // ridisegna la mappa se nel frattempo sono scaduti
   useEffect(() => {
     let lastTry = 0;
-    const check = () => {
+    /** wait: minuti da lasciar passare tra due scaricamenti */
+    const check = (wait: number) => {
       if (document.visibilityState === 'hidden') return;
       setAvalancheClock(n => n + 1);
-      if (!isOnline() || Date.now() - lastTry < 5 * 60_000 || !bulletinsNeedRefresh(avalancheSetRef.current)) return;
+      if (!isOnline() || Date.now() - lastTry < wait * 60_000 || !bulletinsNeedRefresh(avalancheSetRef.current)) return;
       lastTry = Date.now();
       refreshAvalanche();
     };
-    check();
-    window.addEventListener('online', check);
-    document.addEventListener('visibilitychange', check);
+    const again = () => check(5);
+    again();
+    // Anche a schermo fermo: il grado sulla mappa scade all'ora scritta nel bollettino. La rete si riprova al massimo ogni ora:
+    // d'estate i bollettini non ci sono e ogni minuto consumerebbe batteria per niente
+    const minute = window.setInterval(() => check(60), 60_000);
+    window.addEventListener('online', again);
+    document.addEventListener('visibilitychange', again);
     return () => {
-      window.removeEventListener('online', check);
-      document.removeEventListener('visibilitychange', check);
+      window.clearInterval(minute);
+      window.removeEventListener('online', again);
+      document.removeEventListener('visibilitychange', again);
     };
   }, [refreshAvalanche]);
   const [isLayersMenuOpen, setIsLayersMenuOpen] = useState(false);
@@ -1917,7 +1923,7 @@ export default function App() {
           }
 
           if (parsed.userSettings) {
-            setUserSettings(prev => ({ ...prev, ...parsed.userSettings }));
+            setUserSettings(prev => ({ ...prev, ...parsed.userSettings, layout: cleanLayout(parsed.userSettings!.layout ?? prev.layout) }));
           }
           if (Array.isArray(parsed.favorites)) {
             const favSet = new Set(parsed.favorites);
@@ -2488,14 +2494,14 @@ export default function App() {
   useEffect(() => { setIsInspectedExpanded(false); }, [selectedPoi?.id]);
   // Come per i punti della mappa: la scheda del punto prende il posto di quella della traccia
   useEffect(() => { if (selectedPoi && !isDetailPanelOpen) setIsTrackPanelOpen(false); }, [selectedPoi?.id, isDetailPanelOpen]);
-  // Riaperta, o con un'altra traccia, la scheda non resta ridotta al nome
-  useEffect(() => setTrackSize(size => (size === 'low' ? 'third' : size)), [isTrackPanelOpen, focusedTrackId]);
+  // Riaperta, o con un'altra traccia, la scheda non resta ridotta al nome. Non mentre si chiude: si alzerebbe prima di scendere
+  useLayoutEffect(() => { if (isTrackPanelOpen) setTrackSize(size => (size === 'low' ? 'third' : size)); }, [isTrackPanelOpen, focusedTrackId]);
 
   const [permissionsOpen, setPermissionsOpen] = useState(false);
   const startNews = () => {
     const pending = pendingTourSteps();
     const news = pendingNews(!pending.isNews);
-    if (news.length) setWhatsNew(news); else if (pending.steps.length) setTour(pending);
+    if (news.length) setWhatsNew(news); else if (pending.steps.length) { setViewMode('map'); setTour(pending); }
   };
   const closePermissions = () => { markPermissionsSeen(); setPermissionsOpen(false); startNews(); };
 
@@ -2532,7 +2538,7 @@ export default function App() {
     if (then === 'all') { setIsSettingsOpen(true); setSettingsPage('info'); return; }
     if (then === 'guide') { showNextNews(newsTourSteps(news.map(r => r.version))); return; }
     const pending = pendingTourSteps();
-    if (pending.steps.length) setTour(pending);
+    if (pending.steps.length) { setViewMode('map'); setTour(pending); }
   };
 
   // Guide dei menu: la prima volta che si apre un menu parte la sua guida (dopo la guida principale)
@@ -3339,8 +3345,13 @@ export default function App() {
     setIsExitConfirmOpen(false); setIsSosOpen(false); setIsSportMenuOpen(false); setIsListOrderOpen(false); setIsLegendOpen(false);
     setIsOfflineManagerOpen(false); setShowSuggestions(false); setIsWeatherPanelOpen(false); setIsLayersMenuOpen(false);
     setWebcams(null); setSkiTour(null); clearInspectedLocation(); setSelectedPoi(null);
-    setPickingHome(false); closePlanner(); setOfflineOpen(false); // le tappe restano salvate
+    setArranging(null); setPickingHome(false); closePlanner(); setOfflineOpen(false); // le tappe restano salvate
   };
+  // Schermata che si sta sistemando da Impostazioni › Aspetto, sopra la mappa: alla fine si torna lì
+  const [arranging, setArranging] = useState<ArrangeScreen | null>(null);
+  const arrangedFrom = useRef<'map' | 'list'>('map');
+  const startArranging = (screen: ArrangeScreen) => { arrangedFrom.current = viewMode; closeAllForMap(); setIsTrackPanelOpen(false); setIsTrailsMenuOpen(false); setIsSidebarOpen(false); recorder.setOpen(false); setIsSettingsOpen(false); setViewMode('map'); setArranging(screen); };
+  const stopArranging = () => { setArranging(null); setViewMode(arrangedFrom.current); setSettingsPage('look'); setIsSettingsOpen(true); };
   openGpxFromOutsideRef.current = file => { closeAllForMap(); loadGpxFile(file); };
   useEffect(() => {
     if (!isSessionRestored || !isMapReady) return;
@@ -3698,7 +3709,8 @@ export default function App() {
     c.toggle('alto-contrasto', userSettings.highContrast);
     c.toggle('testi-medi', userSettings.textSize === 'medium');
     c.toggle('testi-grandi', userSettings.textSize === 'large');
-  }, [userSettings.highContrast, userSettings.textSize]);
+    c.toggle('pulsanti-a-sinistra', userSettings.layout.hand === 'left');
+  }, [userSettings.highContrast, userSettings.textSize, userSettings.layout.hand]);
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
   
@@ -4168,8 +4180,8 @@ export default function App() {
       const b = currentBulletinFor(avalancheSet, feature?.properties?.id);
       const level = (b?.maxDanger ?? 0) as DangerLevel;
       const isLow = level === 1;
-      // Scaduto: grigio, mai il colore di un pericolo che può essere cambiato
-      const expired = !!b && isBulletinExpired(b);
+      // Scaduto o non ancora in vigore: grigio, mai il colore di un pericolo che adesso può essere un altro
+      const expired = !!b && (isBulletinExpired(b) || isBulletinLater(b));
       return {
         type: 'Feature' as const,
         geometry: feature.geometry,
@@ -4875,6 +4887,10 @@ export default function App() {
   };
   // Scheda ridotta larga come lo schermo: i pulsanti della mappa le stanno sopra. Su schermi larghi resta a sinistra e non li tocca
   const aboveCard = !cardPoint || isInspectedExpanded ? '' : weatherOverlayActive ? 'bottom-[calc(var(--scheda-punto,0px)+148px)] sm:bottom-[190px]' : 'bottom-[calc(var(--scheda-punto,0px)+24px)] sm:bottom-6';
+  // Lato scelto in Impostazioni › Aspetto: le due colonne si scambiano, SOS compreso. Su schermi larghi la scheda del punto
+  // sta a sinistra e si scosta la colonna che c'è lì, qualunque sia
+  const mirrored = userSettings.layout.hand === 'left', AT_RIGHT = 'right-2.5 sm:right-4 items-end';
+  const atLeft = `left-2.5 items-start ${cardPoint ? (isInspectedExpanded ? 'sm:left-[24rem]' : 'sm:left-[22rem]') : 'sm:left-4'}`;
   // Goccia sul punto della mappa scelto: c'è finché c'è la sua scheda
   const pinKind = cardPoint?.pinKind, pinLat = cardPoint?.lat, pinLng = cardPoint?.lng;
   useEffect(() => {
@@ -4902,6 +4918,7 @@ export default function App() {
   const hideTop = !showSuggestions && (pickingHome || trackEditActive);
   // Bollini dei filtri attivi: non devono coprire ricerca, scheda traccia e pannelli (problema 32);
   // il numero sul pulsante Filtri resta visibile
+  const hasFilterChips = (!!home && homeMaxKm > 0) || showFavoritesOnly || (selectedTypes.length > 0 && selectedTypes.length < 5) || filterWater || filterByTrack;
   const hideFilterChips = hideTop || mapWork || showSuggestions || isTrackSheetVisible || isLayersMenuOpen || isTrailsMenuOpen || isSportMenuOpen;
   // Una scheda del punto chiude quelle di scialpinismo e webcam
   const pointCardKey = selectedPoi && viewMode === 'map' ? `poi:${selectedPoi?.id}` : inspectedLocation ? `pt:${inspectedLocation.lat},${inspectedLocation.lng}` : '';
@@ -4938,6 +4955,7 @@ export default function App() {
   const infoOpen = useSyncExternalStore(subscribeInfo, currentInfo);
   const anyOverlayOpen =
     !!tour ||
+    !!arranging ||
     !!foundOnMap.found ||
     !!infoOpen ||
     !!whatsNew ||
@@ -4981,6 +4999,7 @@ export default function App() {
     if (isLegendOpen) { setIsLegendOpen(false); return true; }
     // Aperta dalle Impostazioni sta sopra: Indietro torna lì
     if (isOfflineManagerOpen) { setIsOfflineManagerOpen(false); return true; }
+    if (arranging) { stopArranging(); return true; }
     if (isSettingsOpen) {
       // In una sotto-pagina Indietro torna all'elenco delle Impostazioni
       if (settingsPage) setSettingsPage(null); else setIsSettingsOpen(false);
@@ -5083,6 +5102,142 @@ export default function App() {
     import('@capacitor/app').then(({ App: NativeApp }) => NativeApp.minimizeApp()).catch(() => {});
   };
 
+  // ---- Pulsanti della mappa come li ha scelti la persona (Impostazioni › Aspetto, services/layoutChoices.ts) ----
+  const { layout } = userSettings, inList = viewMode === 'list', isOn = (id: MapButtonId) => ![...layout.top.off, ...layout.side.off, ...layout.corner.off].includes(id as never);
+  const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
+  const toggle3d = () => {
+    if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
+    showToast('Per il 3D serve il rilievo della mappa Montagna', {
+      label: 'Mappe offline',
+      run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
+    });
+  };
+  // Un pulsante tolto torna da solo finché serve: filtri accesi, 3D acceso, menu aperto dalla Lista.
+  // Col mirino (percorso, scelta della casa) la Lista non c'è: Cerca resta sempre, e la fila sotto sparisce
+  const topVisible = (id: TopButton) => mapWork && (id === 'sport' || id === 'trails') ? false
+    : isOn(id) || !arranging && (id === 'search' ? mapWork : id === 'filters' ? activeCount > 0 : id === 'view3d' ? is3dTerrain : id === 'sport' ? isSportMenuOpen : isTrailsMenuOpen);
+  const topAt = placeTop(mapWork ? TOP_BUTTONS : layout.top.order, topVisible);
+  const openMenu = isSportMenuOpen ? 'sport' : isTrailsMenuOpen ? 'trails' : null, menuOnTop = !!openMenu, menuBelow = menuOnTop && (topAt.under === openMenu || topAt.below === openMenu);
+  /** Pulsanti tolti, in cima alla Lista */
+  const removedButtons: MapButtonId[] = [...layout.top.order.filter(id => id !== 'search' && id !== 'filters'), 'avalanche' as const, 'weather' as const].filter(id => !isOn(id));
+  const openBulletinAtCenter = () => { const c = mapRef.current?.getCenter(); if (c) avalanche.open({ lat: c.lat, lng: c.lng }); };
+  const leftColumnRef = useRef<HTMLDivElement>(null), sideColumnRef = useRef<HTMLDivElement>(null);
+  useColumnSlide(leftColumnRef, viewMode === 'map'); useColumnSlide(sideColumnRef, viewMode === 'map');
+  /** Meteo, bollettino e scala: solo a mappa libera */
+  const quietMap = !isTrackPanelOpen && !mapWork && !cardPoint;
+  const scaleAt = (place: ScalePlace) => quietMap && isOn('scale') && layout.scale === place && <div data-scale={place} className="px-1"><ScaleBar mapRef={mapRef} /></div>;
+  const openRemoved = (id: MapButtonId) => {
+    if (id === 'weather') { void handleOpenWeatherPanel(); return; }
+    if (id === 'avalanche') { openBulletinAtCenter(); return; }
+    setViewMode('map');
+    if (id === 'view3d') toggle3d(); else if (id === 'sport') setIsSportMenuOpen(true); else setIsTrailsMenuOpen(true);
+  };
+  const topButton = (id: TopButton, menuSide: 'left-0' | 'right-0') => {
+    switch (id) {
+      case 'search': return (
+        <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
+          {MAP_BUTTONS.search.icon}
+        </button>
+      );
+      case 'view3d': return (
+        <button
+          type="button"
+          data-tour="view3d"
+          aria-label="Rilievo 3D"
+          aria-pressed={is3dTerrain}
+          title={is3dTerrain ? 'Torna alla mappa piatta' : 'Mostra il rilievo in 3D'}
+          onClick={toggle3d}
+          className={`relative w-10 h-10 sm:w-11 sm:h-11 border rounded-xl flex items-center justify-center shadow-xl text-sm font-black transition-all shrink-0 cursor-pointer ${is3dTerrain ? 'bg-orange-600 border-orange-500 text-white' : 'bg-zinc-900/95 border-zinc-800 text-zinc-300 hover:text-white'}`}
+        >
+          {is3dTerrain ? '2D' : '3D'}
+        </button>
+      );
+      case 'filters': return (
+        <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
+          {MAP_BUTTONS.filters.icon}
+          {activeCount > 0 && (
+            <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-2xs font-bold flex items-center justify-center border border-zinc-950 shadow">
+              {activeCount}
+            </span>
+          )}
+        </button>
+      );
+      case 'sport': return (
+        <div ref={sportMenuRef} data-tour="profile" className="relative shrink-0">
+          <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport, sport.current)}`}>
+            {buttonIcon('sport', sport.current)}
+          </button>
+          {isSportMenuOpen && (
+            <div data-sport-menu className={`absolute ${menuSide} top-full mt-2 w-[min(285px,calc(100vw-80px))] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl z-[4000] max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-134px)] overflow-y-auto overscroll-contain scroll-tondo animate-in fade-in slide-in-from-top-2`}>
+              <div className="flex items-center justify-between mb-3">
+                <h2 className={PANEL_TITLE}>Sport</h2>
+                <CloseButton label="Chiudi sport" onClick={() => setIsSportMenuOpen(false)} className="-my-2 -mr-2" />
+              </div>
+              <SportChoice sport={sport} onPick={chooseSport} addSports={() => { setIsSportMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }} />
+            </div>
+          )}
+        </div>
+      );
+      case 'trails': return (
+        <div ref={trailsMenuRef} className="relative shrink-0">
+          {isTrailsMenuOpen && (
+             <div className={`absolute ${menuSide} top-full mt-2 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-134px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-tondo z-[4000] animate-in fade-in slide-in-from-top-2`}>
+               <div className="flex items-center justify-between mb-3">
+                 <h2 className={PANEL_TITLE}>Percorsi</h2>
+                 <CloseButton label="Chiudi percorsi" onClick={() => setIsTrailsMenuOpen(false)} className="-my-2 -mr-2" />
+               </div>
+               {/* Pianifica in cima (A4.3, approvato il 21/12/2026), con Registra accanto (proprietario, 30/12/2026) */}
+               <div className="mb-3 space-y-2">
+                 {recorder.available && recorder.status.state === 'none' && (
+                   <button type="button" data-record-start data-tour="record-start" onClick={() => { setIsTrailsMenuOpen(false); void recorder.start(); }} className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                     <CircleDot size={13} className="text-emerald-400" />
+                     <span>Registra l'uscita</span>
+                   </button>
+                 )}
+                 <button
+                   onClick={() => {
+                     startDrawingTour();
+                   }}
+                   className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                 >
+                   <Route size={13} className="text-emerald-400" />
+                   <span>
+                     Pianifica sulla mappa {tourWaypoints.length > 0 ? `(${tourWaypoints.length} tappe)` : ''}
+                   </span>
+                 </button>
+               </div>
+               <button type="button" onClick={() => { setIsTrailsMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('tracks'); }} className="mb-1 flex min-h-11 w-full items-center justify-between text-left text-sm font-bold text-zinc-200 cursor-pointer">
+                 I miei percorsi <ChevronRight size={18} className="shrink-0 text-zinc-500" />
+               </button>
+               <TrackList tracks={tracks} onShow={showTrack} onStats={openTrackStats} onToggle={toggleTrackVisibility} onRemove={removeTrack} onLoad={() => fileInputRef.current?.click()} />
+               {tracks.length > 0 && (
+                 <div data-near-track className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
+                   <Tile wide label="Filtra vicino al percorso" on={filterByTrack} onToggle={() => setFilterByTrack(!filterByTrack)} />
+                   {filterByTrack && (
+                     <div className="px-1">
+                       <div className="mb-2 flex justify-between text-xs text-zinc-400">
+                         <span>Distanza massima</span>
+                         <b className="text-zinc-100">{trackBuffer < 1 ? `${trackBuffer * 1000} m` : `${fmtMax(trackBuffer)} km`}</b>
+                       </div>
+                       <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="h-1 w-full cursor-pointer appearance-none rounded-xl bg-zinc-800 accent-orange-500" />
+                     </div>
+                   )}
+                 </div>
+               )}
+             </div>
+          )}
+          <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) setIsLayersMenuOpen(false); }} className={`w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300'} rounded-xl flex items-center justify-center shadow-xl hover:text-white transition-all cursor-pointer`} title="Percorsi"> {MAP_BUTTONS.trails.icon} </button>
+        </div>
+      );
+    }
+  };
+  const settingsButton = (
+    <button data-tour="settings" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
+      <Settings size={18}/>
+      {pendingUpdate && <UpdateDot />}
+    </button>
+  );
+
   return (
     <div
       ref={appRootRef}
@@ -5146,77 +5301,17 @@ export default function App() {
       
       <SideMenu {...{ home, homeMaxKm, setHomeMaxKm, openProfile: () => { setIsSidebarOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }, exportPoisToGpx, count: shownPois.length, inList: viewMode === 'list', nearTrackKm: filterByTrack ? trackBuffer : null, clearNearTrack: () => setFilterByTrack(false), filterFee, filterFireplace, filterOpen, filterRoof, filterWater, filterDrinkable, isSidebarOpen, maxAltitude, minAltitude, minCapacity, selectedExposures, selectedTypes, setFilterFee, setFilterFireplace, setFilterOpen, setFilterRoof, setFilterWater, setFilterDrinkable, setIsSidebarOpen, setMaxAltitude, setMinAltitude, setMinCapacity, setSelectedExposures, setSelectedTypes, setShowFavoritesOnly, showFavoritesOnly, showToast, sidebarContentRef }} />
 
-      <main className="flex-1 relative h-full w-full">
+      {/* Mentre si sistema, la mappa dietro si guarda soltanto: anche per TalkBack e tastiera */}
+      <main inert={!!arranging} className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
-           <div data-map-work={mapWork || undefined} className={`relative ${offlineOpen ? 'z-[4600]' : 'z-[2900]'} has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-none transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : '*:pointer-events-auto'}`}>
+           <div data-map-row-top data-map-work={mapWork || undefined} className={`relative ${offlineOpen ? 'z-[4600]' : menuOnTop && !menuBelow ? 'z-[5600]' : 'z-[2900]'} has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-none transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : '*:pointer-events-auto'}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} {pendingUpdate && viewMode === 'map' && <UpdateDot />} </button>
-             <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
-               <Search size={18}/>
-             </button>
-             {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="pointer-events-none! flex-1" />}
-
-             {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
-             <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, searchFrom, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap: foundOnMap.show }} />
-             {(() => {
-               const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
-               return (
-                 <>
-                   {viewMode === 'list' ? (
-                     <button data-tour="settings" onClick={() => setIsSettingsOpen(true)} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title="Impostazioni">
-                       <Settings size={18}/>
-                       {pendingUpdate && <UpdateDot />}
-                     </button>
-                   ) : (
-             <button
-               type="button"
-               data-tour="view3d"
-               aria-label="Rilievo 3D"
-               aria-pressed={is3dTerrain}
-               title={is3dTerrain ? 'Torna alla mappa piatta' : 'Mostra il rilievo in 3D'}
-               onClick={() => {
-                 if (hasTerrainFile) { setIs3dTerrain(!is3dTerrain); return; }
-                 showToast('Per il 3D serve il rilievo della mappa Montagna', {
-                   label: 'Mappe offline',
-                   run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
-                 });
-               }}
-               className={`relative w-10 h-10 sm:w-11 sm:h-11 border rounded-xl flex items-center justify-center shadow-xl text-sm font-black transition-all shrink-0 cursor-pointer ${is3dTerrain ? 'bg-orange-600 border-orange-500 text-white' : 'bg-zinc-900/95 border-zinc-800 text-zinc-300 hover:text-white'}`}
-             >
-               {is3dTerrain ? '2D' : '3D'}
-             </button>
-                   )}
-                   <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
-                     <Filter size={17}/>
-                     {activeCount > 0 && (
-                       <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-2xs font-bold flex items-center justify-center border border-zinc-950 shadow">
-                         {activeCount}
-                       </span>
-                     )}
-                   </button>
-                 </>
-               );
-             })()}
-          </div>
-          {/* Seconda fila: Sport sotto la Lista, Percorsi sotto i Filtri (disposizione scelta dal proprietario, 30/12/2026); in mezzo i filtri attivi */}
-          <div data-map-row className={`relative ${isTrailsMenuOpen || isSportMenuOpen ? 'z-[5600]' : 'z-[2900]'} mx-auto flex w-full max-w-lg items-start gap-1.5 pointer-events-none ${mapWork ? 'hidden' : ''}`}>
-             {viewMode === 'map' && (
-                     <div ref={sportMenuRef} data-tour="profile" className={`relative shrink-0 pointer-events-auto ${hideTop ? hiddenCls : ''}`}>
-                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport, sport.current)}`}>
-                         <UserIcon size={18}/>
-                       </button>
-                       {isSportMenuOpen && (
-                         <div data-sport-menu className="absolute left-0 top-full mt-2 w-[min(285px,calc(100vw-80px))] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl z-[4000] max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-134px)] overflow-y-auto overscroll-contain scroll-tondo animate-in fade-in slide-in-from-top-2">
-                           <div className="flex items-center justify-between mb-3">
-                             <h2 className={PANEL_TITLE}>Sport</h2>
-                             <CloseButton label="Chiudi sport" onClick={() => setIsSportMenuOpen(false)} className="-my-2 -mr-2" />
-                           </div>
-                           <SportChoice sport={sport} onPick={chooseSport} addSports={() => { setIsSportMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('profile'); }} />
-                         </div>
-                       )}
-                     </div>
-             )}
-          <div className={`flex min-w-0 flex-1 justify-center flex-wrap gap-1.5 pt-1 animate-in fade-in slide-in-from-top-2 pointer-events-none *:pointer-events-auto transition-[opacity,visibility] duration-200 ${hideFilterChips ? hiddenCls : ''}`}>
+             {inList ? topButton('search', 'left-0') : topAt.next && topButton(topAt.next, 'left-0')}
+             {/* In mezzo alla prima fila quello che cambia la mappa: senza rete e filtri attivi (proprietario, 31/12/2026). Alto come un pulsante: se vanno a capo non spostano la fila sotto */}
+             <div data-map-state className="pointer-events-none! relative flex h-10 min-w-0 flex-1 items-start justify-center gap-1.5">
+               {isOffline && <OfflineTag small={hasFilterChips && !hideFilterChips} open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} />}
+               {hasFilterChips && !(isOffline && hideFilterChips) && <div className={`flex min-w-0 flex-wrap justify-center gap-1.5 pt-1.5 animate-in fade-in slide-in-from-top-2 pointer-events-none *:pointer-events-auto transition-[opacity,visibility] duration-200 ${hideFilterChips ? hiddenCls : ''}`}>
              {home && homeMaxKm > 0 && (
                <button onClick={() => setHomeMaxKm(0)} aria-label="Togli il filtro distanza da casa" className="h-7 px-2.5 bg-orange-600 shadow-md rounded-full text-white text-2xs font-bold border border-orange-500 cursor-pointer">{homeMaxKm} km da casa</button>
              )}
@@ -5247,58 +5342,18 @@ export default function App() {
                  <Route size={13}/>
                </button>
              )} 
-          </div>
-             {viewMode === 'map' && (
-             <div ref={trailsMenuRef} className={`relative shrink-0 pointer-events-auto ${hideSide ? hiddenCls : ''}`}>
-               {isTrailsMenuOpen && (
-                  <div className="absolute right-0 top-full mt-2 w-[min(285px,calc(100vw-80px))] max-h-[calc(100dvh-var(--safe-top)-var(--safe-bottom)-134px)] bg-zinc-900/95 backdrop-blur-md border border-zinc-700 rounded-2xl p-3.5 shadow-2xl overflow-y-auto scroll-tondo z-[4000] animate-in fade-in slide-in-from-top-2">
-                    <div className="flex items-center justify-between mb-3">
-                      <h2 className={PANEL_TITLE}>Percorsi</h2>
-                      <CloseButton label="Chiudi percorsi" onClick={() => setIsTrailsMenuOpen(false)} className="-my-2 -mr-2" />
-                    </div>
-                    {/* Pianifica in cima (A4.3, approvato il 21/12/2026), con Registra accanto (proprietario, 30/12/2026) */}
-                    <div className="mb-3 space-y-2">
-                      {recorder.available && recorder.status.state === 'none' && (
-                        <button type="button" data-record-start data-tour="record-start" onClick={() => { setIsTrailsMenuOpen(false); void recorder.start(); }} className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
-                          <CircleDot size={13} className="text-emerald-400" />
-                          <span>Registra l'uscita</span>
-                        </button>
-                      )}
-                      <button
-                        onClick={() => {
-                          startDrawingTour();
-                        }}
-                        className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
-                      >
-                        <Route size={13} className="text-emerald-400" />
-                        <span>
-                          Pianifica sulla mappa {tourWaypoints.length > 0 ? `(${tourWaypoints.length} tappe)` : ''}
-                        </span>
-                      </button>
-                    </div>
-                    <button type="button" onClick={() => { setIsTrailsMenuOpen(false); setIsSettingsOpen(true); setSettingsPage('tracks'); }} className="mb-1 flex min-h-11 w-full items-center justify-between text-left text-sm font-bold text-zinc-200 cursor-pointer">
-                      I miei percorsi <ChevronRight size={18} className="shrink-0 text-zinc-500" />
-                    </button>
-                    <TrackList tracks={tracks} onShow={showTrack} onStats={openTrackStats} onToggle={toggleTrackVisibility} onRemove={removeTrack} onLoad={() => fileInputRef.current?.click()} />
-                    {tracks.length > 0 && (
-                      <div data-near-track className="mt-3 space-y-2 border-t border-zinc-800 pt-3">
-                        <Tile wide label="Filtra vicino al percorso" on={filterByTrack} onToggle={() => setFilterByTrack(!filterByTrack)} />
-                        {filterByTrack && (
-                          <div className="px-1">
-                            <div className="mb-2 flex justify-between text-xs text-zinc-400">
-                              <span>Distanza massima</span>
-                              <b className="text-zinc-100">{trackBuffer < 1 ? `${trackBuffer * 1000} m` : `${fmtMax(trackBuffer)} km`}</b>
-                            </div>
-                            <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="h-1 w-full cursor-pointer appearance-none rounded-xl bg-zinc-800 accent-orange-500" />
-                          </div>
-                        )}
-                      </div>
-                    )}
-                  </div>
-               )}
-               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) setIsLayersMenuOpen(false); }} className={`w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300'} rounded-xl flex items-center justify-center shadow-xl hover:text-white transition-all cursor-pointer`} title="Percorsi"> <Footprints size={18}/> </button>
+               </div>}
              </div>
-             )}
+
+             {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
+             <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, searchFrom, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap: foundOnMap.show }} />
+             {inList ? settingsButton : topAt.inner && topButton(topAt.inner, 'right-0')}
+             {inList ? topButton('filters', 'right-0') : topAt.corner && topButton(topAt.corner, 'right-0')}
+          </div>
+          {/* Seconda fila: un pulsante sotto la Lista e uno sotto l'angolo a destra (di partenza Sport e Percorsi, scelta del proprietario, 30/12/2026) */}
+          <div data-map-row className={`relative ${menuBelow ? 'z-[5600]' : 'z-[2900]'} mx-auto flex w-full max-w-lg items-start gap-1.5 pointer-events-none ${mapWork ? 'hidden' : ''}`}>
+             {!inList && topAt.under && <div className={`shrink-0 pointer-events-auto ${hideTop ? hiddenCls : ''}`}>{topButton(topAt.under, 'left-0')}</div>}
+             {!inList && topAt.below && <div className={`ml-auto shrink-0 pointer-events-auto ${hideSide ? hiddenCls : ''}`}>{topButton(topAt.below, 'right-0')}</div>}
           </div>
 
           {foundOnMap.found && viewMode === 'map' && <div className="relative z-[2900] flex justify-center pointer-events-none"><FoundChip label={foundOnMap.found.label} kind={foundOnMap.found.kind} onClose={foundOnMap.clear} /></div>}
@@ -5328,7 +5383,7 @@ export default function App() {
           )}
 
           {recorder.status.state !== 'none' && !isDrawingTour && (
-            <RecordCard status={recorder.status} open={recorder.open} setOpen={recorder.setOpen} pace={walkSpeeds} saving={recorder.saving} onCommand={recorder.command} onSave={recorder.save} onDiscard={recorder.discard} />
+            <RecordCard numbers={shown(layout.record)} status={recorder.status} open={recorder.open} setOpen={recorder.setOpen} pace={walkSpeeds} saving={recorder.saving} onCommand={recorder.command} onSave={recorder.save} onDiscard={recorder.discard} />
           )}
 
           {/* --- [MODULAR FEATURE 4] TACTICAL COMPASS & TARGET LOCK HUD PILL --- */}
@@ -5341,6 +5396,8 @@ export default function App() {
         {/* Lista e mappa: la mappa resta sempre caricata (solo nascosta) per tornarci all'istante */}
         {viewMode === 'list' && (
           <PoiList
+            key={isMapReady ? 'pronta' : 'attesa'} // se l'app parte dalla Lista, la zona della mappa si sa solo quando è pronta
+            top={<RemovedButtons ids={removedButtons} sport={sport.current} onOpen={openRemoved} />}
             pois={listPois}
             position={userLocation}
             center={mapViewState.current.center}
@@ -5358,14 +5415,16 @@ export default function App() {
           />
         )}
         {(
-          <div ref={mapOuterWrapperRef} className={`h-full w-full relative overflow-hidden bg-zinc-950 ${viewMode === 'list' ? 'hidden' : ''}`}>
+          <div ref={mapOuterWrapperRef} className={`h-full w-full overflow-hidden bg-zinc-950 ${viewMode === 'map' ? 'relative' : isMapReady ? 'hidden' : 'invisible absolute inset-0'}`}>
              {/* Mappa MapLibre: ruota e si inclina da sola, le icone restano dritte. Posizione nello stile in linea:
                  la classe maplibregl-map imposterebbe position: relative e altezza zero.
                  zIndex 0 chiude le icone della mappa dentro la mappa: senza, quelle con z-index alto
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div data-map-left data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute left-2.5 ${cardPoint ? (isInspectedExpanded ? 'sm:left-[24rem]' : 'sm:left-[22rem]') : 'sm:left-4'} z-[2800] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? (trackSize === 'low' ? 'bottom-[76px]' : 'bottom-[calc(var(--scheda-traccia)+12px)]') : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+                 <div ref={leftColumnRef} data-map-left data-at={mirrored ? 'right' : 'left'} data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute ${mirrored ? AT_RIGHT : atLeft} z-[2800] flex flex-col gap-2 transition-[opacity,visibility,left,right] duration-300 pointer-events-none ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? (trackSize === 'low' ? 'bottom-[76px]' : 'bottom-[calc(var(--scheda-traccia)+12px)]') : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+                   {/* In cima alla colonna: dove il bollettino non c'è, gli altri non si spostano */}
+                   {quietMap && isOn('avalanche') && <AvalancheButton mapRef={mapRef} avalanche={avalanche} always={!!arranging} />}
                    {!isDrawingTour && (
             <button
               type="button"
@@ -5378,21 +5437,21 @@ export default function App() {
               SOS
             </button>
                    )}
-                   {!isTrackPanelOpen && !mapWork && (<div className="flex items-end gap-5">
+                   {!isTrackPanelOpen && !mapWork && (<div className={`flex items-end gap-5 ${mirrored ? 'flex-row-reverse' : ''}`}>
                    {/* Senza rete il numero di prima sembrerebbe attuale: il pannello mostra la previsione salvata con la sua data */}
-                   {isOffline && !cardPoint && (
+                   {(isOffline || arranging) && !cardPoint && isOn('weather') && (
                      <button type="button" data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
-                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-2xs leading-tight text-zinc-400">{savedWeatherAt === null ? 'non salvato qui' : `salvato ${agoText(savedWeatherAt)}`}</span></span>
+                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-2xs leading-tight text-zinc-400">{arranging && !isOffline ? 'al centro' : savedWeatherAt === null ? 'non salvato qui' : `salvato ${agoText(savedWeatherAt)}`}</span></span>
                      </button>
                    )}
-                   {centerWeather && !isOffline && !cardPoint && (
+                   {centerWeather && !isOffline && !arranging && !cardPoint && isOn('weather') && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
                          <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{Math.round(centerWeather.temp)}°C</div> <div className="text-2xs text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
-                   {/* Scala delle distanze accanto al meteo, in linea con il fondo dei pulsanti; sopra, le fonti della mappa */}
-                   <div className="flex flex-col items-start gap-1">
+                   {/* Fonti della mappa e, se scelta qui, la scala */}
+                   <div className={`flex flex-col gap-1 ${mirrored ? 'items-end' : 'items-start'}`}>
                    <div
                      ref={(el) => {
                        attributionSlotRef.current = el;
@@ -5402,11 +5461,10 @@ export default function App() {
                      }}
                      className="pointer-events-auto max-w-[60vw] empty:hidden"
                    />
-                   <div className={`pl-1 ${cardPoint ? 'hidden' : ''}`}>
-                     <ScaleBar mapRef={mapRef} />
-                   </div>
+                   {scaleAt('beside')}
                    </div>
                    </div>)}
+                   {scaleAt('under')}
                  </div>
              )}
 
@@ -5450,7 +5508,7 @@ export default function App() {
         <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen && !isDrawingTour} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-sopra-traccia={(isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded) || undefined} data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? (trackSize === 'low' ? 'bottom-[76px]' : 'bottom-[calc(var(--scheda-traccia)+12px)]') : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+          <div ref={sideColumnRef} data-map-side data-at={mirrored ? 'left' : 'right'} data-sopra-traccia={(isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded) || undefined} data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute ${mirrored ? atLeft : AT_RIGHT} ${isLayersMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col gap-2 sm:gap-3 pointer-events-none transition-[opacity,visibility,left,right] duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? (trackSize === 'low' ? 'bottom-[76px]' : 'bottom-[calc(var(--scheda-traccia)+12px)]') : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
                    {/* Bussola, in cima alla colonna (scelta del proprietario, 30/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5480,24 +5538,30 @@ export default function App() {
                      </button>
                    )}
              
-             <div ref={layersMenuRef} className="relative">
-               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) setIsTrailsMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-400' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
-             </div>
-            
-
-            <button data-tour="locate" onClick={handleLocateUser} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
-                {isLocating ? <Loader2 size={21} className="animate-spin text-orange-400"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
-            </button>
-
-            <div data-zoom className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
-               <button onClick={handleZoomIn} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 border-b border-zinc-800 cursor-pointer" title="Ingrandisci"><Plus size={21} /></button>
-               <button onClick={handleZoomOut} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 cursor-pointer" title="Riduci"><Minus size={21} /></button>
-            </div>
+             {shown(layout.side).map(id => (
+              <React.Fragment key={id}>
+                {id === 'layers' ? (
+                  <div ref={layersMenuRef} className="pointer-events-auto relative">
+                    <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) setIsTrailsMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-400' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> {MAP_BUTTONS.layers.icon} </button>
+                  </div>
+                ) : id === 'locate' ? (
+                  <button data-tour="locate" onClick={handleLocateUser} className={`pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
+                      {isLocating ? <Loader2 size={21} className="animate-spin text-orange-400"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
+                  </button>
+                ) : (
+                  <div data-zoom className="pointer-events-auto flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
+                     <button onClick={handleZoomIn} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 border-b border-zinc-800 cursor-pointer" title="Ingrandisci"><Plus size={21} /></button>
+                     <button onClick={handleZoomOut} className="w-11 h-11 sm:w-12 sm:h-12 flex items-center justify-center hover:bg-zinc-800 active:bg-zinc-700 transition-colors text-zinc-200 cursor-pointer" title="Riduci"><Minus size={21} /></button>
+                  </div>
+                )}
+              </React.Fragment>
+             ))}
+             {scaleAt('across')}
           </div>
         )}
       </main>
 
-      {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && !isDrawingTour && (
+      {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && !isDrawingTour && !arranging && (
         <div className="fixed left-3 right-3 top-[124px] z-[3500] mx-auto max-w-sm rounded-2xl border border-orange-500/50 bg-zinc-900/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
           <div className="flex items-start gap-2.5">
             <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-400" />
@@ -5701,7 +5765,7 @@ export default function App() {
       <input type="file" ref={fileInputRef} accept=".gpx" className="hidden" onChange={handleGpxUpload} />
 
       {/* GPX TRACK PANEL */}
-      <TrackPanel selectedPoiId={selectedPoi?.id} recorder={recorder} {...{ walkSpeeds, gpxWeatherError, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, trackSize, setTrackSize, setIsTrackPanelOpen, tracks }} />
+      <TrackPanel selectedPoiId={selectedPoi?.id} numbersChoice={layout.track} recorder={recorder} {...{ walkSpeeds, gpxWeatherError, mobileOperator: userSettings.mobileOperator, gpxWeatherDepartureDate, gpxWeatherDepartureTime, exportTrack, setRoutePinIds, allPois, isMapReady, favorites, openPoiCardRef, pairTrackIndex, setPairTrackIndex, setProfileTouching, trackEditActive, trackEditBar, centerOnTrack, currentStatsTrack, fileInputRef, focusedTrackId, gpxTrailAnalysis, gpxWeatherWatch, hoveredTrackIndex, isLoadingGpxWeather, isLoadingTrailAnalysis, isOffline, isTrackPanelExpanded, isTrackPanelOpen: isTrackSheetVisible, mapRef, runGpxTrailAnalysis, setFocusedTrackId, setGpxWeatherDepartureDate, setGpxWeatherDepartureTime, setHoveredTrackIndex, trackSize, setTrackSize, setIsTrackPanelOpen, tracks }} />
       
       {/* --- [LOCKED FEATURE] DETAIL PANEL (FULL SCREEN) --- */}
       {/* DO NOT MODIFY WITHOUT PERMISSION */}
@@ -5717,7 +5781,7 @@ export default function App() {
       <CustomAreaPicker {...{ activeDownloadProgress, cancelOfflinePackageDownload, currentViewportBounds, customAreaNameDraft, customAreaSelecting, downloadMapArea, isDownloading, isOffline, offlineDownloadStyle, setCustomAreaNameDraft, setCustomAreaSelecting, setIsOfflineManagerOpen, setMapStyle, setOfflineDownloadStyle, viewMode }} />
 
       {/* Banner compatto su Mappa quando un download continua in background fuori dalla pagina Mappe Offline */}
-      {!isOfflineManagerOpen && !customAreaSelecting && activeDownloadProgress && (
+      {!isOfflineManagerOpen && !customAreaSelecting && !arranging && activeDownloadProgress && (
         <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-[6500] bg-zinc-900/95 backdrop-blur-md border border-orange-500/50 rounded-2xl p-3 shadow-2xl animate-in slide-in-from-bottom-3">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <button
@@ -5770,7 +5834,8 @@ export default function App() {
       />
 
       {/* --- [MODULAR FEATURE 6] PAGINA INTERA DEDICATA "IMPOSTAZIONI UTENTE & CONFIGURAZIONE APP" --- */}
-      <SettingsPage {...{ pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
+      {arranging && <ArrangeScreens sport={sport.current} screen={arranging} layout={layout} onChange={next => updateUserSettings({ layout: next })} onDone={stopArranging} />}
+      <SettingsPage {...{ startArranging, pendingUpdate, home, setHome, pickHomeOnMap, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList: viewMode === 'list', showTrack, openTrackStats, toggleTrackVisibility, removeTrack, loadGpx: () => fileInputRef.current?.click() }}
         sport={sport}
         chooseSport={chooseSport}
         currentSportState={currentSportState}

@@ -163,4 +163,4 @@ Dove metterlo, proposta: **una pagina sola**, aperta da tre posti: una riga nel 
 
 ## Pulsanti della mappa (richiesta 62)
 
-Da rivedere con il proprietario: spostare i pulsanti e scegliere quali vedere. SOS dovrebbe restare sempre visibile.
+**Scelta del proprietario (31/12/2026): Completa.** Pulsanti da togliere e riordinare, lato, numeri delle schede, schermata di partenza; SOS, Lista, Mappe e Posizione restano sempre. Dettagli in `docs/gruppo-9-configurabile.md`.

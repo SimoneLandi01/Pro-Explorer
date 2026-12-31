@@ -94,7 +94,7 @@ export class Page {
     while (Date.now() - t < ms) { if (await this.js(`return !!(${cond})`, 5000).catch(() => false)) return Date.now() - t; await sleep(60); }
     throw new Error(`non è successo entro ${ms / 1000} s: ${what}`);
   }
-  ready() { return this.until('window.__mlMap && window.__mlMap.isStyleLoaded() && document.querySelector(\'[data-tour="search"]\')', 30000, 'mappa pronta'); }
+  ready() { return this.until('window.__mlMap && window.__mlMap.isStyleLoaded() && document.querySelector(\'[data-tour="list"]\')', 30000, 'mappa pronta'); }
   async reload(init) {
     const s = init ? (await this.send('Page.addScriptToEvaluateOnNewDocument', { source: init })).identifier : null;
     await this.js('window.__vecchia = true');

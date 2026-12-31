@@ -15,6 +15,7 @@ import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import AlertSettings from './AlertSettings.tsx';
 import { PermissionSettings } from './PermissionList.tsx';
 import LookSettings from './LookSettings.tsx';
+import type { ArrangeScreen } from './ArrangeScreens.tsx';
 import PowerSettings from './PowerSettings.tsx';
 import RecordSettings from './RecordSettings.tsx';
 import WidgetSettings from './WidgetSettings.tsx';
@@ -40,7 +41,7 @@ const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label:
   { id: 'alerts', group: 'Sicurezza', label: 'Avvisi meteo', hint: 'Quali pericoli, vicino a te e nei tuoi posti', Icon: Bell, color: 'text-red-400' },
   { id: 'power', group: 'Sicurezza', label: 'Bassi consumi', hint: 'Resta accesa solo la posizione', Icon: Battery, color: 'text-red-400' },
   { id: 'widget', group: 'App', label: 'Widget', hint: 'Meteo e uscita sulla schermata del telefono', Icon: LayoutGrid, color: 'text-orange-400' },
-  { id: 'look', group: 'App', label: 'Aspetto', hint: 'Grandezza dei testi e contrasto', Icon: ALargeSmall, color: 'text-orange-400' },
+  { id: 'look', group: 'App', label: 'Aspetto', hint: 'Testi, contrasto, schermate da sistemare', Icon: ALargeSmall, color: 'text-orange-400' },
   { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'permissions', group: 'App', label: 'Permessi', hint: 'Posizione, notifiche, passi e batteria', Icon: KeyRound, color: 'text-orange-400' },
@@ -92,6 +93,8 @@ export interface SettingsPageProps {
   /** Mappa in arrivo: cosa e quanto manca */
   offlineBusy: string | null;
   /** Aggiornamento pronto ma rimandato con la X: pallino sulla voce Informazioni */
+  /** Apre una schermata per sistemarla (Aspetto) */
+  startArranging: (screen: ArrangeScreen) => void;
   pendingUpdate: PendingUpdate | null;
   updateUserSettings: any;
   userLocation: any;
@@ -107,7 +110,7 @@ export interface SettingsPageProps {
 }
 
 export default function SettingsPage(props: SettingsPageProps) {
-  const { pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList } = props;
+  const { startArranging, pendingUpdate, settingsPage, setSettingsPage, confirmClearDb, setConfirmClearDb, exportPoisToGpx, allPois, applyPacePreset, backupFileInputRef, favorites, handleExportFullBackupJson, isResolvingSosAltitude, isSettingsOpen, mapViewState, openSectionGuide, savedOfflinePackages, setIsSettingsOpen, setMapStyle, setTour, setViewMode, showToast, sosResolvedAltitude, tracks, updateUserSettings, userLocation, userSettings, sosGpsFix, sosLocating, sosGpsError, outdoorInfo, fromList } = props;
   return (
     <>
       {isSettingsOpen && (() => {
@@ -243,7 +246,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 )}
 
                 {settingsPage === 'permissions' && <PermissionSettings />}
-                {settingsPage === 'look' && <LookSettings settings={userSettings} update={updateUserSettings} />}
+                {settingsPage === 'look' && <LookSettings settings={userSettings} update={updateUserSettings} onArrange={startArranging} />}
                 {settingsPage === 'power' && <PowerSettings settings={userSettings} update={updateUserSettings} />}
                 {settingsPage === 'widget' && <WidgetSettings settings={userSettings} update={updateUserSettings} />}
                 {settingsPage === 'alerts' && <AlertSettings settings={userSettings} update={updateUserSettings} />}
@@ -440,7 +443,7 @@ export default function SettingsPage(props: SettingsPageProps) {
 
                 {settingsPage === 'profile' && (<section data-practiced className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-3 shadow-xl">
                   <h3 className="text-sm sm:text-base font-bold text-white">Sport che pratichi</h3>
-                  <p className="text-xs leading-snug text-zinc-400">Compaiono nel menu dell'omino sulla mappa, insieme a Explorer e al tuo preset. Cosa cambia con ognuno si decide in Preset sport.</p>
+                  <p className="text-xs leading-snug text-zinc-400">Compaiono nel menu Sport, insieme a Explorer e al tuo preset. Cosa cambia con ognuno si decide in Preset sport.</p>
                   <div className={GRID}>
                     {PRACTICED.map(({ id, name }) => <Tile key={id} label={name} on={props.sport.practiced.includes(id)} onToggle={() => props.togglePracticed(id)} />)}
                   </div>

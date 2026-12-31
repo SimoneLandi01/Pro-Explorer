@@ -34,7 +34,8 @@ const measure = (map: MlMap): ScaleState | null => {
 };
 
 export default function ScaleBar({ mapRef }: { mapRef: React.MutableRefObject<MlMap | null> }) {
-  const [s, setS] = useState<ScaleState | null>(null);
+  // Subito della sua misura, se la mappa c'è già: comparendo un attimo dopo sposterebbe i pulsanti sopra (difetto 241)
+  const [s, setS] = useState<ScaleState | null>(() => mapRef.current && measure(mapRef.current));
 
   useEffect(() => {
     let map: MlMap | null = null;
@@ -63,15 +64,21 @@ export default function ScaleBar({ mapRef }: { mapRef: React.MutableRefObject<Ml
     };
   }, [mapRef]);
 
-  if (!s) return null;
+  return s && <ScaleRuler {...s} />;
+}
+
+/** L'unità sta attaccata al suo numero, dietro il suo alone bianco: a distanza fissa copriva l'ultima cifra (difetto 239) */
+export function ScaleRuler(s: ScaleState) {
   const halo = { textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff' };
   return (
     <div className="pointer-events-none select-none" aria-label={`Scala: ${s.full} ${s.unit}`}>
-      <div className="relative h-3.5 text-2xs font-bold leading-none text-zinc-800" style={{ width: s.widthPx + 22, ...halo }}>
+      <div className="relative h-3.5 text-2xs font-bold leading-none text-zinc-800" style={{ width: s.widthPx + 34, ...halo }}>
         <span className="absolute left-0 -translate-x-1/2 bottom-0.5">0</span>
-        <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx / 2 }}>{s.half}</span>
-        <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx }}>{s.full}</span>
-        <span className="absolute bottom-0.5" style={{ left: s.widthPx + 8 }}>{s.unit}</span>
+        {s.widthPx >= 56 && <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx / 2 }}>{s.half}</span>}
+        <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx }}>
+          <span className="absolute left-full pl-[3px]">{s.unit}</span>
+          <span className="relative">{s.full}</span>
+        </span>
       </div>
       <div className="flex h-[5px] border border-zinc-800 bg-white shadow-[0_0_0_1px_rgba(255,255,255,0.9)]" style={{ width: s.widthPx }}>
         <div className="h-full w-1/2 bg-white" />

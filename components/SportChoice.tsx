@@ -1,9 +1,10 @@
-// Scelta dello sport: la stessa nel menu dell'omino e in Impostazioni › Preset sport.
-import { Backpack, CableCar, Mountain, MountainSnow, Snowflake, Star, Timer } from 'lucide-react';
+// Scelta dello sport: la stessa nel menu Sport sulla mappa e in Impostazioni › Preset sport.
+import { Backpack, CableCar, Mountain, Star } from 'lucide-react';
 import { visibleSports, type SportId, type SportStore } from '../services/sportPresets.ts';
+import { SkiTourer, Snowshoes, TrailRunner } from './sportIcons.tsx';
 
 export const SPORT_ICONS: Record<SportId, typeof Mountain> = {
-  explorer: Mountain, trekking: Backpack, trail: Timer, skitour: MountainSnow, snowshoe: Snowflake, ski: CableCar, custom: Star,
+  explorer: Mountain, trekking: Backpack, trail: TrailRunner, skitour: SkiTourer, snowshoe: Snowshoes, ski: CableCar, custom: Star,
 };
 
 /** addSports apre il profilo: si vede finché non c'è nessuno sport praticato. */

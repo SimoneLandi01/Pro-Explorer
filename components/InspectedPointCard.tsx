@@ -53,6 +53,9 @@ export interface InspectedPointCardProps {
 }
 
 /** Misure di un sentiero intero: stesso aspetto e stesso profilo della scheda dei GPX ridotta. */
+/** Telefono girato: la scheda ridotta fa a meno di profilo e dati, se no copre i pulsanti in alto; allargandola ci sono */
+const NOT_LOW = '[@media(max-height:480px)]:hidden';
+
 function TrailStats({ trail, speeds, expanded }: { trail: TrailSummary; speeds: InspectedPointCardProps['walkSpeeds']; expanded: boolean }) {
   const { km, climb } = trail;
   const seconds = climb ? walkSeconds({ totalDistance: km, elevationGain: climb.up }, speeds) : 0;
@@ -68,7 +71,7 @@ function TrailStats({ trail, speeds, expanded }: { trail: TrailSummary; speeds: 
           </div>
         ))}
       </div>
-      {climb && <RouteProfile points={climb.profile} totalSeconds={seconds} heightClass={expanded ? 'h-24' : 'h-16'} compact={!expanded} />}
+      {climb && <div className={expanded ? undefined : NOT_LOW}><RouteProfile points={climb.profile} totalSeconds={seconds} heightClass={expanded ? 'h-24' : 'h-16'} compact={!expanded} /></div>}
     </div>
   );
 }
@@ -180,7 +183,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
 
       {/* Dati dell'elemento: grado, numero, posti letto, orari... (ridotta: le prime 4 righe; 2 sotto il profilo di un sentiero) */}
       {point.facts && point.facts.length > 0 && (
-        <dl className="mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs">
+        <dl className={`mt-1.5 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 text-xs ${isInspectedExpanded ? '' : NOT_LOW}`}>
           {(isInspectedExpanded ? point.facts : point.facts.slice(0, point.trail?.climb ? 2 : 4)).map(f => (
             <React.Fragment key={f.label}>
               <dt className="text-zinc-400">{f.label}</dt>

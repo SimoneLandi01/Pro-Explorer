@@ -5,10 +5,15 @@ import { fetchAltitudeForCoordinate } from '../services/osmService.ts';
 import { secondsLeft, type RecorderStatus } from '../services/recorder.ts';
 import { computeSolarTimes } from '../utils/geo.ts';
 import { fmtNum } from '../utils/poiText.ts';
+import type { RecordNumber } from '../services/layoutChoices.ts';
 import { Value } from './PanelUi.tsx';
 
 export interface RecordCardProps {
+  /** Numeri scelti in Impostazioni › Aspetto, nel loro ordine */
+  numbers: RecordNumber[];
   status: RecorderStatus;
+  /** Dati d'esempio, mentre si sistema la schermata */
+  sample?: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   pace: { horizKmh: number; ascentMh: number };
@@ -25,7 +30,7 @@ const away = (m: number) => (m < 1000 ? `${Math.round(m)} m` : km(m));
 const BTN = 'flex touch min-h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl border px-3 text-xs font-bold disabled:opacity-60';
 const PLAIN = 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700';
 
-export default function RecordCard({ status: s, open, setOpen, pace, saving, onCommand, onSave, onDiscard }: RecordCardProps) {
+export default function RecordCard({ numbers, status: s, sample, open, setOpen, pace, saving, onCommand, onSave, onDiscard }: RecordCardProps) {
   const on = s.state === 'recording', finished = s.state === 'stopped';
   // Il tempo scorre anche tra un punto e l'altro: si conta da quando è arrivato l'ultimo stato
   const [now, setNow] = useState(() => Date.now());
@@ -35,10 +40,10 @@ export default function RecordCard({ status: s, open, setOpen, pace, saving, onC
   const elapsed = (s.elapsedMs ?? 0) + (on ? Math.max(0, now - gotAt) : 0);
 
   // Quota: solo dal rilievo, come in tutta l'app
-  const [altitude, setAltitude] = useState<number | null>(null);
+  const [altitude, setAltitude] = useState<number | null>(sample ? 2150 : null);
   const spot = s.lat !== undefined && s.lng !== undefined ? `${s.lat.toFixed(4)},${s.lng.toFixed(4)}` : '';
   useEffect(() => {
-    if (!open || !spot) return;
+    if (!open || !spot || sample) return;
     let live = true;
     fetchAltitudeForCoordinate(s.lat!, s.lng!).then(a => { if (live) setAltitude(a); }).catch(() => {});
     return () => { live = false; };
@@ -51,8 +56,22 @@ export default function RecordCard({ status: s, open, setOpen, pace, saving, onC
   const waiting = on && !s.fixAt;
   // Oltre 2 minuti senza punti nuovi il GPS non prende: meglio dirlo che lasciare numeri fermi
   const lost = on && !!s.fixAt && now - s.fixAt > 120000;
-  const title = finished ? 'Uscita finita, da salvare' : on && s.gpsOn === false ? 'Posizione spenta: accendila nel telefono' : waiting ? 'In attesa del GPS' : lost ? 'GPS assente' : s.state === 'paused' ? 'In pausa' : r ? `Segui ${r.name}` : 'Uscita in corso';
+  const title = sample ? "Uscita d'esempio" : finished ? 'Uscita finita, da salvare' : on && s.gpsOn === false ? 'Posizione spenta: accendila nel telefono' : waiting ? 'In attesa del GPS' : lost ? 'GPS assente' : s.state === 'paused' ? 'In pausa' : r ? `Segui ${r.name}` : 'Uscita in corso';
   const vertical = s.verticalRate;
+  // Un numero c'è solo se il dato c'è (docs/info-disponibili.md): gli altri non lasciano buchi
+  const values: Record<RecordNumber, [label: string, value: string] | null> = {
+    up: ['Salita', `${Math.round(s.up ?? 0)} m`],
+    down: ['Discesa', `${Math.round(s.down ?? 0)} m`],
+    altitude: altitude !== null ? ['Quota', `${Math.round(altitude)} m`] : null,
+    moving: ['In movimento', clock(s.movingMs ?? 0)],
+    vertical: vertical !== undefined && Math.abs(vertical) >= 30 ? [vertical > 0 ? 'Sali a' : 'Scendi a', `${Math.round(Math.abs(vertical) / 10) * 10} m/h`] : null,
+    slope: s.slope !== undefined ? ['Pendenza', `${Math.round(s.slope)}%`] : null,
+    maxSpeed: s.maxSpeed ? ['Velocità max', `${fmtNum(s.maxSpeed * 3.6)} km/h`] : null,
+    steps: s.steps !== undefined ? ['Passi', s.steps.toLocaleString('it-IT')] : null,
+    pressure: s.pressure !== undefined ? ['Pressione', `${Math.round(s.pressure)} hPa`] : null,
+    sunset: s.lat !== undefined && !finished ? ['Tramonto', computeSolarTimes(s.lat, s.lng!, new Date(now)).sunset] : null,
+  };
+  const cells = numbers.flatMap(id => { const v = values[id]; return v ? [{ id, label: v[0], text: v[1] }] : []; });
 
   return (
     <section data-record-card aria-label="Uscita" className={`relative z-[2900] pointer-events-auto mx-auto w-full max-w-md rounded-2xl border bg-zinc-950/95 shadow-2xl backdrop-blur-md ${out ? 'border-red-500' : 'border-zinc-700'}`}>
@@ -65,22 +84,14 @@ export default function RecordCard({ status: s, open, setOpen, pace, saving, onC
         <ChevronDown size={18} className={`shrink-0 text-zinc-500 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>
       {open && (
-        <div className="scroll-tondo max-h-[50dvh] space-y-3 overflow-y-auto border-t border-zinc-800 px-3 py-3">
-          {/* Una riga c'è solo se il dato c'è (docs/info-disponibili.md) */}
-          <dl className="grid grid-cols-3 gap-x-3 gap-y-2.5">
-            <Value label="Salita">{Math.round(s.up ?? 0)} m</Value>
-            <Value label="Discesa">{Math.round(s.down ?? 0)} m</Value>
-            {altitude !== null && <Value label="Quota">{Math.round(altitude)} m</Value>}
-            <Value label="In movimento">{clock(s.movingMs ?? 0)}</Value>
-            {vertical !== undefined && Math.abs(vertical) >= 30 && <Value label={vertical > 0 ? 'Sali a' : 'Scendi a'}>{Math.round(Math.abs(vertical) / 10) * 10} m/h</Value>}
-            {s.slope !== undefined && <Value label="Pendenza">{Math.round(s.slope)}%</Value>}
-            {!!s.maxSpeed && <Value label="Velocità max">{fmtNum(s.maxSpeed * 3.6)} km/h</Value>}
-            {s.steps !== undefined && <Value label="Passi">{s.steps.toLocaleString('it-IT')}</Value>}
-            {s.pressure !== undefined && <Value label="Pressione">{Math.round(s.pressure)} hPa</Value>}
-            {s.lat !== undefined && !finished && <Value label="Tramonto">{computeSolarTimes(s.lat, s.lng!, new Date(now)).sunset}</Value>}
-          </dl>
+        <div className={`scroll-tondo space-y-3 border-t border-zinc-800 px-3 py-3 ${sample ? '' : 'max-h-[50dvh] overflow-y-auto'}`}>
+          {cells.length > 0 && (
+            <dl data-record-numbers className="grid grid-cols-3 gap-x-3 gap-y-2.5">
+              {cells.map(c => <Value key={c.id} id={c.id} label={c.label}>{c.text}</Value>)}
+            </dl>
+          )}
           {r && !finished && (
-            <dl data-record-route className="grid grid-cols-3 gap-x-3 gap-y-2.5 border-t border-zinc-800 pt-3">
+            <dl data-record-route className={`grid grid-cols-3 gap-x-3 gap-y-2.5 ${cells.length ? 'border-t border-zinc-800 pt-3' : ''}`}>
               <Value label="Mancano">{km(r.left)}</Value>
               <Value label="Salita che manca">{Math.round(r.climbLeft)} m</Value>
               <Value label="Arrivo stimato">{hour(now + secondsLeft(r.left, r.climbLeft, pace) * 1000)}</Value>

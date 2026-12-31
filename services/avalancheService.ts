@@ -281,6 +281,8 @@ export const nextBulletinFor = (set: BulletinSet | null, regionId: string): Micr
   return list.find(b => b.validFrom > cur.validFrom) || null;
 };
 
+/** Non ancora in vigore: currentBulletinFor dà il prossimo quando di validi adesso non ce n'è */
+export const isBulletinLater = (b: MicroRegionBulletin) => new Date(b.validFrom).getTime() > Date.now();
 export const isBulletinExpired = (b: MicroRegionBulletin) => new Date(b.validTo).getTime() <= Date.now();
 
 /** Pagina ufficiale da aprire per il testo completo. */

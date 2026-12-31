@@ -6,6 +6,8 @@ import { CloseButton, PANEL_TITLE } from './PanelUi.tsx';
 import { savedAtLabel } from './SavedWeatherNote.tsx';
 
 interface Props {
+  /** Solo il simbolo, tondo come i filtri attivi che gli stanno accanto */
+  small: boolean;
   open: boolean;
   setOpen: (open: boolean) => void;
   /** Spenta dall'utente: bassi consumi o modalità offline */
@@ -26,17 +28,20 @@ const Row = ({ name, ok, children }: { name: string; ok: boolean; children: Reac
   </div>
 );
 
-export default function OfflineTag({ open, setOpen, forced, mapMissing, hasTrails, weatherAt, onMaps }: Props) {
+export default function OfflineTag({ small, open, setOpen, forced, mapMissing, hasTrails, weatherAt, onMaps }: Props) {
   return (
-    <div className="pointer-events-none! relative flex min-w-0 flex-1 justify-center *:pointer-events-auto">
-      <button type="button" data-offline-tag data-map-missing={mapMissing || undefined} aria-expanded={open} onClick={() => setOpen(!open)}
-        className={`touch flex h-10 min-w-0 items-center gap-1.5 rounded-xl border bg-zinc-900/95 px-2.5 text-xs font-bold shadow-xl ${mapMissing ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300'}`}>
-        <WifiOff size={15} className="shrink-0" /> <span className="truncate">{forced ? 'Modalità offline' : 'Senza rete'}</span>
+    <div className="flex min-w-0 justify-center *:pointer-events-auto">
+      <button type="button" data-offline-tag data-map-missing={mapMissing || undefined} aria-label={forced ? 'Modalità offline' : 'Senza rete'} aria-expanded={open} onClick={() => setOpen(!open)}
+        className={`touch flex h-10 min-w-0 items-center text-xs font-bold ${mapMissing ? 'text-orange-400' : 'text-zinc-300'}`}>
+        {/* Da piccolo si vede tondo come i filtri, ma si tocca alto quanto i pulsanti */}
+        <span className={`flex min-w-0 items-center gap-1.5 border bg-zinc-900/95 ${mapMissing ? 'border-orange-500' : 'border-zinc-800'} ${small ? 'h-7 w-7 justify-center rounded-full shadow-md' : 'h-full rounded-xl px-2.5 shadow-xl'}`}>
+          <WifiOff size={small ? 13 : 15} className="shrink-0" /> {!small && <span className="truncate">{forced ? 'Modalità offline' : 'Senza rete'}</span>}
+        </span>
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-[1]" onClick={() => setOpen(false)} />
-          <div data-offline-sheet className="absolute top-full z-[2] mt-2 w-[min(285px,calc(100vw-40px))] rounded-2xl border border-zinc-700 bg-zinc-900 p-3.5 shadow-2xl">
+          <div data-offline-sheet className="absolute left-1/2 top-full z-[2] mt-2 -translate-x-1/2 w-[min(285px,calc(100vw-40px))] rounded-2xl border border-zinc-700 bg-zinc-900 p-3.5 shadow-2xl">
             <div className="mb-1 flex items-center justify-between">
               <h2 className={PANEL_TITLE}>Che cosa funziona qui</h2>
               <CloseButton label="Chiudi" onClick={() => setOpen(false)} className="-my-2 -mr-2" />

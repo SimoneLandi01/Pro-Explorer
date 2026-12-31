@@ -80,6 +80,52 @@ const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(
 /** Le funzioni con il pulsante «i», lette dall'elenco dei testi */
 const ALL_INFO = [...fs.readFileSync(new URL('../../services/infoTexts.ts', import.meta.url), 'utf8').matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
 
+const TOP_IDS = ['search', 'sport', 'view3d', 'filters', 'trails'], TOUR = { sport: 'profile' }, IMPOSTAZIONI = 'mountpro_user_settings_v1';
+/** Scelte di Impostazioni › Aspetto; undefined: quelle di partenza */
+const setLayout = (p, v) => p.js(`const s=JSON.parse(localStorage.getItem('${IMPOSTAZIONI}')||'{}');s.layout=${JSON.stringify(v)};localStorage.setItem('${IMPOSTAZIONI}',JSON.stringify(s))`);
+/** Aspetta che pulsanti e schede siano fermi (tre misure uguali), invece di una pausa fissa */
+const fermo = p => p.js(`const m=()=>[...document.querySelectorAll('[data-tour],[data-zoom],[data-point-card],[data-track-stats],[data-cross-bar],header')].map(e=>{const r=e.getBoundingClientRect();return [r.x,r.y,r.width,r.height].map(Math.round)+getComputedStyle(e).visibility}).join('|');
+  let old='',n=0;for(let i=0;i<30&&n<3;i++){await new Promise(s=>setTimeout(s,90));const v=m();n=v===old?n+1:0;old=v}`);
+/** Movimento di pulsanti e schede mentre si apre o si chiude qualcosa, fotogramma per fotogramma (proprietario, 31/12/2026: «sale e
+ *  scende un pochino»). Boccia chi torna indietro (strada più lunga dello spostamento) e chi salta (quasi tutto in un fotogramma) */
+const movimento = async (p, nome, fai, ms = 900) => {
+  await fermo(p);
+  await p.js(`const S={SOS:'[data-tour="sos"]',Mappe:'[data-tour="layers"]',Posizione:'[data-tour="locate"]',zoom:'[data-zoom]',Lista:'[data-tour="list"]',Cerca:'[data-tour="search"]',Percorsi:'[data-tour="trails"]',Filtri:'[data-tour="filters"]',Meteo:'[data-tour="weather-chip"]',scala:'[aria-label^="Scala:"]',Valanghe:'[data-tour="avalanche"]','scheda traccia':'[data-track-sheet]','scheda punto':'[data-point-card]','foglio Mappe':'[data-maps-sheet]',pianificatore:'[data-tour="draw-bar"]'};
+    window.__mov=[];window.__reg=true;(function t(){const r={t:performance.now()};for(const k in S){const e=document.querySelector(S[k]);if(e?.checkVisibility({visibilityProperty:true,opacityProperty:true})){const b=e.getBoundingClientRect();if(b.height)r[k]=[b.x,b.y]}}__mov.push(r);if(window.__reg)requestAnimationFrame(t)})()`);
+  await fai(); await sleep(ms);
+  const m = await p.js('window.__reg=false;return __mov'), guai = [];
+  for (const k of new Set(m.flatMap(Object.keys))) if (k !== 't') for (const asse of [0, 1]) {
+    // Chi sparisce e ricompare altrove non si è mosso: ogni tratto in cui si vede si guarda da solo
+    for (const tratto of m.reduce((a, r) => { r[k] ? a.at(-1).push([r.t, r[k][asse]]) : a.at(-1).length && a.push([]); return a; }, [[]])) {
+      let strada = 0, salto = 0, scatto = false; const tutto = tratto.length ? Math.abs(tratto.at(-1)[1] - tratto[0][1]) : 0;
+      // Tutto lo spostamento in un fotogramma solo è uno scatto anche a telefono lento (difetto 257: passava una volta su due)
+      for (let i = 1; i < tratto.length; i++) { const d = Math.abs(tratto[i][1] - tratto[i - 1][1]); strada += d; if (d > tutto * 0.95 && tratto[i][0] - tratto[i - 1][0] < 200) scatto = true; salto = Math.max(salto, d / Math.max(1, (tratto[i][0] - tratto[i - 1][0]) / 16.7)); }
+      const netto = tratto.length ? Math.abs(tratto.at(-1)[1] - tratto[0][1]) : 0;
+      if (strada - netto > 8) guai.push(`${k} va avanti e indietro di ${Math.round((strada - netto) / 2)} px`); else if (netto > 24 && (salto > netto * 0.6 || scatto)) guai.push(`${k} salta di ${Math.round(salto)} px su ${Math.round(netto)}`);
+    }
+  }
+  return guai.map(g => `${nome}: ${g}`);
+};
+/** Schermate da sistemare (Impostazioni › Aspetto), col dito come sul telefono */
+const gesti = p => {
+  const apri = async id => { await openSettings(p); await tapRow(p, 'Aspetto'); await p.until(`document.querySelector('[data-arrange-open]')`, 3000, 'pagina Aspetto'); await sleep(300); if (id === 'map') scatta('aspetto-schermate'); await p.tap(`[data-arrange-open="${id}"]`); await p.until(`document.querySelectorAll('[data-arranger] [data-arrange]').length>=9`, 4000, `${id} da sistemare`); await sleep(400); };
+  const pos = id => p.js(`const e=document.querySelector('[data-arranger] [data-arrange="${id}"]');if(!e)return null;const r=e.getBoundingClientRect();return [r.x+r.width/2,r.y+r.height/2].map(Math.round)`), tocca = async id => { await p.tapXY(...await pos(id)); await sleep(350); }, tolta = id => p.js(`return !!document.querySelector('[data-arranger-away] [data-arrange="${id}"]')`);
+  const trascina = async (id, a, nome) => { const da = await pos(id); if (!da) { scatta('manca-' + id); throw new Error(`${id} non si trova: ${await p.js(`return JSON.stringify([...document.querySelectorAll('[data-arrange]')].map(e=>e.dataset.arrange))+' tolti '+JSON.stringify(JSON.parse(localStorage.getItem('mountpro_settings')||'{}').layout?.top)`)}`); } const dito = (type, x, y) => p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] }); await dito('touchStart', ...da); for (let n = 1; n <= 10; n++) { await dito('touchMove', da[0] + (a[0] - da[0]) * n / 10, da[1] + (a[1] - da[1]) * n / 10); await sleep(30); } if (nome) scatta(nome); await dito('touchEnd'); await sleep(400); };
+  const coperti = dove => p.js(`const q=document.querySelector('[data-arranger-panel]').getBoundingClientRect();return [...document.querySelectorAll('[data-arranger] [data-arrange]')].filter(e=>!e.closest('[data-arranger-panel]')).filter(e=>{const r=e.getBoundingClientRect();return r.left<q.right&&r.right>q.left&&r.top<q.bottom&&r.bottom>q.top||r.left<0||r.right>innerWidth||r.top<0||r.bottom>innerHeight}).map(e=>e.dataset.arrange)`).then(v => ok(!v.length, `${dove}: sotto il riquadro o fuori ${v}`));
+  return { apri, pos, tocca, tolta, trascina, coperti };
+};
+/** Dove stanno i pulsanti e le schede sulla mappa: ognuno dentro lo schermo, mai uno sopra l'altro */
+const MAPPA = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'weather-chip', 'avalanche'];
+const posti = p => p.js(`const o={},add=(k,e)=>{if(!e||!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return;const r=e.getBoundingClientRect();if(r.width)o[k]=[r.x,r.y,r.width,r.height].map(Math.round)};
+  for(const k of ${JSON.stringify(MAPPA)})add(k,document.querySelector('[data-tour="'+k+'"]'));add('zoom',document.querySelector('[data-zoom]'));add('bussola',document.querySelector('[title^="Riporta la mappa con il Nord"]'));add('scala',document.querySelector('[aria-label^="Scala:"]'));add('rete',document.querySelector('[data-offline-tag]'));
+  add('scheda',document.querySelector('[data-point-card]')||document.querySelector('[data-track-stats]')?.closest('.fixed,.absolute'));[...document.querySelectorAll('[data-map-state] button[title*="tocca per rimuovere"]')].forEach((e,i)=>add('filtro'+i,e));return {o,w:innerWidth,h:innerHeight}`);
+const nienteSovrapposti = async (p, dove, attesi) => {
+  const { o, w, h } = await posti(p), k = Object.keys(o);
+  for (const x of attesi) ok(o[x], `${dove}: manca ${x}`);
+  for (const x of k) { const [a, b, c, d] = o[x]; ok(a >= 0 && b >= 0 && a + c <= w && b + d <= h, `${dove}: ${x} fuori dallo schermo (${o[x]} su ${w}×${h})`); }
+  for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) { const [a, b] = [o[k[i]], o[k[j]]], g = Math.max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], a[1] - b[1] - b[3], b[1] - a[1] - a[3]); ok(g >= 0, `${dove}: ${k[i]} e ${k[j]} si coprono di ${-g}`); }
+  scatta(dove.replace(/\W+/g, '-')); return o;
+};
 const S = {
   async avvio(p, ctx) {
     const t = [];
@@ -229,17 +275,7 @@ const S = {
   },
   /** Disposizione dei pulsanti scelta dal proprietario il 30/12/2026: ognuno al suo posto, mai uno sopra l'altro, dritto e girato */
   async disposizione(p) {
-    const N = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'weather-chip'];
-    const posti = () => p.js(`const o={},add=(k,e)=>{if(!e||!e.checkVisibility({visibilityProperty:true,opacityProperty:true}))return;const r=e.getBoundingClientRect();if(r.width)o[k]=[r.x,r.y,r.width,r.height].map(Math.round)};
-      for(const k of ${JSON.stringify(N)})add(k,document.querySelector('[data-tour="'+k+'"]'));add('zoom',document.querySelector('[data-zoom]'));add('bussola',document.querySelector('[title^="Riporta la mappa con il Nord"]'));add('scala',document.querySelector('[aria-label^="Scala:"]'));add('rete',document.querySelector('[data-offline-tag]'));
-      add('scheda',document.querySelector('[data-point-card]')||document.querySelector('[data-track-stats]')?.closest('.fixed,.absolute'));[...document.querySelectorAll('[data-map-row] button[title*="tocca per rimuovere"]')].forEach((e,i)=>add('filtro'+i,e));return {o,w:innerWidth,h:innerHeight}`);
-    const controlla = async (dove, attesi) => {
-      const { o, w, h } = await posti(), k = Object.keys(o);
-      for (const x of attesi) ok(o[x], `${dove}: manca ${x}`);
-      for (const x of k) { const [a, b, c, d] = o[x]; ok(a >= 0 && b >= 0 && a + c <= w && b + d <= h, `${dove}: ${x} fuori dallo schermo (${o[x]} su ${w}×${h})`); }
-      for (let i = 0; i < k.length; i++) for (let j = i + 1; j < k.length; j++) { const [a, b] = [o[k[i]], o[k[j]]], g = Math.max(a[0] - b[0] - b[2], b[0] - a[0] - a[2], a[1] - b[1] - b[3], b[1] - a[1] - a[3]); ok(g >= 0, `${dove}: ${k[i]} e ${k[j]} si coprono di ${-g}`); }
-      scatta(dove.replace(/\W+/g, '-')); return o;
-    };
+    const controlla = (dove, attesi) => nienteSovrapposti(p, dove, attesi);
     const rete = on => p.js(`Object.defineProperty(navigator,'onLine',{get:()=>${on},configurable:true});dispatchEvent(new Event('${on ? 'online' : 'offline'}'))`);
     const sos = () => p.js('const e=document.querySelector("[data-tour=\\"sos\\"]"),r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return r.y>=0&&r.bottom<=innerHeight&&e.contains(document.elementFromPoint(x,y))');
     const base = ['list', 'search', 'view3d', 'filters', 'profile', 'trails', 'layers', 'locate', 'sos', 'zoom', 'scala'];
@@ -247,7 +283,7 @@ const S = {
       await p.js(setTracks([])); await p.reload(); await go(p, CANAZEI, 13); await p.until(`document.querySelector('[data-tour="weather-chip"]')`, 12000, 'meteo'); await sleep(900);
       const o = await controlla('dritto', [...base, 'weather-chip']), sotto = (a, b) => o[a][1] >= o[b][1] + o[b][3] && Math.abs(o[a][0] - o[b][0]) <= 4, accanto = (a, b) => o[a][0] >= o[b][0] + o[b][2] && Math.abs(o[a][1] - o[b][1]) <= 2;
       ok(accanto('search', 'list') && sotto('profile', 'list'), `Lista, Cerca e Sport: ${o.list} ${o.search} ${o.profile}`); ok(accanto('filters', 'view3d') && sotto('trails', 'filters'), `3D, Filtri e Percorsi: ${o.view3d} ${o.filters} ${o.trails}`);
-      ok(sotto('locate', 'layers') && sotto('zoom', 'locate'), 'colonna a destra'); ok(sotto('weather-chip', 'sos') && o.scala[0] > o['weather-chip'][0] + o['weather-chip'][2], 'SOS, meteo e scala');
+      ok(sotto('locate', 'layers') && sotto('zoom', 'locate'), 'colonna a destra'); ok(sotto('sos', 'avalanche') && sotto('weather-chip', 'sos') && o.scala[1] >= o['weather-chip'][1] + o['weather-chip'][3] && o.scala[0] < 20, 'valanghe, SOS, meteo e scala nell\'angolo');
       // I due menu si aprono dentro lo schermo
       const menu = async dove => { for (const [k, m] of [['profile', '[data-sport-menu]'], ['trails', '[data-record-start]']]) { await p.tap(`[data-tour="${k}"]`); await sleep(600); const r = await p.js(`const e=document.querySelector('${m}')?.closest('.absolute');if(!e)return null;const r=e.getBoundingClientRect(),q=document.getElementById('root').getBoundingClientRect();return [r.left-q.left,r.top-q.top,q.right-r.right,q.bottom-r.bottom].map(Math.round)`); ok(r && r.every(x => x >= 0), `${dove}: menu ${k} fuori dallo schermo: ${r}`); scatta(dove + '-menu-' + k); await p.tap(`[data-tour="${k}"]`); await sleep(400); } };
       await menu('dritto');
@@ -268,6 +304,177 @@ const S = {
       ok(!p.errors.length, p.errors[0]);
       return `lista ${o.list}, sport ${o.profile}, 3D ${o.view3d}, percorsi ${o.trails}, SOS ${o.sos}, meteo ${o['weather-chip']}`;
     } finally { await rete(true); await p.js(setTracks([])); await p.reload(); }
+  },
+  /** Con QUALI=0,2 solo le prime due disposizioni. Richieste 62 e 66: pulsanti tolti, spostati e a sinistra; in ogni combinazione niente si copre, SOS si preme e ogni menu si apre ancora */
+  async disposizioni(p) {
+    const TOP = TOP_IDS, layout = v => setLayout(p, v);
+    const girato = async su => { if (su) await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true }); else await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(250); await fermo(p); };
+    const premibili = async (dove, ids) => { const male = await p.js(`return ${JSON.stringify(ids)}.filter(k=>{const e=document.querySelector('[data-tour="'+k+'"]');if(!e)return true;const r=e.getBoundingClientRect(),t=document.elementFromPoint(r.x+r.width/2,r.y+r.height/2);return !e.contains(t)})`); ok(!male.length, `${dove}: non si premono ${male}`); };
+    const scheda = async () => {
+      await press(p, ...await p.js('return [Math.round(innerWidth*.6),Math.round(innerHeight*.5)]')); await p.until('document.querySelector("[data-point-card]")||document.querySelector("[data-tap-choices]")', 5000, 'scheda del punto');
+      if (await p.js('return !!document.querySelector("[data-tap-choices]")')) { await p.js('document.querySelector("[data-tap-choices] button").click()'); await p.until('document.querySelector("[data-point-card]")', 4000, 'scheda dalla lista'); } await fermo(p);
+    };
+    const chiudi = async () => { await p.js('document.querySelector("[data-point-card] [aria-label^=\\"Chiudi\\"],[data-point-card] [title^=\\"Chiudi\\"]")?.click()'); await p.until('!document.querySelector("[data-point-card]")', 3000, 'scheda chiusa'); };
+    const prove = [
+      ['tutti', {}, 'right'], ['tutti a sinistra', {}, 'left'],
+      ['nessuno', { top: { off: TOP }, side: { off: ['zoom'] }, corner: { off: ['avalanche', 'weather', 'scale'] } }, 'right'],
+      ['nessuno a sinistra', { top: { off: TOP }, side: { off: ['zoom'] }, corner: { off: ['avalanche', 'weather', 'scale'] } }, 'left'],
+      ['rovesciati a sinistra', { scale: 'across', top: { order: [...TOP].reverse(), off: [] }, side: { order: ['zoom', 'locate', 'layers'], off: [] } }, 'left'],
+      ['senza 3D e Sport', { top: { off: ['view3d', 'sport'] }, corner: { off: ['scale'] } }, 'right'],
+      ['scala sotto Mappe', { scale: 'across' }, 'right'], ['scala accanto al meteo', { scale: 'beside' }, 'right'],
+    ];
+    const scelte = prove.slice(...(process.env.QUALI ?? '0,99').split(',').map(Number));
+    try {
+      for (const [nome, scelta, hand] of scelte) {
+        await p.js(setTracks([])); await layout({ ...scelta, hand }); await p.reload(); await go(p, CANAZEI, 13); await fermo(p);
+        const tolti = scelta.top?.off ?? [], angolo = scelta.corner?.off ?? [], visti = TOP.filter(x => !tolti.includes(x)).map(x => TOUR[x] ?? x), fissi = ['list', 'layers', 'locate', 'sos'];
+        if (!angolo.includes('weather')) await p.until(`document.querySelector('[data-tour="weather-chip"]')`, 12000, 'meteo');
+        const base = [...fissi, ...visti, ...(scelta.side?.off.length ? [] : ['zoom']), ...(angolo.includes('scale') ? [] : ['scala'])];
+        const o = await nienteSovrapposti(p, `${nome}, dritto`, base), via = [...tolti.map(x => TOUR[x] ?? x), ...(scelta.side?.off.length ? ['zoom'] : []), ...angolo.map(x => ({ weather: 'weather-chip', scale: 'scala' })[x])].filter(x => o[x]);
+        ok(!via.length, `${nome}: tolti ma visibili ${via}`); const w = await p.js('return innerWidth');
+        ok((o.layers[0] < w / 2) === (hand === 'left') && (o.sos[0] > w / 2) === (hand === 'left'), `${nome}: lato sbagliato, Mappe ${o.layers} SOS ${o.sos}`);
+        await p.js(`__mlMap.jumpTo({bearing:40})`); await fintaRete(p, false); await p.until(`document.querySelector('[data-offline-tag]')`, 4000, 'targhetta senza rete'); await fermo(p); await nienteSovrapposti(p, `${nome}, girata senza rete`, [...base, 'bussola', 'rete']);
+        await fintaRete(p, true); await fermo(p);
+        await scheda(); await nienteSovrapposti(p, `${nome}, scheda`, [...fissi, 'scheda']); await premibili(`${nome}, scheda`, fissi); await chiudi();
+        await girato(true);
+        try {
+          await nienteSovrapposti(p, `${nome}, orizzontale`, [...base, 'bussola']); await scheda(); await nienteSovrapposti(p, `${nome}, orizzontale con scheda`, [...fissi, 'scheda']); await premibili(`${nome}, orizzontale con scheda`, fissi);
+          await p.js('document.querySelector("[title=\\"Espandi dettagli\\"]").click()'); await fermo(p); await premibili(`${nome}, orizzontale con scheda allargata`, ['layers', 'locate', 'sos']); /* aperta sta sopra la barra in alto, da sempre */ await chiudi();
+        } finally { await girato(false); await p.js(`__mlMap.jumpTo({bearing:0})`); }
+        await load(p, 'lato.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await fermo(p); await nienteSovrapposti(p, `${nome}, traccia`, fissi); await premibili(`${nome}, traccia`, fissi);
+        await girato(true); try { await nienteSovrapposti(p, `${nome}, traccia orizzontale`, ['layers', 'locate', 'sos']); await premibili(`${nome}, traccia orizzontale`, ['layers', 'locate', 'sos']); } finally { await girato(false); }
+        await p.js(setTracks([])); await p.reload(); await go(p, CANAZEI, 13); await fermo(p);
+        // Pianificatore: Cerca c'è sempre, la barra non copre le due colonne
+        if (tolti.includes('trails')) { await p.tap('[data-tour="list"]'); await p.until(`document.querySelector('[data-removed="trails"]')`, 4000, 'Percorsi nella Lista'); await fermo(p); await p.tap('[data-removed="trails"]'); } else await p.tap('[data-tour="trails"]');
+        await p.until(`document.querySelector('[data-record-start]')`, 4000, 'menu Percorsi'); await fermo(p); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('[data-tour="draw-bar"]')`, 4000, 'pianificatore'); await fermo(p);
+        await nienteSovrapposti(p, `${nome}, pianificatore`, ['search', 'layers', 'locate']); await premibili(`${nome}, pianificatore`, ['search', 'layers', 'locate']);
+        await girato(true); try { await nienteSovrapposti(p, `${nome}, pianificatore orizzontale`, ['search', 'layers', 'locate']); await premibili(`${nome}, pianificatore orizzontale`, ['search', 'layers', 'locate']); } finally { await girato(false); }
+      }
+      ok(!p.errors.length, p.errors[0]); return `${scelte.map(x => x[0]).join(', ')}: ognuna in 9 situazioni: niente coperto`;
+    } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await fintaRete(p, true); await layout(undefined); await p.js(setTracks([])); await p.js(db(`await q(st('readwrite').delete('tour_waypoints_v1'))`)); await p.reload(); }
+  },
+  /** Animazioni di menu e pagine: aprire e chiudere non fa saltare né tornare indietro nulla */
+  async animazioni(p) {
+    const guai = [], apri = async (nome, sel, pronto, chiudi = () => back()) => {
+      guai.push(...await movimento(p, `apre ${nome}`, () => p.tap(sel))); await p.until(pronto, 6000, nome); guai.push(...await movimento(p, `chiude ${nome}`, chiudi));
+    };
+    await p.reload(); await go(p, CANAZEI, 13); await p.until(`document.querySelector('[data-tour="weather-chip"]')&&document.querySelector('[data-tour="avalanche"]')`, 15000, 'meteo e valanghe');
+    await apri('Mappe', '[data-tour="layers"]', `document.querySelector('[data-maps-sheet]')`);
+    await apri('Percorsi', '[data-tour="trails"]', `document.querySelector('[data-record-start]')`);
+    await apri('Sport', '[data-tour="profile"]', `document.querySelector('[data-sport-menu]')`);
+    await apri('Meteo', '[data-tour="weather-chip"]', `document.querySelector('[data-weather-page]')`);
+    await apri('bollettino', '[data-tour="avalanche"]', `document.querySelector('[data-danger].h-8')||document.body.innerText.includes('Bollettino')`);
+    await apri('SOS', '[data-tour="sos"]', `document.querySelector('[role="dialog"]')`);
+    await apri('Lista', '[data-tour="list"]', `document.querySelector('[data-tour="settings"]')`, () => p.tap('[data-tour="list"]'));
+    await p.tap('[data-tour="trails"]'); await p.until(`document.querySelector('[data-record-start]')`, 4000, 'menu Percorsi');
+    guai.push(...await movimento(p, 'apre pianificatore', () => p.tap('Pianifica sulla mappa'))); await p.until(`document.querySelector('[data-tour="draw-bar"]')`, 4000, 'pianificatore'); guai.push(...await movimento(p, 'chiude pianificatore', () => back()));
+    ok(!guai.length, guai.join('; ')); ok(!p.errors.length, p.errors[0]); return 'otto schermate aperte e chiuse: nessun salto, nessun avanti e indietro';
+  },
+  /** Animazioni delle schede in basso, con i pulsanti che le salgono sopra (difetti 240 e 241) */
+  async 'animazioni-schede'(p) {
+    const guai = [], prova = async (nome, fai, ms) => guai.push(...await movimento(p, nome, fai, ms)), maniglia = async () => p.tapXY(...await p.js('const r=document.querySelector("[data-track-sheet] .sheet-grip").getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+10)]'));
+    try {
+      await p.js(setTracks([])); await p.reload(); await go(p, CANAZEI, 13); await p.until(`document.querySelector('[data-tour="weather-chip"]')&&document.querySelector('[data-tour="avalanche"]')`, 15000, 'meteo e valanghe');
+      await prova('apre punto', async () => press(p, ...await p.js('return [Math.round(innerWidth*.6),Math.round(innerHeight*.4)]')), 1500);
+      if (await p.js('return !!document.querySelector("[data-tap-choices]")')) await prova('sceglie punto', () => p.js('document.querySelector("[data-tap-choices] button").click()'), 1500);
+      await p.until('document.querySelector("[data-point-card]")', 5000, 'scheda del punto');
+      await prova('allarga punto', () => p.js('document.querySelector("[title=\\"Espandi dettagli\\"]").click()')); await prova('chiude punto', () => p.js('document.querySelector("[data-point-card] [aria-label^=\\"Chiudi\\"],[data-point-card] [title^=\\"Chiudi\\"]").click()'));
+      await prova('carica traccia', () => load(p, 'moto.gpx', gpx(300)), 2500); await prova('allarga traccia', maniglia); await prova('chiude traccia allargata', () => p.tap('[aria-label="Chiudi traccia"]'));
+      const sopra = await p.js(db(`const t=(await q(st('readonly').get('active_gpx_tracks_v1'))).value.at(-1).points;for(const a of t){const q=__mlMap.project([a.lng,a.lat]);if(q.x>70&&q.x<innerWidth-70&&q.y>180&&q.y<innerHeight-330){const r=__mlMap.getContainer().getBoundingClientRect();return [Math.round(q.x+r.x),Math.round(q.y+r.y)]}}return null`)); ok(sopra, 'la traccia non passa in un punto libero');
+      await prova('riapre traccia dalla linea', () => press(p, ...sopra), 1200); await p.until(`document.querySelector('[data-track-sheet]').checkVisibility({visibilityProperty:true})`, 3000, 'scheda della traccia'); await prova('chiude traccia', () => p.tap('[aria-label="Chiudi traccia"]'));
+      // Ridotta al nome e poi chiusa: scende e basta (difetto 252)
+      await press(p, ...sopra); await p.until(`document.querySelector('[data-track-sheet]').checkVisibility({visibilityProperty:true})`, 3000, 'scheda della traccia'); await fermo(p);
+      { const [x, y] = await p.js('const r=document.querySelector("[data-track-sheet] .sheet-grip").getBoundingClientRect();return [Math.round(r.x+r.width/2),Math.round(r.y+10)]'), dito = (type, dy) => p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: y + dy }] }); await dito('touchStart', 0); for (const dy of [30, 70, 110, 150]) { await dito('touchMove', dy); await sleep(40); } await dito('touchEnd'); await fermo(p); }
+      ok(await p.js(`return document.querySelector('[data-track-sheet]').dataset.trackSheet==='low'`), 'la scheda non si riduce al nome'); await prova('chiude traccia ridotta al nome', () => p.tap('[aria-label="Chiudi traccia"]'));
+      ok(!guai.length, guai.join('; ')); ok(!p.errors.length, p.errors[0]); return 'scheda del punto e della traccia aperte, allargate e chiuse: pulsanti e schede scivolano senza salti';
+    } finally { await p.js(setTracks([])); await p.reload(); }
+  },
+  /** «Sistema» come la home del telefono (31/12/2026): si toglie e si sposta sulla schermata vera; mappa, scheda della traccia, uscita registrata */
+  async sistema(p) {
+    const TOP = TOP_IDS, layout = v => setLayout(p, v), salvato = () => p.js(`return JSON.parse(localStorage.getItem('${IMPOSTAZIONI}')).layout`);
+    try {
+      // Mappa da sistemare, col dito, sugli elementi veri: togliere, rimettere, scambiare, posto non buono, cambio di lato
+      const { apri, pos, tocca, tolta, trascina, coperti } = gesti(p);
+      await layout(undefined); await p.reload(); await go(p, CANAZEI, 13); await apri('map'); await coperti('mappa');
+      { const v = await p.js(`return Object.entries({search:'[data-tour="search"]',trails:'[data-tour="trails"]',sos:'[data-tour="sos"]',zoom:'[data-zoom]',scale:'[aria-label^="Scala:"]'}).filter(([id,q])=>{const a=document.querySelector('[data-arranger] [data-arrange="'+id+'"]').getBoundingClientRect(),b=document.querySelector(q).getBoundingClientRect();return Math.hypot(a.x+a.width/2-b.x-b.width/2,a.y+a.height/2-b.y-b.height/2)>3}).map(x=>x[0])`); ok(!v.length, `zona da toccare spostata rispetto al pulsante: ${v}`); } ok(!await p.js('return !!document.querySelector("[data-arranger-reset]")'), '«Rimetti come prima» senza scelte'); scatta('sistema-mappa');
+      await tocca('view3d'); ok(await tolta('view3d') && (await salvato()).top.off.join() === 'view3d', '3D non tolto'); await tocca('scale'); await coperti('mappa con due tolti'); scatta('sistema-tolti'); await tocca('view3d'); ok(!(await salvato()).top.off.length, '3D non rimesso');
+      const [cerca, percorsi] = [await pos('search'), await pos('trails')]; await trascina('trails', cerca, 'sistema-trascina'); ok((await salvato()).top.order.join() === 'trails,sport,view3d,filters,search', `scambio: ${(await salvato()).top.order}`);
+      ok((await pos('trails')).join() === cerca.join() && (await pos('search')).join() === percorsi.join(), 'i pulsanti veri non si sono scambiati');
+      const prima = JSON.stringify(await salvato()); await trascina('sport', await p.js('return [innerWidth/2,innerHeight*.3]')); ok(JSON.stringify(await salvato()) === prima, 'lasciato in mezzo alla mappa cambia qualcosa'); await tocca('sos'); await tocca('layers'); ok(JSON.stringify(await salvato()) === prima, 'SOS o Mappe si tolgono');
+      // Scala: accanto al meteo, dall'altra parte, e da lì di nuovo nell'angolo
+      const posto = async (id, chiave) => { const da = await pos(id); await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: da[0], y: da[1] }] }); for (const n of [10, 20, 30]) await p.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: da[0], y: da[1] - n }] }); await sleep(120); const v = await p.js(`const r=document.querySelector('[data-arrange-spot="${chiave}"]')?.getBoundingClientRect();return r?[r.x+r.width/2,r.y+r.height/2].map(Math.round):null`); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(300); ok(v, `posto ${chiave} non mostrato, da ${da}`); return v; };
+      for (const x of ['beside', 'across', 'under']) { const la = await posto('scale', x); await trascina('scale', la, 'sistema-scala-' + x); ok((await salvato()).scale === x, `scala non va in ${x}: ${(await salvato()).scale}`); const ora = await pos('scale'); ok(Math.hypot(ora[0] - la[0], ora[1] - la[1]) < 14, `scala in ${x}: mostrata a ${la}, finita a ${ora}`); await coperti(`scala ${x}`); }
+      ok(!await p.js(`return !!document.querySelector('main:not([inert])')`), 'la mappa vera risponde mentre si sistema');
+      await tocca('avalanche'); ok(await tolta('avalanche'), 'Valanghe non tolto'); await tocca('avalanche');
+      await tocca('filters'); await trascina('filters', await pos('sport')); ok((await salvato()).top.order[1] === 'filters' && !(await salvato()).top.off.length, `da tolto al posto di Sport: ${(await salvato()).top.order}`);
+      await trascina('locate', await pos('layers')); ok((await salvato()).side.order.join() === 'locate,layers,zoom', `colonna: ${(await salvato()).side.order}`); await trascina('layers', await pos('sos')); ok((await salvato()).hand === 'left', 'Mappe su SOS non cambia lato'); await trascina('sos', await pos('locate')); ok((await salvato()).hand === 'right', 'SOS su Posizione non cambia lato'); await coperti('mappa scambiata');
+      await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true }); try { await sleep(900); await coperti('mappa orizzontale'); scatta('sistema-orizzontale'); await tocca('view3d'); ok(await tolta('view3d'), 'girato: 3D non tolto'); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(700); }
+      await p.tap('[data-arranger-reset]'); await sleep(400); { const l = await salvato(); ok(l.top.order.join() === TOP.join() && !l.top.off.length && !l.corner.off.length && l.side.order[0] === 'layers', '«Rimetti come prima» non rimette tutto'); }
+      // Senza dito: le frecce portano Cerca in ogni posto, e la tastiera resta su di lei (difetto 242)
+      { const visti = []; await p.js(`document.querySelector('[data-arranger] [data-arrange="search"]').focus()`); for (let i = 0; i < 4; i++) { await p.js(`document.activeElement.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}))`); await sleep(350); visti.push((await salvato()).top.order.indexOf('search')); ok(await p.js(`return document.activeElement?.dataset.arrange==='search'`), 'le frecce perdono il pulsante'); } ok(visti.join() === '1,2,3,4', `Cerca con le frecce: posti ${visti}`); await p.tap('[data-arranger-reset]'); await sleep(350); }
+      await tocca('view3d'); await p.tap('[data-arranger-done]'); await p.until(`document.querySelector('[data-arrange-open="map"]')?.innerText.includes('1 tolto')`, 3000, '«Fatto» torna in Aspetto'); await sleep(400);
+      ok(await p.js(`return !document.querySelector('.sistema-trema,.sistema-preso')`), 'i pulsanti tremano ancora');
+      // Si era partiti dalla Lista: si torna lì (difetto 248)
+      ok(await p.js(`return document.querySelector('[data-tour="list"]')?.title==='Passa alla Mappa'`), 'da Aspetto non si torna alla Lista'); await p.reload();
+      // Scala sotto Mappe: accanto ai pulsanti si tocca la mappa (difetto 247)
+      await layout({ scale: 'across' }); await p.reload(); await go(p, CANAZEI, 13); await sleep(600); ok(await p.js(`const a=document.querySelector('[data-tour="locate"]').getBoundingClientRect(),c=document.querySelector('[data-map-side]').getBoundingClientRect(),e=document.elementFromPoint(a.left-12,a.top+a.height/2);return c.width>a.width+20&&e.tagName==='CANVAS'`), 'accanto a Mappe la mappa non risponde');
+      ok(!p.errors.length, p.errors[0]); return 'pulsanti sistemati col dito, dritto e girato; scala in tre posti; «Fatto» torna in Aspetto';
+    } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await layout(undefined); await p.reload(); }
+  },
+  async 'sistema-numeri'(p) {
+    const layout = v => setLayout(p, v), salvato = () => p.js(`return JSON.parse(localStorage.getItem('${IMPOSTAZIONI}')).layout`), { apri, pos, tocca, trascina, coperti } = gesti(p);
+    try {
+      await layout(undefined); await p.reload();
+      // Numeri: stessi gesti sulla scheda della traccia e sull'uscita registrata; Indietro vale «Fatto»
+      for (const [id, togli, sposta, su, attesi] of [['track', 'time', 'vam', 'distance', 'vam,up,max,min,slope,distance,down,speed'], ['record', 'steps', 'sunset', 'up', 'sunset,down,altitude,moving,vertical,slope,maxSpeed,pressure,up']]) {
+        await apri(id); await coperti(id); await tocca(togli); await trascina(sposta, await pos(su), id === 'track' ? 'sistema-numeri-trascina' : undefined); await coperti(id); scatta(`sistema-${id}`);
+        // Il segno «−» sta accanto al nome del numero, mai sopra le lettere (difetto 254)
+        const sopra = await p.js(`return [...document.querySelectorAll('[data-arranger] [data-number]')].flatMap(c=>{const m=document.querySelector('[data-arrange="'+c.dataset.number+'"] > span'),t=document.createTreeWalker(c,NodeFilter.SHOW_TEXT).nextNode();if(!m||!t)return [];const r=document.createRange();r.selectNodeContents(t);const a=r.getBoundingClientRect(),q=m.getBoundingClientRect();return Math.min(a.right,q.right)-Math.max(a.left,q.left)>3&&Math.min(a.bottom,q.bottom)-Math.max(a.top,q.top)>3?[t.data]:[]})`); ok(!sopra.length, `${id}: il segno − copre ${sopra}`);
+        const l = (await salvato())[id]; ok(l.order.filter(x => !l.off.includes(x)).join() === attesi, `${id}: ${l.order} tolti ${l.off}`);
+        await p.send('Emulation.setDeviceMetricsOverride', { width: 800, height: 360, deviceScaleFactor: 0, mobile: true }); try { await sleep(700); await coperti(`${id} orizzontale`); scatta(`sistema-${id}-orizzontale`); } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(500); }
+        back(); await p.until(`document.querySelector('[data-arrange-open="${id}"]')?.innerText.includes('1 tolto')`, 3000, `${id}: Indietro torna in Aspetto`); await p.reload();
+      }
+      // Riquadro dei tolti che scorre: quello trascinato resta sotto il dito (difetto 250)
+      await layout({ record: { off: ['up', 'down', 'altitude', 'moving', 'vertical', 'slope', 'maxSpeed', 'steps', 'pressure'] } }); await p.reload(); await apri('record'); await p.send('Emulation.setDeviceMetricsOverride', { width: 640, height: 260, deviceScaleFactor: 0, mobile: true });
+      try {
+        await sleep(700); ok(await p.js(`const e=document.querySelector('[data-arranger-panel]');e.scrollTop=9999;return e.scrollTop>20`), 'il riquadro dei tolti non scorre: prova da rifare');
+        await sleep(300); const da = await pos('pressure'), dito = (type, x, y) => p.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+        await dito('touchStart', ...da); for (const n of [15, 30, 45, 60]) { await dito('touchMove', da[0] - n, da[1] - n); await sleep(40); }
+        const q = await p.js(`const r=document.querySelector('[data-arrange-ghost]')?.getBoundingClientRect();return r&&[r.x+r.width/2,r.y+r.height/2]`); scatta('sistema-tolto-in-mano'); await dito('touchEnd'); ok(q && Math.hypot(q[0] - da[0] + 60, q[1] - da[1] + 60) < 5, `il tolto in mano è a ${q}, il dito a ${da.map(v => v - 60)}`);
+      } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await sleep(500); }
+      ok(!p.errors.length, p.errors[0]); return 'numeri della traccia e dell\'uscita sistemati col dito, dritto e girato; Indietro torna in Aspetto';
+    } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await layout(undefined); await p.reload(); }
+  },
+  /** Pulsante del bollettino sulla mappa (31/12/2026): grado della zona al centro, un tocco apre la pagina, fuori zona non c'è */
+  async valanghe(p) {
+    await go(p, CANAZEI, 13); await p.until(`document.querySelector('[data-tour="avalanche"]')`, 15000, 'pulsante del bollettino'); await fermo(p); scatta('valanghe-pulsante');
+    const nome = await p.js(`return document.querySelector('[data-tour="avalanche"]').getAttribute('aria-label')`); ok(/grado [1-5], /.test(nome), `grado: ${nome}`);
+    await p.tap('[data-tour="avalanche"]'); await p.until(`document.querySelector('[data-danger]')&&document.body.innerText.includes('Bollettino')`, 5000, 'pagina del bollettino'); await sleep(500); scatta('valanghe-pagina'); back(); await p.until(`document.querySelector('[data-tour="avalanche"]')?.checkVisibility()`, 3000, 'Indietro torna alla mappa');
+    await go(p, [44.5, 11.3], 11); await sleep(900); ok(!await p.js(`return !!document.querySelector('[data-tour="avalanche"]')`), 'fuori zona il pulsante resta'); await go(p, CANAZEI, 13);
+    ok(!p.errors.length, p.errors[0]); return nome;
+  },
+  /** Richieste 62 e 66: i menu dei pulsanti tolti si aprono dalla Lista; schermate sistemate col dito da Aspetto, partenza dalla Lista, numeri scelti */
+  async configurabile(p) {
+    const TOP = TOP_IDS, layout = v => setLayout(p, v), salvato = () => p.js(`return JSON.parse(localStorage.getItem('${IMPOSTAZIONI}')).layout`);
+    try {
+      // Tutti tolti: dalla Lista si apre ogni menu, dentro lo schermo; Cerca e Filtri sono già lì in alto
+      await layout({ top: { off: TOP }, corner: { off: ['weather'] } }); await p.reload(); await go(p, CANAZEI, 13); await sleep(600);
+      const daLista = async (id, attesa) => { await p.tap('[data-tour="list"]'); await p.until(`document.querySelector('[data-removed-buttons]')`, 4000, 'pulsanti tolti in cima alla Lista'); await sleep(500); if (id === 'sport') scatta('tolti-in-lista'); await p.tap(`[data-removed="${id}"]`); await p.until(attesa, 6000, `${id} dalla Lista`); await sleep(700); };
+      for (const [id, m] of [['sport', '[data-sport-menu]'], ['trails', '[data-record-start]']]) {
+        await daLista(id, `document.querySelector('${m}')`); const q = await p.js(`const r=document.querySelector('${m}').closest('.absolute').getBoundingClientRect();return r.left>=0&&r.top>=0&&r.right<=innerWidth&&r.bottom<=innerHeight`); ok(q, `menu ${id} fuori dallo schermo`); scatta(`tolto-${id}`);
+        back(); await sleep(600); ok(!await p.js(`return !!document.querySelector('[data-tour="${TOUR[id] ?? id}"]')`), `${id}: chiuso il menu il pulsante resta`);
+      }
+      await daLista('weather', `document.querySelector('[data-weather-page]')`); await p.reload(); await go(p, CANAZEI, 13); await sleep(500);
+      await p.tap('[data-tour="list"]'); await sleep(600); ok(await p.js(`return ['search','filters','settings'].every(k=>document.querySelector('[data-tour="'+k+'"]')?.getBoundingClientRect().width)`), 'nella Lista mancano Cerca, Filtri o Impostazioni');
+      await onlyHuts(p); await p.tap('[data-tour="list"]'); await sleep(700); ok(await p.js(`return !!document.querySelector('[data-tour="filters"]')`), 'filtro acceso ma pulsante Filtri nascosto sulla mappa'); await clean(p);
+      await openSettings(p); await tapRow(p, 'Aspetto'); await sleep(400); await p.tap('Lista'); await sleep(400); ok((await salvato()).start === 'list', 'partenza dalla Lista non salvata');
+      // Parte dalla Lista, anche senza rete; la mappa dietro ha la sua misura e «Mappa» funziona
+      for (const rete of [true, false]) { await p.reload(rete ? undefined : SENZA_RETE); await sleep(1200); ok(await p.js(`return document.querySelector('[data-tour="list"]').title==='Passa alla Mappa'&&document.querySelectorAll('[data-tour="settings"]').length===1`), `rete ${rete}: non parte dalla Lista`); if (rete) scatta('parte-dalla-lista'); await p.tap('[data-tour="list"]'); await sleep(1500); ok(await p.js(`const c=__mlMap.getCanvas().getBoundingClientRect();return c.width>=innerWidth-2&&c.height>innerHeight*.8`) && await drawn(p) > 0, `rete ${rete}: mappa vuota dopo la Lista`); }
+      // Numeri: quelli scelti, nel loro ordine, ridotta e aperta
+      await layout({ track: { order: ['down', 'slope', 'distance'], off: ['max', 'vam', 'speed'] } }); await p.reload(); await go(p, CANAZEI, 13); await load(p, 'numeri.gpx', gpx(300)); await p.until(`document.querySelector('[data-track-stats]')`, 8000, 'scheda della traccia'); await sleep(900);
+      const numeri = () => p.js('return [...document.querySelectorAll("[data-number]")].map(e=>e.dataset.number).join()'); ok(await numeri() === 'down,slope,distance,up,time', `scheda ridotta: ${await numeri()}`); scatta('numeri-scelti');
+      ok(!p.errors.length, p.errors[0]); return 'menu dei pulsanti tolti aperti dalla Lista; partenza dalla Lista';
+    } finally { await p.send('Emulation.clearDeviceMetricsOverride'); await fintaRete(p, true); await layout(undefined); await p.js(setTracks([])); await p.js(db(`await q(st('readwrite').delete('tour_waypoints_v1'))`)); await p.reload(); }
   },
   /** «Proponi un giro»: tre giri dal Pordoi senza rete, visti sulla mappa; quello scelto diventa tappe con gli stessi km */
   async giri(p) {
@@ -502,6 +709,8 @@ const S = {
     await p.reload(); await p.until(`document.querySelector('[data-tour="tour-header"] button')`, 8000, 'percorso in sospeso'); await sleep(1500); await p.tap('[data-tour="tour-header"] button.flex-1'); await p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')`, 20000, 'percorso calcolato'); await sleep(600);
     if (await p.js(`return !!document.querySelector('[data-planner-sheet]')`)) { await p.tap('[data-planner-head]'); await sleep(500); }
     await tira('pianificatore', '[data-sheet-box][data-tour="draw-bar"]', [-10, 10, 36]);
+    // A tutto schermo arriva fin sotto il bordo, anche se la parte che cambia sta dentro un altro riquadro (difetto 249)
+    { const k = '[data-sheet-box][data-tour="draw-bar"]'; for (let i = 0; i < 3; i++) await swipe(180, (await box(k)).y + 10, -400); const alta = (await box(k)).h, tutto = await p.js(`return document.getElementById('root').clientHeight`); ok(tutto - alta < 16, `pianificatore a tutto schermo alto ${alta} su ${tutto}`); }
     ok(!p.errors.length, p.errors[0]); return `${told.join(', ')}: si alzano da tutta la testata e da 10 px sopra il bordo`;
   },
   /** Richieste 65 e 66: grandezza dei testi dalle Impostazioni; coi piccoli e coi grandi (i medi stanno in mezzo) nessuna scritta tagliata o fuori dallo schermo */
@@ -522,7 +731,7 @@ const S = {
     const px = () => p.js(`return getComputedStyle(document.documentElement).getPropertyValue('--testo-2').trim()`);
     // La scelta con un dito vero: cambia subito e resta dopo il riavvio
     await openSettings(p); await tapRow(p, 'Aspetto'); await p.until(`document.querySelector('[data-look-settings]')`, 3000, 'pagina Aspetto'); await sleep(400); ok(await px() === '12px', 'non parte dai testi piccoli');
-    scatta('aspetto-impostazioni'); await p.tap('Grandi'); await sleep(300); ok(await px() === '14px', 'Grandi non cambia i testi'); scatta('aspetto-impostazioni-grandi'); await guai('Aspetto, grandi'); await p.reload(); ok(await px() === '14px', 'dopo il riavvio la scelta è persa');
+    scatta('aspetto-impostazioni'); await p.tap('Grandi'); await sleep(300); ok(await px() === '14px', 'Grandi non cambia i testi'); scatta('aspetto-impostazioni-grandi'); await guai('Aspetto, grandi'); for (const v of ['map', 'track', 'record']) { await p.js(`document.querySelector('[data-arrange-open="${v}"]').click()`); await p.until(`document.querySelector('[data-arranger] [data-arrange]')`, 3000, `${v} da sistemare`); await sleep(400); scatta('sistema-grandi-' + v); await guai(`sistema ${v}, grandi`); await p.tap('[data-arranger-done]'); await sleep(400); } await p.reload(); ok(await px() === '14px', 'dopo il riavvio la scelta è persa');
     const viste = [];
     for (const [v, nome] of [['small', 'piccoli'], ['large', 'grandi']]) {
       await p.js(db(`await q(st('readwrite').delete('tour_waypoints_v1'))`)); await p.js(setTracks([])); await set(v); await p.reload(); await go(p, CANAZEI, 14); await sleep(700);
@@ -558,8 +767,9 @@ const S = {
       if (size === 'low') { ok(s.sos >= 4 && s.sos < 40, `pulsanti a ${s.sos} px dalla scheda ridotta`); scatta('traccia-ridotta'); }
     }
     await p.tapXY(190, (await at()).y); await sleep(500); ok((await at()).size === 'third', 'il tocco non riapre la scheda');
-    await swipe(0.98); await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(700); ok(await p.js(`return ${box}.getBoundingClientRect().height<=2`), 'la X non chiude la scheda');
-    ok((await at()).size === 'third', 'riaperta resterebbe ridotta al nome');
+    await swipe(0.98); await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(700); ok(await p.js(`return getComputedStyle(${box}).visibility==='hidden'`), 'la X non chiude la scheda');
+    await p.tap('[data-tour="trails"]'); await sleep(500); await p.js(`[...document.querySelectorAll('button')].find(b=>b.title==='Statistiche').click()`); await sleep(1000);
+    s = await at(); ok(s.size === 'third' && Math.abs(s.h - 0.33) < 0.03, `riaperta resta ridotta al nome: ${JSON.stringify(s)}`);
     ok(!p.errors.length, p.errors[0]); return told.join(', ');
   },
   async 'scheda-traccia'(p) {
@@ -610,7 +820,7 @@ const S = {
     const km = await p.js(`return [...document.querySelectorAll('[data-profile-place]')].map(e=>[e.dataset.profilePlace,+e.dataset.km])`);
     ok(km.some(([k, d]) => k === 'saddle' && Math.abs(d - 3) < 0.15), `punti: ${JSON.stringify(km)}`);
     // Difetto 132: nella Lista e nelle altre pagine la scheda non c'è; tornando sulla mappa è come prima
-    const vista = () => p.js(`const r=${sheet}.getBoundingClientRect();return{su:r.height>2&&r.top<innerHeight-1,basso:!!document.elementFromPoint(innerWidth/2,innerHeight-60)?.closest('.fixed')?.querySelector('[data-track-stats]'),alta:+(r.height/innerHeight).toFixed(2)}`);
+    const vista = () => p.js(`const r=${sheet}.getBoundingClientRect();return{su:getComputedStyle(${sheet}).visibility!=='hidden'&&r.top<innerHeight-1,basso:!!document.elementFromPoint(innerWidth/2,innerHeight-60)?.closest('.fixed')?.querySelector('[data-track-stats]'),alta:+(r.height/innerHeight).toFixed(2)}`);
     const suMappa = await vista(); ok(suMappa.su && suMappa.basso, 'scheda non visibile sulla mappa');
     await p.tap('[data-tour="list"]'); await sleep(700); let v = await vista(); ok(!v.su && !v.basso, `scheda della traccia sopra la Lista: ${JSON.stringify(v)}`);
     back(); await sleep(900); v = await vista(); ok(v.su && v.basso && v.alta === suMappa.alta, `tornando dalla Lista la scheda non è com'era: ${JSON.stringify(v)}`);
@@ -2014,6 +2224,35 @@ const S = {
     ok(!p.errors.length, p.errors[0]); return told.join(', ');
   },
   /** Richiesta 44, Lista: prima i punti in mappa, poi gli altri, dal più vicino, anche senza tipi scelti; stessa riga e stesse distanze della ricerca; «Vedi nella lista» in cima */
+  /** Filtri attivi e avviso senza rete stanno nella prima fila, in mezzo, non sopra la mappa; il pulsante Sport mostra lo sport acceso (richieste 73 e 74) */
+  async 'stato-mappa'(p) {
+    const K = 'mountpro_startup_filters_v1', F = 'button[title*="tocca per rimuovere"]';
+    const misura = () => p.js(`const c=e=>{const r=e.getBoundingClientRect();return{x:r.x,y:r.y+r.height/2,r:r.right,b:r.bottom,w:r.width}},l=c(document.querySelector('[data-tour="list"]')),t=document.querySelector('[data-offline-tag]');return{lista:l.y,rete:t&&c(t),filtri:[...document.querySelectorAll('[data-map-state] ${F}')].map(c)}`);
+    try {
+      await onlyHuts(p); if (await p.js(`return !!document.querySelector('[data-poi-list]')`)) await p.tap('[data-tour="list"]'); await go(p, CANAZEI, 13); await fermo(p);
+      let m = await misura(); ok(m.filtri.length === 1 && Math.abs(m.filtri[0].y - m.lista) <= 3, `filtro non nella prima fila: ${JSON.stringify(m)}`); await nienteSovrapposti(p, 'filtro acceso', ['list', 'search', 'filters']); scatta('stato-filtro');
+      await fintaRete(p, false); await p.until(`document.querySelector('[data-offline-tag]')`, 4000, 'senza rete'); await fermo(p);
+      m = await misura(); ok(m.rete.w < 32 && Math.abs(m.rete.y - m.lista) <= 3 && m.rete.r < m.filtri[0].x, `senza rete col filtro: ${JSON.stringify(m)}`); await nienteSovrapposti(p, 'filtro e senza rete', ['list', 'search', 'filters']); scatta('stato-filtro-senza-rete');
+      await p.tap('[data-offline-tag]'); await sleep(400); ok(await p.js(`const r=document.querySelector('[data-offline-sheet]').getBoundingClientRect();return r.left>=4&&r.right<=innerWidth-4&&r.top>40`), 'spiegazione fuori dallo schermo'); back(); await sleep(500);
+      ok(!await p.js(`return !!document.querySelector('[data-offline-sheet]')`), 'Indietro non chiude la spiegazione');
+      // Senza filtri l'avviso torna scritto per intero
+      await p.tap(`[data-map-state] ${F}`); await fermo(p); m = await misura(); ok(!m.filtri.length && m.rete.w > 60, `senza filtri: ${JSON.stringify(m)}`); scatta('stato-senza-rete');
+      ok(await p.js(`return !document.querySelector('[data-tour="profile"] .lucide-user')`), 'il pulsante Sport ha ancora il simbolo del profilo'); ok(!p.errors.length, p.errors[0]);
+      return 'filtro e senza rete nella prima fila, spiegazione dentro lo schermo';
+    } finally { await fintaRete(p, true); await p.js(`localStorage.removeItem('${K}')`); await p.reload(); }
+  },
+  /** La Lista comincia subito sotto quello che c'è in alto: niente vuoto con una fila di pulsanti, niente coperto con un percorso da riprendere (difetto 256) */
+  async 'lista-inizio'(p) {
+    const vuoto = () => p.js(`const m=document.querySelector('main'),h=[...m.querySelectorAll(':scope > header button')].map(e=>e.getBoundingClientRect()).filter(r=>r.height).map(r=>r.bottom),d=document.querySelector('[data-poi-list] h2').getBoundingClientRect().top;return Math.round(d-Math.max(...h))`);
+    const apri = async () => { await go(p, CANAZEI, 13); await sleep(500); await p.tap('[data-tour="list"]'); await p.until('document.querySelector("[data-poi-list] [data-poi-row]")', 5000, 'righe della Lista'); await sleep(400); };
+    try {
+      await apri(); const solo = await vuoto(); ok(solo >= 4 && solo <= 32, `vuoto di ${solo} px sotto i pulsanti`); scatta('lista-inizio');
+      await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[{id:'a',lat:46.4875,lng:11.813,name:'A'},{id:'b',lat:46.4822,lng:11.8155,name:'B'}],updatedAt:Date.now()}))`)); await p.reload();
+      await apri(); await p.until(`[...document.querySelectorAll('main > header button')].length>4`, 4000, 'riga del percorso da riprendere'); await sleep(400);
+      const con = await vuoto(); ok(con >= 4 && con <= 32, `col percorso da riprendere: ${con} px`); scatta('lista-inizio-percorso'); ok(!p.errors.length, p.errors[0]);
+      return `elenco a ${solo} px dai pulsanti, a ${con} px dal percorso da riprendere`;
+    } finally { await p.js(db(`await q(st('readwrite').delete('tour_waypoints_v1'))`)); await p.reload(); }
+  },
   async lista(p) {
     const ORDER = 'mountpro_list_order_v1', wasOrder = await p.js(`return localStorage.getItem('${ORDER}')`), FILTERS = 'mountpro_startup_filters_v1', saved = await p.js(`return localStorage.getItem('${FILTERS}')`), L = 'document.querySelector("[data-poi-list]")';
     const read = () => p.js(`const d=${L}; if(!d) return null; const r=[...d.querySelectorAll('[data-poi-row]')]; return { titolo:d.querySelector('h2')?.innerText, nota:d.querySelector('p')?.innerText, righe:r.map(e=>({id:e.id.slice(9),gruppo:e.closest('[data-list-group]').dataset.listGroup,gradi:parseFloat(e.querySelector('[data-row-km] svg').style.transform.slice(7)),testo:e.innerText.replace(/\\s+/g,' '),km:(t=>parseFloat(t.replace(',','.'))/(/ km/.test(t)?1:1000))(e.querySelector('[data-row-km]').textContent),h:Math.round(e.getBoundingClientRect().height)})) }`);
@@ -2643,7 +2882,7 @@ const S = {
 };
 
 // Secondi al massimo per scenario (gli altri 40): uno bloccato non ferma tutta la serie
-const LIMITE = { disposizione: 80, finestre: 80, maniglie: 110, aspetto: 120, bollettino: 100, zone: 260, info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 70, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
+const LIMITE = { animazioni: 90, 'animazioni-schede': 80, sistema: 80, 'sistema-numeri': 70, disposizione: 80, disposizioni: 200, configurabile: 100, finestre: 80, maniglie: 110, aspetto: 130, bollettino: 100, zone: 260, info: 90, acqua: 90, 'gpx-da-fuori': 80, registrazione: 90, 'avvisi-meteo': 70, widget: 60, permessi: 75, lista: 80, 'ricerca-tipo': 80, 'posti-meteo': 70, vibrazione: 75, 'vibrazione-segnaposto': 60, svuota: 60, 'disegno-avviso': 75, impostazioni: 70, sport: 60, 'sport-profilo': 70, 'scheda-traccia': 60, 'punti-gpx': 70, partenza: 70, ripara: 70, novita: 100, radar: 100, webcam: 60, 'annulla-download': 200, 'gpx-rotto': 60, 'gpx-enorme': 70, 'mappa-incompleta': 90, 'chiusura-forzata': 60, invernale: 80, 'avviso-neve': 60, pulsanti: 60, scheda: 60, 'scheda-completa': 60, goccia: 60 };
 const want = process.argv.slice(2);
 if (!inFront()) await launch();
 const ctx = { p: await Page.open() };
@@ -2653,14 +2892,16 @@ const tracks = await ctx.p.js(db(`return (await q(st('readonly').get('active_gpx
 const steps = [...fs.readFileSync(new URL('../../components/AppTour.tsx', import.meta.url), 'utf8').matchAll(/\bid: '([\w.-]+)'/g)].map(m => m[1]);
 const seen = `localStorage.setItem('proexplorer_tour_seen_v1', ${JSON.stringify(JSON.stringify(steps))}); localStorage.setItem('proexplorer_news_seen_v1', '99.0.0'); localStorage.setItem('proexplorer_permissions_seen_v1', '1')`; // e niente finestra «Novità»
 /** Ogni prova parte dallo stesso stato (proprietario, 31/12/2026): una caduta a metà non trascina le altre.
- *  Via registrazione, tracce, tappe e filtri lasciati; le impostazioni tornano quelle trovate all'inizio */
+ *  Via registrazione, tracce, tappe e filtri lasciati; le impostazioni tornano quelle trovate all'inizio,
+ *  tranne la disposizione dei pulsanti (un giro interrotto a metà li lasciava tutti tolti, e da lì cadevano dieci prove di fila)
+ *  e la mappa, che è sempre Montagna: sulla Neve i sentieri non ci sono e «ripara» cadeva */
 // Filtri e contenuti delle mappe partono come in un'app nuova: «Punti e rifugi» rimasto spento faceva cadere quattro prove (31/12/2026)
 const PULITI = ['mountpro_startup_filters_v1', 'mountpro_prova_mappe_v2', 'mountpro_content_winter_v1', 'mountpro_content_satellite_v1', 'mountpro_contours_v1', 'mountpro_slopes_v1', 'mountpro_aspect_v1', 'mountpro_avalanche_layer_v1'];
 const clean = async p => {
   await p.js(`const r=(m,a={})=>Capacitor.nativePromise('Recorder',m,a);try{if((await r('status')).state!=='none'){await r('command',{action:'ferma'});await new Promise(f=>setTimeout(f,800));await r('discard')}}catch{}`);
   await p.js(setTracks([])); await p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}))`));
   await p.js(`sessionStorage.removeItem('__pulito')`);
-  await p.reload(`if(!sessionStorage.__pulito){sessionStorage.__pulito=1;localStorage.clear();for(const [k,v] of Object.entries(${saved}))if(!${JSON.stringify(PULITI)}.includes(k))localStorage.setItem(k,v);${seen}}`);
+  await p.reload(`if(!sessionStorage.__pulito){sessionStorage.__pulito=1;localStorage.clear();for(const [k,v] of Object.entries(${saved}))if(!${JSON.stringify(PULITI)}.includes(k))localStorage.setItem(k,v);${seen};const u=JSON.parse(localStorage.getItem('${IMPOSTAZIONI}')||'{}');delete u.layout;localStorage.setItem('${IMPOSTAZIONI}',JSON.stringify(u));const m=JSON.parse(localStorage.getItem('mountpro_startup_map_v1')||'null');if(m){delete m.mapStyle;localStorage.setItem('mountpro_startup_map_v1',JSON.stringify(m))}}`);
 };
 let failed = 0;
 const queue = want.length ? want : Object.keys(S), again = {};

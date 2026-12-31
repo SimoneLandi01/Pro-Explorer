@@ -16,7 +16,13 @@ Disposizione scelta dal proprietario il 30/12/2026, provata da lui (misure in `d
 
 - in alto, prima fila: Lista, Cerca, targhetta «Senza rete», 3D, Filtri; seconda fila: Sport sotto la Lista, filtri attivi (chip) in mezzo, Percorsi sotto i Filtri;
 - in basso a destra, dall'alto: Bussola (solo a mappa girata), Mappe, Posizione, + e −;
-- in basso a sinistra: SOS, sotto il meteo con la scala accanto.
+- in basso a sinistra, dall'alto: bollettino valanghe (dal 31/12/2026, solo dove c'è), SOS, meteo, scala nell'angolo.
+
+È la disposizione di partenza: ognuno la cambia da Impostazioni › Aspetto (`docs/gruppo-9-configurabile.md`).
+
+**Schermate da sistemare** (31/12/2026): un gesto solo ovunque, come la home del telefono. Trascinare sposta, toccare toglie o rimette, i posti buoni sono tratteggiati. Una schermata nuova da sistemare usa `components/Arranger.tsx`, niente elenchi con maniglie.
+
+**Movimenti** (31/12/2026: «sale e scende un pochino», «i pulsanti non si muovono in modo fluido»): aprendo o chiudendo qualcosa niente salta e niente torna indietro. Lo misurano gli scenari `animazioni` e `animazioni-schede`; una schermata nuova che si apre sulla mappa va aggiunta lì.
 
 1. **Tocco sulla mappa**: non nasconde nulla, i pulsanti restano sempre. (Cambiato il 23/12/2026, scelta del proprietario: prima il tocco li nascondeva tutti.)
 2. **Si apre una scheda** (pressione lunga): la scheda è larga come lo schermo e i pulsanti le salgono sopra, come con la scheda della traccia (proprietario, 30/12/2026; prima la scheda lasciava libera la colonna). Se manca il posto spariscono solo + e −. Con la scheda allargata i pulsanti restano sotto: si riduce o si chiude la scheda.
@@ -61,7 +67,7 @@ Scelto dal proprietario il 31/12/2026 sulla pagina campione (`docs/stile/campion
   - Applicata nella 1.17.0 a: Proponi un giro, Filtri, Legenda, tipi nella Ricerca, Avviso fuori percorso, «linea retta» del pianificatore. La controlla `tests/stile.test.ts`.
 - **Dove sta nel codice:** testi e angoli in `tailwind.config.js`, misure in `index.css` (`--testo-1`…`--testo-5`), testata in `SheetHeader` (`components/PanelUi.tsx`). `tests/stile.test.ts` ferma ogni classe fuori tabella; sul telefono lo scenario `aspetto` cerca scritte tagliate con le tre grandezze. Le caselle da spuntare e le targhette hanno angoli da 6 px: con 12 diventerebbero tonde.
 - **Schermate nuove o molto cambiate:** mandare l'immagine al proprietario prima di pubblicare. Le correzioni piccole si pubblicano come sempre.
-- **App configurabile:** è la direzione dei prossimi lavori. Per ogni cosa nuova chiedersi se la persona vorrebbe regolarla, e proporlo.
+- **App configurabile:** è la direzione dei prossimi lavori. Per ogni cosa nuova chiedersi se la persona vorrebbe regolarla, e proporlo. Un pulsante nuovo della mappa entra in `services/layoutChoices.ts`; se si può togliere, il suo menu si apre dalla cima della Lista (`RemovedButtons`).
 
 ## Aspetto uguale
 

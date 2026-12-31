@@ -10,6 +10,7 @@ import { nameHitToPoi } from '../services/osmService';
 import { distsOf, elesUnknown } from '../services/trackEdit';
 import { POIType, type POI } from '../types';
 import { climbAlong, climbBetween } from '../utils/climb';
+import { DEFAULT_LAYOUT, smallNumbers, TRACK_LABELS } from '../services/layoutChoices';
 import { withPoi } from '../utils/poiList';
 import { KM_PER_DEG, track } from './helpers';
 
@@ -142,6 +143,6 @@ describe('punti sul profilo', () => {
 
 it('scheda ridotta: niente titolo, legenda, OSM e analisi; quota minima presente', () => {
   const src = readFileSync('components/TrackPanel.tsx', 'utf8');
-  expect(src).toContain('compact={!isTrackPanelExpanded}'); expect(src).toContain('Quota min');
-  expect(src).toMatch(/\{isTrackPanelExpanded && gpxTrailAnalysis\[currentStatsTrack\.id\]\?\.maxElevationSource/);
+  expect(src).toContain('compact={!isTrackPanelExpanded}'); expect(smallNumbers(DEFAULT_LAYOUT.track).map(x => TRACK_LABELS[x])).toEqual(['Distanza', 'Salita', 'Tempo', 'Quota max', 'Quota min']);
+  expect(src).toMatch(/isTrackPanelExpanded && gpxTrailAnalysis\[currentStatsTrack\.id\]\?\.maxElevationSource/);
 });

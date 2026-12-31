@@ -347,14 +347,31 @@ input,
 }
 
 /* Mirino sulla mappa (disegno del percorso, scelta della casa): restano solo i pulsanti utili al lavoro */
-[data-map-work] > [data-tour="list"], [data-map-side][data-map-work] > [data-zoom] { display: none; }
+[data-map-side][data-map-work] > [data-zoom] { display: none; }
+/* La Lista si stringe invece di sparire: così Cerca, accanto, scivola al suo posto senza scattare (difetto 257) */
+[data-map-row-top] > [data-tour="list"] { overflow: hidden; transition-duration: 300ms; }
+[data-map-work] > [data-tour="list"] { width: 0; margin-right: -0.375rem; border-width: 0; opacity: 0; visibility: hidden; }
 
 /* Telefono in orizzontale: la barra col mirino sta a sinistra e lascia libera la mappa (difetto 85) */
 @media (max-height: 480px) and (orientation: landscape) {
   [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
   [data-planner-scroll] { --sheet-mid: 30vh; }
-  /* Scelta della casa: SOS accanto alla barra, non sotto */
-  [data-map-left][data-map-work] { left: calc(min(360px, 50vw) + 20px); }
+  /* La colonna a sinistra (SOS, o Mappe per chi ha scelto quel lato) accanto alla barra, non sotto */
+  [data-at="left"][data-map-work] { left: calc(min(360px, 50vw) + 20px); }
+}
+
+/* Schermata che si sistema (components/Arranger.tsx): le voci tremano come le icone della home, quella presa segue il dito */
+@keyframes sistema-trema { from { transform: rotate(-1.4deg); } to { transform: rotate(1.4deg); } }
+.sistema-trema { animation: sistema-trema 0.16s ease-in-out infinite alternate; }
+.sistema-trema:nth-child(even) { animation-delay: -0.08s; }
+/* Un numero non ha sfondo: in mano ne prende uno, per leggersi sopra gli altri */
+.sistema-preso[data-number] { background: #3f3f46; border-radius: 0.75rem; }
+.sistema-preso { animation: none !important; transition: none !important; position: relative; z-index: 30; }
+@media (prefers-reduced-motion: reduce) { .sistema-trema { animation: none; } }
+
+/* Pulsanti a sinistra: gli avvisi sopra la barra lasciano libera la colonna da quella parte */
+@media not ((max-height: 480px) and (orientation: landscape)) {
+  html.pulsanti-a-sinistra [data-cross-extra] { left: 3.5rem; right: 0; }
 }
 
 /* Schermo basso con la scheda della traccia aperta: via + e −, come con la scheda di un punto */
