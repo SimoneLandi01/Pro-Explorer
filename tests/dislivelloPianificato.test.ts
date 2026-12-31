@@ -43,9 +43,10 @@ describe('salita di un percorso disegnato', () => {
     expect(r.stats.elevationGain).toBe(1400);
     expect(r.legs[0].elevationGain).toBe(700);
   });
-  it('un giro lungo non supera 1600 punti', async () => {
+  it('un giro lungo tiene un punto ogni 40 m al massimo, come uno corto; oltre 8000 punti si ferma', async () => {
     const r = (await computeHikingTourRoute([stop(0), stop(60)]))!;
-    expect(r.points.length).toBeLessThanOrEqual(1602);
+    expect(r.points.length).toBeGreaterThan(60000 / 40);
     expect(r.legBreaks).toEqual([0, r.points.length - 1]);
+    expect((await computeHikingTourRoute([stop(0), stop(250)]))!.points.length).toBeLessThanOrEqual(8002);
   });
 });

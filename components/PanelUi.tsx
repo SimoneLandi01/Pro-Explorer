@@ -125,6 +125,11 @@ export function ColorLegend({ items }: { items: [label: string, color: string][]
 }
 
 /** Scelta corta in riga (km, posti letto, esposizione, rete). radio: una sola; switch: anche più d'una. */
+/** Quante scelte sono accese in un gruppo chiuso */
+export const BADGE = 'text-xs font-bold text-orange-400';
+
+/** Regola dell'app (proprietario, 31/12/2026): niente pulsanti per «tutti», «nessuno» o «entrambi». Più scelte si accendono insieme (`switch`);
+ *  dove ne vale una sola, ritoccarla la spegne. `radio` resta solo per le alternative vere (Oggi o Domani) */
 export function Choice({ label, on, onPick, role = 'radio' }: { key?: React.Key; label: string; on: boolean; onPick: () => void; role?: 'radio' | 'switch' }) {
   return (
     <button type="button" role={role} aria-checked={on} onClick={onPick} className={`touch min-h-9 rounded-xl border text-xs font-bold ${on ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>{label}</button>

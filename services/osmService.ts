@@ -7,6 +7,7 @@ import { isOnline } from './network.ts';
 import { getDistance } from '../utils/geo.ts';
 import { foodKind } from '../utils/placeKind.ts';
 import { NameHit, nameParts, namesInBox, nearestNames, normalizeName, searchNames } from './nameIndex.ts';
+import { servicesNear } from './publicServices.ts';
 import { nearestOfKind, NO_RANK, RANK_LIMITS, rankOf, searchKindOf } from './searchKinds.ts';
 import { elevationsFromDem, profileDemZoom } from './demSample';
 import { applySummits, summitReached, type SummitUpdate } from './summitCalibration';
@@ -937,7 +938,9 @@ export const searchOsmPoisByName = async (
       const hits = wantedKind
         ? await nearestNames((kind, norm) => rankOf(wantedKind, NAME_KIND_INFO[kind]?.[1] || '', norm), NO_RANK, refCenter)
         : await searchNames(cleanedTerm, refCenter);
-      return hits.map(nameHitToPoi);
+      // Chi non ha un nome sta in un altro elenco (difetto 235)
+      const more = await Promise.all((wantedKind?.more ?? []).map(k => servicesNear(k, refCenter, RANK_LIMITS[0])));
+      return [...hits.map(nameHitToPoi), ...more.flatMap(list => list ?? [])];
     } catch {
       return [];
     }
@@ -1149,7 +1152,8 @@ export const searchOsmPoisByName = async (
         );
         if (nearbyWithLoc?.locality) {
           p.locality = nearbyWithLoc.locality;
-          p.description = `${p.categoryLabel || p.type} • ${nearbyWithLoc.locality}`;
+          // La descrizione dei posti senza nome dice già cose utili («gratis», «accessibile in sedia a rotelle»)
+          if (!p.id.startsWith('srv-')) p.description = `${p.categoryLabel || p.type} • ${nearbyWithLoc.locality}`;
         }
       }
     });
@@ -1165,7 +1169,8 @@ export const searchOsmPoisByName = async (
         .trim();
       const candSubkind = candidate.osmSubkind || 'place';
 
-      const existingIdx = deduplicated.findIndex(ex => {
+      // «Tavolo da picnic» non è un nome: due vicini sono due tavoli
+      const existingIdx = candidate.id.startsWith('srv-') ? -1 : deduplicated.findIndex(ex => {
         const normExName = ex.name
           .toLowerCase()
           .normalize('NFD')
@@ -3114,7 +3119,9 @@ export const computeHikingTourRoute = async (
   }
 
   // Sfoltimento: con 420 punti (prima della 1.9.13) un giro di 20 km aveva una quota ogni 50 m e la salita non tornava
-  const maxPts = 1600;
+  // Oltre i 30 km (giri di più giorni) i punti crescono con la strada: fermi a 1600 si tornava a una quota ogni 60-80 m
+  const rawKm = rawCoords3D.reduce((s, p, i) => s + (i ? distKmFast(rawCoords3D[i - 1].lat, rawCoords3D[i - 1].lng, p.lat, p.lng) : 0), 0);
+  const maxPts = Math.round(Math.min(8000, Math.max(1600, rawKm * 53)));
   const step = rawCoords3D.length > maxPts ? Math.ceil(rawCoords3D.length / maxPts) : 1;
   const stopSet = new Set(stopAt ?? []), sampledAt = new Map<number, number>();
   const sampledCoords = rawCoords3D.filter((_, idx) => {

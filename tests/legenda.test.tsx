@@ -91,7 +91,7 @@ describe('legenda', () => {
   });
   it('la pagina parte dalla mappa accesa e avvisa se la mappa non è scaricata', () => {
     const html = (map: MapId, hasOutdoor: boolean) => renderToStaticMarkup(<LegendContent map={map} theme="classica" hasOutdoor={hasOutdoor} backLabel="Torna" onClose={() => {}} />);
-    expect(html('neve', true)).toMatch(/aria-checked="true"[^>]*>Mappa Neve</);
+    expect(html('neve', true)).toMatch(/Simboli della mappa Neve.*aria-checked="false"[^>]*>Tutte le mappe</);
     expect(html('neve', true)).not.toContain('simboli diversi');
     expect(html('montagna', false)).toContain('simboli diversi');
   });

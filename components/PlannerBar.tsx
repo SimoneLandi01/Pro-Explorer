@@ -1,7 +1,7 @@
 // Pianificatore: barra bassa sempre alta uguale, così il mirino non si sposta; i comandi rari stanno nel menu ⋮, tappe e
 // profilo nel pannello che si tira su (richieste del proprietario, 30/12/2026; docs/gruppo-6-pianificatore.md).
 import { useMemo, useRef, type CSSProperties, type ReactNode, type Ref } from 'react';
-import { ArrowLeftRight, ArrowUpDown, Check, ChevronDown, Crosshair, Download, Loader2, Locate, Maximize2, Minimize2, MoreVertical, Plus, Repeat, Route, Trash2, Undo2 } from 'lucide-react';
+import { ArrowLeftRight, Slash, ArrowUpDown, Check, ChevronDown, Crosshair, Download, Loader2, Locate, Maximize2, Minimize2, MoreVertical, Plus, Repeat, Route, Trash2, Undo2 } from 'lucide-react';
 import type { ComputedTourRoute, TourWaypoint } from '../services/osmService.ts';
 import { attrKind, attrSac, type TrailProfile } from '../services/trailGraph.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
@@ -66,7 +66,7 @@ export interface PlannerBarProps {
   onToggleStraight: (index: number) => void;
   onShow: (stop: TourWaypoint) => void;
   onProfilePoint: (p: ProfilePoint | null, second?: ProfilePoint | null, held?: boolean) => void;
-  onNight: (index: number | null) => void;
+  onNight: (index: number, on: boolean) => void;
   /** «Dettagli»: partenza, meteo, acqua, rifugi e notte */
   details: Omit<PlannerDetailsProps, 'route' | 'stops' | 'loop' | 'places' | 'points'>;
   pois: POI[];
@@ -112,6 +112,8 @@ export default function PlannerBar(props: PlannerBarProps) {
   const settled = useRef<{ route: ComputedTourRoute; stops: TourWaypoint[]; loop: boolean } | null>(null);
   if (!two) settled.current = null;
   else if (route && !computing && route.legs.length === stops.length - (loop ? 0 : 1)) settled.current = { route, stops, loop };
+  // Dettagli ancora del percorso di prima: si leggono ma non si toccano, «Dormi qui» metterebbe la tappa nel tratto sbagliato
+  const old = computing || settled.current?.stops !== stops;
   const shownRoute = sheet && view !== 'loop' ? settled.current?.route : null, points = useRoutePoints(shownRoute), places = useRoutePlaces(points, props.pois);
   const inLoop = view === 'loop', size: SheetSize = sheet ? props.size : 'low';
   const resize = (s: SheetSize) => {
@@ -171,11 +173,7 @@ export default function PlannerBar(props: PlannerBarProps) {
               <Choice label="Escursionismo" on={props.profile === 'hike'} onPick={() => props.setProfile('hike')} />
               <Choice label="Alpinismo" on={props.profile === 'alpine'} onPick={() => props.setProfile('alpine')} />
             </div>
-            <p className={`${SECTION_TITLE} mb-1.5 pl-2`}>Prossimi tratti</p>
-            <div data-tour="draw-mode" role="radiogroup" aria-label="Prossimi tratti" className="mb-2 grid grid-cols-2 gap-2 px-2">
-              <Choice label="Sui sentieri" on={!props.straight} onPick={() => props.setStraight(false)} />
-              <Choice label="Linea retta" on={props.straight} onPick={() => props.setStraight(true)} />
-            </div>
+            <Item tour="draw-mode" icon={<Slash size={18} className="text-zinc-400" />} label="Prossimi tratti in linea retta" onClick={() => props.setStraight(!props.straight)} on={props.straight} />
             <div className="my-1 border-t border-zinc-800" />
             <Item icon={<Download size={18} className="text-zinc-400" />} label="Esporta GPX" onClick={props.onExport} off={!ready} />
             <Item icon={<Trash2 size={18} className="text-red-400" />} label="Svuota il percorso" onClick={props.onClear} off={!stops.length} />
@@ -223,7 +221,7 @@ export default function PlannerBar(props: PlannerBarProps) {
                 <StopList stops={stops} loop={loop} route={computing ? null : route} onMove={props.onMove} onRemove={props.onRemove} onToggleStraight={props.onToggleStraight} onShow={props.onShow} onSearch={props.onSearch} huts={huts} onNight={props.onNight} />
               ) : view === 'details' ? (
                 settled.current && settled.current.route.points.length >= 2
-                  ? <div className={computing ? 'opacity-50' : ''}><PlannerDetails {...props.details} {...settled.current} points={points} places={places} /></div>
+                  ? <div data-planner-old={old || undefined} className={old ? 'pointer-events-none opacity-50' : ''}><PlannerDetails {...props.details} {...settled.current} points={points} places={places} /></div>
                   : <p className="py-6 text-center text-sm text-zinc-400">{two ? 'Cerco i sentieri…' : 'I dettagli compaiono con due tappe.'}</p>
               ) : st && route && route.points.length >= 2 ? (
                 <div className={computing ? 'opacity-50' : ''}>

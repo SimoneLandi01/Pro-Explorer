@@ -7,9 +7,10 @@ import { ICON_BUTTON } from './PanelUi.tsx';
 import StayWhileKeyboardCloses from './StayWhileKeyboardCloses.tsx';
 import { setHighlight } from '../services/mainMap.ts';
 import { POI, POIType } from '../types.ts';
-import type { Found } from '../hooks/useFoundOnMap.ts';
+import { type Found, viewBox } from '../hooks/useFoundOnMap.ts';
+import { kindInBox, type searchOrigin } from '../services/kindPlaces.ts';
 import { isServiceWord, serviceOf, SERVICES, servicesNear } from '../services/publicServices.ts';
-import { searchKindOf } from '../services/searchKinds.ts';
+import { kindRank, searchKindOf } from '../services/searchKinds.ts';
 import { fmtKm, fmtNum } from '../utils/poiText.ts';
 import { listKind } from '../utils/placeKind.ts';
 import { KindIcon } from './KindIcon.tsx';
@@ -37,6 +38,8 @@ export interface SearchOverlayProps {
   searchQuery: any;
   searchSortMode: any;
   searchSuggestions: any;
+  /** Da dove si misura per le parole generiche */
+  searchFrom: ReturnType<typeof searchOrigin>;
   setActiveSuggestionIndex: any;
   setSearchOsmSubkindFilter: any;
   setSearchQuery: any;
@@ -47,26 +50,36 @@ export interface SearchOverlayProps {
   toggleWaypointInTour: any;
   tourWaypoints: any;
   userLocation: any;
-  /** Mostra sulla mappa tutti i posti di una categoria (hooks/useFoundOnMap.ts) */
+  /** Mostra sulla mappa i posti di una categoria (hooks/useFoundOnMap.ts) */
   showOnMap: (f: Found, from: { lat: number; lng: number }) => void;
 }
 
 export default function SearchOverlay(props: SearchOverlayProps) {
-  const { activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap } = props;
+  const { activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, searchFrom, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap } = props;
   // Servizi («bagno», «farmacia»): non hanno un nome da cercare, si prendono dal loro elenco
   const service = showSuggestions ? serviceOf(searchQuery) : null;
   const [services, setServices] = React.useState<{ kind: string; pois: POI[] | null } | null>(null);
+  // Parola generica: conta la mappa che si vede, non dove si è (proprietario, 31/12/2026)
+  const generic = showSuggestions && !service ? searchKindOf(searchQuery) : null, word = service || generic ? searchQuery.trim().toLowerCase() : '';
+  const box = word ? viewBox(mapRef.current) : null;
+  const [inView, setInView] = React.useState<{ word: string; total: number } | null>(null);
   React.useEffect(() => {
     if (!service) return;
     let off = false;
-    void servicesNear(service, userLocation || mapViewState.current.center).then(pois => { if (!off) setServices({ kind: service, pois }); });
+    void servicesNear(service, searchFrom, SERVICE_ROWS).then(pois => { if (!off) setServices({ kind: service, pois }); });
     return () => { off = true; };
-  }, [service, userLocation?.lat, userLocation?.lng]);
+  }, [service, searchFrom]);
+  React.useEffect(() => {
+    if (!word || !box) return;
+    let off = false;
+    void kindInBox(word, box, allPois).catch(() => null).then(v => { if (!off) setInView(v && { word, total: v.total }); });
+    return () => { off = true; };
+  }, [word, box?.south, box?.west, box?.north, box?.east, allPois]);
   const servicePois = service && services?.kind === service ? services.pois ?? [] : [];
   return (
     <StayWhileKeyboardCloses>
       {!!showSuggestions && (() => {
-               const refOrigin = userLocation || mapViewState.current.center;
+               const refOrigin = word ? searchFrom : userLocation || mapViewState.current.center;
                const isShortQuery = searchQuery.trim().length < 2;
                const showingRecents =
                  isShortQuery &&
@@ -85,17 +98,19 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                        .slice(0, 40)
                        .map(x => x.p)
                    : null;
+               // Un parcheggio con un nome sta in tutti e due gli elenchi
+               const serviceRows = isServiceWord(searchQuery) ? servicePois : [];
                const rawBaseList =
                  nearbyByChip ??
-                 [...(isServiceWord(searchQuery) ? servicePois.slice(0, SERVICE_ROWS) : []), ...(showingRecents ? recentSearchPois : searchSuggestions).map(p => enrichPoiWithOsmAndMeta(p))];
-               // Categoria cercata: una riga in cima la mostra tutta sulla mappa
-               const generic = !service && searchKindOf(searchQuery), ofKind = generic ? searchSuggestions.filter(p => listKind(p) === listKind(searchSuggestions[0])) : [];
-               const category: Found | null = servicePois.length ? { label: SERVICES[service!].plural, kind: service!, pois: servicePois }
-                 : ofKind.length > 1 ? { label: generic.words[1] ? generic.words[1][0].toUpperCase() + generic.words[1].slice(1) : searchQuery.trim(), kind: listKind(ofKind[0]), pois: ofKind } : null;
+                 [...serviceRows, ...(showingRecents ? recentSearchPois : searchSuggestions).filter(p => !serviceRows.some(s => s.name === p.name && getDistance(s.coordinates.lat, s.coordinates.lng, p.coordinates.lat, p.coordinates.lng) < 0.15)).map(p => enrichPoiWithOsmAndMeta(p))];
+               // Categoria cercata: una riga in cima la mostra sulla mappa
+               const inside: Found['inside'] = b => kindInBox(word, b, allPois);
+               const ofKind = generic ? searchSuggestions.filter(p => kindRank(generic, p) === 0) : [];
+               const category: Found | null = servicePois.length ? { label: SERVICES[service!].plural, kind: service!, near: servicePois, inside }
+                 : generic && ofKind.length > 0 ? { label: generic.words[1] ? generic.words[1][0].toUpperCase() + generic.words[1].slice(1) : searchQuery.trim(), kind: listKind(ofKind[0]), near: ofKind, inside } : null;
 
                // Categorie dinamiche in stile OsmAnd (mostra in cima i chip presenti nei risultati + categorie alpine principali)
                const standardOsmChipDefs: { id: string; label: string }[] = [
-                 { id: 'all', label: 'Tutti' },
                  { id: 'Strada', label: 'Strada' },
                  { id: 'Picco montuoso', label: 'Picco montuoso' },
                  { id: 'Ruscello', label: 'Ruscello' },
@@ -112,9 +127,8 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                  (isShortQuery ? ['Rifugio', 'Bivacco', 'Fontana / Sorgente'] : rawBaseList.map(p => p.categoryLabel || p.type)).filter(Boolean)
                );
                const sortedChipDefs = [
-                 standardOsmChipDefs[0],
-                 ...standardOsmChipDefs.slice(1).filter(c => presentLabels.has(c.id)),
-                 ...standardOsmChipDefs.slice(1).filter(c => !presentLabels.has(c.id)),
+                 ...standardOsmChipDefs.filter(c => presentLabels.has(c.id)),
+                 ...standardOsmChipDefs.filter(c => !presentLabels.has(c.id)),
                ];
 
                // Filtra per chip categoria selezionato e ordina per Rilevanza o Distanza
@@ -255,11 +269,8 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                            <button
                              key={chip.id}
                              type="button"
-                             onClick={() =>
-                               setSearchOsmSubkindFilter(prev =>
-                                 prev === chip.id && chip.id !== 'all' ? 'all' : chip.id
-                               )
-                             }
+                             aria-pressed={isSelected}
+                             onClick={() => setSearchOsmSubkindFilter(prev => (prev === chip.id ? 'all' : chip.id))}
                              className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all cursor-pointer border ${
                                isSelected
                                  ? 'bg-orange-500/15 border-orange-500 text-orange-400 font-semibold'
@@ -284,7 +295,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                          <span className="flex w-14 shrink-0 justify-center text-orange-400"><KindIcon kind={category.kind} size={22} /></span>
                          <span className="min-w-0 flex-1">
                            <span className="block truncate text-base font-semibold leading-tight text-zinc-100">{category.label}</span>
-                           <span className="mt-0.5 block truncate text-xs text-zinc-400">{service ? `${fmtNum(category.pois.length, 0)}` : `i ${category.pois.length} più vicini`} · il primo a {fmtKm(getDistance(refOrigin.lat, refOrigin.lng, category.pois[0].coordinates.lat, category.pois[0].coordinates.lng))}</span>
+                           <span className="mt-0.5 block truncate text-xs text-zinc-400">{inView?.word !== word ? '' : inView.total ? `${fmtNum(inView.total, 0)} nella mappa visibile` : `Nessuno qui, il primo a ${fmtKm(getDistance(refOrigin.lat, refOrigin.lng, category.near[0].coordinates.lat, category.near[0].coordinates.lng))}`}</span>
                          </span>
                          <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-orange-400"><MapIcon size={16} /> Sulla mappa</span>
                        </button>

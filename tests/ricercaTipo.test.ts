@@ -23,7 +23,7 @@ let pois: POI[];
 beforeAll(() => {
   pois = parsePoiBundle(JSON.parse(readFileSync('public/data/poi-nordest.json', 'utf8')))!.pois;
   const raw = JSON.parse(readFileSync('public/data/nomi-nordest.json', 'utf8'));
-  vi.stubGlobal('fetch', async () => ({ ok: true, json: async () => raw }));
+  vi.stubGlobal('fetch', async (url: string) => ({ ok: true, json: async () => (String(url).includes('nomi-nordest') ? raw : JSON.parse(readFileSync(`public${url}`, 'utf8'))) }));
 });
 
 describe('una parola generica vale come tipo', () => {
@@ -55,7 +55,7 @@ describe('una parola generica vale come tipo', () => {
 
 describe('cime, passi e altri luoghi dall\'elenco dei nomi, anche senza rete', () => {
   it('i più vicini del tipo giusto (prima «passo» dava una frazione a 52 km)', async () => {
-    for (const [q, label, within] of [['passo', 'Passo montano', 6], ['cima', 'Picco montuoso', 5], ['lago', 'Lago alpino', 12], ['parcheggio', 'Parcheggio', 10], ['ferrata', 'Via ferrata', 15]] as const) {
+    for (const [q, label, within] of [['passo', 'Passo montano', 6], ['cima', 'Picco montuoso', 5], ['lago', 'Lago alpino', 12], ['picnic', 'Area picnic', 2], ['ricoveri', 'Pensilina o ricovero', 5], ['ferrata', 'Via ferrata', 15]] as const) {
       const hits = await online(q), first = hits.filter(p => p.categoryLabel === label);
       expect(first.length, q).toBeGreaterThan(5); expect(hits[0].categoryLabel, q).toBe(label);
       expect(km(hits[0]), q).toBeLessThan(within); expect(rising(first.map(km)), q).toBe(true);

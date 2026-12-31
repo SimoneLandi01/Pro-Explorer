@@ -2,18 +2,21 @@
 // alle richieste di percorso senza bloccare la mappa.
 import { parseTrailGraph, routeStops, type RouteResult, type TrailGraph, type TrailProfile } from './trailGraph';
 import { matchTrack, type MatchResult } from './trackMatch';
-import { generateLoops, type LoopAnswer, type LoopRequest } from './loopGenerator';
+import { generateLoops, loopAnchor, type LoopAnswer, type LoopRequest } from './loopGenerator';
+import { generateTrips } from './tripGenerator';
 
 export type TrailRouterRequest =
   | { id: number; type: 'load'; url?: string; buffer?: ArrayBuffer; gzip: boolean }
   | { id: number; type: 'route'; points: [number, number][]; profile: TrailProfile }
   | { id: number; type: 'match'; points: [number, number][] }
+  | { id: number; type: 'anchor'; req: LoopRequest }
   | { id: number; type: 'loops'; req: LoopRequest };
 
 export type TrailRouterResponse =
   | { id: number; ok: true; type: 'load'; nodes: number; edges: number; ms: number }
   | { id: number; ok: true; type: 'route'; legs: (RouteResult | null)[]; snapped: ([number, number] | null)[]; ms: number }
   | { id: number; ok: true; type: 'match'; result: MatchResult | null; ms: number }
+  | { id: number; ok: true; type: 'anchor'; at: ReturnType<typeof loopAnchor> }
   | { id: number; ok: true; type: 'loops'; answer: LoopAnswer }
   | { id: number; ok: false; error: string };
 
@@ -42,8 +45,13 @@ self.onmessage = async (ev: MessageEvent<TrailRouterRequest>) => {
       (self as any).postMessage(res);
       return;
     }
+    if (req.type === 'anchor') {
+      const res: TrailRouterResponse = { id: req.id, ok: true, type: 'anchor', at: loopAnchor(graph, req.req) };
+      (self as any).postMessage(res);
+      return;
+    }
     if (req.type === 'loops') {
-      const res: TrailRouterResponse = { id: req.id, ok: true, type: 'loops', answer: generateLoops(graph, req.req) };
+      const res: TrailRouterResponse = { id: req.id, ok: true, type: 'loops', answer: ((req.req.days ?? 1) > 1 ? generateTrips : generateLoops)(graph, req.req) };
       (self as any).postMessage(res);
       return;
     }

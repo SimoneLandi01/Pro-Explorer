@@ -115,6 +115,16 @@ Ogni categoria con la sua icona, la stessa sulla mappa, nella ricerca e nella sc
 
 Fatto con la 1.14.0. Elenco dentro l'app: `public/data/servizi-nordest.json` (3,3 MB, si carica solo cercando un servizio), rifatto con `node scripts/build-servizi.mjs` (18 secondi) dall'estratto di OpenStreetMap. Restano fuori i posti chiusi al pubblico e i doppioni, quindi i numeri sono quasi tutti più bassi di quelli della tabella (gli alimentari di più: ci sono anche panifici, macellerie e vendita in fattoria). L'estratto copre il Nord-est italiano: oltre il confine con l'Austria e in Lombardia non c'è niente. Contati: bagni 2.106, farmacie 2.125, banche 3.625, alimentari 8.120, treni 419, fermate 18.192, defibrillatori 1.705, benzinai 3.019, ricariche 1.722, ospedali 307, negozi di sport 582. Funivie e uffici turistici si cercavano già per nome: ora anche per categoria. «Gratis» si scrive solo se i dati lo dicono.
 
+**Dal 31/12/2026 (1.17.0) cercare una categoria è come cercare la sua icona** (parole del proprietario). La mappa disegna molti posti senza nome che la ricerca non conosceva: dei parcheggi il 95%. Ora ogni icona della mappa Montagna ha la sua parola (prova: `tests/cercaIcona.test.ts`). Tre elenchi, caricati solo quando servono e rifatti con lo stesso script:
+
+- `servizi-nordest.json` (3,8 MB): i servizi di prima, più i posti senza nome delle categorie che si cercavano già per nome (tavoli da picnic 5.272, ricoveri 2.151, chiese 3.304, grotte 753, impianti 637, ristoranti 514, bar 934, alberghi 534, campeggi 36);
+- `parcheggi-nordest.json` (3,0 MB): 57.494 parcheggi, con gratis o a pagamento, posti e durata massima quando i dati li dicono;
+- `icone-nordest.json` (3,7 MB): panchine 31.863, cartelli dei sentieri 23.130, croci e capitelli 10.121, bacheche 7.114, caffè 5.018, antenne 3.609, falesie 1.069, telefoni di emergenza 392, decolli 21.
+
+Confronto con la mappa sulle Dolomiti: dei 10.467 parcheggi disegnati ne mancano 21 nell'elenco; tavoli, ricoveri, chiese e grotte quasi tutti; di 1.029 stazioni di impianti ne mancano 76, causa non cercata.
+
+**Mappa visibile** (`services/kindPlaces.ts`, scelta del proprietario): le parole generiche mostrano i posti della mappa che si guarda, non i più vicini a sé. Spostando la mappa si aggiornano. Se sono più di 336 ne resta uno per casella dello schermo, e avvicinando compaiono gli altri. Se in vista non c'è niente si va dal più vicino. Le distanze partono da sé se si è nella mappa visibile, altrimenti dal suo centro.
+
 ## Più giorni di meteo (richiesta 51, misura del 30/12/2026)
 
 La scheda Meteo scarica 3 giorni e mostra le prossime 24 ore. Open-Meteo ne dà fino a 16, gratis; per quattro dati all'ora la risposta passa da 3 KB (3 giorni) a 6 (7 giorni) e 14 (16 giorni).

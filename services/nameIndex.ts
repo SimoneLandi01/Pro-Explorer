@@ -156,6 +156,21 @@ export const nearestNames = async (
   });
 };
 
+/** Righe dell'elenco dentro un riquadro scelte per tipo e nome normalizzato. Il resto (il comune costa) si legge solo con `hit` */
+export const namesWhere = async (
+  wanted: (kind: string, norm: string) => boolean,
+  box: { south: number; north: number; west: number; east: number }
+): Promise<{ lat: number; lng: number; norm: string; hit: () => NameHit }[]> => {
+  const index = await loadNameIndex();
+  if (!index) return [];
+  const norms = (index.norm ??= index.rows.map(r => normalizeName(r[0])));
+  return index.rows.flatMap(([name, kindIdx, latE5, lngE5, ele], i) => {
+    const lat = latE5 / 1e5, lng = lngE5 / 1e5;
+    if (lat < box.south || lat > box.north || lng < box.west || lng > box.east || !wanted(index.kinds[kindIdx], norms[i])) return [];
+    return [{ lat, lng, norm: norms[i], hit: () => ({ name, kind: index.kinds[kindIdx], lat, lng, ele: ele || 0, locality: localityOf(index, lat, lng) }) }];
+  });
+};
+
 /** Luoghi di certi tipi dentro un riquadro (es. cime e passi attorno a una traccia). */
 export const namesInBox = async (
   kinds: string[],

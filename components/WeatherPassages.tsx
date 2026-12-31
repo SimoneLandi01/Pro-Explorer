@@ -1,5 +1,5 @@
 // Meteo all'ora di passaggio: avvisi e un riquadro per partenza, quota massima e arrivo. Lo stesso nella scheda della
-// traccia e nel pianificatore; con una notte in mezzo, un gruppo per giorno.
+// traccia e nel pianificatore; con una o più notti, un gruppo per giorno.
 import { AlertCircle, Clock } from 'lucide-react';
 import type { GpxWeatherCheckpoint, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { getWeatherIcon } from './weatherIcons.tsx';

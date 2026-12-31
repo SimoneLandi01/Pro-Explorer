@@ -76,8 +76,7 @@ export default function SideMenu(props: SideMenuProps) {
           <div className="flex-1 overflow-y-auto p-4">
             <div className="-mt-1.5 mb-1 flex items-center">
               <h3 className={`${SECTION_TITLE} flex-1`}>Tipi di punto</h3>
-              <button type="button" onClick={() => setSelectedTypes(Object.values(POIType))} className={TEXT_BUTTON}>Tutti</button>
-              <button type="button" onClick={() => setSelectedTypes([])} className={`${TEXT_BUTTON} -mr-2.5`}>Nessuno</button>
+              <button type="button" onClick={() => setSelectedTypes(selectedTypes.length ? [] : Object.values(POIType))} className={`${TEXT_BUTTON} -mr-2.5`}>{selectedTypes.length ? 'Nessuno' : 'Tutti'}</button>
             </div>
             <PlaceTypes f={f} set={setFilters} />
             {selectedTypes.length === 0 && !(inList && count === 0) && (

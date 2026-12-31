@@ -12,6 +12,8 @@ interface KindWords {
   byNameExcept?: string[];
   /** Parole nel nome che smentiscono l'etichetta: nell'elenco qualche fontana è segnata come lago */
   notNamed?: string[];
+  /** Quelli senza nome, che nell'elenco dei nomi non ci sono: tipi di services/publicServices.ts */
+  more?: string[];
 }
 
 // «Malga Ciapela» è anche una funivia, un parcheggio e una parete
@@ -21,9 +23,9 @@ const NOT_A_HUT = [...NEVER_BY_NAME, 'Parete rocciosa', 'Ruscello', 'Cascata', '
 const KINDS: KindWords[] = [
   { words: ['rifugio', 'rifugi'], labels: ['Rifugio'] },
   { words: ['bivacco', 'bivacchi'], labels: ['Bivacco', 'Ricovero'] },
-  { words: ['ricovero', 'ricoveri'], labels: ['Bivacco', 'Ricovero', 'Pensilina o ricovero'] },
+  { words: ['ricovero', 'ricoveri'], labels: ['Bivacco', 'Ricovero', 'Pensilina o ricovero'], more: ['shelter'] },
   { words: ['fontana', 'fontane', 'sorgente', 'sorgenti', 'acqua'], labels: ['Fontana / Sorgente'] },
-  { words: ['picnic', 'area picnic', 'aree picnic'], labels: ['Area picnic'] },
+  { words: ['picnic', 'area picnic', 'aree picnic'], labels: ['Area picnic'], more: ['picnic'] },
   { words: ['panorama', 'punto panoramico', 'punti panoramici', 'belvedere'], labels: ['Punto panoramico'] },
   { words: ['cima', 'cime', 'vetta', 'vette', 'picco', 'monte', 'monti'], labels: ['Picco montuoso'] },
   { words: ['passo', 'passi', 'forcella', 'forcelle', 'bocchetta', 'bocchette', 'valico'], labels: ['Passo montano'] },
@@ -34,15 +36,14 @@ const KINDS: KindWords[] = [
   { words: ['capanna', 'capanne'], labels: [], byNameExcept: NOT_A_HUT },
   { words: ['valle', 'valli'], labels: ['Valle'] },
   { words: ['ferrata', 'ferrate', 'via ferrata', 'vie ferrate'], labels: ['Via ferrata'] },
-  { words: ['grotta', 'grotte'], labels: ['Grotta'] },
-  { words: ['campeggio', 'campeggi'], labels: ['Campeggio'] },
-  { words: ['parcheggio', 'parcheggi'], labels: ['Parcheggio'] },
-  { words: ['albergo', 'alberghi', 'hotel'], labels: ['Albergo'] },
-  { words: ['ristorante', 'ristoranti'], labels: ['Ristorante'] },
-  { words: ['bar'], labels: ['Bar'] },
-  { words: ['funivia', 'funivie', 'seggiovia', 'seggiovie', 'impianto', 'impianti'], labels: ['Stazione impianto', 'Impianto di risalita'] },
+  { words: ['grotta', 'grotte'], labels: ['Grotta'], more: ['cave'] },
+  { words: ['campeggio', 'campeggi'], labels: ['Campeggio'], more: ['camp'] },
+  { words: ['albergo', 'alberghi', 'hotel'], labels: ['Albergo'], more: ['hotel'] },
+  { words: ['ristorante', 'ristoranti'], labels: ['Ristorante'], more: ['restaurant'] },
+  { words: ['bar'], labels: ['Bar'], more: ['bar'] },
+  { words: ['funivia', 'funivie', 'seggiovia', 'seggiovie', 'impianto', 'impianti'], labels: ['Stazione impianto', 'Impianto di risalita'], more: ['lift'] },
   { words: ['ufficio turistico', 'uffici turistici', 'informazioni'], labels: ['Ufficio turistico'] },
-  { words: ['chiesa', 'chiese'], labels: ['Chiesa'] },
+  { words: ['chiesa', 'chiese'], labels: ['Chiesa'], more: ['church'] },
 ];
 
 export interface SearchKind extends KindWords {

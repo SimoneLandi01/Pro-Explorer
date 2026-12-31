@@ -175,8 +175,8 @@ import { ONLINE_DEM_MAX_ZOOM } from './services/demOnline';
 import { applySummits } from './services/summitCalibration';
 import { generateLoopsOffline, resetTrailRouter, routeOnTrailGraph } from './services/trailRouting';
 import type { LoopProposal } from './services/loopGenerator.ts';
-import LoopFinder from './components/LoopFinder.tsx';
-import { asPlanned, loopRequest, loopStops, loopVia } from './utils/loopForm.ts';
+import LoopFinder, { type ShownLoop } from './components/LoopFinder.tsx';
+import { asPlanned, bedsFrom, loopRequest, loopStops, loopVia, searchLoops } from './utils/loopForm.ts';
 import ScaleBar from './components/ScaleBar.tsx';
 import AppTour, { newsTourSteps, TOURS, TOUR_STEPS, TOUR_SECTION_LABELS, forgetTourSection, pendingTourSteps, resetSectionTours, saveSeen as saveSeenTourSteps, TourSection, TourStep } from './components/AppTour.tsx';
 import { describeFeature, describeTrails, traceLine, formatLength, pointsAt, linesAt, metersBetween, InspectFact, InspectItem, TracedLine } from './services/mapInspect.ts';
@@ -233,8 +233,8 @@ import { elevationsFromDem, profileDemZoom } from './services/demSample';
 import { namesInBox } from './services/nameIndex.ts';
 import PoiList from './components/PoiList.tsx';
 import { mapView } from './utils/mapView.ts';
-import { canSleepAt, hutAt, legMarks, MORNING, nightAt, sameLine, setNight, trackMarks, trackNight, tripChecks, tripDays, walkClock } from './utils/tripPlan.ts';
-import { freezingLevel, weatherAlerts, weatherAlong } from './services/routeWeather.ts';
+import { canSleepAt, hutAt, legMarks, MAX_NIGHTS, MORNING, nightsAt, sameLine, setNight, trackMarks, trackNights, tripChecks, tripDays, walkClock } from './utils/tripPlan.ts';
+import { freezingLevel, raiseTop, weatherAlerts, weatherAlong } from './services/routeWeather.ts';
 import type { ProfilePlace } from './services/profilePlaces.ts';
 import { forecastIsOld, hourMin, isoDay, plannedDeparture, tripSeconds } from './services/departure.ts';
 import { MAX_STOPS, followTrails, moveStop, placeStop, removeStop, nameStops, outAndBack, reverseStops } from './utils/tourStops.ts';
@@ -244,7 +244,8 @@ import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
 import SideMenu from './components/SideMenu.tsx';
 import type { SheetSize } from './hooks/useSheetDrag.ts';
-import { useFoundOnMap } from './hooks/useFoundOnMap.ts';
+import { useFoundOnMap, viewBox } from './hooks/useFoundOnMap.ts';
+import { searchOrigin } from './services/kindPlaces.ts';
 import FoundChip from './components/FoundChip.tsx';
 import { trackSheetHeight } from './utils/sheetHeight.ts';
 import PlannerBar, { PlannerPill, isPlannerSheet, type PlannerView } from './components/PlannerBar.tsx';
@@ -937,8 +938,8 @@ export default function App() {
     showToast('Andata e ritorno: aggiunto il rientro per la stessa via');
   }, [tourWaypoints]);
   /** Cime e rifugi attorno alla partenza, da preferire in un giro */
-  const loopWishes = async (from: { lat: number; lng: number }, peaks: boolean, huts: boolean) => {
-    const box = { south: from.lat - 0.09, north: from.lat + 0.09, west: from.lng - 0.13, east: from.lng + 0.13 };
+  const loopWishes = async (from: { lat: number; lng: number }, peaks: boolean, huts: boolean, days: number) => {
+    const wide = Math.max(1, days / 2), box = { south: from.lat - 0.09 * wide, north: from.lat + 0.09 * wide, west: from.lng - 0.13 * wide, east: from.lng + 0.13 * wide };
     const tops = peaks ? (await namesInBox(['peak'], box)).map(h => ({ lat: h.lat, lon: h.lng, name: h.name, kind: 'peak' as const })) : [];
     const beds = huts ? allPois.filter(p => p.type === POIType.REFUGE && p.coordinates.lat > box.south && p.coordinates.lat < box.north && p.coordinates.lng > box.west && p.coordinates.lng < box.east)
       .map(p => ({ lat: p.coordinates.lat, lon: p.coordinates.lng, name: p.name, kind: 'hut' as const })) : [];
@@ -1191,19 +1192,25 @@ export default function App() {
       return [...prev.slice(0, leg + 1), wp, ...prev.slice(leg + 1)];
     });
   };
-  // Notte in un rifugio o bivacco (utils/tripPlan.ts). Quello lungo il percorso che non è ancora una tappa lo diventa
-  const sleepAtStop = (index: number | null) => setTourWaypoints(prev => setNight(prev, index, prev.find(s => s.night)?.night));
-  const sleepAtHut = (hut: ProfilePlace | null) => {
-    if (!hut) { sleepAtStop(null); return; }
+  // Notti nei rifugi o bivacchi (utils/tripPlan.ts). Quello lungo il percorso che non è ancora una tappa lo diventa
+  const setMorning = (index: number, morning: string | null) => setTourWaypoints(prev => setNight(prev, tourLoopBack, index, morning));
+  /** Ora proposta per una notte nuova: quella delle altre. null: i giorni sono già cinque, e lo si dice */
+  const newMorning = (): string | null => {
+    const nights = nightsAt(tourWaypoints, tourLoopBack);
+    if (nights.length >= MAX_NIGHTS) { showToast(`Al massimo ${MAX_NIGHTS + 1} giorni: togli prima un'altra notte`); return null; }
+    return nights.length ? tourWaypoints[nights[0]].night! : MORNING;
+  };
+  const sleepAtStop = (index: number, on: boolean) => { const m = on ? newMorning() : null; if (!on || m) setMorning(index, m); };
+  const sleepAtHut = (hut: ProfilePlace) => {
     const at = tourWaypoints.findIndex((s, i) => canSleepAt(tourWaypoints.length, tourLoopBack, i) && !!hutAt(s, [hut.poi]));
-    if (at > 0) { sleepAtStop(at); return; }
+    if (at > 0) { sleepAtStop(at, true); return; }
     const r = computedTourRouteRef.current, br = r?.legBreaks;
     if (!r || !br || tourWaypoints.length >= MAX_STOPS) { showToast(`Massimo ${MAX_STOPS} tappe per percorso`); return; }
     let leg = 0;
     while (leg < br.length - 2 && r.points[br[leg + 1]].dist < hut.dist) leg++;
-    const morning = tourWaypoints.find(s => s.night)?.night ?? MORNING;
+    const morning = newMorning();
+    if (!morning) return;
     const { lat, lng } = hut.poi.coordinates;
-    setTourWaypoints(prev => setNight(prev, null));
     putStopOnLeg(leg, { id: newTapId(), name: hut.name, lat, lng, altitude: hut.poi.altitude > 0 ? hut.poi.altitude : null, night: morning });
     showToast(`Notte a ${hut.name}: aggiunta come tappa`);
   };
@@ -2167,6 +2174,9 @@ export default function App() {
 
   // Prepara i testi della ricerca appena si apre il pannello, così le prime lettere non aspettano
   useEffect(() => (showSuggestions ? warmLocalSearch(allPois) : undefined), [showSuggestions, allPois]);
+  // Da dove cercano le parole generiche: fermo finché la ricerca è aperta, se no ogni passo col GPS rifarebbe tutto
+  const located = !!userLocation;
+  const searchFrom = useMemo(() => searchOrigin(userLocation, mapViewState.current.center, viewBox(mapRef.current)), [showSuggestions, located]);
 
   // Calcola suggerimenti intelligenti: multi-token, insensibile agli accenti, ordinato per rilevanza o distanza dal centro mappa/GPS
   useEffect(() => {
@@ -2175,8 +2185,10 @@ export default function App() {
     if (remoteSearchRef.current.pending && !remoteSearchRef.current.started) remoteSearchRef.current.key = '';
     setActiveSuggestionIndex(-1);
 
-    const refOrigin = userLocation || mapViewState.current.center;
-    const rawTrimmed = searchQuery.trim();
+    const rawTrimmed = searchQuery.trim(), genericWord = searchKindOf(rawTrimmed);
+    // Parola generica: i più vicini a quello che si guarda (services/kindPlaces.ts). A ricerca chiusa l'elenco non serve: si rifà riaprendola
+    if (genericWord && !showSuggestions) return;
+    const refOrigin = genericWord ? searchFrom : userLocation || mapViewState.current.center;
 
     // Se la barra è vuota (< 2 caratteri), mostra i punti più vicini quando il pannello ricerca è aperto
     if (rawTrimmed.length < 2) {
@@ -2242,8 +2254,8 @@ export default function App() {
       return;
     }
 
-    const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}|${isOffline ? 'offline' : 'online'}`;
-      const wantedKind = searchKindOf(rawTrimmed);
+    const remoteKey = `${normalizeSearchText(rawTrimmed)}|${searchCategoryFilter}|${isOffline ? 'offline' : 'online'}|${genericWord ? `${refOrigin.lat.toFixed(3)},${refOrigin.lng.toFixed(3)}` : ''}`;
+      const wantedKind = genericWord;
       const showRemote = (remoteResults: POI[]) => {
         const filteredRemote = dropFarNamesakes(remoteResults, initialList, refOrigin)
           .filter(p => matchesSearchCategory(p, searchCategoryFilter));
@@ -2263,7 +2275,8 @@ export default function App() {
             mergedList[staleIdx] = { ...p, altitude: p.altitude || mergedList[staleIdx].altitude };
             return;
           }
-          const isDuplicateOfLocal = mergedList.some(ex => {
+          // Senza nome («Tavolo da picnic»): due vicini sono due posti
+          const isDuplicateOfLocal = p.id.startsWith('srv-') ? mergedList.some(ex => ex.id === p.id) : mergedList.some(ex => {
             const sameKind = (ex.osmSubkind || 'place') === (p.osmSubkind || 'place');
             const bothHuts = [ex, p].every(x => ['refuge', 'bivouac', 'shelter'].includes(x.osmSubkind || '')); // stesso ricovero, tipo diverso nelle due fonti
             const km = getDistance(ex.coordinates.lat, ex.coordinates.lng, p.coordinates.lat, p.coordinates.lng);
@@ -2328,7 +2341,7 @@ export default function App() {
         }
       }
     }, 240);
-  }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation]);
+  }, [searchQuery, searchCategoryFilter, searchSortMode, isOffline, allPois, favorites, userLocation, showSuggestions, searchFrom]);
 
   const ensureMarkerVisible = (poi: Pick<POI, 'coordinates'>, map: maplibregl.Map, isRemote: boolean = false) => {
       const target: [number, number] = [poi.coordinates.lng, poi.coordinates.lat];
@@ -2948,7 +2961,7 @@ export default function App() {
     setOverlayData(map, OVERLAY.tour, featureCollection([...lines, ...marks.map(m => ({ type: 'Feature' as const, properties: { kind: 'km', label: `${m.km} km` }, geometry: { type: 'Point' as const, coordinates: [m.lng, m.lat] } }))]));
 
     // 2. Marker numerati per ciascuna tappa (1, 2, 3...)
-    const night = nightAt(tourWaypoints, tourLoopBack);
+    const nights = nightsAt(tourWaypoints, tourLoopBack);
     tourWaypoints.forEach((wp, idx) => {
       const isStart = idx === 0;
       const isEnd = idx === tourWaypoints.length - 1 && tourWaypoints.length > 1 && !tourLoopBack;
@@ -2957,6 +2970,8 @@ export default function App() {
         : isEnd
         ? 'bg-orange-600 border-white text-white'
         : 'bg-zinc-900 border-emerald-500 text-emerald-400';
+      // «Punto 4» ripete il numero nel cerchio: un giro di più giorni ne ha una ventina
+      const label = nights.includes(idx) ? `Notte · ${escapeHtml(wp.name)}` : /^Punto \d+$/.test(wp.name) ? '' : escapeHtml(wp.name);
 
       const wpIcon = divIcon({
         className: 'tour-waypoint-marker',
@@ -2965,9 +2980,7 @@ export default function App() {
             <div class="w-7 h-7 rounded-full border-2 shadow-xl flex items-center justify-center font-mono text-xs font-black ${badgeBg} transition-transform group-hover:scale-110">
               ${idx + 1}
             </div>
-            <div class="mt-0.5 px-1.5 py-0.2 rounded-md bg-zinc-950/90 border border-zinc-700 text-2xs font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">
-              ${idx === night ? 'Notte · ' : ''}${escapeHtml(wp.name)}
-            </div>
+            ${label ? `<div class="mt-0.5 px-1.5 py-0.2 rounded-md bg-zinc-950/90 border border-zinc-700 text-2xs font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">${label}</div>` : ''}
           </div>
         `,
         iconSize: [0, 0],
@@ -4574,8 +4587,8 @@ export default function App() {
   }, [tracks, userSettings.horizSpeedKmh, userSettings.ascentSpeedMh]);
   const walkSpeeds = { horizKmh: userSettings.horizSpeedKmh || 4, ascentMh: userSettings.ascentSpeedMh || 350 };
   const trackTripSec = currentStatsTrack ? Math.round(tripSeconds(currentStatsTrack.stats, walkSpeeds)) : 0;
-  const trackNightNow = currentStatsTrack ? trackNight(currentStatsTrack, trackTripSec) : null;
-  const nightKey = trackNightNow ? `${trackNightNow.km.toFixed(2)} ${trackNightNow.morning}` : undefined;
+  const trackNightsNow = currentStatsTrack ? trackNights(currentStatsTrack, trackTripSec) : [];
+  const nightKey = trackNightsNow.map(n => `${n.km.toFixed(2)} ${n.morning}`).join(' · ') || undefined;
   // App rimasta aperta da ieri: la partenza scelta è passata, si torna ad adesso
   useEffect(() => {
     const now = new Date();
@@ -4599,15 +4612,15 @@ export default function App() {
     }
 
     const noEle = elesUnknown(currentStatsTrack), pts = noEle ? currentStatsTrack.points.map(p => ({ ...p, ele: NaN })) : currentStatsTrack.points;
-    // Ore di passaggio: lo stesso calcolo del pianificatore, notte compresa
+    // Ore di passaggio: lo stesso calcolo del pianificatore, notti comprese
     const clock = walkClock(pts, trackMarks(currentStatsTrack, trackTripSec));
-    const checks = tripChecks(pts, clock, tripDays(pts[pts.length - 1].dist, trackTripSec, trackNightNow, gpxWeatherDepartureDate, gpxWeatherDepartureTime));
+    const checks = tripChecks(pts, clock, tripDays(pts[pts.length - 1].dist, trackTripSec, trackNightsNow, gpxWeatherDepartureDate, gpxWeatherDepartureTime));
 
     let cancelled = false;
     setIsLoadingGpxWeather(true);
 
     weatherAlong(pts, checks)
-      .then(({ checks: checkpoints, savedAt }) => {
+      .then(({ checks: checkpoints, savedAt, missing }) => {
         if (cancelled) return;
         setGpxWeatherWatch(prev => ({
           ...prev,
@@ -4620,7 +4633,7 @@ export default function App() {
             night: nightKey,
             savedAt,
             checkpoints,
-            alerts: weatherAlerts(checkpoints),
+            alerts: weatherAlerts(checkpoints, missing),
           },
         }));
       })
@@ -4695,11 +4708,7 @@ export default function App() {
             ...prevWatch,
             [track.id]: {
               ...existing,
-              checkpoints: existing.checkpoints.map(cp =>
-                cp.label === 'Quota Max'
-                  ? { ...cp, ele: result.calibratedMaxElevation }
-                  : cp
-              ),
+              checkpoints: raiseTop(existing.checkpoints, track.points, result.calibratedMaxElevation),
             },
           };
         });
@@ -5148,7 +5157,7 @@ export default function App() {
              {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="pointer-events-none! flex-1" />}
 
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
-             <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap: foundOnMap.show }} />
+             <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, searchFrom, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation, showOnMap: foundOnMap.show }} />
              {(() => {
                const activeCount = selectedTypes.length + otherFilterCount({ selectedTypes, minAltitude, maxAltitude, selectedExposures, filterWater, filterDrinkable, filterRoof, minCapacity, filterFireplace, filterFee, filterOpen, showFavoritesOnly, homeMaxKm }, !!home, filterByTrack);
                return (
@@ -5552,22 +5561,25 @@ export default function App() {
             return <LoopFinder area={area} areaStyle={areaStyle} size={plannerSize} onSize={setPlannerSize} tapped={loopTapped} key={tourWaypoints.map(w => `${w.id}:${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join('|')} pois={allPois} favorites={favorites} onProfilePoint={showProfilePointOnMap} from={start.name} start={start} through={via.map(w => w.name)} dropped={dropped}
               onPreview={(loops, selected) => setLoopShown({ loops, selected })}
               onSearch={async (form, skip) => {
-                const prefer = await loopWishes(start, form.peaks, form.huts);
-                const a = await generateLoopsOffline(loopRequest(form, [start.lat, start.lng], via.map(w => [w.lat, w.lng]), tourPace, prefer, skip));
-                if (a === 'no-network') return null;
-                // Stesso calcolo del pianificatore: i numeri qui sono quelli che si ritrovano dopo «Usa questo»
-                const loops = await Promise.all(a.loops.map(async l => {
-                  const r = await computeHikingTourRoute(loopStops(l, tourWaypoints, s => ({ ...s, altitude: null }), 'prova'), true, l.profile, tourPace).catch(() => null);
-                  return r?.routingSource === 'offline_trails' ? { ...asPlanned(l, form, r.stats), route: r } : l;
-                }));
-                return { ...a, loops };
+                // Di più giorni ci si ferma già nei rifugi: restano da preferire le cime
+                const prefer = await loopWishes(start, form.peaks, form.huts && form.days === 1, form.days), beds = form.days > 1 ? bedsFrom(allPois, form.sleep) : [];
+                return searchLoops(async skipped => {
+                  const a = await generateLoopsOffline(loopRequest(form, [start.lat, start.lng], via.map(w => [w.lat, w.lng]), tourPace, prefer, skipped, beds, via.map(w => !!w.night)), at => fetchAltitudeForCoordinate(at.lat, at.lng));
+                  if (a === 'no-network') return null;
+                  // Stesso calcolo del pianificatore: i numeri qui sono quelli che si ritrovano dopo «Usa questo»
+                  const loops: ShownLoop[] = await Promise.all(a.loops.map(async l => {
+                    const r = await computeHikingTourRoute(loopStops(l, tourWaypoints, s => ({ ...s, altitude: null }), 'prova'), true, l.profile, tourPace).catch(() => null);
+                    return r?.routingSource === 'offline_trails' ? { ...asPlanned(l, form, r.stats, r.legs), route: r } : l;
+                  }));
+                  return { ...a, loops };
+                }, (l: ShownLoop) => !form.limitEle || !l.route || !!l.route.profileUnknown || l.route.stats.maxElevation <= form.maxEle, skip);
               }}
               onUse={l => {
                 const before = { stops: tourWaypoints, loop: tourLoopBack, profile: tourProfile };
                 setTourWaypoints(loopStops(l, tourWaypoints, s => ({ ...s, altitude: null }), Date.now().toString(36)));
                 setTourLoopBack(true); setTourProfile(l.profile); setLoopShown({ loops: [], selected: 0 });
                 viewBeforeSheetRef.current = null; setPlannerView('bar'); fitUsedLoop(l.coords);
-                showToast(l.profile === tourProfile ? 'Giro pronto: puoi spostare le tappe' : `Giro pronto, con i sentieri «${l.profile === 'alpine' ? 'Alpinismo' : 'Escursionismo'}»`, { label: 'Annulla', run: () => { setTourWaypoints(before.stops); setTourLoopBack(before.loop); setTourProfile(before.profile); } });
+                showToast(l.days ? `${l.days.length} giorni pronti: orari e notti in «Dettagli»` : l.profile === tourProfile ? 'Giro pronto: puoi spostare le tappe' : `Giro pronto, con i sentieri «${l.profile === 'alpine' ? 'Alpinismo' : 'Escursionismo'}»`, { label: 'Annulla', run: () => { setTourWaypoints(before.stops); setTourLoopBack(before.loop); setTourProfile(before.profile); } });
               }} />;
           }}
           onStartHere={userLocation && !tourWaypoints.some(w => w.id === 'gps-origin') ? startTourHere : undefined}
@@ -5579,7 +5591,7 @@ export default function App() {
           details={{
             date: planDeparture.date, time: planDeparture.time, offline: isOffline, avalanche,
             onDate: date => setPlanDeparture(d => ({ ...d, date, chosen: true })), onTime: time => setPlanDeparture(d => ({ ...d, time, chosen: true })),
-            onSleep: sleepAtHut, onMorning: time => setTourWaypoints(prev => prev.map(s => (s.night ? { ...s, night: time } : s))),
+            onSleep: sleepAtHut, onMorning: setMorning,
             onShowPlace: at => { viewBeforeSheetRef.current = null; setPlannerView('bar'); centerAtCrossRef.current(at.lat, at.lng, toMapZoom(14)); },
           }}
         />

@@ -53,6 +53,12 @@ Scelto dal proprietario il 31/12/2026 sulla pagina campione (`docs/stile/campion
 - **Angoli:** 16 px le schede, 12 px pulsanti e riquadri, tondo il resto.
 - **Testata delle schede:** una sola per tutte, titolo a sinistra, barretta al centro della scheda, X a destra.
 - **Pulsanti:** alti 36 px con la zona di tocco da 44; uno solo principale per scheda, arancione pieno.
+- **Meno pulsanti** (proprietario, 31/12/2026: «basta rifugi e bivacchi, posso selezionarli entrambi: è più dinamico e risparmi un pulsante. Anche il resto dell'app deve seguire questa filosofia, non deve essere per forza tutto visibile»):
+  - niente pulsanti per «tutti», «nessuno», «entrambi», «spento»: se le scelte stanno insieme si accendono insieme, se ne vale una sola ritoccarla la spegne;
+  - un sì o no è un pulsante solo, non due;
+  - due pulsanti restano solo per alternative vere, dove uno dei due serve sempre (Oggi o Domani, Escursionismo o Alpinismo);
+  - quello che si usa di rado sta in un gruppo chiuso (`MenuGroup`), con il numero delle scelte accese.
+  - Applicata nella 1.17.0 a: Proponi un giro, Filtri, Legenda, tipi nella Ricerca, Avviso fuori percorso, «linea retta» del pianificatore. La controlla `tests/stile.test.ts`.
 - **Dove sta nel codice:** testi e angoli in `tailwind.config.js`, misure in `index.css` (`--testo-1`…`--testo-5`), testata in `SheetHeader` (`components/PanelUi.tsx`). `tests/stile.test.ts` ferma ogni classe fuori tabella; sul telefono lo scenario `aspetto` cerca scritte tagliate con le tre grandezze. Le caselle da spuntare e le targhette hanno angoli da 6 px: con 12 diventerebbero tonde.
 - **Schermate nuove o molto cambiate:** mandare l'immagine al proprietario prima di pubblicare. Le correzioni piccole si pubblicano come sempre.
 - **App configurabile:** è la direzione dei prossimi lavori. Per ogni cosa nuova chiedersi se la persona vorrebbe regolarla, e proporlo.

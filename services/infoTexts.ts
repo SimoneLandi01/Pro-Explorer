@@ -99,7 +99,7 @@ export const INFO_TEXTS = {
   },
   drawModes: {
     title: 'Come si uniscono le tappe',
-    use: '«Sui sentieri» cerca la strada fino alla prossima tappa, «Linea retta» le unisce e basta. Con la mappa Montagna scaricata «Escursionismo» cerca di evitare ferrate e tratti T5–T6, «Alpinismo» no.',
+    use: 'Le tappe si uniscono seguendo i sentieri, o con una riga dritta se accendi «Prossimi tratti in linea retta». Con la mappa Montagna scaricata «Escursionismo» cerca di evitare ferrate e tratti T5–T6, «Alpinismo» no.',
     source: 'Sentieri e difficoltà vengono da OpenStreetMap.',
     limits: 'La linea retta può passare su rocce, torrenti e salti. «Escursionismo» può prendere lo stesso tratti difficili o una ferrata, se il giro è troppo lungo o se la mappa non ne dice la difficoltà: controlla il percorso.',
   },

@@ -1,4 +1,4 @@
-// Giornata sul percorso: a che ora si passa da ogni punto, una notte in mezzo, fondo e rifornimenti (richiesta 32, passo 3).
+// Giornate sul percorso: a che ora si passa da ogni punto, le notti in mezzo, fondo e rifornimenti (richiesta 32, passo 3).
 // Un calcolo solo per il pianificatore e per i percorsi salvati, così le ore non cambiano dopo «Salva».
 import { TERRAINS, terrainOf } from '../services/elevationProfile.ts';
 import { longestGap, type Stretch } from '../services/trackFacts.ts';
@@ -15,14 +15,18 @@ const AT_HUT_KM = 0.06;
 /** night: si dorme a questa tappa; il valore è l'ora di ripartenza del giorno dopo */
 export interface NightStop { lat: number; lng: number; night?: string }
 
-/** Tappa dove si dorme, -1 se nessuna. Partenza e arrivo non contano: dopo l'arrivo non c'è un altro giorno */
-export const nightAt = (stops: NightStop[], loop: boolean): number =>
-  stops.findIndex((s, i) => !!s.night && canSleepAt(stops.length, loop, i));
+/** Al massimo cinque giorni (richiesta 32, misura «Tutto») */
+export const MAX_NIGHTS = 4;
+/** Tappe dove si dorme, in ordine. Partenza e arrivo non contano: dopo l'arrivo non c'è un altro giorno */
+export const nightsAt = (stops: NightStop[], loop: boolean): number[] =>
+  stops.flatMap((s, i) => (s.night && canSleepAt(stops.length, loop, i) ? [i] : [])).slice(0, MAX_NIGHTS);
 export const canSleepAt = (count: number, loop: boolean, i: number): boolean => i > 0 && (i < count - 1 || (loop && i < count));
 
-/** Una notte sola: sceglierne un'altra toglie la prima. index null: nessuna notte */
-export function setNight<T extends NightStop>(stops: T[], index: number | null, morning = MORNING): T[] {
-  return stops.map((s, i) => (i === index ? { ...s, night: morning } : s.night ? { ...s, night: undefined } : s));
+/** Si dorme a questa tappa, ripartendo a quell'ora; null: non più. Oltre le notti possibili le tappe restano com'erano. Una
+ *  notte rimasta alla partenza o all'arrivo (tappe riordinate) non vale: si toglie, se no tornerebbe da sola più avanti */
+export function setNight<T extends NightStop>(stops: T[], loop: boolean, index: number, morning: string | null): T[] {
+  if (morning && !stops[index]?.night && nightsAt(stops, loop).length >= MAX_NIGHTS) return stops;
+  return stops.map((s, i) => (i === index ? { ...s, night: morning ?? undefined } : s.night && !canSleepAt(stops.length, loop, i) ? { ...s, night: undefined } : s));
 }
 
 /** Stesse tappe e stessa linea: cambia solo la notte, quindi il percorso non va ricalcolato */
@@ -75,38 +79,42 @@ export function valueAt(dists: number[], values: number[], km: number): number {
 }
 
 export interface Night { km: number; sec: number; morning: string }
-/** Notte di un percorso: km e secondi della tappa dove si dorme */
-export function nightOf(stops: NightStop[], loop: boolean, marks: Marks | null | undefined): Night | null {
-  const i = nightAt(stops, loop), m = i > 0 ? marks?.[i] : undefined;
-  return m ? { km: m[0], sec: m[1], morning: stops[i].night! } : null;
-}
+/** Notti di un percorso: km e secondi delle tappe dove si dorme */
+export const nightsOf = (stops: NightStop[], loop: boolean, marks: Marks | null | undefined): Night[] =>
+  nightsAt(stops, loop).flatMap(i => { const m = marks?.[i]; return m ? [{ km: m[0], sec: m[1], morning: stops[i].night! }] : []; });
 
 /** Piano con cui è nato un percorso salvato, se la linea è ancora quella: km e secondi delle tappe, scalati sul tempo di adesso */
 export function trackMarks(t: Pick<LoadedTrack, 'plan' | 'latlngs' | 'points'>, totalSec: number): Marks {
   const m = t.plan?.key === lineKey(t.latlngs) ? t.plan.marks : undefined, last = m?.[m.length - 1];
   return m && last && last[1] > 0 ? m.map(([km, sec]) => [km, (sec / last[1]) * totalSec]) : [[0, 0], [t.points[t.points.length - 1]?.dist ?? 0, totalSec]];
 }
-export const trackNight = (t: Pick<LoadedTrack, 'plan' | 'latlngs' | 'points'>, totalSec: number): Night | null =>
-  t.plan?.marks && t.plan.key === lineKey(t.latlngs) ? nightOf(t.plan.stops, t.plan.loop, trackMarks(t, totalSec)) : null;
+export const trackNights = (t: Pick<LoadedTrack, 'plan' | 'latlngs' | 'points'>, totalSec: number): Night[] =>
+  t.plan?.marks && t.plan.key === lineKey(t.latlngs) ? nightsOf(t.plan.stops, t.plan.loop, trackMarks(t, totalSec)) : [];
 
 const two = (n: number) => String(n).padStart(2, '0');
 const nextDay = (date: string) => { const d = new Date(`${date}T12:00:00`); d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`; };
 
 /** Un giorno di cammino: da dove a dove, quanto dura e quando si parte */
 export interface TripDay { fromKm: number; toKm: number; sec: number; date: string; time: string }
-/** Il giorno dopo la notte è quello dopo l'arrivo: chi arriva oltre mezzanotte riparte quel mattino stesso, se non è già passato */
-export function tripDays(totalKm: number, totalSec: number, night: Night | null, date: string, time: string): TripDay[] {
-  if (!night) return [{ fromKm: 0, toKm: totalKm, sec: totalSec, date, time }];
-  const start = new Date(`${date}T${time}:00`).getTime();
-  let morning = nextDay(date);
-  while (Number.isFinite(start) && new Date(`${morning}T${night.morning}:00`).getTime() < start + night.sec * 1000) morning = nextDay(morning);
-  return [{ fromKm: 0, toKm: night.km, sec: night.sec, date, time }, { fromKm: night.km, toKm: totalKm, sec: totalSec - night.sec, date: morning, time: night.morning }];
+/** Il giorno dopo ogni notte è quello dopo l'arrivo: chi arriva oltre mezzanotte riparte quel mattino stesso, se non è già passato */
+export function tripDays(totalKm: number, totalSec: number, nights: Night[], date: string, time: string): TripDay[] {
+  const days: TripDay[] = [];
+  let km = 0, sec = 0;
+  for (const n of nights) {
+    days.push({ fromKm: km, toKm: n.km, sec: n.sec - sec, date, time });
+    const arrival = new Date(`${date}T${time}:00`).getTime() + (n.sec - sec) * 1000;
+    let morning = nextDay(date);
+    while (Number.isFinite(arrival) && new Date(`${morning}T${n.morning}:00`).getTime() < arrival) morning = nextDay(morning);
+    km = n.km; sec = n.sec; date = morning; time = n.morning;
+  }
+  return [...days, { fromKm: km, toKm: totalKm, sec: totalSec - sec, date, time }];
 }
 
-/** Quando si passa a quel chilometro, dati i secondi di cammino fin lì. Al chilometro della notte: quando si arriva */
+/** Quando si passa a quel chilometro, dati i secondi di cammino fin lì. Al chilometro di una notte: quando si arriva */
 export function passageAt(days: TripDay[], km: number, sec: number): { day: number; when: Date } {
-  const day = days.length > 1 && km > days[0].toKm + 1e-6 ? 1 : 0, walked = day ? sec - days[0].sec : sec;
-  return { day, when: new Date(new Date(`${days[day].date}T${days[day].time}:00`).getTime() + walked * 1000) };
+  let day = 0;
+  while (day < days.length - 1 && km > days[day].toKm + 1e-6) sec -= days[day++].sec;
+  return { day, when: new Date(new Date(`${days[day].date}T${days[day].time}:00`).getTime() + sec * 1000) };
 }
 
 export type CheckLabel = 'Partenza' | 'Quota Max' | 'Arrivo';

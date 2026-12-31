@@ -66,7 +66,7 @@ export interface LoadedTrack {
   /** Quello che il file dice del percorso */
   info?: GpxInfo;
   /** Tappe del pianificatore da cui è nata: valgono finché la linea è quella (`key`, utils/routeMarks.ts).
-   *  marks: km e secondi a ogni tappa, per le ore di passaggio e la notte. segments: fondo e difficoltà, per i colori del profilo */
+   *  marks: km e secondi a ogni tappa, per le ore di passaggio e le notti. segments: fondo e difficoltà, per i colori del profilo */
   plan?: { stops: TourWaypoint[]; loop: boolean; key: string; marks?: Marks; segments?: ComputedTourRoute['segments'] };
 }
 
@@ -76,7 +76,7 @@ export interface GpxInfo { desc?: string; type?: string; link?: string }
 // --- [MODULAR FEATURE 1 & 4] GPX WEATHER WATCH & TARGET LOCK INTERFACES ---
 export interface GpxWeatherCheckpoint {
   label: 'Partenza' | 'Quota Max' | 'Arrivo';
-  /** Solo con una notte in mezzo: primo o secondo giorno */
+  /** Solo con una o più notti: che giorno è, da 1 */
   day?: number;
   pointIndex: number;
   lat: number;
@@ -98,7 +98,7 @@ export interface GpxWeatherWatchData {
   departureTime: string;
   /** Durata usata per gli orari di passaggio: se la traccia o l'andatura cambia si rifà */
   tripSeconds?: number;
-  /** Notte usata per gli orari: tolta o spostata, si rifà */
+  /** Notti usate per gli orari: tolte o spostate, si rifà */
   night?: string;
   /** Quando è stata scaricata (ms) */
   savedAt?: number;

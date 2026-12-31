@@ -9,7 +9,7 @@ import { signalAt } from '../services/signalData.ts';
 import { LEVELS, NETWORKS, type NetworkId } from '../services/signalModel.ts';
 import { altitudeBands, BAND_M, longestClimb, longestGap, routeShape, signalAlong, signalStops, type LinePoint, type steepestStretch, type Stretch } from '../services/trackFacts.ts';
 import { tripSeconds } from '../services/departure.ts';
-import { trackNight, tripDays, valueAt, waterGap } from '../utils/tripPlan.ts';
+import { trackNights, tripDays, valueAt, waterGap } from '../utils/tripPlan.ts';
 import { DayArrival } from './DayArrivals.tsx';
 import type { LoadedTrack } from '../services/trackTypes.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
@@ -79,8 +79,8 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
   const signal = useSignalAlong(track, line, operator);
   const [open, setOpen] = useState(false);
   const { desc, link, type } = track.info ?? {}, activity = activityName(type), longText = !!desc && desc.length > 180;
-  // Salita ignota: i tempi non valgono, meglio niente. Con una notte in mezzo ogni giorno ha il suo arrivo
-  const sec = tripSeconds(track.stats, speeds), days = track.stats.elevationUnknown || !(sec > 0) ? [] : tripDays(total, sec, trackNight(track, sec), departureDate, departureTime);
+  // Salita ignota: i tempi non valgono, meglio niente. Con una o più notti ogni giorno ha il suo arrivo
+  const sec = tripSeconds(track.stats, speeds), days = track.stats.elevationUnknown || !(sec > 0) ? [] : tripDays(total, sec, trackNights(track, sec), departureDate, departureTime);
   const endOf = (km: number) => ({ lat: valueAt(line.map(p => p.dist), line.map(p => p.lat), km), lng: valueAt(line.map(p => p.dist), line.map(p => p.lng), km) });
   const gap = (g: Stretch | null, none: string) => (!g ? none : `per ${len(g.km)}, ${where(g)}`);
 

@@ -2,7 +2,9 @@ import fs from 'node:fs';
 import { gunzipSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
 import { attrKind, attrSac, findRoute, parseTrailGraph, routeStops, snapToTrail, walkSeconds } from '../services/trailGraph';
-import { generateLoops, LOOP_MAX_STOPS, tidy, type LoopProposal, type LoopRequest } from '../services/loopGenerator';
+import { generateLoops, LOOP_MAX_STOPS, loopAnchor, tidy, TRIP_MAX_STOPS, type LoopProposal, type LoopRequest } from '../services/loopGenerator';
+import { generateTrips } from '../services/tripGenerator';
+import { crossingsOf } from '../utils/crossings';
 import { graphFile } from './helpers';
 
 const LAT = 46.4, LON = 11.8, M = 1 / 111195, ML = M / Math.cos((LAT * Math.PI) / 180);
@@ -41,7 +43,7 @@ const inside = (p: LoopProposal, q: LoopProposal, m = 5) => { const d = dots(p);
 function check(g: ReturnType<typeof net>, p: LoopProposal, r: LoopRequest) {
   const first = p.coords[0], last = p.coords[p.coords.length - 1];
   expect(toLine(first, [last, last])).toBeLessThan(0.5);
-  expect(p.stops.length).toBeGreaterThan(1); expect(p.stops.length).toBeLessThanOrEqual(LOOP_MAX_STOPS);
+  expect(p.stops.length).toBeGreaterThan(1); expect(p.stops.length).toBeLessThanOrEqual(p.days ? TRIP_MAX_STOPS : LOOP_MAX_STOPS);
   // il pianificatore, con queste tappe, rifà la stessa linea con gli stessi numeri
   const legs = routeStops(g, [...p.stops, p.stops[0]].map(s => [s.lat, s.lng]), p.profile).legs.map(l => l!);
   expect(legs.reduce((s, l) => s + l.lengthM, 0)).toBeCloseTo(p.lengthM, 3);
@@ -261,5 +263,113 @@ describe('giri ad anello', () => {
     generateLoops(big, { ...r, budgetMs: 100 }); // la prima volta prepara la rete
     const a = generateLoops(big, { ...r, budgetMs: 1000 });
     expect(a.ms).toBeLessThan(1000 * 1.2);
+  });
+});
+
+describe('quota massima', () => {
+  // ogni passo verso est sale di 40 m: la colonna c sta a 1000 + (c - 4) * 40
+  const hill = gridNet(undefined, 40), ele = (p: [number, number]) => 1000 + ((p[1] - LON) / ML / 500) * 40;
+  const limited = (g: ReturnType<typeof net>, r: LoopRequest) => { const [a, b] = loopAnchor(g, r)!; return { ...r, anchorEle: [ele(a), ele(b)] as [number, number] }; };
+  it('nessun giro sale oltre, e senza limite ci andrebbe', () => {
+    const r = limited(hill, ask({ km: 8, maxEle: 1055, direction: 90 })), { loops } = generateLoops(hill, r);
+    expect(loops.length).toBeGreaterThan(0);
+    for (const p of loops) { check(hill, p, r); expect(Math.max(...p.coords.map(ele))).toBeLessThanOrEqual(1055); }
+    expect(Math.max(...generateLoops(hill, ask({ km: 8, direction: 90 })).loops[0].coords.map(ele))).toBeGreaterThan(1055);
+  });
+  it('partenza già sopra il limite, e posto obbligato più in alto: detto', () => {
+    expect(generateLoops(hill, limited(hill, ask({ km: 6, maxEle: 900 })))).toMatchObject({ loops: [], why: 'too-high' });
+    expect(generateLoops(hill, limited(hill, ask({ km: 6, maxEle: 1055, via: [at(1500, 0)] })))).toMatchObject({ loops: [], why: 'via-too-far', unreachableVia: [0] });
+  });
+  it('un tratto che scavalca un dosso conta per il suo punto più alto, anche se parte da lì', () => {
+    // anello di 4 km: il lato di partenza sale di 300 m e riscende
+    const v: [number, number][] = [[0, 0], [1000, 0], [1000, 1000], [0, 1000]], n = net(v, [{ a: 0, b: 1, up: 300, down: 300 }, { a: 1, b: 2 }, { a: 2, b: 3 }, { a: 3, b: 0 }]);
+    for (const start of [at(500, 0), at(500, 1000)]) expect(generateLoops(n, ask({ km: 4, start, maxEle: 1200, anchorEle: [1000, 1000] })).loops).toEqual([]);
+    expect(generateLoops(n, ask({ km: 4, maxEle: 1400, anchorEle: [1000, 1000] })).loops).toHaveLength(1);
+  });
+  it('partenza a metà di una salita irregolare: conta la sua quota vera, non la proporzione', () => {
+    // il lato di partenza sale di 200 m, ma quasi tutti nel primo pezzo: a metà si è già a 1180, non a 1100
+    const v: [number, number][] = [[0, 0], [1000, 0], [1000, 1000], [0, 1000], [-1000, 0], [-1000, 1000]];
+    const n = net(v, [{ a: 0, b: 1, up: 200 }, { a: 1, b: 2 }, { a: 2, b: 3, down: 200 }, { a: 3, b: 0 }, { a: 0, b: 4 }, { a: 4, b: 5 }, { a: 5, b: 3 }]), start = at(500, 0);
+    expect(generateLoops(n, ask({ km: 4, start, maxEle: 1150, anchorEle: [1000, 1180] }))).toMatchObject({ loops: [], why: 'too-high' });
+    expect(generateLoops(n, ask({ km: 4, start, maxEle: 1150, anchorEle: [1000, 1020] })).why).not.toBe('too-high');
+  });
+  it('posto obbligato a metà di un tratto che poi sale troppo: si dice quale, non «nessun giro»', () => {
+    const v: [number, number][] = [[0, 0], [1000, 0], [1000, 1000], [0, 1000], [2000, 0]], n = net(v, [{ a: 0, b: 1 }, { a: 1, b: 2 }, { a: 2, b: 3 }, { a: 3, b: 0 }, { a: 1, b: 4, up: 300 }]);
+    for (const days of [1, 2]) expect((days > 1 ? generateTrips : generateLoops)(n, ask({ km: 4, days, maxEle: 1200, anchorEle: [1000, 1000], via: [at(1900, 0)], beds: [{ lat: at(1000, 1000)[0], lon: at(1000, 1000)[1], name: 'R', kind: 'hut' }] }))).toMatchObject({ loops: [], why: 'via-too-far', unreachableVia: [0] });
+  });
+});
+
+describe('giri di più giorni', () => {
+  const g = gridNet(), bed = (name: string, x: number, y: number) => ({ lat: at(x, y)[0], lon: at(x, y)[1], name, kind: 'hut' as const });
+  const beds = [bed('Nord', 0, 1500), bed('Est', 1500, 500), bed('Sud', 500, -1500), bed('Ovest', -1500, 0), bed('Angolo', 2000, 2000)];
+  const trip = (r: Partial<LoopRequest> = {}) => ask({ days: 3, km: 4, beds, ...r });
+  /** Metri fra una notte e l'altra, rifatti dal pianificatore */
+  function days(p: LoopProposal) {
+    const { legs } = routeStops(g, [...p.stops, p.stops[0]].map(s => [s.lat, s.lng]), p.profile), out: number[] = [];
+    legs.forEach((l, i) => { if (!i || p.stops[i].night) out.push(0); out[out.length - 1] += l!.lengthM; });
+    return out;
+  }
+  it('due, tre, quattro giorni: ogni notte in un rifugio diverso, ogni giorno vicino alla misura', () => {
+    for (const n of [2, 3, 4]) {
+      const r = trip({ days: n }), { loops } = generateTrips(g, r);
+      expect(loops.length).toBeGreaterThan(0);
+      for (const p of loops) {
+        check(g, p, r);
+        const nights = p.stops.filter(s => s.night);
+        expect(nights).toHaveLength(n - 1); expect(new Set(nights.map(s => s.name)).size).toBe(n - 1);
+        for (const s of nights) expect(beds.some(b => b.name === s.name && Math.abs(b.lat - s.lat) < 1e-6)).toBe(true);
+        expect(p.days!.map(d => Math.round(d.lengthM))).toEqual(days(p).map(Math.round));
+        expect(p.days!.reduce((s, d) => s + d.lengthM, 0)).toBeCloseTo(p.lengthM, 3);
+      }
+      expect(loops[0].good).toBe(true); for (const d of loops[0].days!) expect(Math.abs(d.lengthM / 4000 - 1)).toBeLessThanOrEqual(0.25);
+    }
+  });
+  it('si incrocia al massimo una volta, come un «8»', () => {
+    // Incroci spostati a caso: in una griglia perfetta due strade sono sempre lunghe uguali
+    const v = Array.from({ length: SIDE * SIDE }, (_, i): [number, number] => [(i % SIDE - 4) * 500 + (i === 40 ? 0 : (i * 73) % 220 - 110), (Math.floor(i / SIDE) - 4) * 500 + (i === 40 ? 0 : (i * 131) % 220 - 110)]);
+    const wild = net(v, v.flatMap((_, i) => [...(i % SIDE < SIDE - 1 ? [{ a: i, b: i + 1 }] : []), ...(i < SIDE * (SIDE - 1) ? [{ a: i, b: i + SIDE }] : [])]));
+    const beds = Array.from({ length: 24 }, (_, i) => bed(`R${i}`, ...v[(i * 29 + 3) % 81])), one: number[] = [];
+    for (const days of [2, 3, 4, 5]) for (const km of [3, 4, 5]) {
+      const { loops } = generateTrips(wild, trip({ days, km, beds }));
+      expect(loops.length, `${days} giorni, ${km} km`).toBeGreaterThan(0); one.push(...loops.map(p => crossingsOf(p.coords)));
+    }
+    expect(Math.max(...one)).toBeLessThanOrEqual(1);
+  });
+  it('stessa richiesta, stessa risposta; «altre proposte» non ripete', () => {
+    const r = trip({ budgetMs: 20_000 }), a = generateTrips(g, r).loops;
+    expect(generateTrips(g, r).loops.map(p => p.key)).toEqual(a.map(p => p.key));
+    for (const p of generateTrips(g, { ...r, skip: a.map(x => x.key) }).loops) for (const q of a) expect(inside(p, q)).toBeLessThan(0.65);
+  });
+  it('un posto obbligato si tocca, e se lì si vuole dormire ci si dorme', () => {
+    const via = [at(1000, 1000)], r = trip({ via }), pass = generateTrips(g, r).loops;
+    expect(pass.length).toBeGreaterThan(0); for (const p of pass) { check(g, p, r); expect(toLine(via[0], p.coords)).toBeLessThan(1); }
+    const s = trip({ via, sleepVia: [0] }), sleep = generateTrips(g, s).loops;
+    expect(sleep.length).toBeGreaterThan(0);
+    for (const p of sleep) { check(g, p, s); expect(p.stops.filter(x => x.night)).toHaveLength(2); expect(p.stops.some(x => x.night && toLine([x.lat, x.lng], [via[0], via[0]]) < 1)).toBe(true); }
+  });
+  it('un rifugio che è già una tappa vale una notte sola', () => {
+    const via = [at(0, 1500)], near = (s: { lat: number; lng: number }) => toLine([s.lat, s.lng], [via[0], via[0]]) < 60;
+    for (const sleepVia of [[0], []]) for (const n of [3, 4]) {
+      const { loops } = generateTrips(g, trip({ days: n, km: 5, via, sleepVia }));
+      expect(loops.length).toBeGreaterThan(0);
+      for (const p of loops) { const nights = p.stops.filter(s => s.night); expect(nights).toHaveLength(n - 1); expect(nights.filter(near).length).toBeLessThanOrEqual(1); if (sleepVia.length) expect(nights.some(near)).toBe(true); expect(p.stops.filter(near)).toHaveLength(1); }
+    }
+  });
+  it('se sono le tappe obbligate ad allungare i giorni lo si dice, senza dare la colpa ai rifugi', () => {
+    const far = { via: [at(-2000, 2000)], beds: [bed('Est', 1500, 500)] };
+    expect(generateTrips(g, trip({ days: 2, km: 4, ...far, via: [] })).loops.length).toBeGreaterThan(0);
+    expect(generateTrips(g, trip({ days: 2, km: 4, ...far }))).toMatchObject({ loops: [], why: 'via-days' });
+  });
+  it('difficoltà e quota massima valgono anche qui', () => {
+    const hard = gridNet(c => (c >= 4 ? sac(4) : sac(2))), r = trip({ days: 2, km: 5 }), { loops } = generateTrips(hard, r);
+    expect(loops.length).toBeGreaterThan(0); for (const p of loops) check(hard, p, r);
+    const hill = gridNet(undefined, 40), top = trip({ days: 2, km: 5, maxEle: 1055 }), [a, b] = loopAnchor(hill, top)!, up = (p: [number, number]) => 1000 + ((p[1] - LON) / ML / 500) * 40;
+    const low = generateTrips(hill, { ...top, anchorEle: [up(a), up(b)] }).loops;
+    expect(low.length).toBeGreaterThan(0); for (const p of low) expect(Math.max(...p.coords.map(up))).toBeLessThanOrEqual(1055);
+  });
+  it('senza rifugi a una giornata lo si dice', () => {
+    expect(generateTrips(g, trip({ beds: [] }))).toMatchObject({ loops: [], why: 'no-beds' });
+    expect(generateTrips(g, trip({ days: 5, beds: beds.slice(0, 3) }))).toMatchObject({ loops: [], why: 'no-beds' });
+    expect(generateTrips(g, trip({ days: 2, km: 1 }))).toMatchObject({ loops: [], why: 'no-beds' });
   });
 });

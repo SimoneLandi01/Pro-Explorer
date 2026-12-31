@@ -17,8 +17,8 @@ export default function RecordSettings({ settings, update }: { settings: UserApp
       </div>
       <div className="space-y-2">
         <h4 className={SECTION_TITLE}>Avviso fuori percorso</h4>
-        <div role="radiogroup" aria-label="Avviso fuori percorso" className="grid grid-cols-4 gap-2">
-          {OFF_ROUTE_CHOICES.map(m => <Choice key={m} label={m ? `${m} m` : 'Spento'} on={settings.offRouteMeters === m} onPick={() => update({ offRouteMeters: m })} />)}
+        <div role="group" aria-label="Avviso fuori percorso" className="grid grid-cols-3 gap-2">
+          {OFF_ROUTE_CHOICES.filter(m => m > 0).map(m => <Choice key={m} role="switch" label={`${m} m`} on={settings.offRouteMeters === m} onPick={() => update({ offRouteMeters: settings.offRouteMeters === m ? 0 : m })} />)}
         </div>
         <p className="text-xs text-zinc-400">{settings.offRouteMeters ? 'Suona e vibra se resti oltre questa distanza per circa 20 secondi, e di nuovo quando torni sul percorso.' : 'Nessun avviso quando ti allontani dal percorso.'}</p>
       </div>

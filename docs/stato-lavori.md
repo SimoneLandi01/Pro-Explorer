@@ -6,19 +6,19 @@ Aggiornato: 31 dicembre 2026. Leggere questo file prima di iniziare. Va aggiorna
 
 Elenco completo, una riga per richiesta, con schermate descritte e controlli che aspettano il proprietario: `docs/richieste-27-12-2026.md` (da aggiornare a ogni richiesta fatta). Approvate nell'ordine sotto. «Basta nuove funzioni» non vale più in senso stretto, ma **prima viene l'affidabilità: ogni cosa ben provata, senza esagerare**.
 
-Gruppi 1-6 finiti, tranne il pianificatore (sotto, «Prossimo lavoro»); come sono andati: `docs/storia-lavori.md`, «Piano del 27/12/2026». Restano:
+Gruppi 1-6 finiti; come sono andati: `docs/storia-lavori.md`, «Piano del 27/12/2026». Restano:
 
-- Pianificatore, **prossimo: richiesta 32** (`docs/gruppo-6-pianificatore.md`).
+- App configurabile, **prossimo: richiesta 62** insieme alla 66 (`docs/gruppo-9-configurabile.md`), poi la tenda (48, `docs/gruppo-8-tenda.md`).
 - **Progetti grandi:** riconoscimento cime con la fotocamera, Garmin (accordo da verificare, altrimenti esportazione GPX), posizione degli amici (serve un server). Chat: sconsigliata, il proprietario è d'accordo; basta condividere il giro.
-- **Alla fine:** armadio virtuale e controllo di tutto il codice.
+- **Alla fine:** armadio virtuale, collegamento con Claude o ChatGPT (richiesta 67) e controllo di tutto il codice.
 
 In parallelo: radar (il proprietario sa che non è semplice, si affronta più avanti).
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.16.0** (31/12/2026), APK 1.1.12 (versionCode 14). «Pro Explorer Test» ha la stessa 1.16.0. Novità: stile unico (testi, colori, angoli e testata delle schede da un posto solo) e pagina Impostazioni › Aspetto con la grandezza dei testi (65, 66). La 1.15.0, dello stesso giorno: bollettino valanghe con pagina propria, sette giorni, tratti critici del percorso e notifica (63); schede che si trascinano da tutta la testata (64).
+- **Versione pubblicata: web 1.17.0** (31/12/2026), APK 1.1.12 (versionCode 14). «Pro Explorer Test» ha la stessa 1.17.0. Novità: giri proposti da due a cinque giorni, con al massimo un incrocio come un «8» e notti in rifugi, bivacchi o tutti e due; quota massima; percorsi fino a cinque giorni (32, 68); ricerca per categoria sulla mappa visibile, con tutte le icone anche senza nome (69); meno pulsanti in tutta l'app (70). La 1.16.0, dello stesso giorno: stile unico e Impostazioni › Aspetto con la grandezza dei testi (65, 66).
 - Se una prova dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richiesta 32** in `docs/gruppo-6-pianificatore.md` (pianificatore): scelta la misura **Tutto**. Passi 1 e 2 e la parte «Completa» del 3 pubblicati; **da fare il resto di «Tutto»** (quota massima nei giri, fino a cinque giorni, giri di più giorni) e da decidere col proprietario **62 e 66** (app configurabile: proposta pronta in `docs/gruppo-9-configurabile.md`; per lui è «la via che dobbiamo prendere prossimamente», chiedergli se viene prima del resto della 32). Poi la **tenda** (48, `docs/gruppo-8-tenda.md`). **Prove della 1.16.0:** sul telefono tutti gli scenari tranne `zone`, `centro-mappe`, `annulla-download` e `mappa-online` (download non toccati), più le tracce vere. Caduti e poi sempre passati, causa ignota: `info` (29/12), `sport-profilo` e `sport-backup` una volta (30/12: la pagina non trovava un suo file; 3 ripetizioni buone). Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. **Non provato:** download su Android 14 e 15; scaricamento vero dentro l'app della mappa del 29/12 (345 MB), provati invece la rete dei sentieri (70 MB, identica) e 1,7 GB a schermo spento.
+- **Prossimo lavoro: richiesta 62** in `docs/gruppo-9-configurabile.md` (app configurabile, insieme alla 66): il proprietario vorrebbe «Tutto», ma **la misura si decide con lui prima di scrivere codice**. Poi la **tenda** (48, `docs/gruppo-8-tenda.md`). **Prove della 1.17.0:** sul telefono gli scenari di giri, pianificatore, ricerca, filtri, legenda, spiegazioni, guida, novità, testi e avvio; quelli delle parti non toccate sono passati con la 1.16.0, tranne `zone`, `centro-mappe`, `annulla-download` e `mappa-online`, non rifatti. Caduti e poi sempre passati, causa ignota: `info` (29/12), `sport-profilo` e `sport-backup` una volta (30/12: la pagina non trovava un suo file; 3 ripetizioni buone). Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. **Non provato:** download su Android 14 e 15; scaricamento vero dentro l'app della mappa del 29/12 (345 MB), provati invece la rete dei sentieri (70 MB, identica) e 1,7 GB a schermo spento.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -118,8 +118,9 @@ Tutto in `docs/prove-telefono.md`: leggerlo prima di usare il telefono.
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
 | `tailwind.config.js`, `index.css`, `components/PanelUi.tsx`, `components/LookSettings.tsx` | Stile: testi, angoli, colori, testata `SheetHeader`, pagina Aspetto (`docs/regole-interazione.md`, «Stile scelto»; pagina campione `docs/stile/campione.html`) |
-| `docs/gruppo-9-configurabile.md` | App configurabile: proposta da decidere |
-| `docs/gruppo-6-pianificatore.md` | Schede dei prossimi lavori, in ordine |
+| `docs/gruppo-9-configurabile.md` | Schede dei prossimi lavori, in ordine: app configurabile, poi `docs/gruppo-8-tenda.md` |
+| `docs/gruppo-6-pianificatore.md` | Pianificatore: scelte, misure e com'è fatto |
+| `services/loopGenerator.ts`, `services/tripGenerator.ts`, `utils/loopForm.ts`, `utils/tripPlan.ts` | Giri proposti di uno o più giorni; notti e giorni di un percorso |
 | `docs/gruppo-7-download-e-mappe.md` | Download, mappa online, Montagna a zone |
 | `docs/gruppo-5-apk-nuovo.md` | Registrazione, avvisi meteo, widget, bassi consumi: decisioni e com'è fatto |
 | `services/gpxFile.ts`, `services/trackWaypoints.ts`, `services/trackFacts.ts` | GPX: leggere ed esportare, punti aggiunti, percorso in breve (`docs/gruppo-2bis-gpx-punti-e-dati.md`) |

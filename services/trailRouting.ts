@@ -81,9 +81,20 @@ export async function segmentsOnTrailGraph(points: ProfilePoint[]) {
   return m && m !== 'no-network' && m.trails.length ? trailSegments(points, m.trails) : null;
 }
 
-/** Giri ad anello dalla partenza (services/loopGenerator.ts). 'no-network': la rete dei sentieri non è scaricata. */
-export async function generateLoopsOffline(req: LoopRequest): Promise<LoopAnswer | 'no-network'> {
+/** Giri ad anello dalla partenza, di uno o più giorni (services/loopGenerator.ts, tripGenerator.ts). 'no-network': la rete dei
+ *  sentieri non è scaricata. altitude: quota dal rilievo, serve solo con una quota massima; senza non si cerca, perché il
+ *  limite non si potrebbe rispettare */
+export async function generateLoopsOffline(req: LoopRequest, altitude: (at: { lat: number; lng: number }) => Promise<number | null>): Promise<LoopAnswer | 'no-network'> {
   if (!(await ensureTrailRouter())) return 'no-network';
+  if (req.maxEle !== undefined) {
+    const a = await call({ type: 'anchor', req });
+    if (!a.ok) throw new Error((a as { error: string }).error);
+    if (a.type === 'anchor' && a.at) {
+      const [node, start] = await Promise.all(a.at.map(([lat, lng]) => altitude({ lat, lng }).catch(() => null)));
+      if (typeof node !== 'number' || typeof start !== 'number') return { loops: [], why: 'no-ele', ms: 0 };
+      req = { ...req, anchorEle: [node, start] };
+    }
+  }
   const r = await call({ type: 'loops', req });
   if (!r.ok) throw new Error((r as { error: string }).error);
   return r.type === 'loops' ? r.answer : { loops: [], why: 'nothing', ms: 0 };

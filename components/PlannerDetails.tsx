@@ -1,5 +1,5 @@
 // «Dettagli» del pianificatore: quando si parte, quando si arriva e con quanta luce, meteo all'ora di passaggio, acqua e
-// rifugi con l'ora, terreno, notte in un rifugio (richiesta 32, passo 3; docs/gruppo-6-pianificatore.md).
+// rifugi con l'ora, terreno, notti nei rifugi (richiesta 32, passo 3; docs/gruppo-6-pianificatore.md).
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Moon } from 'lucide-react';
 import { POIType } from '../types.ts';
@@ -10,7 +10,7 @@ import type { ProfilePlace } from '../services/profilePlaces.ts';
 import { freezingLevel, weatherAlerts, weatherAlong, type Check } from '../services/routeWeather.ts';
 import { longestGap, type Stretch } from '../services/trackFacts.ts';
 import { fmtDuration, fmtKm, fmtNum } from '../utils/poiText.ts';
-import { canSleepAt, hutAt, legMarks, MORNING, nightAt, nightOf, passageAt, percents, terrainKm, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan.ts';
+import { canSleepAt, hutAt, legMarks, nightsAt, nightsOf, passageAt, percents, terrainKm, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan.ts';
 import { drinkableText } from '../utils/water.ts';
 import { DayArrival } from './DayArrivals.tsx';
 import type { AvalancheData } from '../services/avalancheService.ts';
@@ -32,9 +32,10 @@ export interface PlannerDetailsProps {
   onDate: (v: string) => void;
   onTime: (v: string) => void;
   offline: boolean;
-  /** Si dorme in questo rifugio: se non è già una tappa lo diventa. null: nessuna notte */
-  onSleep: (hut: ProfilePlace | null) => void;
-  onMorning: (time: string) => void;
+  /** Si dorme in questo rifugio: se non è già una tappa lo diventa */
+  onSleep: (hut: ProfilePlace) => void;
+  /** Ora di ripartenza dalla tappa dove si dorme; null: niente notte lì */
+  onMorning: (stop: number, time: string | null) => void;
   onShowPlace: (at: { lat: number; lng: number }) => void;
   avalanche: AvalancheData;
 }
@@ -42,9 +43,10 @@ export interface PlannerDetailsProps {
 const HUTS = [POIType.REFUGE, POIType.BIVOUAC];
 /** Più di così l'elenco nasconde il resto: si apre con un tocco */
 const SHOWN = 6;
+const DAYS = ['', 'Arrivo', 'Due giorni', 'Tre giorni', 'Quattro giorni', 'Cinque giorni'];
 const gapText = (g: Stretch | null, none: string) => (g ? `${fmtKm(g.km)}, dal km ${fmtNum(g.fromKm)}` : none);
 
-type Weather = { state: 'calcolo' | 'errore' } | { state: 'pronto'; checks: Check[] };
+type Weather = { state: 'calcolo' | 'errore' } | { state: 'pronto'; checks: Check[]; missing: number[] };
 
 export default function PlannerDetails({ route, stops, loop, places, points, date, time, onDate, onTime, offline, onSleep, onMorning, onShowPlace, avalanche }: PlannerDetailsProps) {
   const st = route.stats, total = route.points[route.points.length - 1].dist;
@@ -52,9 +54,9 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
     const marks = legMarks(points, route.legBreaks, route.legs) ?? [[0, 0], [total, st.totalTimeSeconds]] as [number, number][];
     return { marks, clock: walkClock(points, marks), dists: points.map(p => p.dist) };
   }, [points, route]);
-  const nightIndex = nightAt(stops, loop), night = nightOf(stops, loop, trip.marks), sec = trip.marks[trip.marks.length - 1][1];
+  const nightStops = nightsAt(stops, loop), nights = nightsOf(stops, loop, trip.marks), sec = trip.marks[trip.marks.length - 1][1];
   const timed = !st.elevationUnknown; // salita ignota: i tempi sarebbero come in piano
-  const days = useMemo(() => tripDays(total, sec, night, date, time), [total, sec, night?.km, night?.sec, night?.morning, date, time]);
+  const days = useMemo(() => tripDays(total, sec, nights, date, time), [total, sec, JSON.stringify(nights), date, time]);
 
   const water = places.filter(p => p.poi.type === POIType.FOUNTAIN), huts = places.filter(p => HUTS.includes(p.poi.type));
   const along = places.filter(p => p.poi.type === POIType.FOUNTAIN || HUTS.includes(p.poi.type));
@@ -69,7 +71,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
     setWeather({ state: 'calcolo' });
     // Mentre si sposta l'ora o si aggiungono tappe si chiede una volta sola
     const t = setTimeout(() => weatherAlong(points, checks)
-      .then(w => { if (live) setWeather({ state: 'pronto', checks: w.checks }); })
+      .then(w => { if (live) setWeather({ state: 'pronto', checks: w.checks, missing: w.missing }); })
       .catch(err => { console.warn('Meteo sul percorso pianificato:', err); if (live) setWeather({ state: 'errore' }); }), 400);
     return () => { live = false; clearTimeout(t); };
   }, [checks, points, offline, timed]);
@@ -77,19 +79,19 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
   const pointAt = (km: number) => ({ lat: valueAt(trip.dists, points.map(p => p.lat), km), lng: valueAt(trip.dists, points.map(p => p.lng), km) });
   const passage = (km: number) => { const p = passageAt(days, km, valueAt(trip.dists, trip.clock, km)); return `${hourMin(p.when)}${days.length > 1 ? `, giorno ${p.day + 1}` : ''}`; };
   /** Il rifugio è già la tappa dove si dorme */
-  const sleepsHere = (p: ProfilePlace) => nightIndex > 0 && !!hutAt(stops[nightIndex], [p.poi]);
+  const sleepsHere = (p: ProfilePlace) => nightStops.find(i => hutAt(stops[i], [p.poi])) ?? -1;
   /** Alla partenza e all'arrivo non si può: non c'è un giorno prima o dopo */
   const canSleep = (p: ProfilePlace) => {
     const i = stops.findIndex(s => !!hutAt(s, [p.poi]));
     return i < 0 ? p.dist > 0.1 && p.dist < total - 0.1 : stops.some((s, k) => canSleepAt(stops.length, loop, k) && !!hutAt(s, [p.poi]));
   };
-  const legsOf = (d: number) => (days.length < 2 ? route.legs : d ? route.legs.slice(nightIndex) : route.legs.slice(0, nightIndex));
+  const legsOf = (d: number) => route.legs.slice(d ? nightStops[d - 1] : 0, nightStops[d]);
 
   return (
     <div data-planner-details data-tour="planner-details" className="space-y-2 pb-1">
       <DepartureFields date={date} time={time} onDate={onDate} onTime={onTime} />
 
-      <Box title={days.length > 1 ? 'Due giorni' : 'Arrivo'} aside="tempi senza soste">
+      <Box title={DAYS[days.length]} aside="tempi senza soste">
         {!timed ? <p className="text-xs text-zinc-300">Salita non nota: senza, le ore sarebbero sbagliate.</p> : (
           <div className="space-y-2">
             {days.map((d, i) => {
@@ -99,20 +101,20 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
                   {days.length > 1 && (
                     <p className="flex flex-wrap justify-between gap-x-2 font-bold"><span>Giorno {i + 1}, {shortDay(d.date)}</span> <span className="whitespace-nowrap">{fmtNum(sum('distanceKm'))} km · {fmtDuration(Math.round(d.sec / 60))} · <span className="text-orange-400">↑ {sum('elevationGain')}</span> <span className="text-sky-400">↓ {sum('elevationLoss')}</span> m</span></p>
                   )}
-                  <p>{days.length > 1 && i === 0 ? `A ${stops[nightIndex].name} ` : 'Arrivo '}<DayArrival end={pointAt(d.toKm)} day={d} /></p>
+                  <p>{i < days.length - 1 ? `A ${stops[nightStops[i]].name} ` : 'Arrivo '}<DayArrival end={pointAt(d.toKm)} day={d} /></p>
+                  {i < days.length - 1 && (
+                    <div data-night={i + 1} className="flex items-center gap-2 border-b border-zinc-700/50 text-xs text-zinc-300">
+                      <Moon size={15} className="shrink-0 text-orange-400" />
+                      <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 py-1">Riparti alle
+                        <input type="time" aria-label={`Ora di ripartenza, giorno ${i + 2}`} value={days[i + 1].time} onChange={e => { if (/^\d{2}:\d{2}/.test(e.target.value)) onMorning(nightStops[i], e.target.value.slice(0, 5)); }}
+                          className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-800 px-2 font-bold text-zinc-100 outline-none [color-scheme:dark] focus:border-orange-500 [&::-webkit-calendar-picker-indicator]:hidden" />
+                      </label>
+                      <button type="button" data-night-off onClick={() => onMorning(nightStops[i], null)} className="min-h-11 shrink-0 px-2 font-bold text-orange-400">Togli la notte</button>
+                    </div>
+                  )}
                 </div>
               );
             })}
-            {nightIndex > 0 && (
-              <div data-night className="flex items-center gap-2 border-t border-zinc-700/50 pt-2 text-xs text-zinc-300">
-                <Moon size={15} className="shrink-0 text-orange-400" />
-                <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2">Riparti alle
-                  <input type="time" aria-label="Ora di ripartenza" value={stops[nightIndex].night ?? MORNING} onChange={e => { if (/^\d{2}:\d{2}/.test(e.target.value)) onMorning(e.target.value.slice(0, 5)); }}
-                    className="min-h-11 rounded-xl border border-zinc-700 bg-zinc-800 px-2 font-bold text-zinc-100 outline-none [color-scheme:dark] focus:border-orange-500 [&::-webkit-calendar-picker-indicator]:hidden" />
-                </label>
-                <button type="button" data-night-off onClick={() => onSleep(null)} className="min-h-11 shrink-0 px-2 font-bold text-orange-400">Togli la notte</button>
-              </div>
-            )}
           </div>
         )}
       </Box>
@@ -126,7 +128,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
           : !timed ? <p className="text-xs text-zinc-300">Senza la salita non si sa a che ora passi.</p>
           : weather.state === 'calcolo' ? <p className="flex items-center gap-2 text-xs text-zinc-300"><Loader2 size={14} className="animate-spin text-orange-400" /> Cerco le previsioni…</p>
           : weather.state === 'errore' ? <p data-weather-error className="text-xs text-amber-300">Meteo non disponibile per questa partenza. Riprova più tardi o scegli un altro giorno.</p>
-          : <WeatherPassages checkpoints={weather.checks} alerts={weatherAlerts(weather.checks)} onPick={onShowPlace} />}
+          : <WeatherPassages checkpoints={weather.checks} alerts={weatherAlerts(weather.checks, weather.missing)} onPick={onShowPlace} />}
       </section>
 
       <AvalancheRouteBox avalanche={avalanche} points={points} onShowPlace={onShowPlace}
@@ -139,7 +141,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
         </dl>
         <ul>
           {(all ? along : along.slice(0, SHOWN)).map(p => {
-            const hut = HUTS.includes(p.poi.type), here = hut && sleepsHere(p);
+            const hut = HUTS.includes(p.poi.type), at = hut ? sleepsHere(p) : -1, here = at > 0;
             return (
               <li key={p.id} data-along={p.kind} className="flex items-center border-t border-zinc-700/50">
                 <button type="button" onClick={() => onShowPlace(p)} title="Mostra sulla mappa" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
@@ -150,7 +152,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
                   </span>
                 </button>
                 {hut && timed && (here || canSleep(p)) && (
-                  <button type="button" data-sleep={p.name} aria-pressed={here} onClick={() => onSleep(here ? null : p)}
+                  <button type="button" data-sleep={p.name} aria-pressed={here} onClick={() => (here ? onMorning(at, null) : onSleep(p))}
                     className={`touch ml-2 flex min-h-9 shrink-0 items-center gap-1.5 rounded-xl border px-2.5 text-xs font-bold ${here ? 'border-orange-500 bg-orange-500/15 text-white' : 'border-zinc-700 text-zinc-300'}`}>
                     <Moon size={14} /> Dormi qui
                   </button>

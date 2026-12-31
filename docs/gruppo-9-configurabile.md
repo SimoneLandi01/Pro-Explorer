@@ -1,6 +1,6 @@
 # Gruppo 9: app configurabile (richieste 62 e 66)
 
-Aggiornato: 31 dicembre 2026. Proposta da decidere col proprietario: niente codice prima della sua scelta.
+Aggiornato: 31 dicembre 2026. Viene dopo il resto della richiesta 32 (scelta del proprietario, 31/12/2026). Sulla misura: «vorrei tutto, ma in caso ne riparliamo e decidiamo»: richiederglielo prima di scrivere codice.
 
 ## Cosa vuole il proprietario
 

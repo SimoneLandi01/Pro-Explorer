@@ -43,34 +43,51 @@ export function readForecast(data: Forecast, lat: number, lng: number, ele: numb
   };
 }
 
+/** Oltre la fine della previsione; gli ultimi giorni ci sono ma con dei vuoti, e valgono come mancanti */
+const beyond = (data: Forecast, when: Date): boolean => {
+  const times = Array.isArray(data?.hourly?.time) ? (data.hourly.time as string[]) : [], end = forecastHourEnd(times, when);
+  if (!times.length) return false; // risposta rovinata: è un errore, non un giorno lontano
+  return end < 0 || ['temperature_2m', 'weather_code', 'wind_speed_10m', 'wind_gusts_10m', 'freezing_level_height'].some(k => [forecastHour(times, when), end].some(i => typeof data.hourly![k]?.[i] !== 'number'));
+};
+
 export type Check = GpxWeatherCheckpoint & { freezing: number };
 type Alerts = GpxWeatherWatchData['alerts'];
 
-/** points: con quota NaN se non si sa. Con due giorni ogni punto porta il suo giorno (1 o 2). savedAt: la previsione più vecchia usata */
-export const weatherAlong = async (points: { lat: number; lng: number; ele: number }[], checks: TripCheck[]): Promise<{ checks: Check[]; savedAt: number }> => {
-  const twoDays = checks.some(c => c.day > 0), ages: number[] = [];
+/** points: con quota NaN se non si sa. Con più giorni ogni punto porta il suo (da 1). savedAt: la previsione più vecchia usata.
+ *  missing: giorni a cui la previsione non arriva ancora; il primo deve esserci, altrimenti è un errore */
+export const weatherAlong = async (points: { lat: number; lng: number; ele: number }[], checks: TripCheck[]): Promise<{ checks: Check[]; savedAt: number; missing: number[] }> => {
+  const manyDays = checks.some(c => c.day > 0), ages: number[] = [], missing = new Set<number>();
   const list = await Promise.all(checks.map(async c => {
     const p = points[c.idx], ele = Number.isFinite(p.ele) ? p.ele : null, { at, data } = await forecastFor(p.lat, p.lng);
     ages.push(at);
-    return {
-      label: c.label, ...(twoDays ? { day: c.day + 1 } : {}), pointIndex: c.idx, lat: p.lat, lng: p.lng, ele: ele === null ? 0 : Math.round(ele), passageTime: hourMin(c.when),
+    if (c.day > 0 && beyond(data, c.when)) { missing.add(c.day + 1); return []; }
+    return [{
+      label: c.label, ...(manyDays ? { day: c.day + 1 } : {}), pointIndex: c.idx, lat: p.lat, lng: p.lng, ele: ele === null ? 0 : Math.round(ele), passageTime: hourMin(c.when),
       ...readForecast(data, p.lat, p.lng, ele, c.when),
-    };
+    }];
   }));
-  return { checks: list, savedAt: Math.min(...ages) };
+  return { checks: list.flat().filter(c => !missing.has(c.day ?? 1)), savedAt: Math.min(...ages), missing: [...missing].sort() };
 };
+
+/** Una cima ha la quota ufficiale: vale solo per il punto più alto di tutto il percorso, non per la quota massima degli altri giorni */
+export function raiseTop<T extends { label: string; pointIndex: number; ele: number }>(checks: T[], points: { ele: number }[], ele: number): T[] {
+  const top = points.reduce((m, p) => (p.ele > m ? p.ele : m), -Infinity);
+  return checks.map(c => (c.label === 'Quota Max' && points[c.pointIndex]?.ele === top ? { ...c, ele } : c));
+}
 
 /** Zero termico: quello del punto più alto che si tocca */
 const highest = (checks: Check[]) => checks.reduce((b, c) => (c.ele > b.ele ? c : b), checks.find(c => c.label === 'Quota Max') ?? checks[0]);
 export const freezingLevel = (checks: Check[]): number => highest(checks).freezing;
 
-export function weatherAlerts(checks: Check[]): Alerts {
+export function weatherAlerts(checks: Check[], missing: number[] = []): Alerts {
   const alerts: Alerts = [], gusts = Math.max(...checks.map(c => c.windGusts)), rain = Math.max(...checks.map(c => c.precipProb));
   if (checks.some(c => c.weatherCode >= 95)) alerts.push({ level: 'danger', message: 'Allerta Temporali prevista nella fascia oraria di passaggio' });
   if (gusts >= 45) alerts.push({ level: gusts >= 65 ? 'danger' : 'warn', message: `Vento forte in quota: raffiche fino a ${gusts} km/h` });
-  // Con due giorni conta ogni cima con il suo zero termico, non solo la più alta
+  // Con più giorni conta ogni cima con il suo zero termico, non solo la più alta
   const cold = checks.filter(c => c.label === 'Quota Max' && c.ele > c.freezing).sort((a, b) => (b.ele - b.freezing) - (a.ele - a.freezing))[0];
   if (cold) alerts.push({ level: 'warn', message: `Zero termico (${cold.freezing} m) sotto la Quota Max (${cold.ele} m) — possibile ghiaccio` });
   if (rain >= 50 || checks.some(c => c.weatherCode >= 51)) alerts.push({ level: 'warn', message: `Rischio precipitazioni negli orari di passaggio (prob. max ${rain}%)` });
-  return alerts.length ? alerts : [{ level: 'ok', message: 'Condizioni meteo favorevoli negli orari stimati di passaggio' }];
+  if (!alerts.length) alerts.push({ level: 'ok', message: 'Condizioni meteo favorevoli negli orari stimati di passaggio' });
+  if (missing.length) alerts.push({ level: 'warn', message: `${missing.length > 1 ? 'Giorni' : 'Giorno'} ${missing.join(' e ').replace(/ e (?=.* e )/g, ', ')}: la previsione non ci arriva ancora` });
+  return alerts;
 }

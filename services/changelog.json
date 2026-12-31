@@ -1,4 +1,14 @@
 [
+  { "version": "1.17.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "«Proponi un giro» cerca anche giri da due a cinque giorni, con la notte in posti diversi: solo rifugi, solo bivacchi o entrambi. Al massimo un incrocio."],
+    ["nuovo", "Cerca «parcheggi», «rifugi» o «panchine»: vedi quelli della mappa che stai guardando, e spostandola arrivano gli altri."],
+    ["corretto", "La ricerca trova anche i posti senza nome: quasi tutti i parcheggi, e poi tavoli da picnic, ricoveri, chiese e grotte."],
+    ["migliorato", "Meno pulsanti: una scelta si spegne ritoccandola e più scelte si accendono insieme. Così nei Filtri, nei giri e nella Legenda."],
+    ["nuovo", "In «Proponi un giro» puoi mettere una quota massima: nessun giro proposto la supera."],
+    ["nuovo", "Un percorso si divide in cinque giorni al massimo: ogni giorno ha la sua ora di partenza, i suoi km e il suo meteo."],
+    ["corretto", "Il meteo di un percorso di più giorni si vede anche se la previsione non arriva agli ultimi giorni."],
+    ["corretto", "Sui percorsi molto lunghi salita e profilo sono precisi come su quelli corti."]
+  ] },
   { "version": "1.16.0", "date": "2026-12-31", "changes": [
     ["nuovo", "Scegli la grandezza dei testi: piccoli, medi o grandi, in Impostazioni, Aspetto. Lì trovi anche il contrasto alto."],
     ["migliorato", "Stessi colori, stessi testi e stessi angoli in tutta l'app. Le scritte più piccole ora si leggono meglio."],

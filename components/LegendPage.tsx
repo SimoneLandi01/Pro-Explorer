@@ -88,9 +88,9 @@ export function LegendContent({ map, theme, hasOutdoor, backLabel, onClose }: Pr
       </header>
       <div className="flex-1 overflow-y-auto overscroll-contain">
         <div className="mx-auto max-w-xl space-y-4 p-4 pb-[calc(env(safe-area-inset-bottom)+32px)]">
-          <div role="radiogroup" aria-label="Quali simboli" className={GRID}>
-            <Choice label={`Mappa ${MAP_NAMES[map]}`} on={!all} onPick={() => setAll(false)} />
-            <Choice label="Tutte le mappe" on={all} onPick={() => setAll(true)} />
+          <div className="flex items-center gap-3">
+            <p className="flex-1 text-sm text-zinc-300">{all ? 'Simboli di ogni mappa' : `Simboli della mappa ${MAP_NAMES[map]}`}</p>
+            <div className="grid w-36 shrink-0"><Choice role="switch" label="Tutte le mappe" on={all} onPick={() => setAll(!all)} /></div>
           </div>
           {!hasOutdoor && <p className="text-xs leading-snug text-amber-200">La mappa Montagna non è sul telefono e la rete non risponde: intanto vedi quella di OpenStreetMap, con simboli diversi da questi.</p>}
           {sections.map(s => (

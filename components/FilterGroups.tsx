@@ -7,14 +7,13 @@ import { Exposure, POIType } from '../types.ts';
 import { KIND_OF_TYPE } from '../utils/placeKind.ts';
 import { KindIcon } from './KindIcon.tsx';
 import MenuGroup from './MenuGroup.tsx';
-import { Choice, GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
+import { BADGE, Choice, GRID, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import SafeRange from './SafeRange.tsx';
 import { WATER_METERS } from '../utils/nearWater.ts';
 import { altitudeText, equipmentCount } from '../utils/poiFilter.ts';
 
 type Set = (v: Partial<Filters>) => void;
 const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
-const BADGE = 'text-xs font-bold text-orange-400';
 // A passi di 50 m; in fondo al cursore vale «senza limite»
 const TOP = 4800;
 const snap = (v: number) => (v >= TOP ? 4810 : Math.round(v / 50) * 50);
@@ -43,9 +42,9 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
       <MenuGroup id={`${id}.home`} title="Distanza da casa" badge={home && homeMaxKm > 0 && <span className={BADGE}>{homeMaxKm} km</span>}>
         {home ? (
           <>
-            <div role="radiogroup" aria-label="Distanza da casa" className="grid grid-cols-5 gap-1.5">
-              {[0, ...HOME_DISTANCES].map(km => (
-                <Choice key={km} label={km ? `${km} km` : 'Tutti'} on={homeMaxKm === km} onPick={() => set({ homeMaxKm: km })} />
+            <div role="group" aria-label="Distanza da casa" className="grid grid-cols-4 gap-1.5">
+              {HOME_DISTANCES.map(km => (
+                <Choice key={km} role="switch" label={`${km} km`} on={homeMaxKm === km} onPick={() => set({ homeMaxKm: homeMaxKm === km ? 0 : km })} />
               ))}
             </div>
             <p className="mt-1.5 text-xs text-zinc-400">In linea d'aria da casa ({home.name})</p>
@@ -74,9 +73,9 @@ export function FilterGroups({ id, f, set, home, openProfile }: { id: string; f:
           <Tile label="Nascondi a pagamento" icon={<Coins size={16} className="shrink-0" />} on={f.filterFee} onToggle={() => set({ filterFee: !f.filterFee })} />
         </div>
         <div className={`${SECTION_TITLE} pt-1`}>Posti letto minimi</div>
-        <div role="radiogroup" aria-label="Posti letto minimi" className="grid grid-cols-5 gap-1.5">
-          {[0, 2, 4, 6, 10].map(cap => (
-            <Choice key={cap} label={cap === 0 ? 'Tutti' : `${cap}+`} on={minCapacity === cap} onPick={() => set({ minCapacity: cap })} />
+        <div role="group" aria-label="Posti letto minimi" className="grid grid-cols-4 gap-1.5">
+          {[2, 4, 6, 10].map(cap => (
+            <Choice key={cap} role="switch" label={`${cap}+`} on={minCapacity === cap} onPick={() => set({ minCapacity: minCapacity === cap ? 0 : cap })} />
           ))}
         </div>
       </MenuGroup>

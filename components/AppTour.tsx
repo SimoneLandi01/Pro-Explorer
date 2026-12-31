@@ -48,6 +48,7 @@ const V42 = '1.11.0';
 const V43 = '1.12.0';
 const V44 = '1.13.0';
 const V45 = '1.14.0';
+const V47 = '1.17.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -87,7 +88,7 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'layout-v42', since: V42, title: 'Pulsanti spostati',
       text: 'Più mappa libera ai lati. In alto: Lista, Cerca, 3D e Filtri, con Sport e Percorsi subito sotto. In basso a destra: Mappe, posizione, + e −. In basso a sinistra: SOS, sopra il meteo.' },
     { id: 'search.services', since: V45, target: 'search', title: 'Bagni e servizi',
-      text: 'Scrivi «bagno», «farmacia», «bancomat», «benzina», «autobus» o «alimentari»: la riga arancione li mostra tutti sulla mappa. Tocca un simbolo per la scheda, la X in alto li toglie. Funziona anche senza rete.' },
+      text: 'Scrivi «parcheggio», «bagno», «farmacia», «benzina», «fontana» o «rifugio»: la riga arancione li mostra sulla mappa che stai guardando, e spostandola arrivano gli altri. Tocca un simbolo per la scheda, la X in alto li toglie. Funziona anche senza rete.' },
     { id: 'search.button', since: V41, target: 'search', title: 'Cerca',
       text: 'La ricerca ora è un pulsante, uguale su Mappa e Lista: luoghi, cime, rifugi e bivacchi. Puoi anche incollare coordinate GPS (gradi decimali o gradi-minuti-secondi). Senza rete compare qui accanto una targhetta: toccala per sapere che cosa funziona.' },
     { id: 'list', since: V, target: 'list', title: 'Mappa o lista',
@@ -161,7 +162,9 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'planner.profile-tab', since: V43, target: 'text:Profilo', title: 'Profilo',
       text: 'Profilo con rifugi, cime e acqua lungo il percorso. Il pulsantino in alto a destra cambia i colori: «Pendenza» o «Terreno» (asfalto, carrareccia, sentiero, roccia, ferrata). Tieni premuto e scorri: un pallino rosso ti mostra il punto sulla mappa.' },
     { id: 'planner.details', since: V43, target: 'text:Dettagli', title: 'Dettagli',
-      text: 'Scegli quando parti: leggi l\'arrivo rispetto al tramonto, il meteo quando passi, acqua e rifugi con l\'ora, e il terreno. «Dormi qui» accanto a un rifugio divide il percorso in due giorni.' },
+      text: 'Scegli quando parti: leggi l\'arrivo rispetto al tramonto, il meteo quando passi, acqua e rifugi con l\'ora, e il terreno. «Dormi qui» accanto a un rifugio divide il percorso in giorni.' },
+    { id: 'planner.nights', since: V47, target: 'text:Dettagli', title: 'Fino a cinque giorni',
+      text: 'Con «Dormi qui» su più rifugi, o con la luna accanto a una tappa, il percorso arriva a cinque giorni. Ogni giorno ha la sua ora di partenza, i suoi km e il suo meteo.' },
   ],
   card: [
     { id: 'card.drag', since: V, title: 'Scheda del punto',
@@ -232,6 +235,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Un tocco sulla mappa aggiunge una tappa. Tenendo premuto si apre invece la scheda del punto, con quota e meteo: «Tappa» lo aggiunge al percorso.' },
     { id: 'draw.loop', since: V42, target: 'draw-menu', title: 'Proponi un giro',
       text: 'Nei tre puntini: scegli quanto lungo, quanta salita o quante ore, e l\'app cerca tre giri ad anello dalla prima tappa o dal mirino, anche senza rete. Li vedi sulla mappa prima di sceglierne uno.' },
+    { id: 'draw.trip', since: V47, target: 'draw-menu', title: 'Giri di più giorni',
+      text: 'In «Proponi un giro» scegli da uno a cinque giorni: l\'app cerca giri ad anello che passano ogni notte in un posto diverso, rifugi, bivacchi o entrambi. Puoi anche mettere una quota massima. Chiama sempre i rifugi prima di partire: l\'app non sa se c\'è posto.' },
     { id: 'draw.menu', since: V41, target: 'draw-menu', title: 'Altri comandi',
       text: 'Inverti, andata e ritorno, anello, partenza dalla tua posizione, escursionismo o alpinismo, sentieri o linea retta, GPX.' },
     { id: 'draw.undo', since: V6, target: 'draw-undo', title: 'Annulla',

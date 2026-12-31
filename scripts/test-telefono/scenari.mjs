@@ -73,7 +73,9 @@ const hut = async p => {
   const at = await p.js(`const m=[innerWidth/2,innerHeight/2]; return ${PINS}.map(e=>e.getBoundingClientRect()).map(r=>[r.x+r.width/2,r.y+r.height/2]).sort((a,b)=>Math.hypot(a[0]-m[0],a[1]-m[1])-Math.hypot(b[0]-m[0],b[1]-m[1]))[0]`);
   ok(at && Math.hypot(at[0] - 180, at[1] - 400) < 120, `segnaposto lontano dal centro: ${at}`); return at;
 };
-const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('[data-show-points]'); await sleep(900); };
+/** Un pulsante solo: «Nessuno» se c'è qualche tipo scelto, altrimenti «Tutti» */
+const nessunTipo = async p => { if (await p.js(`return [...document.querySelectorAll('aside button')].some(e=>e.innerText.trim()==='Nessuno')`)) await p.tap('Nessuno'); };
+const onlyHuts = async p => { await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(200); await p.tap('Rifugio'); await sleep(400); await p.tap('[data-show-points]'); await sleep(900); };
 
 /** Le funzioni con il pulsante «i», lette dall'elenco dei testi */
 const ALL_INFO = [...fs.readFileSync(new URL('../../services/infoTexts.ts', import.meta.url), 'utf8').matchAll(/^  (\w+): \{$/gm)].map(m => m[1]);
@@ -127,7 +129,7 @@ const S = {
     // Stesse icone della mappa: tavolo e binocolo, non foglia e bussola (difetto 119)
     const kinds = await p.js(`return [...document.querySelectorAll('[data-kind-icon]')].map(e=>e.dataset.kindIcon)`);
     ok(kinds.includes('app-picnic') && kinds.includes('app-viewpoint'), `icone dei Filtri: ${kinds}`);
-    await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500);
+    await nessunTipo(p); await sleep(200); await p.tap('Rifugio'); await sleep(500);
     const count = () => p.js(SHOWN);
     const n = await count(); ok(n > 100, `solo ${n} rifugi; filtri ${n > 100 ? '' : await p.js(`return localStorage.getItem('mountpro_startup_filters_v1')`)}`);
     await p.tap('[data-show-points]'); await sleep(500); await p.reload(); await sleep(800);
@@ -297,6 +299,44 @@ const S = {
       return `${giri.join(' | ')}; in ${ms} ms, ${w.length} tappe, stessi km (${poi})`;
     } finally { await vuoto(); await p.js(`localStorage.removeItem('proexplorer_loop_form_v1')`); await p.reload(); }
   },
+  /** Giro di tre giorni con quota massima, chiesto e usato senza rete: notti in rifugi diversi, stessi numeri nel pianificatore, notti che si tolgono, limite rispettato nel percorso salvato */
+  async trekking(p) {
+    const T = k => `[data-tour="${k}"]`, FORM = 'proexplorer_loop_form_v1', MAX = 2600;
+    const wps = () => p.js(db(`return ((await q(st('readonly').get('tour_waypoints_v1')))?.value||[])`)), vuoto = () => p.js(db(`await q(st('readwrite').put({key:'tour_waypoints_v1',value:[],updatedAt:Date.now()}));await q(st('readwrite').put({key:'tour_loop_v1',value:false,updatedAt:Date.now()}))`));
+    const testo = k => p.js(`return document.querySelector('${k}')?.innerText.replace(/\\s+/g,' ')||''`), pronto = m => p.until(`/\\d+ (min|h)\\b/.test(document.querySelector('[data-planner-stats]')?.innerText||'')&&!document.querySelector('${T('draw-bar')} .animate-spin')`, 30000, m);
+    const scheda = n => p.js(`[...document.querySelectorAll('[data-planner-sheet] [role="tablist"] button')].find(b=>b.innerText.startsWith('${n}')).click()`), giorni = () => p.js('return document.querySelectorAll("[data-trip-day]").length');
+    const prima = await p.js(`return localStorage.getItem('${FORM}')`), tracce = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
+    try {
+      await p.js(setTracks([])); await vuoto(); await p.js(`localStorage.setItem('${FORM}','{"maxEle":${MAX}}')`); await p.reload(SENZA_RETE); await go(p, [11.8122, 46.4878], 13); await sleep(800);
+      await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'pianificatore'); await sleep(900);
+      await p.tapXY(...await p.js('const q=__mlMap.project([11.8122,46.4878]),r=__mlMap.getContainer().getBoundingClientRect();return [q.x+r.x,q.y+r.y]')); await sleep(900); ok((await wps()).length === 1, 'partenza non messa');
+      await p.tap(T('draw-menu')); await sleep(400); await p.tap(T('draw-loop')); await p.until('document.querySelector("[data-loop-form]")', 4000, 'richiesta del giro'); await sleep(500);
+      ok(!await p.js('return !!document.querySelector("[data-loop-sleep]")'), 'si chiede dove dormire anche per un giorno solo');
+      await p.tap('[data-loop-days] button:nth-child(3)'); await sleep(300); ok(await p.js('return !!document.querySelector("[data-loop-sleep]")'), 'con tre giorni manca «Dove si dorme»');
+      ok(await testo('[data-loop-sleep]') === 'Rifugi Bivacchi', `scelte per dormire: ${await testo('[data-loop-sleep]')}`);
+      // Si accendono insieme, e uno resta sempre acceso
+      const accesi = () => p.js(`return [...document.querySelectorAll('[data-loop-sleep] [aria-checked="true"]')].map(e=>e.innerText).join()`), dorme = async k => { await p.tap(`[data-loop-sleep] button:nth-child(${k})`); await sleep(200); return accesi(); };
+      const passi = [await dorme(2), await dorme(1), await dorme(2), await dorme(1)]; ok(passi.join('|') === 'Rifugi,Bivacchi|Bivacchi|Bivacchi|Rifugi,Bivacchi', `rifugi e bivacchi: ${passi.join('|')}`); scatta('trekking-richiesta');
+      ok(!await p.js('return !!document.querySelector("[data-loop-ele]")'), 'le scelte rare sono già aperte'); await p.tap('Altre scelte'); await sleep(400); await p.js('document.querySelector("[data-loop-ele]").scrollIntoView({block:"center"})'); await sleep(300); await p.tap('[data-loop-ele] button'); await sleep(300); ok(/2600 m/.test(await testo('[data-loop-form]')) && await testo('[data-loop-extra]') === '1', 'quota massima non mostrata'); scatta('trekking-quota');
+      await p.tap('[data-loop-search]'); const ms = await p.until('document.querySelector("[data-loop-results]")||document.querySelector("[data-loop-why]")', 40000, 'giri proposti');
+      const giri = await p.js('return [...document.querySelectorAll("[data-loop]")].map(e=>({giorni:e.querySelectorAll("[data-loop-day]").length,notti:[...e.querySelectorAll("[data-loop-day] .truncate")].map(x=>x.innerText),testo:e.innerText.replace(/\\s+/g," ")}))');
+      ok(giri.length > 0, `nessun giro: ${await testo('[data-loop-why]')}`); for (const g of giri) ok(g.giorni === 3 && g.notti.length === 2 && g.notti[0] !== g.notti[1], `giro senza tre giorni o due notti diverse: ${JSON.stringify(g)}`);
+      ok(/chiama i rifugi.*bivacchi non si prenotano/.test(await testo('[data-loop-beds]')), 'manca l\'avviso su rifugi e bivacchi'); await sleep(1200); scatta('trekking-giri');
+      await p.tap('[data-loop-use]'); await pronto('giro nel pianificatore'); await sleep(1200); scatta('trekking-usato');
+      const w = await wps(), notti = w.filter(x => x.night); ok(notti.map(x => x.name).join() === giri[0].notti.join(), `notti nel pianificatore: ${notti.map(x => x.name)}; proposte: ${giri[0].notti}`);
+      const num = t => ({ km: parseFloat(t.replace(',', '.')), sale: +t.match(/↑ ?([\d.]+)/)[1].replace('.', '') }), a = num(giri[0].testo), b = num(await testo('[data-planner-stats]')); ok(Math.abs(a.km - b.km) <= 0.1 && Math.abs(a.sale - b.sale) <= 5, `proposto ${JSON.stringify(a)}, nel pianificatore ${JSON.stringify(b)}`);
+      await p.tap('[data-planner-head]'); await sleep(500); await scheda('Dettagli'); await p.until('document.querySelector("[data-trip-day=\\"3\\"]")', 8000, 'terzo giorno'); await sleep(500); scatta('trekking-dettagli');
+      const perGiorno = await p.js('return [...document.querySelectorAll("[data-trip-day]")].map(e=>e.innerText.replace(/\\s+/g," "))'), detti = giri[0].testo.match(/Giorno \d · ([\d,]+) km/g).map(x => x.match(/([\d,]+) km/)[1]); perGiorno.forEach((t, i) => ok(t.includes(`${detti[i]} km`), `giorno ${i + 1}: proposti ${detti[i]} km, nei Dettagli «${t}»`));
+      // Tolta la prima notte ne restano due di giorni, e il percorso non si rifà; la freccia la riporta
+      await p.tap('[data-night="1"] [data-night-off]'); await sleep(500); ok(await giorni() === 2, `tolta una notte: ${await giorni()} giorni`); ok(!await p.js(`return !!document.querySelector('${T('draw-bar')} .animate-spin')`), 'togliere una notte ricalcola il percorso');
+      await scheda('Tappe'); await sleep(400); await p.js(`const e=[...document.querySelectorAll('[data-stop-night]')].find(x=>x.getAttribute('aria-pressed')==='false'&&(x.closest('li')||x.parentElement.parentElement).innerText.includes(${JSON.stringify(notti[0].name)}));e.click()`); await sleep(500); ok((await wps()).filter(x => x.night).length === 2, 'notte non rimessa dall\'elenco'); scatta('trekking-tappe');
+      await p.tap(T('draw-done')); await p.until(`document.querySelector('[data-track-stats]')`, 10000, 'scheda del percorso'); await sleep(900); const [t] = await p.js(db(`return (await q(st('readonly').get('active_gpx_tracks_v1')))?.value||[]`));
+      ok(t?.plan?.stops?.filter(x => x.night).length === 2, 'notti perse nel percorso salvato'); const top = Math.max(...t.points.map(x=>x.ele).filter(Number.isFinite)); ok(top <= MAX, `quota massima ${MAX} m, il percorso arriva a ${Math.round(top)}`); ok(t.points.length / b.km > 25, `pochi punti: ${t.points.length} su ${b.km} km`);
+      await p.js(`document.querySelector('[data-track-sheet] .sheet-grip').click()`); await p.until('/Arrivo, giorno 3/.test(document.querySelector("[data-track-facts]")?.innerText||"")', 10000, 'tre arrivi nel percorso salvato'); await sleep(500); scatta('trekking-salvato');
+      ok(!p.errors.length, p.errors[0]);
+      return `${giri.map(g => g.testo).join(' | ')}; in ${ms} ms; punto più alto ${Math.round(top)} m, ${t.points.length} punti`;
+    } finally { await vuoto(); await p.js(prima === null ? `localStorage.removeItem('${FORM}')` : `localStorage.setItem('${FORM}',${JSON.stringify(prima)})`); await p.js(setTracks(tracce)); await p.reload(); }
+  },
   /** «Dettagli» del pianificatore: acqua e rifugi con l'ora, notte in un rifugio trovato lungo il percorso, meteo, fondo; la notte resta dopo «Salva» */
   async giornata(p) {
     const T = k => `[data-tour="${k}"]`;
@@ -320,7 +360,9 @@ const S = {
       await scheda('Dettagli'); await p.until('document.querySelector("[data-planner-details] [data-sleep]")', 8000, 'rifugi lungo il percorso'); await sleep(500); scatta('giornata-uno');
       ok(/Arrivo circa alle \d\d:\d\d/.test(await testo('[data-trip-day="1"]')), `arrivo: ${await testo('[data-trip-day="1"]')}`); ok(/%/.test(await testo('[data-floor]')), 'terreno assente');
       await p.until('document.querySelectorAll("[data-planner-weather] [data-weather-day] button, [data-planner-weather] .grid button").length===3', 20000, 'meteo in tre punti');
-      const hut = await p.js('return document.querySelector("[data-sleep]").dataset.sleep'); await p.js('const b=document.querySelector("[data-sleep]");b.scrollIntoView({block:"center"})'); await sleep(300); scatta('giornata-acqua'); await p.tap('[data-sleep]');
+      const hut = await p.js('return document.querySelector("[data-sleep]").dataset.sleep'); await p.js('const b=document.querySelector("[data-sleep]");b.scrollIntoView({block:"center"})'); await sleep(300); scatta('giornata-acqua');
+      // Difetto 232: finché il percorso si ricalcola i Dettagli sono quelli di prima, e un secondo «Dormi qui» finiva nel tratto sbagliato
+      const fermi = await p.js('const b=document.querySelector("[data-sleep]");b.click();await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));const q=b.getBoundingClientRect();return {vecchi:!!document.querySelector("[data-planner-old]"),toccabile:b.contains(document.elementFromPoint(q.x+q.width/2,q.y+q.height/2))}'); ok(fermi.vecchi && !fermi.toccabile, `Dettagli toccabili durante il ricalcolo: ${JSON.stringify(fermi)}`);
       await p.until('document.querySelector("[data-trip-day=\\"2\\"]")', 15000, 'due giorni'); await pronto('percorso con la notte'); let w = await wps(); ok(w.length === 3 && w[1].name === hut && w[1].night, `tappe: ${w.map(x => x.name + (x.night ? ' notte' : ''))}`);
       await p.until('document.querySelectorAll("[data-planner-weather] [data-weather-day]").length===2', 20000, 'meteo dei due giorni'); await p.js('document.querySelector("[data-planner-scroll]").scrollTop=0'); await sleep(500); scatta('giornata-due'); const due = await testo('[data-trip-day="2"]');
       await scheda('Tappe'); await sleep(500); scatta('giornata-tappe'); ok(await p.js('return document.querySelectorAll("[data-day-start]").length') === 2, 'l\'elenco non divide i giorni'); ok(await p.js('return document.querySelector("[data-stop-night]")?.getAttribute("aria-pressed")') === 'true', 'luna spenta nell\'elenco');
@@ -358,8 +400,10 @@ const S = {
     const trascina = async (x, y0, y1) => { await dito('touchStart', x, y0); for (let k = 1; k <= 8; k++) { await dito('touchMove', x, y0 + (y1 - y0) * k / 8); await sleep(25); } await dito('touchEnd'); await sleep(450); };
     const tieni = async (x, y) => { await dito('touchStart', x, y); await sleep(750); await dito('touchEnd'); await sleep(700); };
     const box = () => p.js(`const r=document.querySelector('${T('draw-bar')}').getBoundingClientRect(),h=document.querySelector('[data-planner-head]').getBoundingClientRect();return {alto:r.height/innerHeight,largo:r.width/innerWidth,y:h.y+12,x:h.x+60,h:innerHeight,top:r.top}`);
+    // La richiesta del giro è quella salvata: qui serve quella di partenza, poi torna com'era
+    const FORM = 'proexplorer_loop_form_v1', richiesta = await p.js(`return localStorage.getItem('${FORM}')`);
     try {
-      await metti([]); await p.reload(); await go(p, [11.8122, 46.4878], 14); await sleep(800);
+      await p.js(`localStorage.removeItem('${FORM}')`); await metti([]); await p.reload(); await go(p, [11.8122, 46.4878], 14); await sleep(800);
       // Tra Cerca e 3D sotto il dito c'è la mappa
       const sotto = await p.js(`const a=document.querySelector('${T('search')}').getBoundingClientRect(),b=document.querySelector('${T('view3d')}').getBoundingClientRect();const e=document.elementFromPoint((a.right+b.left)/2,a.y+a.height/2);return [b.left-a.right,!!e?.closest('.maplibregl-map')]`); ok(sotto[0] > 60 && sotto[1], `tra Cerca e 3D il dito non tocca la mappa: ${sotto}`);
       await p.tap(T('trails')); await sleep(400); await p.tap('Pianifica sulla mappa'); await p.until(`document.querySelector('${T('draw-done')}')`, 4000, 'pianificatore'); await sleep(900);
@@ -377,7 +421,7 @@ const S = {
       // Giri: richiesta a tutto schermo, giri ridotti e riaperti senza perderli, scelta con un tocco sulla mappa
       await metti([{ id: 'f1', name: 'Partenza', lat: 46.4878, lng: 11.8122, altitude: null }]); await p.reload(); await go(p, [11.8122, 46.4878], 13); await p.until(`document.querySelector('${T('tour-header')} button')`, 8000, 'percorso in sospeso'); await sleep(1200); await p.tap(`${T('tour-header')} button.flex-1`); await p.until(`document.querySelector('${T('draw-done')}')`, 5000, 'pianificatore'); await sleep(800);
       await p.tap(T('draw-menu')); await sleep(400); await p.tap(T('draw-loop')); await p.until('document.querySelector("[data-loop-form]")', 4000, 'richiesta del giro'); await sleep(500); b = await box(); scatta('finestre-richiesta'); ok(b.alto > 0.93, `richiesta del giro: ${b.alto}`);
-      await p.tap('[data-loop-search]'); await p.until('document.querySelector("[data-loop-results]")', 20000, 'giri'); await sleep(900); b = await box(); scatta('finestre-giri'); ok(b.alto < 0.6, `giri proposti troppo alti: ${b.alto}`);
+      await p.tap('[data-loop-search]'); await p.until('document.querySelector("[data-loop-results]")||document.querySelector("[data-loop-why]")', 20000, 'giri'); ok(await p.js('return !!document.querySelector("[data-loop-results]")'), `nessun giro: ${await p.js('return document.querySelector("[data-loop-why]")?.innerText')} con ${await p.js("return localStorage.getItem('proexplorer_loop_form_v1')")}`); await sleep(900); b = await box(); scatta('finestre-giri'); ok(b.alto < 0.6, `giri proposti troppo alti: ${b.alto}`);
       const quanti = await p.js('return document.querySelectorAll("[data-loop]").length'); await trascina(b.x, b.y, b.h - 60); await sleep(500); b = await box(); scatta('finestre-ridotta'); ok(b.alto < 0.28 && await p.js('return !!document.querySelector("[data-loop-pager]")'), `giri non ridotti: ${b.alto}`);
       const scelto = () => p.js('return document.querySelector("[data-loop-pager]").innerText.trim()[0]'), uno = await scelto(); await p.tap('[aria-label="Giro dopo"]'); await sleep(500); ok(quanti < 2 || await scelto() !== uno, 'la freccia non cambia giro');
       const tocco = await p.js(`const top=document.querySelector('${T('draw-bar')}').getBoundingClientRect().top,c=__mlMap.getContainer().getBoundingClientRect(),v=__mlMap.queryRenderedFeatures({layers:["ov-tour-line"]}).flatMap(f=>f.geometry.type==="LineString"?f.geometry.coordinates:f.geometry.coordinates.flat()).map(q=>__mlMap.project(q)),g=__mlMap.queryRenderedFeatures({layers:["ov-tour-old"]}).flatMap(f=>f.geometry.type==="LineString"?f.geometry.coordinates:f.geometry.coordinates.flat()).map(q=>__mlMap.project(q)).filter(q=>q.y>90&&q.y+c.y<top-30&&q.x>60&&q.x<c.width-70);const d=q=>Math.min(...v.map(w=>Math.hypot(w.x-q.x,w.y-q.y)));const m=g.sort((a,b)=>d(b)-d(a))[0];return m&&[m.x+c.x,m.y+c.y,d(m)]`);
@@ -387,7 +431,7 @@ const S = {
       await p.tap('[aria-label="Chiudi i giri"]'); await sleep(500); ok(!await p.js('return !!document.querySelector("[data-loop-results]")') && await p.js(`return !!document.querySelector('${T('draw-done')}')`), 'la X dei giri chiude anche il pianificatore');
       ok(!p.errors.length, p.errors[0]);
       return `pannello ${Math.round(mezzo * 100)}% e tutto schermo; ${quanti} giri ridotti e riaperti; scheda tenendo premuto`;
-    } finally { await metti([]); await p.reload(); }
+    } finally { await p.js(richiesta === null ? `localStorage.removeItem('${FORM}')` : `localStorage.setItem('${FORM}',${JSON.stringify(richiesta)})`); await metti([]); await p.reload(); }
   },
   /** Difetto 162: senza la rete dei sentieri nel telefono il percorso viene da un servizio in rete, che ignora «Escursionismo» */
   async 'disegno-avviso'(p) {
@@ -577,7 +621,7 @@ const S = {
     await p.js(`document.querySelector('[aria-label="Chiudi traccia"]').click()`); await sleep(1200); const m = await onMap(), pass = m.find(x => x.k === 'saddle');
     ok(pass && m.every((a, i) => a.goccia && m.every((b, j) => i === j || Math.hypot(a.x - b.x, a.y - b.y) >= 27)), `punti sulla mappa: ${JSON.stringify(m)}`);
     // Col filtro acceso sullo stesso rifugio resta una goccia sola
-    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(300); await p.tap('[data-show-points]'); await sleep(1500);
+    await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(200); await p.tap('Rifugio'); await sleep(300); await p.tap('[data-show-points]'); await sleep(1500);
     const twin = await p.js(`const at=e=>{const r=e.getBoundingClientRect();return[r.x+r.width/2,r.bottom]},v=e=>e.getBoundingClientRect().width,mine=[...document.querySelectorAll('[data-map-place="rifugio"] > .custom-poi-marker')].filter(v),all=[...document.querySelectorAll('.custom-poi-marker')].filter(v);return{rifugi:mine.length,doppi:mine.map(m=>all.filter(e=>e!==m&&Math.hypot(at(e)[0]-at(m)[0],at(e)[1]-at(m)[1])<4).length).reduce((a,b)=>a+b,0)}`);
     ok(twin.rifugi > 0 && !twin.doppi, `gocce doppie col filtro acceso: ${JSON.stringify(twin)}`);
     await p.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pass.x, y: pass.y }] }); await p.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -1475,7 +1519,7 @@ const S = {
   async acqua(p) {
     const card = 'document.querySelector("[data-point-card]")', done = [];
     const scegli = async v => { await p.tap('[data-tour="layers"]'); await sleep(450); await p.tap(`[aria-label="Mappa ${v}"]`); await sleep(350); await p.tap('[aria-label="Chiudi mappe"]'); await sleep(450); };
-    const tipi = async (...voci) => { await p.tap('[data-tour="filters"]'); await sleep(400); for (const v of ['Nessuno', ...voci]) { await p.tap(v); await sleep(250); } const n = await p.js(SHOWN); await p.tap('[data-show-points]'); await sleep(600); return n; };
+    const tipi = async (...voci) => { await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(250); for (const v of voci) { await p.tap(v); await sleep(250); } const n = await p.js(SHOWN); await p.tap('[data-show-points]'); await sleep(600); return n; };
     await p.reload(SENZA_RETE); p.errors.length = 0; await tipi();
     // I più vicini a Canazei per ogni caso, dall'archivio dentro l'app
     const cases = await p.js(`const w=t=>t.drinking_water, all=(await (await fetch('/data/poi-nordest.json')).json()).elements.filter(e=>e.type==='node'&&!['private','no'].includes(e.tags.access));
@@ -1742,7 +1786,7 @@ const S = {
   },
   /** Difetto 91: con più filtri accesi ogni gruppo ha un pallino nero per tipo, col bordo del suo colore */
   async gruppi(p) {
-    await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Tutti'); await sleep(500); await p.tap('[data-show-points]'); await sleep(900);
+    await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(300); await p.tap('Tutti'); await sleep(500); await p.tap('[data-show-points]'); await sleep(900);
     const seen = new Set(); let groups = 0, most = 0, covered = 0;
     for (const zoom of [8, 10, 12]) {
       await go(p, CANAZEI, zoom); await sleep(1500);
@@ -1791,10 +1835,10 @@ const S = {
       ok(/Canazei/.test(home.name), `paese sbagliato: ${home.name}`);
       await p.reload(SENZA_RETE); await p.until('document.querySelector("[data-home-marker]")', 6000, 'icona dopo il riavvio');
       await p.tap('[data-tour="filters"]'); await sleep(500);
-      await p.tap('Nessuno'); await sleep(200); await p.tap('Rifugio'); await sleep(500); const all = await count();
-      if (!await p.js('return !!document.querySelector(\'[role="radiogroup"][aria-label="Distanza da casa"]\')')) await p.tap('Distanza da casa');
-      const pick = async t => { await p.js(`[...document.querySelectorAll('[aria-label="Distanza da casa"] [role="radio"]')].find(b=>b.innerText.trim()==='${t}').click()`); await sleep(600); return count(); };
-      const c50 = await pick('50 km'), c10 = await pick('10 km');
+      await nessunTipo(p); await sleep(200); await p.tap('Rifugio'); await sleep(500); const all = await count();
+      if (!await p.js('return !!document.querySelector(\'[role="group"][aria-label="Distanza da casa"]\')')) await p.tap('Distanza da casa');
+      const pick = async t => { await p.js(`[...document.querySelectorAll('[aria-label="Distanza da casa"] button')].find(b=>b.innerText.trim()==='${t}').click()`); await sleep(600); return count(); };
+      const senza = await pick('10 km') && await pick('10 km'); ok(senza === all, `ritoccata, la distanza da casa non si spegne: ${senza} su ${all}`); const c50 = await pick('50 km'), c10 = await pick('10 km');
       ok(all > c50 && c50 > c10 && c10 > 0, `rifugi: tutti ${all}, 50 km ${c50}, 10 km ${c10}`);
       ok(!p.errors.length, p.errors[0]);
       return `senza rete: casa a ${off.toFixed(1)} m dal punto toccato, icona al suo posto; rifugi ${all}, entro 50 km ${c50}, entro 10 km ${c10}`;
@@ -1911,6 +1955,14 @@ const S = {
     }
     ok(await p.js(`return !!document.querySelector('[data-found-chip]')`), 'chiudendo la scheda la categoria sparisce');
     back(); await sleep(600); ok(!await p.js(`return document.querySelector('[data-found-chip]')`) && !(await shown()).length, 'Indietro non toglie la categoria');
+    // Difetto 235: i parcheggi senza nome, nella mappa che si guarda; spostandola arrivano quelli di lì, e da lontano pochi e sparsi
+    await go(p, [11.8128, 46.4881], 15); await sleep(800); await p.tap('[data-tour="search"]'); await sleep(700); await write('parcheggi'); await p.until(`/nella mappa visibile/.test(document.querySelector('[data-found-row]')?.innerText)`, 8000, 'parcheggi della mappa visibile'); await sleep(500);
+    const riga = await p.js(`return document.querySelector('[data-found-row]').innerText.replace(/\\s+/g,' ')`); ok(/ [1-9]\d* nella mappa visibile/.test(riga), `parcheggi al Pordoi: ${riga}`); told.push(riga); scatta('servizi-parcheggi-lista');
+    const dove = () => p.js('const c=__mlMap.getCenter();return [c.lng,c.lat,__mlMap.getZoom()].map(x=>x.toFixed(3)).join()'), prima = await dove(); await p.tap('[data-found-row]'); await sleep(2500);
+    ok(await dove() === prima, 'la mappa si è spostata, e i parcheggi erano già lì'); const qui = await shown(); ok(qui.length >= 1, 'nessun parcheggio al Pordoi'); scatta('servizi-parcheggi-mappa');
+    await go(p, CANAZEI, 15.5); await sleep(1500); const la = await shown(); ok(la.length >= 3, `spostata la mappa: ${la.length} parcheggi a Canazei`); scatta('servizi-parcheggi-altrove');
+    await go(p, CANAZEI, 10); await sleep(1800); const tanti = await p.js(`return new Set(__mlMap.querySourceFeatures(__mlMap.getLayer('ov-found').source).map(f=>f.properties.id)).size`); ok(tanti > 40 && tanti <= 336, `da lontano ${tanti} parcheggi`); scatta('servizi-parcheggi-lontano'); told.push(`Canazei ${la.length}, da lontano ${tanti}`);
+    back(); await sleep(600);
     ok(!p.errors.length, p.errors[0]); return told.join('; ');
   },
   async 'ricerca-tipo'(p) {
@@ -1924,7 +1976,7 @@ const S = {
       return { ms, rows };
     };
     const told = [];
-    for (const [q, icon, within] of [['rifugio', 'rifugio', 3], ['bivacchi', 'bivacco', 12], ['fontana', 'drinking|fountain|spring', 1], ['passo', 'saddle', 7], ['cima', 'peak', 6], ['parcheggio', 'parking', 12], ['malga', null, 12]]) {
+    for (const [q, icon, within] of [['rifugio', 'rifugio', 3], ['bivacchi', 'bivacco', 12], ['fontana', 'drinking|fountain|spring', 1], ['passo', 'saddle', 7], ['cima', 'peak', 6], ['parcheggio', 'parking', 1], ['picnic', 'app-picnic|picnic', 2], ['malga', null, 12]]) {
       const { ms, rows } = await type(q), first = rows.slice(0, 8);
       ok(first.length === 8 && first[0].km <= within, `«${q}»: il primo è ${first[0]?.testo}`);
       ok(first.every((r, i) => !i || r.km >= first[i - 1].km - 0.051), `«${q}»: non dal più vicino: ${first.map(r => r.km)}`);
@@ -1938,6 +1990,14 @@ const S = {
     await type('rifugio'); await p.js(`document.querySelector('[data-poi-row]') && document.activeElement.form?.requestSubmit()`); await sleep(900);
     ok(await p.js(`return document.querySelectorAll('[data-poi-row]').length > 8`), 'Invio su «rifugio» chiude l\'elenco');
     await p.tap('input[type=text],input[type=search]'); await sleep(400);
+    // Difetto 236: spostata la mappa a ricerca chiusa, riaprendola l'elenco era ancora quello di prima
+    await type('rifugi'); await p.tap('[data-found-row]'); await sleep(1500); await go(p, [12.139, 46.537], 13); await sleep(900); await p.tap('[data-tour="search"]'); await sleep(1500);
+    const poi = await p.js(`return [...document.querySelectorAll('[data-poi-row]')].slice(0,5).map(e=>(t=>parseFloat(t.replace(',','.'))/(/ km/.test(t)?1:1000))(e.querySelector('[data-row-km]').innerText))`); ok(poi.length === 5 && poi[0] < 6, `a Cortina i rifugi sono a ${poi} km`);
+    // Un tavolo senza nome già aperto stava due volte nell'elenco
+    for (let k = 0; k < 3 && await p.js(`return !!document.querySelector('[data-found-row]')`); k++) { back(); await sleep(700); } await go(p, CANAZEI, 14); await sleep(600); await p.tap('[data-tour="search"]'); await sleep(500); const tavoli = async () => (await type('picnic')).rows.map(r => r.testo).filter(t => /Tavolo da picnic/.test(t)).map(t => t.replace(/picnic [\d.]+ m /, 'picnic ')); // aperto, prende anche la quota
+    const prima = await tavoli(), quello = prima[0]; ok(quello, 'nessun tavolo senza nome');
+    await p.js(`[...document.querySelectorAll('[data-poi-row]')].find(e=>!e.closest('[data-poi-list]')&&/Tavolo da picnic/.test(e.innerText)).click()`); await p.until('document.querySelector("[data-point-card]")', 5000, 'scheda del tavolo'); await sleep(800);
+    await go(p, CANAZEI, 14); await sleep(600); await p.tap('[data-tour="search"]'); await sleep(500); const dopo = await tavoli(), quanti = l => l.filter(t => t === quello).length; ok(quanti(dopo) === quanti(prima), `tavolo ripetuto: ${quanti(prima)} e poi ${quanti(dopo)} volte «${quello}»`);
     const named = (await type('passo pordoi')).rows; ok(/Pordoi/.test(named[0].testo), `«passo pordoi»: ${named[0].testo}`);
     ok(!p.errors.length, p.errors[0]); return told.join(', ');
   },
@@ -1951,7 +2011,7 @@ const S = {
     const IN = 'Nella vista della mappa', OUT = 'Fuori dalla vista della mappa', groups = v => [...new Set(v.righe.map(r => r.gruppo))].join('|');
     try {
       await p.reload(); p.errors.length = 0; await p.js(`localStorage.removeItem('${ORDER}')`); await go(p, CANAZEI, 14); await sleep(800);
-      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(300); await p.tap('[data-show-points]'); await sleep(700);
+      await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(300); await p.tap('[data-show-points]'); await sleep(700);
       await open(); const all = await read(); sorted(all, 'senza tipi');
       ok(/^[\d.]+ punti$/.test(all.titolo) && /^Distanze .*tutti i tipi/.test(all.nota) && all.righe[0].gruppo === IN, `testata: ${all.titolo}, ${all.nota}`); ok(!/dal centro/.test(all.nota) || all.righe[0].km < 1, `il primo è a ${all.righe[0].km} km`);
       const look = await p.js(`${FINGER}const d=${L}, a=[...d.querySelectorAll('*')], r=e=>e.getBoundingClientRect(); return { bassi:[...d.querySelectorAll('button')].filter(e=>{const f=finger(e);return f.h<43||f.w<43}).length, piccoli:a.filter(e=>!e.children.length&&e.innerText?.trim()&&parseFloat(getComputedStyle(e).fontSize)<12).length, fuori:a.filter(e=>r(e).right>innerWidth+1||(e.scrollWidth>e.clientWidth+1&&e.clientWidth&&!e.classList.contains('touch-all')&&!/truncate|line-clamp/.test(e.className?.baseVal??e.className)&&getComputedStyle(e).display!=='inline')).length, viste:[...d.querySelectorAll('[data-poi-row]')].filter(e=>r(e).bottom<innerHeight).length }`);
@@ -1990,7 +2050,7 @@ const S = {
       await p.js(`document.getElementById('poi-card-${far.id}').click()`); await sleep(900); await p.js(`[...document.querySelectorAll('[data-detail-page] button')].find(b=>/Vedi nella lista/.test(b.innerText)).click()`); await sleep(900);
       const top = await read(); ok(top.righe[0].id === far.id && await p.js(`return ${L}.scrollTop`) === 0, `in cima c'è ${top.righe[0].testo}`);
       // Lo stesso punto fuori dai filtri: resta in cima ma non si conta; la nota scritta adesso si vede e non si perde (difetto 181)
-      await p.tap('[data-tour="filters"]'); await sleep(400); await p.tap('Nessuno'); await sleep(200); await p.tap('Fontana'); await sleep(400);
+      await p.tap('[data-tour="filters"]'); await sleep(400); await nessunTipo(p); await sleep(200); await p.tap('Fontana'); await sleep(400);
       const wet = await p.js(SHOWN); await p.tap('[data-show-points]'); await sleep(700);
       const out = await read(); ok(out.righe[0].id === far.id && out.righe[0].gruppo === 'Punto scelto' && +out.titolo.replace(/\D/g, '') === wet, `fuori dai filtri: ${out.righe[0].testo}, ${out.titolo}, Filtri ${wet}`);
       const page = `document.querySelector('[data-detail-page]')`, openFar = async () => { await p.js(`document.getElementById('poi-card-${far.id}').click()`); await p.until(`${page}?.querySelector('textarea')`, 5000, 'nota nella scheda'); await sleep(500); };

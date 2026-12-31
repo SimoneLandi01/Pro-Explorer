@@ -1,13 +1,23 @@
-// Una categoria cercata mostrata tutta sulla mappa: «bagni», «farmacie», ma anche «rifugi» (richiesta 49).
+// Una categoria cercata mostrata sulla mappa: «bagni», «farmacie», ma anche «rifugi» (richiesta 49). Si vedono i posti della mappa
+// visibile e cambiano spostandola: cercare una categoria è come cercare la sua icona (proprietario, 31/12/2026).
 import { useEffect, useRef, useState, type RefObject } from 'react';
 import * as maplibregl from 'maplibre-gl';
 import { featureAt, featureCollection, OVERLAY, setOverlayData } from '../services/mainMap.ts';
+import { type Box, inBox, type KindView, screenAt } from '../services/kindPlaces.ts';
 import { kindImage, loadKindImages } from '../services/mapImages.ts';
 import type { POI } from '../types.ts';
 import { listKind } from '../utils/placeKind.ts';
 
-/** pois: dal più vicino a chi cerca. kind: il simbolo della categoria */
-export interface Found { label: string; kind: string; pois: POI[] }
+/** near: i più vicini a chi cerca. kind: il simbolo della categoria. inside: tutti quelli di un riquadro */
+export interface Found { label: string; kind: string; near: POI[]; inside: (box: Box) => Promise<KindView | null> }
+/** La parte di mappa che si vede */
+export const viewBox = (map: maplibregl.Map | null | undefined): Box | null => {
+  if (!map) return null;
+  const b = map.getBounds(), box: Box = { south: b.getSouth(), west: b.getWest(), north: b.getNorth(), east: b.getEast() }, bearing = map.getBearing(), pitch = map.getPitch();
+  if (!bearing && !pitch) return box;
+  const { clientWidth: width, clientHeight: height } = map.getContainer();
+  return { ...box, at: screenAt({ ...map.getCenter(), zoom: map.getZoom(), bearing, pitch, fov: map.getVerticalFieldOfView(), width, height }) };
+};
 /** Quanti dei più vicini stanno di sicuro nell'inquadratura */
 const IN_VIEW = 5;
 
@@ -15,27 +25,37 @@ export function useFoundOnMap(mapRef: RefObject<maplibregl.Map | null>, ready: b
   const [found, setFound] = useState<Found | null>(null);
   const byId = useRef(new Map<string, POI>());
   useEffect(() => {
-    byId.current = new Map((found?.pois ?? []).map((p): [string, POI] => [p.id, p]));
     const map = mapRef.current;
     if (!map || !ready) return;
-    let off = false;
-    const kinds = new Map<string, string>((found?.pois ?? []).map((p): [string, string] => [p.id, listKind(p)]));
-    void loadKindImages(map, [...new Set(kinds.values())]).catch(() => undefined).then(() => {
-      if (off) return;
-      setOverlayData(map, OVERLAY.found, featureCollection((found?.pois ?? []).map((p, order) => ({
+    let turn = 0;
+    const draw = async (pois: POI[], mine: number) => {
+      const kinds = new Map<string, string>(pois.map((p): [string, string] => [p.id, listKind(p)]));
+      await loadKindImages(map, [...new Set(kinds.values())]).catch(() => undefined);
+      if (mine !== turn) return;
+      byId.current = new Map(pois.map((p): [string, POI] => [p.id, p]));
+      setOverlayData(map, OVERLAY.found, featureCollection(pois.map((p, order) => ({
         type: 'Feature' as const, geometry: { type: 'Point' as const, coordinates: [p.coordinates.lng, p.coordinates.lat] },
         properties: { id: p.id, image: kindImage(kinds.get(p.id)!), order, name: p.name === p.categoryLabel ? '' : p.name },
       }))));
-    });
-    return () => { off = true; };
+    };
+    // Ogni spostamento supera quello prima: una risposta in ritardo non rimette i posti di dove si era
+    const load = async () => {
+      const mine = ++turn, box = found && viewBox(map), view = box ? await found.inside(box).catch(() => null) : null;
+      if (mine === turn) await draw(view?.pois ?? [], mine);
+    };
+    void load();
+    if (found) map.on('moveend', load);
+    return () => { turn = -1; map.off('moveend', load); };
   }, [found, ready, styleEpoch]);
 
   const show = (f: Found, from: { lat: number; lng: number }) => {
     setFound(f);
     const map = mapRef.current;
-    if (!map || !f.pois.length) return;
+    // Se nella mappa visibile ce n'è già qualcuno si resta lì; se no si va dai più vicini
+    const seen = viewBox(map);
+    if (!map || !f.near.length || (seen && f.near.some(p => inBox(seen, p.coordinates)))) return;
     const box = new maplibregl.LngLatBounds([from.lng, from.lat], [from.lng, from.lat]);
-    f.pois.slice(0, IN_VIEW).forEach(p => box.extend([p.coordinates.lng, p.coordinates.lat]));
+    f.near.slice(0, IN_VIEW).forEach(p => box.extend([p.coordinates.lng, p.coordinates.lat]));
     // Dopo che la ricerca e la tastiera si sono chiuse: prima l'altezza della mappa sarebbe sbagliata
     window.setTimeout(() => map.fitBounds(box, { padding: { top: 110, bottom: 110, left: 60, right: 60 }, maxZoom: 15, duration: 500 }), 450);
   };

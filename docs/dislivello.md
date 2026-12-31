@@ -6,7 +6,7 @@ Codice: `utils/climb.ts`, un solo calcolo per GPX caricati, tracce modificate e 
 2. **Media delle quote** da 20 m (pulite) a 150 m (molto rumorose), in proporzione. Partenza e arrivo restano esatti, i punti radi non si toccano.
 3. Un cambio tra salita e discesa conta solo da 3 m in su.
 
-Pianificatore: una quota del rilievo almeno ogni 25 m, fino a 1600 punti, senza i salti finti sotto le pareti e con le cime ufficiali (sotto), poi lo stesso calcolo. I tempi restano quelli della rete dei sentieri. Senza rilievo valgono salita e discesa scritte nella rete.
+Pianificatore: una quota del rilievo almeno ogni 25 m, fino a 1600 punti (dalla 1.17.0 fino a 8000 oltre i 30 km: i percorsi di più giorni tornavano a una quota ogni 60-80 m), senza i salti finti sotto le pareti e con le cime ufficiali (sotto), poi lo stesso calcolo. I tempi restano quelli della rete dei sentieri. Senza rilievo valgono salita e discesa scritte nella rete.
 
 Le tracce già salvate si correggono da sole all'apertura (`refreshClimb`).
 

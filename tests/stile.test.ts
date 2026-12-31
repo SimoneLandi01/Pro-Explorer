@@ -27,6 +27,11 @@ describe('stile unico', () => {
     expect(strays(new RegExp(`${START}((?:text|bg|border(?:-[tblr])?)-(?:orange|emerald|green)-\\d+(?:/\\d+)?)${END}`, 'g'), c => ok.includes(c.replace(/^border-[tblr]-/, 'border-')))).toEqual([]);
   });
 
+  it('nessun pulsante per «tutti», «nessuno» o «entrambi»: una scelta si spegne ritoccandola', () => {
+    // «Tutti»/«Nessuno» nei Filtri è un comando solo che cambia nome, non una scelta
+    expect(strays(/<Choice[^>]*label=(\{?['"`{][^>]*)/g, x => !/Tutt[ieo]['"`]|Nessun|Entramb|Spento|Senza |Indifferente|Qualsiasi/.test(x))).toEqual([]);
+    expect(strays(/\['?\w*'?, '((?:Tutt[ieo]|Entramb[ie]|Nessuno|Spento|Indifferente))'\]/g, () => false)).toEqual([]);
+  });
   it('una testata sola per le schede che si trascinano: barretta e zona di tocco stanno in SheetHeader', () => {
     expect(files.filter(f => /sheet-grip|data-sheet-handle/.test(readFileSync(f, 'utf8')))).toEqual(['components/PanelUi.tsx']);
     const ui = readFileSync('components/PanelUi.tsx', 'utf8');
