@@ -87,6 +87,24 @@ export interface HourlyForecast {
   windSpeed: number;
   /** Ora di buio: icona con la luna. */
   night: boolean;
+  /** null: il servizio non l'ha dato */
+  windGusts?: number | null;
+  freezingLevel?: number | null;
+  /** Neve fresca dell'ora, cm */
+  snowfall?: number | null;
+}
+
+/** Un giorno di previsione; oggi comincia dall'ora attuale */
+export interface DayForecast {
+  /** AAAA-MM-GG */
+  date: string;
+  min: number;
+  max: number;
+  /** Il tempo più brutto tra le 6 e le 21 */
+  conditionCode: number;
+  precipProb: number | null;
+  snowfall: number | null;
+  hours: HourlyForecast[];
 }
 
 export interface HourlyForecastData {

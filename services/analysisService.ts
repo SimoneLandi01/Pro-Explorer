@@ -1,5 +1,5 @@
 
-import { POI, Exposure, HourlyForecast } from '../types.ts';
+import { POI, Exposure, DayForecast, HourlyForecast } from '../types.ts';
 import { computeSolarTimes, isNightAt } from '../utils/geo.ts';
 import { aspectCross, aspectOf } from '../utils/aspect.ts';
 import { hourSky, weatherDescription } from '../utils/weatherText.ts';
@@ -40,6 +40,8 @@ export interface GeoAnalysis {
     description: string;
     night: boolean; // ora di buio: icona con la luna
     hourly: HourlyForecast[]; // New Hourly Data
+    /** I giorni della previsione, da oggi: con dati salvati sono quelli che restano */
+    days: DayForecast[];
     /** Solo per la previsione salvata (senza rete): quando è stata scaricata e, se è di un punto vicino, a che distanza. */
     savedAt?: number;
     savedKm?: number;
@@ -49,10 +51,12 @@ export interface GeoAnalysis {
 }
 
 // --- METEO SALVATO ---
-// Si salva la previsione oraria intera (3 giorni): senza rete si mostra il valore previsto per l'ora
+// Si salva la previsione oraria intera (FORECAST_DAYS giorni): senza rete si mostra il valore previsto per l'ora
 // attuale, non quello di quando è stata scaricata, e sempre con la data (savedAt).
 const CACHE_KEY = 'mountpro_geo_analysis_cache_v2';
 const OLD_CACHE_KEY = 'mountpro_geo_analysis_cache_v1'; // senza data né ore complete: si butta
+/** Scelta del proprietario, 31/12/2026 (docs/info-disponibili.md) */
+const FORECAST_DAYS = 7;
 const MAX_SAVED_POINTS = 40;
 const MAX_SAVED_KM = 5;        // oltre, il meteo di un altro punto non si usa
 const SAME_PLACE_KM = 0.15;    // forma del terreno e segnale valgono solo per lo stesso punto
@@ -126,17 +130,35 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
   const during = (key: string): number | null => h[key]?.[i + 1] ?? null;
   const at = (key: string): number | null => h[key]?.[i] ?? null; // mai 0: sembrerebbe un valore vero
 
+  const hour = (k: number, code: number): HourlyForecast => ({
+    time: h.time[k].split('T')[1].substring(0, 5),
+    temp: h.temperature_2m[k],
+    conditionCode: code,
+    precipProb: h.precipitation_probability[k + 1] ?? null,
+    windSpeed: h.wind_speed_10m[k],
+    night: isNightAt(lat, lng, new Date(h.time[k])),
+    windGusts: h.wind_gusts_10m?.[k + 1] ?? null,
+    freezingLevel: h.freezing_level_height?.[k] ?? null,
+    snowfall: h.snowfall?.[k + 1] ?? null,
+  });
   const hourly: HourlyForecast[] = [];
-  for (let k = i; k < Math.min(i + 24, h.time.length); k++) {
-    hourly.push({
-      time: h.time[k].split('T')[1].substring(0, 5),
-      temp: h.temperature_2m[k],
-      conditionCode: skyAt(k) ?? sky,
-      precipProb: h.precipitation_probability[k + 1] ?? null,
-      windSpeed: h.wind_speed_10m[k],
-      night: isNightAt(lat, lng, new Date(h.time[k])),
-    });
+  for (let k = i; k < Math.min(i + 24, h.time.length); k++) hourly.push(hour(k, skyAt(k) ?? sky));
+  // Giorni: solo ore con dati veri, le ultime della previsione possono mancare
+  const byDay = new Map<string, HourlyForecast[]>();
+  for (let k = i; k < h.time.length; k++) {
+    const code = skyAt(k), date = h.time[k].split('T')[0];
+    if (code !== null && h.temperature_2m[k] != null) byDay.set(date, [...(byDay.get(date) ?? []), hour(k, code)]);
   }
+  const most = (values: (number | null | undefined)[]) => { const v = values.filter((x): x is number => x != null); return v.length ? v : null; };
+  const days: DayForecast[] = [...byDay].map(([date, hours]) => {
+    const temps = hours.map(x => x.temp), light = hours.filter(x => x.time >= '06:00' && x.time <= '21:00');
+    const prob = most(hours.map(x => x.precipProb)), snow = most(hours.map(x => x.snowfall));
+    return {
+      date, hours, min: Math.min(...temps), max: Math.max(...temps),
+      conditionCode: Math.max(...(light.length ? light : hours).map(x => x.conditionCode)),
+      precipProb: prob && Math.max(...prob), snowfall: snow && snow.reduce((a, b) => a + b, 0),
+    };
+  });
   const sun = computeSolarTimes(lat, lng, now);
   return {
     temp: at('temperature_2m'),
@@ -161,6 +183,7 @@ export const weatherFromForecast = (forecast: { hourly: any; daily: any }, now: 
     night: isNightAt(lat, lng, now),
     description: weatherDescription(sky),
     hourly,
+    days,
   };
 };
 
@@ -179,7 +202,7 @@ const HOURLY_FIELDS = [
 
 // Un punto, oppure più punti separati da virgole: in quel caso la risposta è un elenco nello stesso ordine
 const forecastUrl = (lat: number | string, lng: number | string) =>
-  `${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=3&timezone=auto`;
+  `${WEATHER_API}?latitude=${lat}&longitude=${lng}&hourly=${HOURLY_FIELDS}&daily=uv_index_max&forecast_days=${FORECAST_DAYS}&timezone=auto`;
 const airUrl = (lat: number | string, lng: number | string) => `${AIR_QUALITY_API}?latitude=${lat}&longitude=${lng}&current=european_aqi`;
 
 // Al massimo 8 secondi: con poco segnale si passa ai dati salvati invece di restare in attesa

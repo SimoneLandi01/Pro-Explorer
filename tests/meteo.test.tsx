@@ -1,6 +1,7 @@
 // Richiesta 44, schermata Meteo: prima un'icona enorme spingeva in basso i dati, con sigle e inglese («Cop.», «AQI», «UV Index»)
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import WeatherDays from '../components/WeatherDays';
 import WeatherPanel from '../components/WeatherPanel';
 import { weatherFromForecast } from '../services/analysisService';
 import { cardWeather, iceRisk } from '../utils/mapPoint';
@@ -98,5 +99,28 @@ describe('disegno', () => {
     expect(loading).toContain('Cerco il meteo…'); expect(loading).not.toMatch(/Percepita|Altri valori/);
     const down = page({ areaWeatherInfo: null });
     expect(down).toMatch(/non risponde.*Riprova/); expect(down).not.toContain('Altri valori'); expect(down).toContain('Ore di luce');
+  });
+});
+
+describe('sette giorni (richiesta 51)', () => {
+  const N = 7 * 24, time = Array.from({ length: N }, (_, i) => `${i < 72 ? `2026-12-${29 + Math.floor(i / 24)}` : `2027-01-0${Math.floor(i / 24) - 2}`}T${String(i % 24).padStart(2, '0')}:00`);
+  const flat = (v: unknown) => Array(N).fill(v);
+  const h = { time, temperature_2m: time.map((_, i) => (i % 24) - 10), weather_code: time.map((_, i) => (i === 24 + 3 ? 95 : i === 48 + 12 ? 73 : 1)), precipitation_probability: time.map((_, i) => (i === 24 + 15 ? 60 : 10)),
+    wind_speed_10m: flat(10), wind_gusts_10m: flat(40), freezing_level_height: flat(1234), snowfall: time.map((_, i) => (i === 48 + 12 ? 2 : 0)) };
+  const w = weatherFromForecast({ hourly: h, daily }, NOW, 46.48, 11.77)!;
+  it('oggi da adesso, poi giorni interi: minima, massima, tempo del giorno, pioggia e neve', () => {
+    expect(w.days.map(d => d.hours.length)).toEqual([14, 24, 24, 24, 24, 24, 24]);
+    expect(w.hourly).toHaveLength(24);
+    expect(w.days[1]).toMatchObject({ date: '2026-12-30', min: -10, max: 13, conditionCode: 1, precipProb: 60, snowfall: 0 }); // il temporale delle 3 di notte non è il tempo del giorno
+    expect(w.days[2]).toMatchObject({ conditionCode: 73, snowfall: 2 });
+  });
+  it('ore senza dati in fondo: niente giorni inventati', () => {
+    const cut = weatherFromForecast({ hourly: { ...h, temperature_2m: h.temperature_2m.map((t, i) => (i < 100 ? t : null)) }, daily }, NOW, 46.48, 11.77)!;
+    expect(cut.days).toHaveLength(5); expect(cut.days[4].hours).toHaveLength(4);
+  });
+  it('«meno sicuro» dal quinto giorno, contato da quando la previsione è stata scaricata', () => {
+    const rows = (savedAt?: number) => renderToStaticMarkup(<WeatherDays days={w.days} savedAt={savedAt} />);
+    expect(rows().match(/meno sicuro/g)).toHaveLength(3); expect(rows(NOW.getTime() - 3 * 864e5).match(/meno sicuro/g)).toHaveLength(6);
+    expect(rows()).toMatch(/Oggi.*Domani.*neve 2 cm/);
   });
 });

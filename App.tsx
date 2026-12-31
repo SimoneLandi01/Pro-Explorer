@@ -242,6 +242,7 @@ import { buildGpx, MAX_WAYPOINTS, poiToGpxPoint, readGpxInfo, readWaypoints, tra
 import { cardPointToPoi, cleanGpxExtras, findWaypoint, isNearTrack, withAltitude } from './services/trackWaypoints.ts';
 import { ascentSeconds, climbAlong } from './utils/climb.ts';
 import SideMenu from './components/SideMenu.tsx';
+import type { SheetSize } from './hooks/useSheetDrag.ts';
 import PlannerBar, { PlannerPill, isPlannerSheet, type PlannerView } from './components/PlannerBar.tsx';
 import OfflineTag from './components/OfflineTag.tsx';
 import { agoText } from './components/SavedWeatherNote.tsx';
@@ -257,7 +258,7 @@ import { POI, POIType, Exposure, SignalStrength } from './types.ts';
 import { HomeBar } from './components/HomePicker.tsx';
 import { loadHome, saveHome, withinHome, type HomePlace } from './services/homePlace.ts';
 import { holdHeightUnderKeyboard } from './services/keyboardHeight.ts';
-import { getDistance, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
+import { getDistance, lineDistancePx, getDistanceFromPointToSegment, isPointNearPolyline, computeBearing, computeSolarTimes, isNightAt, computeCaiWalkingEstimate } from './utils/geo.ts';
 import { withPoi } from './utils/poiList.ts';
 import { matchesPoiFilter, otherFilterCount } from './utils/poiFilter';
 import { drinkableWaterNear } from './utils/nearWater.ts';
@@ -828,15 +829,12 @@ export default function App() {
   // Disegno del percorso sulla mappa (come Komoot): ogni tocco è una tappa agganciata ai sentieri
   const [isDrawingTour, setIsDrawingTour] = useState(false);
   const drawingTourRef = useRef(false);
+  const tapPlannerRef = useRef<(point: { x: number; y: number }) => boolean>(() => false);
   drawingTourRef.current = isDrawingTour;
   // Il pianificatore è un ambiente a sé: barra, menu ⋮ oppure pannello con tappe e profilo (components/PlannerBar.tsx)
   const [plannerView, setPlannerView] = useState<PlannerView>('bar');
-  const plannerViewRef = useRef(plannerView);
-  plannerViewRef.current = plannerView;
   /** Tappa toccata sulla mappa (id): la barra chiede cosa farne */
   const [pickedStop, setPickedStop] = useState<string | null>(null);
-  const pickedStopRef = useRef(pickedStop);
-  pickedStopRef.current = pickedStop;
   const [pickingHome, setPickingHome] = useState(false);
   const pickingHomeRef = useRef(pickingHome);
   /** Menu aperto, o chiuso proprio da questo tocco */
@@ -980,7 +978,11 @@ export default function App() {
     const altitude = await fetchAltitudeForCoordinate(lat, lng).catch(() => null);
     setTourWaypoints(prev => [{ id: 'gps-origin', name: 'La mia posizione', lat, lng, altitude, category: 'GPS' }, ...prev]);
   };
-  const plannerSheet = isPlannerSheet(plannerView);
+  // Altezza del pannello del pianificatore (hooks/useSheetDrag.ts). Coi giri trovati può restare ridotto: la mappa è libera
+  const [plannerSize, setPlannerSize] = useState<SheetSize>('mid');
+  const loopFolded = plannerView === 'loop' && plannerSize === 'low';
+  const plannerSheet = isPlannerSheet(plannerView) && !loopFolded;
+  useEffect(() => { if (plannerView === 'bar') setPlannerSize('mid'); }, [plannerView]);
   const startDrawingTourRef = useRef(startDrawingTour);
   startDrawingTourRef.current = startDrawingTour;
   // Posizione del mirino: al centro della mappa che si vede, tra il riquadro del tour in alto e la barra in basso
@@ -989,7 +991,7 @@ export default function App() {
   const [crossPos, setCrossPos] = useState<{ x: number; y: number; barTop: number } | null>(null);
   useEffect(() => {
     if (!mapWork) { setCrossPos(null); return; }
-    if (plannerSheet) return; // pannello su: il mirino è nascosto e torna dov'era
+    if (plannerSheet || loopFolded) return; // pannello su: il mirino è nascosto e torna dov'era
     const measure = () => {
       const r = mapRef.current?.getContainer().getBoundingClientRect();
       if (!r) return;
@@ -1006,7 +1008,7 @@ export default function App() {
     const t = window.setInterval(measure, 500);
     window.addEventListener('resize', measure);
     return () => { window.clearInterval(t); window.removeEventListener('resize', measure); };
-  }, [mapWork, pickingHome, plannerSheet]);
+  }, [mapWork, pickingHome, plannerSheet, loopFolded]);
   // «Proponi un giro»: parte dalla prima tappa, o dal punto sotto il mirino; i giri si vedono sulla mappa prima di sceglierne uno
   const [loopStart, setLoopStart] = useState<{ lat: number; lng: number; name: string } | null>(null);
   const [loopShown, setLoopShown] = useState<{ loops: LoopProposal[]; selected: number }>({ loops: [], selected: 0 });
@@ -1015,10 +1017,11 @@ export default function App() {
     if (!map || !r || (!first && !crossPos)) return;
     if (first) setLoopStart(first);
     else { const at = map.unproject([crossPos!.x - r.left, crossPos!.y - r.top]); setLoopStart({ lat: at.lat, lng: at.lng, name: '' }); }
-    setPickedStop(null); setPlannerView('loop');
+    setPickedStop(null); setPlannerView('loop'); setPlannerSize('full');
   };
   // Un giro alla volta in evidenza, tutti dentro la mappa che resta sopra il pannello
-  useEffect(() => {
+  const [loopTapped, setLoopTapped] = useState<{ index: number } | null>(null);
+  const fitLoops = () => {
     const map = mapRef.current, bar = document.querySelector('[data-cross-bar]')?.getBoundingClientRect();
     if (!map || !bar || !loopShown.loops.length) return;
     const r = map.getContainer().getBoundingClientRect(), beside = bar.right < r.left + r.width * 0.7;
@@ -1026,7 +1029,17 @@ export default function App() {
     viewBeforeSheetRef.current ??= { center: map.getCenter(), zoom: map.getZoom() };
     const box = loopShown.loops.flatMap(l => l.coords).reduce((b, [la, ln]) => b.extend([ln, la]), new maplibregl.LngLatBounds());
     map.fitBounds(box, { padding: { top: 72, right: 28, bottom: beside ? 24 : r.bottom - bar.top + 16, left: beside ? bar.right - r.left + 24 : 28 }, duration: 300 });
-  }, [loopShown.loops]);
+  };
+  // Dopo che il pannello ha finito di alzarsi o abbassarsi
+  useEffect(() => { if (!loopShown.loops.length) return; const t = setTimeout(fitLoops, 230); return () => clearTimeout(t); }, [loopShown.loops, plannerSize]);
+  /** Un tocco sulla mappa vicino a un giro lo sceglie */
+  const pickLoopAt = (point: { x: number; y: number }) => {
+    const map = mapRef.current;
+    if (!map) return;
+    const far = loopShown.loops.map(l => lineDistancePx(l.coords.map(([la, ln]) => map.project([ln, la])), point));
+    const best = far.indexOf(Math.min(...far));
+    if (best >= 0 && far[best] <= 24) setLoopTapped({ index: best });
+  };
   /** Giro scelto: chiuso il pannello, lo si inquadra tra l'avviso in alto e la barra bassa */
   const fitUsedLoop = (coords: [number, number][]) => setTimeout(() => {
     const map = mapRef.current, bar = document.querySelector('[data-cross-bar]')?.getBoundingClientRect();
@@ -1040,6 +1053,7 @@ export default function App() {
   useEffect(() => {
     const map = mapRef.current;
     if (!map || !isDrawingTour) { viewBeforeSheetRef.current = null; return; }
+    if (loopFolded) return; // i giri restano inquadrati
     if (!plannerSheet) {
       if (viewBeforeSheetRef.current) map.easeTo({ ...viewBeforeSheetRef.current, duration: 300 });
       viewBeforeSheetRef.current = null;
@@ -1051,7 +1065,7 @@ export default function App() {
     viewBeforeSheetRef.current = { center: map.getCenter(), zoom: map.getZoom() };
     const box = line.reduce((b, [la, ln]) => b.extend([ln, la]), new maplibregl.LngLatBounds());
     map.fitBounds(box, { padding: { top: 72, right: 28, bottom: beside ? 24 : r.bottom - bar.top + 16, left: beside ? bar.right - r.left + 24 : 28 }, maxZoom: map.getZoom(), duration: 300 });
-  }, [plannerSheet, isDrawingTour]);
+  }, [plannerSheet, loopFolded, isDrawingTour]);
   /** #root ha contain:layout: gli elementi «fixed» si misurano da lì (sotto la barra di stato), non dallo schermo. Difetto 83 */
   const rootRect = () => document.getElementById('root')!.getBoundingClientRect();
   /** Distanza del mirino dal centro della mappa: 0 se il mirino non c'è */
@@ -2411,12 +2425,12 @@ export default function App() {
     const map = mapRef.current;
     const poi = allPoisRef.current.find(p => p.id === id);
     if (!map || !poi) return;
-    openPoiCard(poi, map);
+    openPoiCard(poi, map, true);
   };
-  /** Tocco su un segnaposto: scheda in basso, uguale per tutti i punti. Mentre si disegna mette una tappa. */
-  const openPoiCard = (poi: POI, map: maplibregl.Map) => {
+  /** Tocco su un segnaposto: scheda in basso, uguale per tutti i punti. Mentre si disegna mette una tappa; tenendo premuto (held) apre la scheda. */
+  const openPoiCard = (poi: POI, map: maplibregl.Map, held = false) => {
     if (pickingHomeRef.current) return;
-    if (drawingTourRef.current) {
+    if (drawingTourRef.current && !held) {
       const { lat, lng } = poi.coordinates;
       appendTapStop({ id: newTapId(), name: poi.name || poi.type, lat, lng, altitude: poi.altitude > 0 ? poi.altitude : null }, poi.coordinates);
       return;
@@ -3824,7 +3838,7 @@ export default function App() {
             // Disegno del percorso: il tocco mette una tappa
             if (drawingTourRef.current) {
               // Menu, pannello o tappa scelta: il primo tocco li chiude e basta
-              if (plannerViewRef.current !== 'bar' || pickedStopRef.current) { setPlannerView('bar'); setPickedStop(null); return; }
+              if (tapPlannerRef.current(e.point)) return;
               addStopAtRef.current(e.point, true);
               return;
             }
@@ -4793,8 +4807,18 @@ export default function App() {
   // Quando si apre un pannello si aggiunge una voce; "Indietro" chiude il pannello più in alto.
   const isDetailOverlayOpen = isDetailPanelOpen && !!selectedPoi;
   /** Punto della scheda in basso, che venga dall'elenco o dalla mappa. null: scheda chiusa. */
-  const cardPoint = viewMode !== 'map' || isTrackPanelOpen || showSuggestions || isDrawingTour || isDetailOverlayOpen ? null
+  const cardPoint = viewMode !== 'map' || isTrackPanelOpen || showSuggestions || isDetailOverlayOpen ? null
     : selectedPoi ? poiToPoint(selectedPoi, geoAnalysis, isLoadingAnalysis) : inspectedLocation;
+  const closePointCard = () => { setPickingTargetOrigin(null); clearInspectedLocation(); setSelectedPoi(null); };
+  /** Tocco sulla mappa mentre si pianifica: con qualcosa di aperto lo chiude o lo riduce, e non mette tappe */
+  tapPlannerRef.current = point => {
+    if (cardPoint) closePointCard();
+    else if (loopFolded) pickLoopAt(point);
+    else if (plannerView === 'loop' && loopShown.loops.length) setPlannerSize('low');
+    else if (plannerView !== 'bar' || pickedStop) { setPlannerView('bar'); setPickedStop(null); }
+    else return false;
+    return true;
+  };
   // Scheda ridotta larga come lo schermo: i pulsanti della mappa le stanno sopra. Su schermi larghi resta a sinistra e non li tocca
   const aboveCard = !cardPoint || isInspectedExpanded ? '' : weatherOverlayActive ? 'bottom-[calc(var(--scheda-punto,0px)+148px)] sm:bottom-[190px]' : 'bottom-[calc(var(--scheda-punto,0px)+24px)] sm:bottom-6';
   // Goccia sul punto della mappa scelto: c'è finché c'è la sua scheda
@@ -4932,6 +4956,7 @@ export default function App() {
     if (pickingHome) { setPickingHome(false); return true; }
     if (offlineOpen) { setOfflineOpen(false); return true; }
     if (isDrawingTour && pickedStop) { setPickedStop(null); return true; }
+    if (isDrawingTour && plannerView === 'loop' && loopShown.loops.length && !loopFolded) { setPlannerSize('low'); return true; }
     if (isDrawingTour && plannerView !== 'bar') { setPlannerView('bar'); return true; }
     if (isDrawingTour) { closePlanner(); return true; }
     if (viewMode === 'list') { setViewMode('map'); return true; }
@@ -5057,12 +5082,12 @@ export default function App() {
       <main className="flex-1 relative h-full w-full">
         {/* Header Controls (senza z-index contenitore bloccante, così Ricerca z-7000 e Tour Planner z-4500 stanno sempre sopra ai tasti laterali z-2800) */}
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
-           <div data-map-work={mapWork || undefined} className={`relative ${offlineOpen ? 'z-[4600]' : 'z-[2900]'} has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-auto transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : ''}`}>
+           <div data-map-work={mapWork || undefined} className={`relative ${offlineOpen ? 'z-[4600]' : 'z-[2900]'} has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-none transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : '*:pointer-events-auto'}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} {pendingUpdate && viewMode === 'map' && <UpdateDot />} </button>
              <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
                <Search size={18}/>
              </button>
-             {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="flex-1" />}
+             {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="pointer-events-none! flex-1" />}
 
              {/* --- VISTA RICERCA A SCHERMO INTERO STILE OSMAND --- */}
              <SearchOverlay {...{ activeSuggestionIndex, allPois, clearRecentSearches, enrichPoiWithOsmAndMeta, favorites, fullScreenSearchInputRef, handleGlobalSearch, handleSuggestionClick, isGlobalSearching, isRemoteAutocompleteLoading, mapRef, mapViewState, recentSearchPois, searchCategoryFilter, searchOsmSubkindFilter, searchQuery, searchSortMode, searchSuggestions, setActiveSuggestionIndex, setSearchOsmSubkindFilter, setSearchQuery, setSearchSortMode, setShowSuggestions, setViewMode, showSuggestions, toggleWaypointInTour, tourWaypoints, userLocation }} />
@@ -5271,7 +5296,7 @@ export default function App() {
                  finirebbero sopra i pannelli dell'app */}
              <div ref={mapContainerRef} style={{ position: 'absolute', inset: 0, zIndex: 0 }} />
              {viewMode === 'map' && (
-                 <div data-map-left data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute left-2.5 ${cardPoint ? (isInspectedExpanded ? 'sm:left-[24rem]' : 'sm:left-[22rem]') : 'sm:left-4'} z-[2800] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+                 <div data-map-left data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute left-2.5 ${cardPoint ? (isInspectedExpanded ? 'sm:left-[24rem]' : 'sm:left-[22rem]') : 'sm:left-4'} z-[2800] flex flex-col items-start gap-2 transition-all duration-300 pointer-events-none ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
                    {!isDrawingTour && (
             <button
               type="button"
@@ -5317,8 +5342,10 @@ export default function App() {
              )}
 
              {/* Inspected Arbitrary Map Point Card - Minimale di default con espansione (z-3600 sempre sopra i tasti a destra z-2800); nascosta mentre è aperta la ricerca, che altrimenti copre */}
-             <InspectedPointCard {...{ walkSpeeds, gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, toggleWaypointInTour, weatherOverlayActive }}
-               onClose={() => { setPickingTargetOrigin(null); clearInspectedLocation(); setSelectedPoi(null); }}
+             <InspectedPointCard {...{ walkSpeeds, gpxPoint, point: cardPoint, poi: selectedPoi, mobileOperator: userSettings.mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleFavorite, toggleTarget, weatherOverlayActive }}
+               planning={isDrawingTour}
+               toggleWaypointInTour={(wp: TourWaypoint) => { toggleWaypointInTour(wp); if (isDrawingTour) closePointCard(); }}
+               onClose={closePointCard}
                openDetails={() => setIsDetailPanelOpen(true)}
                isFavorite={!!selectedPoi && favorites.has(selectedPoi.id)}
                isTarget={!!selectedPoi && targetLock?.id === selectedPoi.id}
@@ -5356,7 +5383,7 @@ export default function App() {
         <WeatherMapStrip visible={viewMode === 'map' && weatherOverlayActive && !isTrackPanelOpen && !isDrawingTour} {...radar} onClose={() => setWeatherOverlayActive(false)} />
 
         {viewMode === 'map' && (
-          <div data-map-side data-sopra-traccia={(isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded) || undefined} data-map-work={mapWork || undefined} style={mapWork && crossPos ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
+          <div data-map-side data-sopra-traccia={(isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded) || undefined} data-map-work={mapWork || undefined} style={mapWork && crossPos && !cardPoint ? { bottom: rootRect().bottom - crossPos.barTop + 10 } : undefined} className={`absolute right-2.5 sm:right-4 ${isLayersMenuOpen ? 'z-[4600]' : 'z-[2800]'} flex flex-col items-end gap-2 sm:gap-3 pointer-events-auto transition-all duration-300 ${hideSide ? hiddenCls : ''} ${isTrackPanelOpen && tracks.length > 0 && !isTrackPanelExpanded ? 'bottom-[calc(var(--scheda-traccia)+12px)]' : customAreaSelecting ? 'bottom-[215px]' : aboveCard || (weatherOverlayActive ? 'bottom-[190px]' : 'bottom-3 sm:bottom-6')}`}>
                    {/* Bussola, in cima alla colonna (scelta del proprietario, 30/12/2026): appare quando la mappa è ruotata e riporta il Nord in alto con animazione fluida */}
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
@@ -5430,7 +5457,7 @@ export default function App() {
       )}
 
       {pickingHome && <HomeBar onConfirm={confirmHome} onCancel={() => setPickingHome(false)} />}
-      {mapWork && viewMode === 'map' && crossPos && !plannerSheet && (() => {
+      {mapWork && viewMode === 'map' && crossPos && !plannerSheet && !loopFolded && !cardPoint && (() => {
         // Mirino fisso al centro della mappa visibile: con i guanti si sposta la mappa e si preme «Aggiungi»
         return (
           <div
@@ -5448,7 +5475,7 @@ export default function App() {
 
       {isDrawingTour && viewMode === 'map' && (
         <PlannerBar
-          view={plannerView} setView={v => { setPlannerView(v); setPickedStop(null); }}
+          view={plannerView} setView={v => { setPlannerView(v); setPickedStop(null); }} size={plannerSize} setSize={setPlannerSize} aside={!!cardPoint}
           stops={tourWaypoints} loop={tourLoopBack} route={computedTourRoute} computing={isComputingTour}
           profile={tourProfile} setProfile={setTourProfile} straight={drawStraight} setStraight={setDrawStraight} pace={tourPace} setPace={setTourPace}
           canUndo={tourHistoryLen > 0} place={drawPlace} onAddPlace={addDrawPlace} onDropPlace={() => setDrawPlace(null)}
@@ -5459,10 +5486,12 @@ export default function App() {
           }}
           onUndo={undoTourEdit} onReverse={reverseTourWaypoints} onOutAndBack={outAndBackTour} onToggleLoop={() => setTourLoopBack(v => !v)}
           onProposeLoop={openLoopFinder}
-          loopFinder={loopStart && (() => {
+          loopFound={loopShown.loops.length > 0}
+          loopFinder={(area, areaStyle) => {
+            if (!loopStart) return null;
             // La partenza è la prima tappa com'è adesso: si può spostare anche col pannello aperto; cambiate le tappe si ricomincia
             const { via, dropped } = loopVia(tourWaypoints), start = tourWaypoints[0] ?? loopStart;
-            return <LoopFinder key={tourWaypoints.map(w => `${w.id}:${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join('|')} pois={allPois} favorites={favorites} onProfilePoint={showProfilePointOnMap} from={start.name} start={start} through={via.map(w => w.name)} dropped={dropped}
+            return <LoopFinder area={area} areaStyle={areaStyle} size={plannerSize} onSize={setPlannerSize} tapped={loopTapped} key={tourWaypoints.map(w => `${w.id}:${w.lat.toFixed(5)},${w.lng.toFixed(5)}`).join('|')} pois={allPois} favorites={favorites} onProfilePoint={showProfilePointOnMap} from={start.name} start={start} through={via.map(w => w.name)} dropped={dropped}
               onPreview={(loops, selected) => setLoopShown({ loops, selected })}
               onSearch={async (form, skip) => {
                 const prefer = await loopWishes(start, form.peaks, form.huts);
@@ -5482,7 +5511,7 @@ export default function App() {
                 viewBeforeSheetRef.current = null; setPlannerView('bar'); fitUsedLoop(l.coords);
                 showToast(l.profile === tourProfile ? 'Giro pronto: puoi spostare le tappe' : `Giro pronto, con i sentieri «${l.profile === 'alpine' ? 'Alpinismo' : 'Escursionismo'}»`, { label: 'Annulla', run: () => { setTourWaypoints(before.stops); setTourLoopBack(before.loop); setTourProfile(before.profile); } });
               }} />;
-          })()}
+          }}
           onStartHere={userLocation && !tourWaypoints.some(w => w.id === 'gps-origin') ? startTourHere : undefined}
           onClear={clearTourPlanner} onExport={exportPlannedTourToGpx} onSave={promoteTourToActiveTrack} onClose={closePlanner} onSearch={openSearch}
           onMove={moveTourWaypoint} onRemove={removeTourWaypointAt} onToggleStraight={toggleLegStraight}

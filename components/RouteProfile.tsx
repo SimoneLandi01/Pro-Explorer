@@ -3,12 +3,12 @@
 // si leggono quota, km, pendenza, tempo dalla partenza e tipo di sentiero; il punto si vede anche sulla mappa.
 import { useEffect, useId, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { attrKind, attrSac, attrSurface, KIND_NAMES, SURFACE_NAMES } from '../services/trailGraph';
-import { profileData, FLOORS, floorRuns, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
+import { profileData, TERRAINS, terrainRuns, SLOPE_BANDS, slopeBand, type ProfilePoint } from '../services/elevationProfile';
 import { thinPlaces, type ProfilePlace } from '../services/profilePlaces.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
-import { percents, surfaceKm } from '../utils/tripPlan.ts';
+import { percents, terrainKm } from '../utils/tripPlan.ts';
 import { createCustomIcon } from '../services/mapIcons.ts';
-import { Choice } from './PanelUi.tsx';
+import { ArrowLeftRight } from 'lucide-react';
 
 export type { ProfilePoint };
 export interface ProfileSegment { fromKm: number; toKm: number; attr: number; ref: string }
@@ -19,7 +19,7 @@ interface Props {
   totalSeconds: number;
   /** Altezza del grafico (classe Tailwind). */
   heightClass?: string;
-  /** Traccia senza `segments`: cerca i sentieri che percorre, solo quando si sceglie «Fondo». Funzione stabile (useCallback). */
+  /** Traccia senza `segments`: cerca i sentieri che percorre, solo quando si sceglie «Terreno». Funzione stabile (useCallback). */
   findSegments?: () => Promise<ProfileSegment[] | null>;
   /** Punto scelto, se lo tiene chi usa il profilo: resta anche a dito staccato (serve a «Taglia»). */
   index?: number | null;
@@ -63,12 +63,12 @@ export default function RouteProfile({ points, segments: known, findSegments, to
   const moving = useRef<'index' | 'pair'>('index');
   const controlled = index !== undefined;
   const idx = controlled ? index : ownIdx;
-  // Colori per pendenza o per fondo: la scelta vale per tutti i profili che conoscono il fondo
+  // Colori per pendenza o per terreno: la scelta vale per tutti i profili che conoscono i sentieri
   const [found, setFound] = useState<{ by: unknown; segments: ProfileSegment[] | null } | null>(null);
   const segments = known ?? (found?.by === findSegments ? found?.segments ?? undefined : undefined);
-  const hasFloor = !compact && (!!findSegments || !!segments?.some(s => attrSurface(s.attr) > 0));
+  const hasFloor = !compact && (!!findSegments || !!segments?.length);
   const [byFloor, setByFloor] = useState(() => typeof localStorage !== 'undefined' && localStorage.getItem(COLORS_KEY) === 'fondo');
-  const floor = hasFloor && byFloor, bands: readonly { color: string }[] = floor ? FLOORS : SLOPE_BANDS;
+  const floor = hasFloor && byFloor, bands: readonly { color: string }[] = floor ? TERRAINS : SLOPE_BANDS;
   const missing = floor && !known, searching = missing && found?.by !== findSegments;
   useEffect(() => {
     if (!searching || !findSegments) return;
@@ -83,14 +83,14 @@ export default function RouteProfile({ points, segments: known, findSegments, to
     if (!data) return [];
     const x = (i: number) => ((points[i].dist / data.total) * W).toFixed(1);
     const y = (i: number) => (H - ((points[i].ele - data.lo) / (data.hi - data.lo)) * H).toFixed(1);
-    const runs = floor ? floorRuns(points, segments ?? []) : data.runs;
+    const runs = floor ? terrainRuns(points, segments ?? []) : data.runs;
     return runs.map(({ band, from, to }) => {
       let line = '';
       for (let i = from; i <= to; i++) line += `${i === from ? 'M' : 'L'}${x(i)},${y(i)}`;
       return { band, line, area: `${line}L${x(to)},${H}L${x(from)},${H}Z` };
     });
   }, [data, points, floor, segments]);
-  const floorPct = useMemo(() => { const f = floor && data ? surfaceKm(segments, data.total) : null; return f && percents([f.unknown, f.paved, f.dirt, f.rock]); }, [floor, segments, data]);
+  const floorPct = useMemo(() => { const f = floor && data ? terrainKm(segments, data.total) : null; return f && percents(f); }, [floor, segments, data]);
 
   const shown = useMemo(() => (data && places?.length ? thinPlaces(places, data.total * PLACE_GAP) : []), [data, places]);
 
@@ -169,6 +169,26 @@ export default function RouteProfile({ points, segments: known, findSegments, to
 
   return (
     <div className="select-none" data-profile>
+      {/* Riga sopra il grafico, sempre alta uguale: sotto, le dita coprivano la differenza tra i due punti (difetto 221) */}
+      <div className={`mb-1 flex items-center justify-between gap-2 whitespace-nowrap text-xs ${compact ? 'h-5' : 'h-6'}`}>
+        {span ? (
+          <div data-profile-span className="flex min-w-0 flex-1 items-center justify-between gap-2 font-bold text-white">
+            <span>{fmtKm(span.km)}</span>
+            <span className="text-orange-400">{span.climb ? `+${Math.round(span.climb.up)} m` : '–'}</span>
+            <span className="text-sky-400">{span.climb ? `-${Math.round(span.climb.down)} m` : '–'}</span>
+            <span>{fmtDuration(span.secs / 60)}</span>
+            <span><span className="font-normal text-zinc-400">media </span>{span.grade == null ? '–' : `${signed(span.grade)}%`}</span>
+          </div>
+        ) : (
+          <span className="min-w-0 truncate text-[11px] text-zinc-400">{compact ? `Un dito: dati del punto${onPair ? ' · due dita: confronto' : ''}` : `Quota ${Math.round(data.min)}–${Math.round(data.max)} m · tieni premuto`}</span>
+        )}
+        {hasFloor && !span && (
+          <button type="button" data-profile-colors data-tour="profile-colors" aria-label={`Colori del profilo: ${floor ? 'terreno' : 'pendenza'}. Cambia`} onClick={() => pickColors(!floor)}
+            className="relative flex h-6 shrink-0 items-center gap-1 rounded-full after:absolute after:-inset-2.5 after:content-[''] border border-zinc-700 bg-zinc-800 px-2 text-[11px] font-bold text-zinc-300">
+            {floor ? 'Terreno' : 'Pendenza'} <ArrowLeftRight size={11} className="text-zinc-500" />
+          </button>
+        )}
+      </div>
       <div
         className={`relative w-full overflow-hidden rounded-xl border border-zinc-800 bg-zinc-900/50 ${compact ? 'touch-none' : 'touch-pan-y'} ${heightClass}`}
         onPointerDown={press}
@@ -236,42 +256,18 @@ export default function RouteProfile({ points, segments: known, findSegments, to
               )}
             </div>
           </>
-        ) : !second && !shown.length && !compact && (
-          <div className="pointer-events-none absolute left-2 top-1 text-[11px] text-zinc-400">
-            Quota {Math.round(data.min)}–{Math.round(data.max)} m · tieni premuto
-          </div>
-        )}
+        ) : null}
       </div>
 
-      {span && (
-        <div data-profile-span className="mt-1 flex h-5 items-center justify-between gap-2 whitespace-nowrap text-xs font-bold text-white">
-          <span>{fmtKm(span.km)}</span>
-          <span className="text-orange-400">{span.climb ? `+${Math.round(span.climb.up)} m` : '–'}</span>
-          <span className="text-sky-400">{span.climb ? `-${Math.round(span.climb.down)} m` : '–'}</span>
-          <span>{fmtDuration(span.secs / 60)}</span>
-          <span><span className="font-normal text-zinc-400">media </span>{span.grade == null ? '–' : `${signed(span.grade)}%`}</span>
-        </div>
-      )}
-
-      {compact && !span && (
-        <div className="mt-1 h-5 text-center text-xs text-zinc-400">Un dito: dati del punto{onPair ? ' · due dita: confronto' : ''}</div>
-      )}
-
-      {hasFloor && (
-        <div data-profile-colors data-tour="profile-colors" role="radiogroup" aria-label="Colori del profilo" className="mt-2 grid grid-cols-2 gap-2">
-          <Choice label="Pendenza" on={!floor} onPick={() => pickColors(false)} />
-          <Choice label="Fondo" on={floor} onPick={() => pickColors(true)} />
-        </div>
-      )}
       {missing && !floorPct && (
-        <div data-floor-note role="status" className="mt-1 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Fondo non trovato: qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
+        <div data-floor-note role="status" className="mt-1 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
       )}
       {floorPct && (
         <div data-floor-legend className="mt-1 flex flex-wrap gap-x-3 text-[11px] text-zinc-400">
-          {[1, 2, 3, 0].filter(i => floorPct[i] > 0).map(i => (
+          {floorPct.map((_, i) => i).filter(i => floorPct[i] > 0).sort((a, b) => floorPct[b] - floorPct[a]).map(i => (
             <div key={i} className="flex items-center gap-1 whitespace-nowrap">
-              <span style={{ backgroundColor: FLOORS[i].color }} className="h-2 w-2 shrink-0 rounded-full" />
-              {FLOORS[i].label}<span className="text-zinc-500">{floorPct[i]}%</span>
+              <span style={{ backgroundColor: TERRAINS[i].color }} className="h-2 w-2 shrink-0 rounded-full" />
+              {TERRAINS[i].label}<span className="text-zinc-500">{floorPct[i]}%</span>
             </div>
           ))}
         </div>

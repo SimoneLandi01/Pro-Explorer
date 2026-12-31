@@ -44,6 +44,7 @@ describe('due punti a confronto', () => {
     const html = (index: number, pair: number) => renderToStaticMarkup(<RouteProfile points={pts} totalSeconds={7200} index={index} pair={pair} climb={climbBetween(pts.map(p => p.ele), pts.map(p => p.dist))} />);
     const text = html(100, 400).match(/data-profile-span.*?<\/div>/)![0].replace(/<[^>]+>/g, ' ');
     for (const s of ['3,0 km', '+300 m', '-0 m', '1 h', '+10%']) expect(text).toContain(s);
+    expect(html(100, 400).indexOf('data-profile-span')).toBeLessThan(html(100, 400).indexOf('<svg')); // sopra il grafico: sotto la coprono le dita (difetto 221)
     expect(html(400, 100).match(/data-profile-span.*?<\/div>/)![0]).toBe(html(100, 400).match(/data-profile-span.*?<\/div>/)![0]);
   });
   it('senza quote vere niente salita e niente pendenza inventate', () => {

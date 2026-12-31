@@ -1,4 +1,13 @@
 [
+  { "version": "1.13.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Meteo a 7 giorni: una riga per giorno, toccala per vederla ora per ora con vento, raffiche, zero termico e neve."],
+    ["nuovo", "Il pannello del pianificatore è largo come lo schermo e si trascina: ridotto, due terzi o tutto schermo."],
+    ["nuovo", "I giri proposti si riducono a una riga e si riaprono: la mappa resta libera, e un tocco su un giro grigio lo sceglie."],
+    ["nuovo", "Nel pianificatore tieni premuto sulla mappa per leggere la scheda di un punto, senza aggiungere una tappa."],
+    ["migliorato", "Il profilo si colora per pendenza o per terreno (sentiero, carrareccia, asfalto, roccia, ferrata): molto meno grigio di prima. Si cambia con un solo pulsantino."],
+    ["migliorato", "Con due dita sul profilo, la differenza tra i due punti si legge sopra il grafico e non sotto le dita."],
+    ["corretto", "La mappa risponde al tocco anche tra «Cerca» e «3D»."]
+  ] },
   { "version": "1.12.0", "date": "2026-12-31", "changes": [
     ["nuovo", "Nel pianificatore c'è «Dettagli»: ora di arrivo rispetto al tramonto, meteo quando passi, acqua e rifugi lungo il percorso con l'ora, e il fondo."],
     ["nuovo", "Percorsi di due giorni: tocca «Dormi qui» accanto a un rifugio o a un bivacco. Tappe, ore e meteo si dividono per giorno."],

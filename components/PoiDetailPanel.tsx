@@ -12,6 +12,7 @@ import { drinkableText, kindText, nameText } from '../utils/water.ts';
 import { fmtKm, fmtNum, itCardinal } from '../utils/poiText.ts';
 import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import HourlyStrip from './HourlyStrip.tsx';
+import WeatherDays from './WeatherDays.tsx';
 import { Action, Box, LINK, PANEL_TITLE, Value } from './PanelUi.tsx';
 import SignalBox from './SignalBox';
 import SiteLink from './SiteLink.tsx';
@@ -129,6 +130,7 @@ export default function PoiDetailPanel(props: PoiDetailPanelProps) {
                   <Value label="Zero termico">{fmtNum(w.freezingLevel, 0)}{w.freezingLevel != null && ' m'}</Value>
                 </dl>
                 {w.hourly?.length > 0 && <HourlyStrip hours={w.hourly} />}
+                {w.days?.length > 1 && <WeatherDays days={w.days} savedAt={w.savedAt} />}
               </>
             )}
           </WeatherNow>

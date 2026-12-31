@@ -46,6 +46,7 @@ const V40 = '1.9.40';
 const V41 = '1.10.0';
 const V42 = '1.11.0';
 const V43 = '1.12.0';
+const V44 = '1.13.0';
 
 const MAPS_MAIN: TourStep[] = [
   { id: 'maps', since: V13, target: 'layers', title: 'Mappe',
@@ -155,9 +156,9 @@ export const TOURS: Record<TourSection, TourStep[]> = {
     { id: 'planner.reorder', since: V41, title: 'Tappe e profilo',
       text: 'Trascina i puntini a sinistra di una tappa per cambiare l\'ordine, la X la toglie. Tra due tappe scegli se seguire i sentieri o andare in linea retta. Un tocco sul nome la mostra sulla mappa.' },
     { id: 'planner.profile-tab', since: V43, target: 'text:Profilo', title: 'Profilo',
-      text: 'Profilo con rifugi, cime e acqua lungo il percorso. Sotto scegli i colori: «Pendenza» o «Fondo» (asfalto, sterrato, roccia). Tieni premuto e scorri: un pallino rosso ti mostra il punto sulla mappa.' },
+      text: 'Profilo con rifugi, cime e acqua lungo il percorso. Il pulsantino in alto a destra cambia i colori: «Pendenza» o «Terreno» (asfalto, carrareccia, sentiero, roccia, ferrata). Tieni premuto e scorri: un pallino rosso ti mostra il punto sulla mappa.' },
     { id: 'planner.details', since: V43, target: 'text:Dettagli', title: 'Dettagli',
-      text: 'Scegli quando parti: leggi l\'arrivo rispetto al tramonto, il meteo quando passi, acqua e rifugi con l\'ora, e il fondo. «Dormi qui» accanto a un rifugio divide il percorso in due giorni.' },
+      text: 'Scegli quando parti: leggi l\'arrivo rispetto al tramonto, il meteo quando passi, acqua e rifugi con l\'ora, e il terreno. «Dormi qui» accanto a un rifugio divide il percorso in due giorni.' },
   ],
   card: [
     { id: 'card.drag', since: V, title: 'Scheda del punto',
@@ -182,6 +183,8 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   weather: [
     { id: 'weather.hourly', since: V, target: 'text:Ora per ora', title: 'Ora per ora',
       text: 'Cielo, temperatura e probabilità di pioggia delle prossime 24 ore: si scorre di lato. Vento, raffiche, zero termico e visibilità di adesso sono nel riquadro sopra.' },
+    { id: 'weather.days', since: V44, target: 'text:Prossimi giorni', title: 'Sette giorni',
+      text: 'Una riga per giorno: tempo, pioggia, neve, minima e massima. Toccane una per vederla ora per ora con vento, raffiche e zero termico. Dal quinto giorno la previsione è meno sicura.' },
     { id: 'weather.alerts', since: V37, target: 'weather-alerts', title: 'Avvisi di pericolo',
       text: 'Accendili per questo posto: ricevi una notifica se nelle prossime 24 ore arrivano temporali, vento forte, neve o altri pericoli, anche ad app chiusa.' },
     { id: 'weather.places', since: V25, target: 'weather-places', title: 'I tuoi posti',
@@ -191,9 +194,9 @@ export const TOURS: Record<TourSection, TourStep[]> = {
   ],
   track: [
     { id: 'track.compare', since: '1.9.7', target: 'track-compare', title: 'Confronta due punti',
-      text: 'Accende due punti sul profilo, da trascinare: sotto leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
-    { id: 'track.colors', since: V43, target: 'profile-colors', title: 'Tipo di profilo',
-      text: '«Pendenza» colora il profilo per quanto è ripido, «Fondo» per asfalto, sterrato o roccia. Il fondo viene dai sentieri della mappa Montagna scaricata: dove non è segnato resta grigio.' },
+      text: 'Accende due punti sul profilo, da trascinare: sopra il profilo leggi distanza, salita, discesa, tempo e pendenza media tra i due. Nella scheda ridotta basta appoggiare due dita sul profilo.' },
+    { id: 'track.colors', since: V43, target: 'profile-colors', title: 'Colori del profilo',
+      text: 'Un tocco cambia i colori: «Pendenza» per quanto è ripido, «Terreno» per asfalto, carrareccia, sentiero, roccia o ferrata. Il terreno viene dai sentieri della mappa Montagna scaricata: fuori sentiero resta grigio.' },
     { id: 'track.places', since: '1.9.7', target: 'track-places', title: 'Punti sul percorso',
       text: 'Mostra cime, passi, rifugi, bivacchi e acqua entro 100 metri dalla traccia, sul profilo e sulla mappa. Funziona anche senza rete. Passa il dito sul profilo vicino a un simbolo per leggerne il nome.' },
     { id: 'track.follow', since: V37, target: 'track-follow', title: 'Segui un percorso',
@@ -218,6 +221,10 @@ export const TOURS: Record<TourSection, TourStep[]> = {
       text: 'Tocca la linea verde per aggiungere una tappa in mezzo a quel tratto. Tieni il dito su un numero e trascinalo: vedi subito il percorso nuovo, con quello di prima in grigio. Un tocco sul numero permette di toglierla.' },
     { id: 'draw.sheet', since: V41, target: 'draw-bar', title: 'Tappe e profilo',
       text: 'Qui leggi distanza, tempo, salita e discesa. Tocca questa riga o tirala su per l\'elenco delle tappe e il profilo.' },
+    { id: 'draw.sizes', since: V44, target: 'draw-bar', title: 'Pannello a più altezze',
+      text: 'Trascina la riga in alto del pannello: si ferma a due terzi o a tutto schermo, e giù si riduce. Anche i giri proposti si riducono a una riga: la mappa resta libera e un tocco su un giro grigio lo sceglie.' },
+    { id: 'draw.hold', since: V44, title: 'Informazioni su un punto',
+      text: 'Un tocco sulla mappa aggiunge una tappa. Tenendo premuto si apre invece la scheda del punto, con quota e meteo: «Tappa» lo aggiunge al percorso.' },
     { id: 'draw.loop', since: V42, target: 'draw-menu', title: 'Proponi un giro',
       text: 'Nei tre puntini: scegli quanto lungo, quanta salita o quante ore, e l\'app cerca tre giri ad anello dalla prima tappa o dal mirino, anche senza rete. Li vedi sulla mappa prima di sceglierne uno.' },
     { id: 'draw.menu', since: V41, target: 'draw-menu', title: 'Altri comandi',

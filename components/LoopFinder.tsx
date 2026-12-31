@@ -1,14 +1,15 @@
 // «Proponi un giro»: richiesta e tre giri a confronto, dentro il pannello del pianificatore (docs/gruppo-6-pianificatore.md, passo 2).
 import { getDistance } from '../utils/geo';
-import { useEffect, useRef, useState } from 'react';
-import { Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import type { LoopAnswer, LoopProposal } from '../services/loopGenerator.ts';
 import type { ComputedTourRoute } from '../services/osmService.ts';
 import { useRoutePlaces, useRoutePoints } from '../hooks/useRoutePlaces.ts';
+import type { SheetSize } from '../hooks/useSheetDrag.ts';
 import type { POI } from '../types.ts';
 import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import { loadLoopForm, LOOP_GOALS, saveLoopForm, toggleGoal, type LoopForm } from '../utils/loopForm.ts';
-import { Choice, SECTION_TITLE } from './PanelUi.tsx';
+import { Choice, ICON_BUTTON, SECTION_TITLE } from './PanelUi.tsx';
 import RouteProfile, { type ProfilePoint } from './RouteProfile.tsx';
 import SafeRange from './SafeRange.tsx';
 
@@ -31,6 +32,14 @@ export interface LoopFinderProps {
   pois?: POI[];
   favorites?: Set<string>;
   onProfilePoint?: (p: ProfilePoint | null) => void;
+  /** Altezza del pannello: trovati i giri si abbassa per far vedere la mappa, «Cambia» lo riapre tutto */
+  size?: SheetSize;
+  onSize?: (s: SheetSize) => void;
+  /** La parte che cambia altezza (hooks/useSheetDrag.ts) */
+  area?: Ref<HTMLDivElement>;
+  areaStyle?: CSSProperties;
+  /** Giro toccato sulla mappa */
+  tapped?: { index: number } | null;
 }
 
 /** Giro con il percorso già rifatto dal pianificatore: da lì viene il profilo */
@@ -45,7 +54,7 @@ const SIDES = [[null, 'Tutte'], [0, 'Nord'], [90, 'Est'], [180, 'Sud'], [270, 'O
 export function whyText(a: LoopAnswer | null, through: string[], from = ' '): string {
   if (!a) return 'Per cercare giri serve la mappa Montagna: scaricala da Impostazioni › Mappe offline.';
   if (a.loops.length) return '';
-  if (a.why === 'no-trail') return `Qui vicino non ci sono sentieri: ${from ? 'sposta la partenza' : 'premi «Alla mappa», sposta la mappa e riprova'}.`;
+  if (a.why === 'no-trail') return `Qui vicino non ci sono sentieri: ${from ? 'sposta la partenza' : 'chiudi con la X, sposta la mappa e riprova'}.`;
   if (a.why === 'isolated') return 'Dalla partenza i sentieri non portano lontano con questa difficoltà: spostala o alza la difficoltà massima.';
   if (a.why === 'via-too-far') {
     const names = (a.unreachableVia ?? []).map(i => through[i]).filter(Boolean);
@@ -70,7 +79,7 @@ export function loopNotes(l: LoopProposal, start?: { lat: number; lng: number })
   ].filter(Boolean);
 }
 
-export default function LoopFinder({ from, start, through, dropped = 0, onSearch, onPreview, onUse, pois = NO_POIS, favorites, onProfilePoint }: LoopFinderProps) {
+export default function LoopFinder({ from, start, through, dropped = 0, onSearch, onPreview, onUse, pois = NO_POIS, favorites, onProfilePoint, size = 'mid', onSize, area, areaStyle, tapped }: LoopFinderProps) {
   const [form, setForm] = useState<LoopForm>(loadLoopForm);
   const [answer, setAnswer] = useState<LoopAnswer | null | undefined>(undefined);
   const [selected, setSelected] = useState(0);
@@ -87,6 +96,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
   const shown = loops[Math.min(selected, loops.length - 1)]?.route, points = useRoutePoints(shown), places = useRoutePlaces(points, pois);
   useEffect(() => { preview.current(loops, selected); }, [answer, selected]);
   useEffect(() => () => { turn.current++; preview.current([], 0); }, []);
+  useEffect(() => { if (tapped) setSelected(tapped.index); }, [tapped]);
 
   const search = async (more: boolean) => {
     const mine = ++turn.current;
@@ -98,12 +108,14 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
     setBusy(false);
     if (more && !a?.loops.length) { setNoMore(true); return; } // si tengono quelli già trovati
     setAnswer(a); setSelected(0);
+    if (a?.loops.length && size !== 'low') onSize?.('mid');
   };
 
   if (loops.length) {
-    const picked = loops[Math.min(selected, loops.length - 1)];
+    const at = Math.min(selected, loops.length - 1), picked = loops[at], step = (n: number) => setSelected((at + n + loops.length) % loops.length);
     return (
-      <div data-loop-results>
+      <>
+      <div data-planner-scroll data-loop-results ref={area} style={areaStyle} className="mb-2 overflow-y-auto overscroll-contain">
         <div role="radiogroup" aria-label="Giri proposti" className="space-y-2">
           {loops.map((l, i) => {
             const notes = loopNotes(l, start);
@@ -121,18 +133,32 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
         </div>
         {shown && <div data-loop-profile className="mt-2"><RouteProfile key={loops[selected]?.key} points={shown.points} segments={shown.segments} totalSeconds={shown.stats.totalTimeSeconds} heightClass="h-24" onHover={onProfilePoint} places={places} favorites={favorites} /></div>}
         {noMore ? <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">Non ce ne sono altri così da qui.</p> : loops.length < 3 && <p data-loop-few className="mt-2 text-xs leading-snug text-zinc-400">{seen.current.length > loops.length ? 'Altri così da qui non ce ne sono. Con «Cambia» e una nuova ricerca tornano i primi.' : <>{loops.length === 1 ? 'Da qui trovo solo questo' : 'Da qui trovo solo questi'}: per averne altri cambia misura, difficoltà o partenza.</>}</p>}
-        <div className="mt-2 grid grid-cols-3 gap-2 pb-1">
-          <Choice role="switch" label="Cambia" on={false} onPick={() => { turn.current++; setBusy(false); setAnswer(undefined); }} />
+      </div>
+        {/* Pannello ridotto: un giro alla volta, con la mappa libera */}
+        {size === 'low' && (
+          <div data-loop-pager className="mb-2 flex items-center gap-1">
+            <button type="button" aria-label="Giro prima" disabled={loops.length < 2} onClick={() => step(-1)} className={`${ICON_BUTTON} -ml-2 text-zinc-200 disabled:opacity-30`}><ChevronLeft size={22} /></button>
+            <button type="button" onClick={() => onSize?.('mid')} aria-label={`Giro ${at + 1} di ${loops.length}, apri il confronto`} className="min-h-11 min-w-0 flex-1">
+              <span className="flex items-center justify-between gap-2 whitespace-nowrap text-[13px] font-bold text-zinc-100">
+                <span className="text-zinc-400">{at + 1}/{loops.length}</span><span>{fmtNum(picked.lengthM / 1000, 1)} km</span><span>{fmtDuration(picked.seconds / 60)}</span><span className="text-orange-400">↑ {Math.round(picked.upM)} m</span><span>{picked.maxSac ? `T${picked.maxSac}` : 'T?'}</span>
+              </span>
+            </button>
+            <button type="button" aria-label="Giro dopo" disabled={loops.length < 2} onClick={() => step(1)} className={`${ICON_BUTTON} -mr-2 text-zinc-200 disabled:opacity-30`}><ChevronRight size={22} /></button>
+          </div>
+        )}
+        <div className="grid grid-cols-3 gap-2">
+          <Choice role="switch" label="Cambia" on={false} onPick={() => { turn.current++; setBusy(false); setAnswer(undefined); onSize?.('full'); }} />
           <button type="button" disabled={busy} onClick={() => void search(true)} className="touch min-h-9 rounded-xl border border-zinc-700 text-xs font-bold text-zinc-300">{busy ? 'Cerco…' : 'Altri giri'}</button>
           <button type="button" data-loop-use onClick={() => onUse(picked)} className="touch min-h-9 rounded-xl border border-emerald-500 bg-emerald-700 text-xs font-bold text-white">Usa questo</button>
         </div>
-      </div>
+      </>
     );
   }
 
   const why = answer === undefined ? '' : whyText(answer, through, from);
   return (
-    <div data-loop-form className="space-y-3 pb-1">
+    <>
+    <div data-planner-scroll data-loop-form ref={area} style={areaStyle} className="mb-2 space-y-3 overflow-y-auto overscroll-contain pb-1">
       <p className="text-sm leading-snug text-zinc-300">{from ? <>Da <b className="text-zinc-100">{from}</b></> : <>Dal punto <b className="text-zinc-100">«Partenza»</b> sulla mappa</>}{through.length > 0 && <>, passando da <b className="text-zinc-100">{through.join(', ')}</b></>}. Si torna alla partenza.{dropped > 0 && ` Al massimo ${through.length} tappe: le altre ${dropped} non contano.`}</p>
       <div>
         <p className={`${SECTION_TITLE} mb-1.5`}>Quanto lungo: una misura, o due insieme</p>
@@ -164,10 +190,11 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
           <Choice role="switch" label="Ferrate" on={form.ferrata} onPick={() => change({ ferrata: !form.ferrata })} />
         </div>
       </div>
-      {why && <p data-loop-why className="text-xs leading-snug text-amber-300">{why}</p>}
+    </div>
+      {why && <p data-loop-why className="mb-2 text-xs leading-snug text-amber-300">{why}</p>}
       <button type="button" data-loop-search disabled={busy} onClick={() => void search(false)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-sm font-bold text-white active:bg-emerald-800 disabled:bg-zinc-800 disabled:text-zinc-400">
         {busy ? <><Loader2 size={17} className="animate-spin" /> Cerco sui sentieri…</> : 'Cerca tre giri'}
       </button>
-    </div>
+    </>
   );
 }

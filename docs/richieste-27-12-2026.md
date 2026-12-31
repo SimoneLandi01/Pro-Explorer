@@ -52,11 +52,18 @@ Una riga per richiesta, con il gruppo del piano (`docs/stato-lavori.md`, «Piano
 | 46 | Mappa online uguale all'offline, con qualcosa in più quando c'è rete | 7 | **fatto, 1.9.39 e APK 1.1.10** |
 | 47 | Mappa Montagna divisa: ognuno sceglie quanto tenere sul telefono | 7 | **fatto, 1.9.40 e APK 1.1.11** |
 | 48 | Giri in tenda: guardare bene la mappa per capire dove si può piantare la tenda. «Una cosa complessa e da fare con calma». Guardare i servizi e le app che li segnalano già; aggiungerli anche nei Filtri | 8 | da fare, dopo la 32 (`docs/gruppo-8-tenda.md`) |
-| 49 | 30/12/2026: «Categoria di ricerca, le icone cambiano in base al tipo. Se cerco bagno deve apparire nella ricerca la categoria bagno che mi mostra tutti i bagni» | 6 | da fare |
+| 49 | 30/12/2026: «Categoria di ricerca, le icone cambiano in base al tipo. Se cerco bagno deve apparire nella ricerca la categoria bagno che mi mostra tutti i bagni» | 6 | da fare: scelta la misura **Tutto** (31/12/2026) |
 | 50 | 30/12/2026: «In tour, punti lungo percorso sul profilo altimetrico, anche in giro proposto» | 6 | fatto con la 1.12.0 |
-| 51 | 30/12/2026: «Più giorni meteo» (oggi la scheda Meteo ne ha 3) | 6 | da fare |
+| 51 | 30/12/2026: «Più giorni meteo» (oggi la scheda Meteo ne ha 3) | 6 | fatto con la 1.13.0: «Prossimi giorni» nel Meteo e nella scheda del punto |
 | 52 | 30/12/2026: «Preferiti in mappa non funziona» | 6 | fatto con la 1.12.0: difetto 217, trovato nel codice e provato sul telefono (scenario `preferiti`). Da confermare dal proprietario che era questo |
 | 53 | 30/12/2026: «Anche colori profilo per tipo di terreno» | 6 | fatto con la 1.12.0: «Pendenza» o «Fondo» al posto di «Colori: sì/no» (scelta del proprietario, 30/12/2026), anche per i GPX importati |
+| 54 | 31/12/2026: «Tra tasto cerca e 3D non funziona touch per la mappa» | 6 | fatto con la 1.13.0 (difetto 222) |
+| 55 | 31/12/2026: «In proponi giro, se abbasso le tre proposte si chiude completamente, occupa molto spazio, non vedi bene la mappa: basta poterla rimpicciolire e riaprire. Tutta l'app deve essere più sfruttabile: chiudo, riapro pagine, finestre, menù. Nel settaggio proponi giro va bene anche tutto lo schermo. In planner il popup meglio largo come lo schermo, poi espanderlo a 2/3 in altezza e se voglio tutto lo schermo: pagine più dinamiche» | 6 | fatto con la 1.13.0 per pianificatore e giri (ridotto, due terzi, tutto schermo); da fare lo stesso per scheda della traccia e scheda del punto |
+| 56 | 31/12/2026: «Il fondo del profilo non funziona molto bene» | 6 | fatto con la 1.13.0: ora «Terreno» (difetto 220) |
+| 57 | 31/12/2026: «In planner se tengo premuto non vedo le info del punto selezionato: per le tappe basta il singolo clic, se tengo premuto posso vedere i punti mappa» | 6 | fatto con la 1.13.0 (difetto 223) |
+| 58 | 31/12/2026: rivedere insieme regole e blocchi che non lasciano lavorare al meglio. «Dobbiamo cercare di avere un'app unica e meglio delle altre app» | 6 | da fare |
+| 59 | 31/12/2026: «Quando uso due dita nel profilo, i valori delta stando sotto non si vedono: meglio sopra il profilo» | 6 | fatto con la 1.13.0 (difetto 221) |
+| 60 | 31/12/2026: «Per pendenza o fondo ti avevo detto di sostituire il vecchio piccolo pulsante, tu ne hai fatti due e grandi. Queste cose devono essere più minimali» | 6 | fatto con la 1.13.0: un solo pulsantino sopra il profilo |
 
 ## Cosa mostravano le schermate (le immagini non sono salvate)
 

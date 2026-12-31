@@ -44,7 +44,7 @@ describe('quello che si legge', () => {
   it('senza giri dice perché e che cosa fare', () => {
     expect(whyText(null, [])).toMatch(/scaricala da Impostazioni › Mappe offline/);
     expect(whyText(answer({ why: 'no-trail' }), [])).toMatch(/sposta la partenza/);
-    expect(whyText(answer({ why: 'no-trail' }), [], '')).toMatch(/«Alla mappa», sposta la mappa/);
+    expect(whyText(answer({ why: 'no-trail' }), [], '')).toMatch(/chiudi con la X, sposta la mappa/);
     expect(whyText(answer({ why: 'via-too-far', unreachableVia: [1] }), ['Uno', 'Due'])).toMatch(/^Due: è lontana dai sentieri/);
     expect(whyText(answer({ why: 'nothing', minimum: { km: 14.25, hours: 5.5 } }), ['Uno'])).toMatch(/14,3 km, 5 h 30 min|14,2 km, 5 h 30 min/);
     expect(whyText(answer({ loops: [loop({})] }), [])).toBe('');

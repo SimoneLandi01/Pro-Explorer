@@ -1,6 +1,6 @@
 // Giornata sul percorso: a che ora si passa da ogni punto, una notte in mezzo, fondo e rifornimenti (richiesta 32, passo 3).
 // Un calcolo solo per il pianificatore e per i percorsi salvati, così le ore non cambiano dopo «Salva».
-import { attrSurface } from '../services/trailGraph.ts';
+import { TERRAINS, terrainOf } from '../services/elevationProfile.ts';
 import { longestGap, type Stretch } from '../services/trackFacts.ts';
 import { smoothAlong } from './climb.ts';
 import { getDistance } from './geo.ts';
@@ -125,13 +125,13 @@ export function tripChecks(points: Line, clock: number[], days: TripDay[]): Trip
   });
 }
 
-/** Km per tipo di fondo. Quello che la mappa non dice, pezzi fuori sentiero compresi, sta in `unknown` */
-export function surfaceKm(segments: { fromKm: number; toKm: number; attr: number }[] | undefined, totalKm: number): { paved: number; dirt: number; rock: number; unknown: number } | null {
+/** Km per tipo di terreno, nell'ordine di TERRAINS. Quello che non sta su un sentiero della mappa è «fuori sentiero» */
+export function terrainKm(segments: { fromKm: number; toKm: number; attr: number }[] | undefined, totalKm: number): number[] | null {
   if (!segments?.length || !(totalKm > 0)) return null;
-  const km = [0, 0, 0, 0];
-  for (const s of segments) km[attrSurface(s.attr)] += Math.max(0, s.toKm - s.fromKm);
-  const known = km[1] + km[2] + km[3], k = known > totalKm ? totalKm / known : 1;
-  return { paved: km[1] * k, dirt: km[2] * k, rock: km[3] * k, unknown: Math.max(0, totalKm - known * k) };
+  const km = TERRAINS.map(() => 0);
+  for (const s of segments) km[terrainOf(s.attr)] += Math.max(0, s.toKm - s.fromKm);
+  const known = km.reduce((a, b) => a + b, 0), k = known > totalKm ? totalKm / known : 1;
+  return km.map((v, i) => (i ? v * k : Math.max(0, totalKm - known * k)));
 }
 
 /** Percentuali intere che sommano a 100: arrotondate una per una farebbero 99 o 101 */

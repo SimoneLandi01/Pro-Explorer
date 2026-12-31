@@ -30,6 +30,17 @@ export const getDistanceFromPointToSegment = (p: any, v: any, w: any) => {
   return R * c;
 };
 
+/** Distanza in pixel di un punto dello schermo da una linea già proiettata */
+export const lineDistancePx = (line: { x: number; y: number }[], p: { x: number; y: number }) => {
+  let best = Infinity;
+  for (let i = 1; i < line.length; i++) {
+    const a = line[i - 1], dx = line[i].x - a.x, dy = line[i].y - a.y, l2 = dx * dx + dy * dy;
+    const f = l2 ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / l2)) : 0;
+    best = Math.min(best, Math.hypot(p.x - a.x - dx * f, p.y - a.y - dy * f));
+  }
+  return best;
+};
+
 export const isPointNearPolyline = (point: any, polyline: any[], maxDistKm: number) => {
   if (polyline.length === 0) return false;
   if (Math.abs(point.lat - polyline[0][0]) > 1 && Math.abs(point.lng - polyline[0][1]) > 1) return false; 

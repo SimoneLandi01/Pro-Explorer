@@ -8,6 +8,7 @@ import { airLevel, uvLevel } from '../utils/weatherText.ts';
 import HourlyStrip from './HourlyStrip.tsx';
 import { Box, CloseButton, LINK, PANEL_TITLE, Value } from './PanelUi.tsx';
 import SiteLink from './SiteLink.tsx';
+import WeatherDays from './WeatherDays.tsx';
 import WeatherNow, { DaylightBox } from './WeatherNow.tsx';
 import WeatherPlaces from './WeatherPlaces.tsx';
 
@@ -64,6 +65,7 @@ export default function WeatherPanel(props: WeatherPanelProps) {
         {w && (
           <>
             {w.hourly?.length > 0 && <Box title="Ora per ora"><HourlyStrip hours={w.hourly} /></Box>}
+            {w.days?.length > 1 && <Box title="Prossimi giorni"><div key={`${lat},${lng}`}><WeatherDays days={w.days} savedAt={w.savedAt} /></div></Box>}
             <Box title="Altri valori">
               <dl className={DATA}>
                 <Value label="Umidità">{num(w.humidity, '%')}</Value>

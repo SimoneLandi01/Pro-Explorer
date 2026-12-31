@@ -111,7 +111,7 @@ Oggi i bagni sono solo disegnati sulla mappa Montagna: non hanno nome e la ricer
 | **Completa (consigliata)** | anche farmacie (2.423), bancomat e banche (4.415), alimentari (5.114), stazioni dei treni (376), funivie (3.406 stazioni), uffici turistici (581), defibrillatori (2.064) |
 | Tutto | anche fermate dell'autobus (32.446), benzinai (3.626), ricarica auto (2.781), ospedali (368), negozi di sport (898) |
 
-Ogni categoria con la sua icona, la stessa sulla mappa, nella ricerca e nella scheda. **Scelta del proprietario: da chiedere.**
+Ogni categoria con la sua icona, la stessa sulla mappa, nella ricerca e nella scheda. **Scelta del proprietario (31/12/2026): Tutto.**
 
 ## Più giorni di meteo (richiesta 51, misura del 30/12/2026)
 
@@ -123,4 +123,4 @@ La scheda Meteo scarica 3 giorni e mostra le prossime 24 ore. Open-Meteo ne dà 
 | **Completa (consigliata)** | 7 giorni; toccandone uno si apre ora per ora con vento, zero termico e neve. Dal quinto giorno la scritta «meno sicuro» |
 | Tutto | 16 giorni, con gli ultimi solo come tendenza |
 
-**Scelta del proprietario: da chiedere.**
+**Scelta del proprietario (31/12/2026): 7 giorni**, cioè la misura Completa.

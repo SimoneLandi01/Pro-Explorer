@@ -2,7 +2,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ComputedTourRoute, TourWaypoint } from '../services/osmService';
-import { floorRuns, trailSegments } from '../services/elevationProfile';
+import { terrainOf, terrainRuns, trailSegments } from '../services/elevationProfile';
 import RouteProfile from '../components/RouteProfile';
 import { plannedDeparture } from '../services/departure';
 import { readForecast, weatherAlerts, weatherAlong, type Check } from '../services/routeWeather';
@@ -10,7 +10,7 @@ import type { LoadedTrack } from '../services/trackTypes';
 import { POIType, type POI } from '../types';
 import { lineKey } from '../utils/routeMarks';
 import { outAndBack, placeStop } from '../utils/tourStops';
-import { hutAt, legMarks, nightAt, nightOf, passageAt, percents, sameLine, setNight, surfaceKm, trackNight, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan';
+import { hutAt, legMarks, nightAt, nightOf, passageAt, percents, sameLine, setNight, terrainKm, trackNight, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan';
 
 const stop = (name: string, lat = 46.48, lng = 11.8): TourWaypoint => ({ id: name, name, lat, lng, altitude: null });
 const ABC = [stop('A'), stop('B', 46.5), stop('C', 46.52)];
@@ -102,10 +102,10 @@ describe('percorso salvato', () => {
 
 describe('fondo e acqua', () => {
   const attr = (surface: number) => surface << 6;
-  it('quello che la mappa non dice resta «non indicato», pezzi fuori sentiero compresi', () => {
-    const f = surfaceKm([{ fromKm: 0, toKm: 2, attr: attr(1) }, { fromKm: 2, toKm: 5, attr: attr(2) }, { fromKm: 5, toKm: 6, attr: attr(0) }], 10)!;
-    expect(f).toEqual({ paved: 2, dirt: 3, rock: 0, unknown: 5 });
-    expect(surfaceKm(undefined, 10)).toBeNull();
+  it('il terreno si conosce anche dove il fondo manca (difetto 220); fuori dai sentieri si dice', () => {
+    expect([0, 1, 2, 3, 4, attr(1), attr(3), attr(2), 1 | attr(1), 4 | attr(3)].map(terrainOf)).toEqual([3, 2, 2, 2, 5, 1, 4, 3, 1, 5]);
+    expect(terrainKm([{ fromKm: 0, toKm: 2, attr: attr(1) }, { fromKm: 2, toKm: 5, attr: 0 }], 10)).toEqual([5, 2, 0, 3, 0, 0]);
+    expect(terrainKm(undefined, 10)).toBeNull();
   });
   it('le percentuali sommano a 100', () => {
     for (const v of [[1, 1, 1], [2, 3, 0, 5], [0.1, 9.9, 3.3, 7]]) expect(percents(v).reduce((a, b) => a + b)).toBe(100);
@@ -119,19 +119,21 @@ describe('fondo e acqua', () => {
   it('legge il valore al chilometro', () => expect(valueAt([0, 1, 2], [0, 10, 30], 1.5)).toBe(20));
 });
 
-describe('profilo colorato per fondo', () => {
-  it('un tratto per fondo; dove la mappa tace, o tra un pezzo e l\'altro, «non indicato»', () => {
-    const runs = floorRuns(line, [{ fromKm: 0, toKm: 4, attr: 2 << 6 }, { fromKm: 6, toKm: 8, attr: 3 << 6 }]);
-    expect(runs).toEqual([{ band: 2, from: 0, to: 40 }, { band: 0, from: 40, to: 60 }, { band: 3, from: 60, to: 80 }, { band: 0, from: 80, to: 100 }]);
+describe('profilo colorato per terreno', () => {
+  it('un tratto per terreno; tra un sentiero e l\'altro «fuori sentiero»; i pezzetti non fanno strisce', () => {
+    const seg = [{ fromKm: 0, toKm: 4, attr: 0 }, { fromKm: 6, toKm: 8, attr: 3 << 6 }];
+    expect(terrainRuns(line, seg)).toEqual([{ band: 3, from: 0, to: 40 }, { band: 0, from: 40, to: 60 }, { band: 4, from: 60, to: 80 }, { band: 0, from: 80, to: 100 }]);
+    const fine = Array.from({ length: 1001 }, (_, i) => ({ lat: 46, lng: 11, dist: i / 100, ele: 1000 }));
+    expect(terrainRuns(fine, [{ fromKm: 0, toKm: 5, attr: 0 }, { fromKm: 5, toKm: 5.05, attr: 64 }, { fromKm: 5.05, toKm: 10, attr: 0 }])).toEqual([{ band: 3, from: 0, to: 1000 }]);
   });
   it('traccia importata: i sentieri riconosciuti passano dai punti ai km', () => {
     expect(trailSegments(line, [{ from: 10, to: 20.5, attr: 128, ref: '601' }, { from: 90, to: 100, attr: 64, ref: '' }])).toEqual([
       { fromKm: 1, toKm: expect.closeTo(2.05), attr: 128, ref: '601' }, { fromKm: 9, toKm: 10, attr: 64, ref: '' }]);
   });
-  it('si sceglie il tipo di profilo, Pendenza o Fondo; senza fondo da mostrare nessuna scelta', () => {
+  it('un solo pulsantino cambia i colori, pendenza o terreno; senza sentieri non c\'è (proprietario, 31/12/2026)', () => {
     const html = (p: object) => renderToStaticMarkup(<RouteProfile points={line} totalSeconds={100} {...p} />);
     expect(html({})).not.toContain('data-profile-colors');
-    expect(html({ findSegments: async () => null })).toMatch(/Pendenza.*Fondo/);
+    const on = html({ findSegments: async () => null }); expect(on.match(/<button/g)).toHaveLength(1); expect(on).toMatch(/Colori del profilo: pendenza/);
     expect(html({ findSegments: async () => null, compact: true })).not.toContain('data-profile-colors');
   });
 });
@@ -174,11 +176,11 @@ describe('quello che si legge in «Dettagli»', async () => {
   const route = { points: line, legs: legs.map(l => ({ ...l, fromName: '', toName: '', distanceKm: 5, elevationGain: 500, elevationLoss: 500 })), legBreaks: [0, 50, 100], stats: { totalTimeSeconds: 19200, totalDistance: 10 }, segments: [{ fromKm: 0, toKm: 4, attr: 2 << 6, ref: '' }] } as unknown as ComputedTourRoute;
   const show = (stops: TourWaypoint[], o = {}) => renderToStaticMarkup(<PlannerDetails route={route} points={line} stops={stops} loop={false} places={huts} date="2026-12-31" time="08:00" offline={false}
     onDate={() => {}} onTime={() => {}} onSleep={() => {}} onMorning={() => {}} onShowPlace={() => {}} {...o} />).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
-  it('un giorno: arrivo e tramonto, acqua e rifugi con l\'ora, fondo con la parte non indicata', () => {
+  it('un giorno: arrivo e tramonto, acqua e rifugi con l\'ora, terreno col pezzo fuori sentiero', () => {
     const t = show(ABC);
     expect(t).toMatch(/Arrivo circa alle 13:20, partendo alle 08:00: .* prima del tramonto/);
     expect(t).toMatch(/Rifugio Uno km 5,0 · 11:20/); expect(t).toMatch(/potabile/); expect(t).toContain('Dormi qui');
-    expect(t).toMatch(/Sterrato o terra 40% \(4,0 km\).*Non indicato 60% \(6,0 km\)/);
+    expect(t).toMatch(/Fuori sentiero 60% \(6,0 km\).*Sentiero 40% \(4,0 km\)/);
   });
   it('due giorni: un arrivo per giorno e l\'ora di ripartenza', () => {
     const t = show(setNight(ABC, 1));

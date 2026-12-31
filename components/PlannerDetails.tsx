@@ -1,16 +1,16 @@
 // «Dettagli» del pianificatore: quando si parte, quando si arriva e con quanta luce, meteo all'ora di passaggio, acqua e
-// rifugi con l'ora, fondo, notte in un rifugio (richiesta 32, passo 3; docs/gruppo-6-pianificatore.md).
+// rifugi con l'ora, terreno, notte in un rifugio (richiesta 32, passo 3; docs/gruppo-6-pianificatore.md).
 import { useEffect, useMemo, useState } from 'react';
 import { Loader2, Moon } from 'lucide-react';
 import { POIType } from '../types.ts';
 import type { ComputedTourRoute, TourWaypoint } from '../services/osmService.ts';
-import { FLOORS } from '../services/elevationProfile.ts';
+import { TERRAINS } from '../services/elevationProfile.ts';
 import { hourMin, shortDay } from '../services/departure.ts';
 import type { ProfilePlace } from '../services/profilePlaces.ts';
 import { freezingLevel, weatherAlerts, weatherAlong, type Check } from '../services/routeWeather.ts';
 import { longestGap, type Stretch } from '../services/trackFacts.ts';
 import { fmtDuration, fmtKm, fmtNum } from '../utils/poiText.ts';
-import { canSleepAt, hutAt, legMarks, MORNING, nightAt, nightOf, passageAt, percents, surfaceKm, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan.ts';
+import { canSleepAt, hutAt, legMarks, MORNING, nightAt, nightOf, passageAt, percents, terrainKm, tripChecks, tripDays, valueAt, walkClock, waterGap } from '../utils/tripPlan.ts';
 import { drinkableText } from '../utils/water.ts';
 import { DayArrival } from './DayArrivals.tsx';
 import DepartureFields from './DepartureFields.tsx';
@@ -39,7 +39,6 @@ export interface PlannerDetailsProps {
 const HUTS = [POIType.REFUGE, POIType.BIVOUAC];
 /** Più di così l'elenco nasconde il resto: si apre con un tocco */
 const SHOWN = 6;
-const FLOOR = [FLOORS[1], FLOORS[2], FLOORS[3], FLOORS[0]];
 const gapText = (g: Stretch | null, none: string) => (g ? `${fmtKm(g.km)}, dal km ${fmtNum(g.fromKm)}` : none);
 
 type Weather = { state: 'calcolo' | 'errore' } | { state: 'pronto'; checks: Check[] };
@@ -56,7 +55,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
 
   const water = places.filter(p => p.poi.type === POIType.FOUNTAIN), huts = places.filter(p => HUTS.includes(p.poi.type));
   const along = places.filter(p => p.poi.type === POIType.FOUNTAIN || HUTS.includes(p.poi.type));
-  const floor = useMemo(() => surfaceKm(route.segments, total), [route.segments, total]);
+  const floor = useMemo(() => terrainKm(route.segments, total), [route.segments, total]);
   const [all, setAll] = useState(false);
 
   const checks = useMemo(() => tripChecks(points, trip.clock, days), [points, trip, days]);
@@ -158,13 +157,13 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
         {along.length > 0 && <p className="mt-1 text-[11px] leading-snug text-zinc-400">Rifugi chiusi e fontane senz'acqua fuori stagione: controlla prima di partire.</p>}
       </Box>
 
-      <Box title="Fondo">
+      <Box title="Terreno">
         {!floor ? <p className="text-xs text-zinc-300">Si vede con i sentieri della mappa Montagna scaricata.</p> : (() => {
-          const values = [floor.paved, floor.dirt, floor.rock, floor.unknown], pct = percents(values), shown = FLOOR.map(({ label, color }, i) => ({ label, color, i })).filter(f => pct[f.i] > 0);
+          const pct = percents(floor), shown = TERRAINS.map(({ label, color }, i) => ({ label, color, i })).filter(f => pct[f.i] > 0).sort((a, b) => floor[b.i] - floor[a.i]);
           return (
             <div data-floor className="space-y-2">
               <div className="flex h-2.5 overflow-hidden rounded-full">{shown.map(f => <i key={f.label} className="block h-full" style={{ width: `${pct[f.i]}%`, background: f.color }} />)}</div>
-              <ColorLegend items={shown.map(f => [`${f.label} ${pct[f.i]}% (${fmtKm(values[f.i])})`, f.color])} />
+              <ColorLegend items={shown.map(f => [`${f.label} ${pct[f.i]}% (${fmtKm(floor[f.i])})`, f.color])} />
             </div>
           );
         })()}

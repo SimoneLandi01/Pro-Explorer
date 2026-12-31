@@ -324,7 +324,7 @@ input,
 /* Telefono in orizzontale: la barra col mirino sta a sinistra e lascia libera la mappa (difetto 85) */
 @media (max-height: 480px) and (orientation: landscape) {
   [data-cross-bar] { right: auto; width: min(360px, 50vw); margin: 0; }
-  [data-planner-scroll] { height: 30vh; }
+  [data-planner-scroll] { --sheet-mid: 30vh; }
   /* Scelta della casa: SOS accanto alla barra, non sotto */
   [data-map-left][data-map-work] { left: calc(min(360px, 50vw) + 20px); }
 }

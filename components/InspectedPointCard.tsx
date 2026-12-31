@@ -48,6 +48,8 @@ export interface InspectedPointCardProps {
   setPickingTargetOrigin: any;
   showToast: (msg: string) => void;
   toggleWaypointInTour: any;
+  /** Pianificatore aperto: il pulsante del percorso è quello principale e dice «Tappa» */
+  planning?: boolean;
   weatherOverlayActive: any;
   /** Andatura del profilo, per il tempo dei sentieri */
   walkSpeeds: { horizKmh: number; ascentMh: number };
@@ -92,7 +94,7 @@ const measureCard = (card: HTMLDivElement) => {
 };
 
 export default function InspectedPointCard(props: InspectedPointCardProps) {
-  const { walkSpeeds, gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, weatherOverlayActive } = props;
+  const { walkSpeeds, gpxPoint, point, poi, onClose, openDetails, isFavorite, toggleFavorite, isTarget, toggleTarget, isInRoute, mobileOperator, avalancheError, avalancheLoading, avalancheSet, handleOpenWeatherPanel, handleSaveWaypointFromPoint, inspectedSwipeRef, isInspectedExpanded, microRegions, pickingTargetOrigin, refreshAvalanche, setIsInspectedExpanded, setPickingTargetOrigin, showToast, toggleWaypointInTour, planning, weatherOverlayActive } = props;
   if (!point) return null;
   const { lat, lng, weather } = point;
   // Senza nome il titolo è solo il tipo: «Cima», oppure «Passo» per «Passo o forcella»
@@ -270,7 +272,7 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
         )}
         <Action
           icon={<Route size={17} />}
-          label="Percorso"
+          label={planning ? 'Tappa' : 'Percorso'}
           look={inRoute ? 'on' : 'route'}
           pressed={inRoute}
           title={inRoute ? 'Togli dal percorso' : 'Aggiungi al percorso'}
