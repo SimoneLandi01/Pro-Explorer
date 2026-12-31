@@ -1,4 +1,9 @@
 [
+  { "version": "1.16.0", "date": "2026-12-31", "changes": [
+    ["nuovo", "Scegli la grandezza dei testi: piccoli, medi o grandi, in Impostazioni, Aspetto. Lì trovi anche il contrasto alto."],
+    ["migliorato", "Stessi colori, stessi testi e stessi angoli in tutta l'app. Le scritte più piccole ora si leggono meglio."],
+    ["migliorato", "Traccia, punto, pianificatore e Mappe hanno la stessa testata: titolo a sinistra, X a destra, barretta al centro."]
+  ] },
   { "version": "1.15.0", "date": "2026-12-31", "changes": [
     ["nuovo", "Bollettino valanghe con una pagina sua: grado per quota, problemi, testi completi, oggi e domani, ultimi sette giorni, altre zone."],
     ["nuovo", "Il grado di pericolo valanghe si vede nel meteo e nella scheda di ogni punto: toccalo per leggere il bollettino."],

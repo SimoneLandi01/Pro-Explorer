@@ -9,7 +9,7 @@ export default function SiteLink({ children, className = '', ...link }: React.An
   const { href, title, ...rest } = link;
   return (
     <span {...rest} role="link" aria-disabled="true" className={`${className} ${OFF_LOOK}`}>
-      {children} <span className="whitespace-nowrap text-[10px] font-normal">{NEEDS_NET}</span>
+      {children} <span className="whitespace-nowrap text-2xs font-normal">{NEEDS_NET}</span>
     </span>
   );
 }

@@ -122,7 +122,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
             return (
               <button key={l.key} type="button" role="radio" aria-checked={i === selected} data-loop={i + 1} onClick={() => setSelected(i)}
                 className={`block min-h-11 w-full rounded-xl border px-3 py-1.5 text-left ${i === selected ? 'border-emerald-500 bg-emerald-950/60' : 'border-zinc-700 bg-zinc-800'}`}>
-                <span className="flex items-center justify-between gap-2 whitespace-nowrap text-[13px] font-bold text-zinc-100">
+                <span className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-bold text-zinc-100">
                   <span>{fmtNum(l.lengthM / 1000, 1)} km</span><span>{fmtDuration(l.seconds / 60)}</span>
                   <span className="text-orange-400">↑ {Math.round(l.upM)} m</span><span>{l.maxSac ? `T${l.maxSac}` : 'T?'}</span>
                 </span>
@@ -139,7 +139,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
           <div data-loop-pager className="mb-2 flex items-center gap-1">
             <button type="button" aria-label="Giro prima" disabled={loops.length < 2} onClick={() => step(-1)} className={`${ICON_BUTTON} -ml-2 text-zinc-200 disabled:opacity-30`}><ChevronLeft size={22} /></button>
             <button type="button" onClick={() => onSize?.('mid')} aria-label={`Giro ${at + 1} di ${loops.length}, apri il confronto`} className="min-h-11 min-w-0 flex-1">
-              <span className="flex items-center justify-between gap-2 whitespace-nowrap text-[13px] font-bold text-zinc-100">
+              <span className="flex items-center justify-between gap-2 whitespace-nowrap text-sm font-bold text-zinc-100">
                 <span className="text-zinc-400">{at + 1}/{loops.length}</span><span>{fmtNum(picked.lengthM / 1000, 1)} km</span><span>{fmtDuration(picked.seconds / 60)}</span><span className="text-orange-400">↑ {Math.round(picked.upM)} m</span><span>{picked.maxSac ? `T${picked.maxSac}` : 'T?'}</span>
               </span>
             </button>
@@ -192,7 +192,7 @@ export default function LoopFinder({ from, start, through, dropped = 0, onSearch
       </div>
     </div>
       {why && <p data-loop-why className="mb-2 text-xs leading-snug text-amber-300">{why}</p>}
-      <button type="button" data-loop-search disabled={busy} onClick={() => void search(false)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-sm font-bold text-white active:bg-emerald-800 disabled:bg-zinc-800 disabled:text-zinc-400">
+      <button type="button" data-loop-search disabled={busy} onClick={() => void search(false)} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-emerald-700 text-sm font-bold text-white active:bg-emerald-700 disabled:bg-zinc-800 disabled:text-zinc-400">
         {busy ? <><Loader2 size={17} className="animate-spin" /> Cerco sui sentieri…</> : 'Cerca tre giri'}
       </button>
     </>

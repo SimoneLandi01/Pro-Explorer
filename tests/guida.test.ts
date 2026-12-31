@@ -26,7 +26,7 @@ describe('guida', () => {
   it('ogni bersaglio esiste nel codice', () => {
     const lost = steps.filter(s => s.target && !(s.target.startsWith('text:')
       ? source.toLowerCase().includes(s.target.slice(5).toLowerCase())
-      : source.includes(`data-tour="${s.target}"`) || source.includes(` tour="${s.target}"`))); // tour=: i pulsantini del profilo
+      : source.includes(`data-tour="${s.target}"`) || source.includes(`'data-tour': '${s.target}'`) || source.includes(` tour="${s.target}"`))); // tour=: i pulsantini del profilo
     expect(lost.map(s => `${s.id} → ${s.target}`)).toEqual([]);
   });
   it('spiega il menu nuovo e il pulsante 3D', () => {

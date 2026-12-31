@@ -41,7 +41,7 @@ export default function AvalancheRouteBox({ avalanche, points, whenAt, onShowPla
                     <button type="button" data-critical-stretch onClick={() => onShowPlace(s.at)} title="Mostra sulla mappa" className="flex min-h-11 w-full items-center gap-3 py-1 text-left">
                       <DangerBadge level={s.danger} small />
                       <span className="min-w-0">
-                        <span className="block text-[13px] font-semibold text-zinc-100">km {fmtNum(s.fromKm)}{fmtNum(s.toKm) !== fmtNum(s.fromKm) && `–${fmtNum(s.toKm)}`} · fino a {s.maxSlope}°</span>
+                        <span className="block text-sm font-semibold text-zinc-100">km {fmtNum(s.fromKm)}{fmtNum(s.toKm) !== fmtNum(s.fromKm) && `–${fmtNum(s.toKm)}`} · fino a {s.maxSlope}°</span>
                         <span className="block truncate text-xs text-zinc-400">{s.problems.map(p => PROBLEM_LABELS[p] || p).join(', ')}</span>
                       </span>
                     </button>
@@ -51,7 +51,7 @@ export default function AvalancheRouteBox({ avalanche, points, whenAt, onShowPla
               {list.length > SHOWN && <button type="button" onClick={() => setAll(v => !v)} className="min-h-11 text-xs font-bold text-orange-400">{all ? 'Mostra meno' : `Mostra tutti (${list.length})`}</button>}
               {check.noBulletinKm > 0.1 && <p className="mt-1 text-xs text-amber-300">{fmtNum(check.noBulletinKm)} km senza bollettino per quell'ora.</p>}
               {check.noTerrainKm > 0.1 && <p className="mt-1 text-xs text-amber-300">{fmtNum(check.noTerrainKm)} km senza rilievo: lì la pendenza non si sa.</p>}
-              <p className="mt-1 flex gap-1.5 text-[11px] leading-snug text-zinc-400"><AlertTriangle size={13} className="mt-px shrink-0" />Guarda solo dove passa la linea: controlla anche i pendii sopra.</p>
+              <p className="mt-1 flex gap-1.5 text-2xs leading-snug text-zinc-400"><AlertTriangle size={13} className="mt-px shrink-0" />Guarda solo dove passa la linea: controlla anche i pendii sopra.</p>
             </>
           )}
       </Box>

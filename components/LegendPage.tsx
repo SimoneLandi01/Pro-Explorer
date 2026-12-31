@@ -35,7 +35,7 @@ function Drawing({ sample }: { sample: Sample }) {
     case 'area': return <span aria-hidden="true" className="block h-full w-full" style={{ background: sample.color, backgroundImage: sample.texture ? `url(${textureUrl(sample.texture)})` : undefined }} />;
     case 'icon': return <Marker html={mapIconSvg(sample.kind)} />;
     case 'name': return (
-      <span aria-hidden="true" className={`flex flex-col items-center text-[11px] leading-none ${sample.italic ? 'italic' : 'font-bold'}`} style={{ color: sample.color, textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff' }}>
+      <span aria-hidden="true" className={`flex flex-col items-center text-2xs leading-none ${sample.italic ? 'italic' : 'font-bold'}`} style={{ color: sample.color, textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff' }}>
         {sample.dot && <span className="mb-1 h-1.5 w-1.5 rounded-full ring-1 ring-white" style={{ background: sample.dot }} />}{sample.text}
       </span>
     );
@@ -54,10 +54,10 @@ function Row({ item }: { key?: string; item: LegendItem }) {
   const wide = item.sample.type === 'marks' && item.sample.marks[0] === 'types';
   return (
     <li data-legend-item={item.label} className="flex min-h-9 items-center gap-2">
-      <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-lg" style={{ minWidth: W, height: wide ? 36 : H, padding: wide ? '0 6px' : 0, background: item.bg }}><Drawing sample={item.sample} /></span>
+      <span className="flex shrink-0 items-center justify-center overflow-hidden rounded-xl" style={{ minWidth: W, height: wide ? 36 : H, padding: wide ? '0 6px' : 0, background: item.bg }}><Drawing sample={item.sample} /></span>
       <span className="min-w-0">
-        <span className="block text-[13px] leading-tight text-zinc-100">{item.label}</span>
-        {item.note && <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{item.note}</span>}
+        <span className="block text-sm leading-tight text-zinc-100">{item.label}</span>
+        {item.note && <span className="mt-0.5 block text-2xs leading-snug text-zinc-400">{item.note}</span>}
       </span>
     </li>
   );
@@ -97,7 +97,7 @@ export function LegendContent({ map, theme, hasOutdoor, backLabel, onClose }: Pr
             <section key={s.id} data-legend-section={s.id}>
               <h2 className={`${SECTION_TITLE} mb-1.5 px-1`}>{s.title}</h2>
               <div className={CARD}>
-                {s.note && <p className="mb-2.5 text-[11px] leading-snug text-zinc-400">{s.note}</p>}
+                {s.note && <p className="mb-2.5 text-2xs leading-snug text-zinc-400">{s.note}</p>}
                 <ul className={`grid gap-x-3 gap-y-2.5 ${s.oneColumn ? '' : 'grid-cols-2'}`}>{s.items.map(i => <Row key={i.label} item={i} />)}</ul>
               </div>
             </section>
@@ -106,7 +106,7 @@ export function LegendContent({ map, theme, hasOutdoor, backLabel, onClose }: Pr
             <h2 className={`${SECTION_TITLE} mb-1.5 px-1`}>Colori da accendere nel menu Mappe</h2>
             <div className={`${CARD} space-y-2.5`}>
               {colors.map(([title, items]) => (
-                <div key={title}><h3 className="mb-1 px-1 text-[13px] leading-tight">{title}</h3><ColorLegend items={items} /></div>
+                <div key={title}><h3 className="mb-1 px-1 text-sm leading-tight">{title}</h3><ColorLegend items={items} /></div>
               ))}
             </div>
           </section>

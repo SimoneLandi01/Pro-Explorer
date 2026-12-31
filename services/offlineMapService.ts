@@ -128,8 +128,8 @@ export const getOfflineMapStyleMeta = (style: OfflineMapStyle) => {
       fullLabel: 'Ibrida Escursionistica (Satellite + Sentieri Waymarked)',
       layersSummary: 'Ortofoto satellitare + Rete Sentieri CAI/OSM sovrapposta + Bivacchi/POI + DEM',
       accentText: 'text-emerald-400',
-      accentBg: 'bg-emerald-950/50',
-      accentBorder: 'border-emerald-500/40',
+      accentBg: 'bg-emerald-950/60',
+      accentBorder: 'border-emerald-500/50',
       buttonActive: 'bg-emerald-600 text-white border-emerald-500',
     };
   }
@@ -140,8 +140,8 @@ export const getOfflineMapStyleMeta = (style: OfflineMapStyle) => {
     fullLabel: 'OSM Standard Topografica (Curve, Vette e Sentieri)',
     layersSummary: 'Cartografia vettoriale/raster OSM · Bivacchi/POI · Quote DEM · Grafo Sentieri',
     accentText: 'text-orange-400',
-    accentBg: 'bg-orange-950/50',
-    accentBorder: 'border-orange-500/40',
+    accentBg: 'bg-orange-500/15',
+    accentBorder: 'border-orange-500/50',
     buttonActive: 'bg-orange-600 text-white border-orange-500',
   };
 };

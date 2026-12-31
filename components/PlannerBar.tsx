@@ -10,7 +10,7 @@ import { hutAt } from '../utils/tripPlan.ts';
 import { useRoutePlaces, useRoutePoints } from '../hooks/useRoutePlaces.ts';
 import { useSheetDrag, type SheetSize } from '../hooks/useSheetDrag.ts';
 import { POIType, type POI } from '../types.ts';
-import { Choice, CloseButton, ICON_BUTTON, InfoButton, SECTION_TITLE, SheetHandle } from './PanelUi.tsx';
+import { Choice, CloseButton, ICON_BUTTON, InfoButton, SECTION_TITLE, SheetHeader } from './PanelUi.tsx';
 import RouteProfile, { type ProfilePoint } from './RouteProfile.tsx';
 import PlannerDetails, { type PlannerDetailsProps } from './PlannerDetails.tsx';
 import StopList from './StopList.tsx';
@@ -159,7 +159,7 @@ export default function PlannerBar(props: PlannerBarProps) {
 
         {view === 'menu' && (
           <div data-planner-menu className="absolute z-10 bottom-full left-0 mb-2 max-h-[70vh] w-[290px] max-w-full overflow-y-auto scroll-tondo rounded-2xl border border-zinc-700 bg-zinc-900 p-2 shadow-2xl">
-            <button type="button" data-tour="draw-loop" onClick={props.onProposeLoop} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-semibold text-emerald-300 active:bg-zinc-800"><Route size={18} /> Proponi un giro</button>
+            <button type="button" data-tour="draw-loop" onClick={props.onProposeLoop} className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 text-left text-sm font-semibold text-emerald-400 active:bg-zinc-800"><Route size={18} /> Proponi un giro</button>
             <div className="my-1 border-t border-zinc-800" />
             <Item icon={<ArrowUpDown size={18} className="text-zinc-400" />} label="Inverti il verso" onClick={props.onReverse} off={!two} />
             <Item tour="draw-back" icon={<ArrowLeftRight size={18} className="text-zinc-400" />} label="Andata e ritorno" onClick={props.onOutAndBack} off={!two} />
@@ -182,17 +182,26 @@ export default function PlannerBar(props: PlannerBarProps) {
           </div>
         )}
 
-        <div className="flex h-14 items-center">
-          <button type="button" data-planner-head aria-expanded={size !== 'low'} aria-label={inLoop ? 'Pannello dei giri' : sheet ? 'Chiudi tappe, profilo e dettagli' : 'Tappe, profilo e dettagli'} disabled={!stops.length && !sheet}
-            className="flex h-full min-w-0 flex-1 sheet-grip flex-col justify-center gap-1.5 text-left"
-            {...drag.handle}
-            onClick={() => { if (drag.tapped()) resize(size === 'mid' ? 'low' : 'mid'); }}>
-            <SheetHandle className={`translate-x-7 ${stops.length || sheet ? '' : 'opacity-0'}`} />
+        <SheetHeader
+          className="-mx-3"
+          bar={!!(stops.length || sheet)}
+          closeLabel={inLoop ? 'Chiudi i giri' : 'Chiudi il pianificatore'}
+          onClose={inLoop ? () => setView('bar') : props.onClose}
+          actions={computing && <Loader2 size={16} className="animate-spin text-emerald-400" />}
+          grip={{
+            'data-planner-head': true,
+            'aria-expanded': size !== 'low',
+            'aria-label': inLoop ? 'Pannello dei giri' : sheet ? 'Chiudi tappe, profilo e dettagli' : 'Tappe, profilo e dettagli',
+            disabled: !stops.length && !sheet,
+            ...drag.handle,
+            onClick: () => { if (drag.tapped()) resize(size === 'mid' ? 'low' : 'mid'); },
+          }}
+        >
             <span data-planner-stats className="flex h-6 w-full items-center justify-between gap-2 whitespace-nowrap pr-1 text-white">
-              {view === 'loop' ? <span className="text-[15px] font-black">Proponi un giro</span> : st ? (
+              {view === 'loop' ? <span className="text-base font-black">Proponi un giro</span> : st ? (
                 <>
-                  <span className="text-[15px] font-black">{km(st.totalDistance)}</span>
-                  <span className="text-[15px] font-black">{fmtDuration(Math.round(st.totalTimeSeconds / 60))}</span>
+                  <span className="text-base font-black">{km(st.totalDistance)}</span>
+                  <span className="text-base font-black">{fmtDuration(Math.round(st.totalTimeSeconds / 60))}</span>
                   <span className="text-sm font-bold text-orange-400">↑ {st.elevationUnknown ? '–' : st.elevationGain} m</span>
                   <span className="text-sm font-bold text-sky-400">↓ {st.elevationUnknown ? '–' : st.elevationLoss} m</span>
                 </>
@@ -200,10 +209,7 @@ export default function PlannerBar(props: PlannerBarProps) {
                 <span className="truncate text-sm text-zinc-300">{!stops.length ? 'Tocca la mappa: da dove parti?' : computing ? 'Cerco i sentieri…' : 'Tocca la mappa per la prossima tappa'}</span>
               )}
             </span>
-          </button>
-          <span className="flex w-5 shrink-0 justify-center">{computing && <Loader2 size={16} className="animate-spin text-emerald-400" />}</span>
-          {inLoop ? <CloseButton label="Chiudi i giri" className="-mr-2" onClick={() => setView('bar')} /> : <CloseButton label="Chiudi il pianificatore" className="-mr-2" onClick={props.onClose} />}
-        </div>
+        </SheetHeader>
 
         {inLoop ? <div data-planner-sheet>{props.loopFinder(drag.area, drag.style)}</div> : open && (
           <div data-planner-sheet>
@@ -243,15 +249,15 @@ export default function PlannerBar(props: PlannerBarProps) {
           <button type="button" data-tour="draw-menu" aria-label="Altri comandi" aria-expanded={view === 'menu'} onClick={() => setView(view === 'menu' ? 'bar' : 'menu')} className={`${ICON_BUTTON} border border-zinc-700 bg-zinc-800 text-zinc-200`}><MoreVertical size={19} /></button>
           <button type="button" data-tour="draw-undo" aria-label="Annulla l'ultima modifica" disabled={!props.canUndo} onClick={props.onUndo} className={`${ICON_BUTTON} border border-zinc-700 bg-zinc-800 text-zinc-200 disabled:opacity-40`}><Undo2 size={19} /></button>
           {sheet ? (
-            <button type="button" onClick={() => setView('bar')} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-[13px] font-bold text-zinc-100"><ChevronDown size={17} /> Alla mappa</button>
+            <button type="button" onClick={() => setView('bar')} className="flex h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-sm font-bold text-zinc-100"><ChevronDown size={17} /> Alla mappa</button>
           ) : (
             <button type="button" data-tour="draw-center" onClick={props.onAddAtCross}
-              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border text-[13px] font-black ${props.straight ? 'border-amber-500/70 bg-amber-950/60 text-amber-200' : 'border-emerald-500/70 bg-emerald-950/60 text-emerald-200 active:bg-emerald-900'}`}>
+              className={`flex h-11 min-w-0 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border text-sm font-black ${props.straight ? 'border-amber-500/70 bg-amber-950/60 text-amber-200' : 'border-emerald-500/50 bg-emerald-950/60 text-emerald-400 active:bg-emerald-700'}`}>
               <Crosshair size={17} /> {props.straight ? 'Tappa · dritta' : 'Tappa al mirino'}
             </button>
           )}
           {sheet && <button type="button" data-planner-full aria-label={size === 'full' ? 'Riduci il pannello' : 'Pannello a tutto schermo'} onClick={() => resize(size === 'full' ? 'mid' : 'full')} className={`${ICON_BUTTON} border border-zinc-700 bg-zinc-800 text-zinc-200`}>{size === 'full' ? <Minimize2 size={18} /> : <Maximize2 size={18} />}</button>}
-          <button type="button" data-tour="draw-done" disabled={!ready} onClick={props.onSave} className="h-11 shrink-0 rounded-xl bg-emerald-700 px-3.5 text-[13px] font-black text-white active:bg-emerald-800 disabled:bg-zinc-800 disabled:text-zinc-500">Salva</button>
+          <button type="button" data-tour="draw-done" disabled={!ready} onClick={props.onSave} className="h-11 shrink-0 rounded-xl bg-emerald-700 px-3.5 text-sm font-black text-white active:bg-emerald-700 disabled:bg-zinc-800 disabled:text-zinc-500">Salva</button>
         </div>}
       </div>
     </>
@@ -267,7 +273,7 @@ export function PlannerPill({ stops, loop, route, computing, onOpen, onClear }: 
       <button type="button" onClick={onOpen} className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 text-left">
         {computing ? <Loader2 size={17} className="shrink-0 animate-spin text-emerald-400" /> : <Route size={17} className="shrink-0 text-emerald-400" />}
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-bold text-zinc-100">{stops.length === 1 ? `Da ${stops[0].name}` : loop ? `Anello da ${stops[0].name}` : `${stops[0].name} → ${stops[stops.length - 1].name}`}</span>
+          <span className="block truncate text-sm font-bold text-zinc-100">{stops.length === 1 ? `Da ${stops[0].name}` : loop ? `Anello da ${stops[0].name}` : `${stops[0].name} → ${stops[stops.length - 1].name}`}</span>
           <span className="block truncate text-xs text-zinc-400">{st ? <>{km(st.totalDistance)} · {fmtDuration(Math.round(st.totalTimeSeconds / 60))} · <span className="text-orange-400">↑ {st.elevationUnknown ? '–' : st.elevationGain} m</span></> : computing ? 'Cerco i sentieri…' : 'Tocca per continuare il percorso'}</span>
         </span>
       </button>

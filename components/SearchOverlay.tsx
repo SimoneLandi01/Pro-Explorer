@@ -186,13 +186,13 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                            }
                          }}
                          placeholder="Cerca vetta, bivacco, malga, valle, sentiero..."
-                         className="w-full bg-transparent text-[17px] font-normal text-zinc-100 placeholder:text-zinc-500 outline-none"
+                         className="w-full bg-transparent text-base font-normal text-zinc-100 placeholder:text-zinc-500 outline-none"
                        />
                      </form>
 
                      {isGlobalSearching || isRemoteAutocompleteLoading ? (
                        <div className="w-11 h-11 flex items-center justify-center shrink-0">
-                         <Loader2 size={19} className="text-orange-500 animate-spin" />
+                         <Loader2 size={19} className="text-orange-400 animate-spin" />
                        </div>
                      ) : (
                        <button
@@ -224,7 +224,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                          }
                          className="px-3.5 py-1.5 rounded-xl bg-[#1e2024] hover:bg-zinc-800 border border-zinc-700/80 flex items-center gap-2 text-sm font-medium text-zinc-200 transition-colors cursor-pointer"
                        >
-                         <span className="text-orange-500 font-bold text-xs tracking-tighter">↓↑</span>
+                         <span className="text-orange-400 font-bold text-xs tracking-tighter">↓↑</span>
                          <span>{searchSortMode === 'relevance' ? 'Rilevanza' : 'Distanza'}</span>
                          <ChevronDown size={15} className="text-zinc-400 ml-0.5" />
                        </button>
@@ -260,9 +260,9 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                                  prev === chip.id && chip.id !== 'all' ? 'all' : chip.id
                                )
                              }
-                             className={`px-4 py-2 rounded-xl text-[13.5px] font-medium whitespace-nowrap transition-all cursor-pointer border ${
+                             className={`px-4 py-2 rounded-xl text-sm font-medium whitespace-nowrap transition-all cursor-pointer border ${
                                isSelected
-                                 ? 'bg-orange-500/20 border-orange-500 text-orange-400 font-semibold'
+                                 ? 'bg-orange-500/15 border-orange-500 text-orange-400 font-semibold'
                                  : 'bg-[#1e2024] border-zinc-700/70 text-zinc-200 hover:bg-zinc-800'
                              }`}
                            >
@@ -280,13 +280,13 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                      className="flex-1 overflow-y-auto divide-y divide-zinc-800/70 bg-[#18191c] pb-24">
                      {category && (
                        <button type="button" data-found-row onClick={() => { setShowSuggestions(false); setViewMode('map'); showOnMap(category, refOrigin); }}
-                         className="flex min-h-14 w-full items-center gap-2.5 bg-orange-500/10 py-1.5 pl-2 pr-3 text-left active:bg-zinc-800/70">
-                         <span className="flex w-14 shrink-0 justify-center text-orange-500"><KindIcon kind={category.kind} size={22} /></span>
+                         className="flex min-h-14 w-full items-center gap-2.5 bg-orange-500/15 py-1.5 pl-2 pr-3 text-left active:bg-zinc-800/70">
+                         <span className="flex w-14 shrink-0 justify-center text-orange-400"><KindIcon kind={category.kind} size={22} /></span>
                          <span className="min-w-0 flex-1">
-                           <span className="block truncate text-[15.5px] font-semibold leading-tight text-zinc-100">{category.label}</span>
-                           <span className="mt-0.5 block truncate text-[12.5px] text-zinc-400">{service ? `${fmtNum(category.pois.length, 0)}` : `i ${category.pois.length} più vicini`} · il primo a {fmtKm(getDistance(refOrigin.lat, refOrigin.lng, category.pois[0].coordinates.lat, category.pois[0].coordinates.lng))}</span>
+                           <span className="block truncate text-base font-semibold leading-tight text-zinc-100">{category.label}</span>
+                           <span className="mt-0.5 block truncate text-xs text-zinc-400">{service ? `${fmtNum(category.pois.length, 0)}` : `i ${category.pois.length} più vicini`} · il primo a {fmtKm(getDistance(refOrigin.lat, refOrigin.lng, category.pois[0].coordinates.lat, category.pois[0].coordinates.lng))}</span>
                          </span>
-                         <span className="flex shrink-0 items-center gap-1.5 text-[13px] font-semibold text-orange-400"><MapIcon size={16} /> Sulla mappa</span>
+                         <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-orange-400"><MapIcon size={16} /> Sulla mappa</span>
                        </button>
                      )}
                      {displayList.length === 0 ? (
@@ -332,7 +332,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                                  });
                                }}
                                className={`${ROW_BUTTON} ${
-                                 inTour ? 'bg-emerald-600/25 border-emerald-500 text-emerald-300' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
+                                 inTour ? 'bg-emerald-950/60 border-emerald-500 text-emerald-400' : 'bg-[#121316] border-zinc-800/90 text-emerald-400'
                                }`}
                                title={inTour ? 'Togli dal percorso' : 'Aggiungi al percorso'}
                              >
@@ -367,7 +367,7 @@ export default function SearchOverlay(props: SearchOverlayProps) {
                          setShowSuggestions(false);
                        }
                      }}
-                     className="fixed bottom-6 right-5 z-[7100] w-14 h-14 rounded-2xl bg-[#4a2e16] hover:bg-[#5c391c] active:scale-95 border border-orange-500/30 text-orange-400 shadow-2xl flex items-center justify-center transition-all cursor-pointer"
+                     className="fixed bottom-6 right-5 z-[7100] w-14 h-14 rounded-2xl bg-[#4a2e16] hover:bg-[#5c391c] active:scale-95 border border-orange-500/50 text-orange-400 shadow-2xl flex items-center justify-center transition-all cursor-pointer"
                      title="Mostra risultati sulla mappa"
                    >
                      <MapIcon size={24} />

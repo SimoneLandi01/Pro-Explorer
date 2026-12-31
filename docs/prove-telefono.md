@@ -27,3 +27,12 @@ Quali scenari lanciare: `CLAUDE.md`, «Comandi». Regole del proprietario: `docs
 - Schermate ridotte (432 px) con adb: `screencap`, poi ridimensionare (PowerShell `System.Drawing`) prima di guardarle. Lo zoom con un dito si fa con `input tap` seguito da `input motionevent DOWN/MOVE/UP`.
 
 Strumenti pronti (dal 21/12/2026): `scripts/test-telefono/` con README (collegamento alla WebView con `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`, lettura della pagina, tocchi per testo, misure dei tempi).
+
+## Imparato il 31/12/2026
+
+- **Trascinamenti:** i tocchi simulati da CDP non vedono i gesti che Android annulla (testate che scorrono, `touch-action`). Un trascinamento si prova con `adb shell input swipe`, come nello scenario `maniglie`.
+- **Ogni scenario parte pulito** (`clean` in `scenari.mjs`): registrazione chiusa, tracce, tappe e filtri tolti, contenuti delle mappe come in un'app nuova (`PULITI`). Non contare su quello che ha lasciato lo scenario prima.
+- **Cercare gli elementi con attributi `data-…`**, mai con classi di stile: cambiando la testata delle schede sono caduti nove scenari che cercavano `.w-full`, con l'app a posto.
+- **Tempo massimo** di uno scenario: 40 s, o quello scritto in `LIMITE` (`scenari.mjs`). Uno che impiega 38-39 s prima o poi cade: alzargli il limite.
+- **Tempi:** gli 86 scenari insieme prendono circa 35 minuti. Lanciarli in sottofondo, scrivendo l'uscita in un file, e guardare le cadute dopo i primi dieci: se si somigliano, fermare e cercare la causa.
+- **Immagini:** con `FOTO=<cartella>` gli scenari salvano le schermate. `scripts/test-telefono/foglio.ps1 <cartella> "" "a,b,c" <uscita.png>` le mette in fila da 300 px, `taglia.ps1 <immagine> <uscita.png> 0.3` ne tiene la parte bassa. Lo scenario `aspetto` fotografa le otto schermate principali: è quello che serve per mostrare al proprietario una grafica nuova.

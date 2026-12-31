@@ -267,6 +267,12 @@ input[type="range"].radar-slider::-moz-range-thumb {
   --safe-top: env(safe-area-inset-top, 0px);
   /* Scheda GPX ridotta: un terzo dello schermo, ma mai così bassa da tagliare il profilo (stessa misura in centerOnTrack, App.tsx) */
   --scheda-traccia: max(33.4dvh, min(264px, 40dvh));
+  /* Grandezza dei testi: «Piccoli», la misura scelta dal proprietario. Le altre due sono sotto. */
+  --testo-1: 11px;
+  --testo-2: 12px;
+  --testo-3: 13px;
+  --testo-4: 15px;
+  --testo-5: 18px;
   /* Contrasto: testo su zinc-800 e bianco sui pulsanti almeno 4,5 (tests/contrasto.test.ts) */
   --testo-400: 161 161 170;
   --testo-500: 145 145 155;
@@ -278,7 +284,22 @@ input[type="range"].radar-slider::-moz-range-thumb {
   --safe-bottom: env(safe-area-inset-bottom, 0px);
   --safe-left: env(safe-area-inset-left, 0px);
 }
-/* Scelta «Contrasto alto» in Impostazioni → Mappa, per il sole forte */
+/* Scelta «Grandezza dei testi» in Impostazioni → Aspetto */
+html.testi-medi {
+  --testo-1: 12px;
+  --testo-2: 13px;
+  --testo-3: 14px;
+  --testo-4: 16px;
+  --testo-5: 20px;
+}
+html.testi-grandi {
+  --testo-1: 13px;
+  --testo-2: 14px;
+  --testo-3: 16px;
+  --testo-4: 18px;
+  --testo-5: 22px;
+}
+/* Scelta «Contrasto alto» in Impostazioni → Aspetto, per il sole forte */
 html.alto-contrasto {
   --testo-400: 228 228 231;
   --testo-500: 212 212 216;

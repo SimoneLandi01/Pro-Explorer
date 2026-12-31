@@ -11,7 +11,7 @@ import GpxPointButton, { type GpxPoint } from './GpxPointButton.tsx';
 import SignalBox, { OperatorSignal } from './SignalBox';
 import type { NetworkId } from '../services/signalModel';
 import { getWeatherIcon } from './weatherIcons.tsx';
-import { ACTION, ACTION_LOOK, Action, CloseButton, ICON_BUTTON, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import { ACTION, ACTION_LOOK, Action, ICON_BUTTON, PANEL_TITLE, SheetHeader } from './PanelUi.tsx';
 import RouteProfile from './RouteProfile.tsx';
 import SiteLink from './SiteLink.tsx';
 import { trailSignSvg } from '../services/trailSign.ts';
@@ -63,8 +63,8 @@ function TrailStats({ trail, speeds, expanded }: { trail: TrailSummary; speeds: 
       <div className="flex">
         {cells.map(([label, value, unit, color = 'text-white']) => (
           <div key={label} className="flex flex-1 flex-col items-center border-r border-zinc-800/50 p-0.5 last:border-0">
-            <span className="whitespace-nowrap text-[11px] font-bold text-zinc-500">{label}</span>
-            <span className={`whitespace-nowrap text-xs font-bold ${color}`}>{value}{unit && <span className="ml-0.5 text-[9px] font-normal text-zinc-500">{unit}</span>}</span>
+            <span className="whitespace-nowrap text-2xs font-bold text-zinc-500">{label}</span>
+            <span className={`whitespace-nowrap text-xs font-bold ${color}`}>{value}{unit && <span className="ml-0.5 text-2xs font-normal text-zinc-500">{unit}</span>}</span>
           </div>
         ))}
       </div>
@@ -117,29 +117,31 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
       className={`absolute left-2.5 right-2.5 sm:left-4 sm:right-auto ${isInspectedExpanded ? 'sm:w-[22rem] max-h-[72vh] overflow-y-auto scroll-tondo overscroll-contain' : 'sm:w-80'} p-3 z-[3600] bg-zinc-900 border border-zinc-700 rounded-2xl shadow-2xl animate-in fade-in slide-in-from-bottom-4 transition-all duration-200 ${weatherOverlayActive ? 'bottom-[136px]' : 'bottom-3 sm:bottom-6'}`}
     >
       {/* Maniglia: trascinando o toccandola si allarga o riduce la scheda */}
-      <div data-card-grip className="sheet-grip -mx-3 -mt-3 pb-1.5 pt-2" onClick={() => setIsInspectedExpanded(!isInspectedExpanded)}><SheetHandle /></div>
-      <div className="flex items-start justify-between gap-1">
-        <div className="min-w-0 flex-1">
-          <h2 className={`${PANEL_TITLE} line-clamp-2 leading-snug`}>
-            {point.trail?.sign && <span aria-hidden="true" data-trail-sign className="mr-1.5 inline-block align-[-2px]" dangerouslySetInnerHTML={{ __html: trailSignSvg(point.trail.sign, 1.15) }} />}
-            {point.title || 'Punto sulla mappa'}
-          </h2>
-          <div className="text-xs text-zinc-300">
-            {point.kindLabel && <>{point.kindLabel} · </>}<b className="text-zinc-100">{altText}</b>
-          </div>
-        </div>
-        <div className="-mr-2 -mt-1.5 flex shrink-0">
+      <SheetHeader
+        as="div"
+        className="-mx-3 -mt-3 mb-0.5"
+        closeLabel="Chiudi scheda"
+        onClose={onClose}
+        grip={{ 'data-card-grip': true, onClick: () => setIsInspectedExpanded(!isInspectedExpanded) }}
+        actions={
           <button
             type="button"
             onClick={() => setIsInspectedExpanded((prev: boolean) => !prev)}
-            className={ICON_BUTTON}
+            className={`${ICON_BUTTON} -mr-1.5`}
             title={isInspectedExpanded ? 'Riduci scheda' : 'Espandi dettagli'}
           >
             {isInspectedExpanded ? <ChevronDown size={20} /> : <ChevronUp size={20} />}
           </button>
-          <CloseButton label="Chiudi scheda" onClick={onClose} className="-ml-1.5" />
+        }
+      >
+        <h2 className={`${PANEL_TITLE} line-clamp-2 leading-snug`}>
+          {point.trail?.sign && <span aria-hidden="true" data-trail-sign className="mr-1.5 inline-block align-[-2px]" dangerouslySetInnerHTML={{ __html: trailSignSvg(point.trail.sign, 1.15) }} />}
+          {point.title || 'Punto sulla mappa'}
+        </h2>
+        <div className="text-xs text-zinc-300">
+          {point.kindLabel && <>{point.kindLabel} · </>}<b className="text-zinc-100">{altText}</b>
         </div>
-      </div>
+      </SheetHeader>
 
       {!isInspectedExpanded && (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-zinc-300">
@@ -184,8 +186,8 @@ export default function InspectedPointCard(props: InspectedPointCardProps) {
               <dt className="text-zinc-400">{f.label}</dt>
               <dd className={`text-zinc-100 font-medium ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>
                 {!f.href ? f.value : /^(tel|mailto):/.test(f.href)
-                  ? <a href={f.href} className="text-orange-300 underline">{f.value}</a>
-                  : <SiteLink href={f.href} className="inline-flex max-w-full items-baseline gap-1 text-orange-300 underline"><span className={`min-w-0 ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>{f.value}</span></SiteLink>}
+                  ? <a href={f.href} className="text-orange-400 underline">{f.value}</a>
+                  : <SiteLink href={f.href} className="inline-flex max-w-full items-baseline gap-1 text-orange-400 underline"><span className={`min-w-0 ${isInspectedExpanded ? 'break-words' : 'truncate'}`}>{f.value}</span></SiteLink>}
               </dd>
             </React.Fragment>
           ))}

@@ -41,9 +41,9 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
   useEffect(() => { if (exitKey) { setMode(null); setCutIndex(null); } }, [exitKey]);
 
   const others = tracks.filter(t => t.id !== track.id);
-  const btn = 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg border text-[10px] font-bold';
+  const btn = 'flex-1 flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl border text-2xs font-bold';
   const idle = 'bg-zinc-900 border-zinc-700 text-zinc-300 active:bg-zinc-800';
-  const on = 'bg-orange-500/15 border-orange-500/60 text-orange-300';
+  const on = 'bg-orange-500/15 border-orange-500/50 text-orange-400';
   const cell = 'relative flex flex-1';
   const cutKm = cutIndex != null ? track.points[cutIndex]?.dist : undefined;
 
@@ -97,7 +97,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
       </div>
 
       {mode === 'cut' && (
-        <div className="rounded-lg border border-orange-500/40 bg-orange-950/30 px-2.5 py-2 text-[11px] text-orange-100 space-y-1.5">
+        <div className="rounded-xl border border-orange-500/50 bg-orange-500/15 px-2.5 py-2 text-2xs text-orange-400 space-y-1.5">
           {cutKm == null ? (
             <div>Tocca il profilo qui sotto nel punto dove tagliare.</div>
           ) : (
@@ -113,7 +113,7 @@ export default function TrackEditBar({ track, tracks, hoveredIndex, speeds, canU
       )}
 
       {mode === 'join' && (
-        <div className="rounded-lg border border-orange-500/40 bg-orange-950/30 px-2.5 py-2 text-[11px] text-orange-100 space-y-1">
+        <div className="rounded-xl border border-orange-500/50 bg-orange-500/15 px-2.5 py-2 text-2xs text-orange-400 space-y-1">
           <div>Scegli la traccia da mettere in coda (viene girata se serve):</div>
           {others.map(o => (
             <button key={o.id} type="button" className="w-full text-left px-2 py-1.5 rounded-md bg-zinc-900 border border-zinc-700 text-zinc-100 font-bold truncate"

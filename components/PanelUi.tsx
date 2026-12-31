@@ -39,9 +39,19 @@ export function InfoButton({ id, className = '' }: { id: InfoId; className?: str
 /** «i» sul lato destro di un riquadro che è già un pulsante: gli sta sopra, perché un pulsante non può contenerne un altro. */
 export const INFO_CORNER = 'absolute right-0 top-1/2 -translate-y-1/2';
 
-/** Maniglia: solo dove il pannello si trascina davvero. Sempre al centro della scheda: accanto a una X si sposta di metà dello spazio che la X occupa. */
-export function SheetHandle({ className = '' }: { className?: string }) {
-  return <span aria-hidden="true" data-sheet-handle className={`mx-auto block h-1 w-10 rounded-full bg-zinc-600 ${className}`} />;
+/** Testata unica delle schede che si trascinano (stile scelto il 31/12/2026): titolo a sinistra, pulsanti e X a destra,
+ *  barretta sopra. La barretta è agganciata alla scheda, non al titolo: resta al centro qualunque cosa ci sia di lato.
+ *  grip: eventi del trascinamento, che partono da tutta la testata tranne i pulsanti a destra.
+ *  as="div" se nel titolo ci sono altri pulsanti: un pulsante non può contenerne un altro. bar={false}: niente da trascinare. */
+export function SheetHeader({ as = 'button', grip, bar = true, actions, onClose, closeLabel, className = '', children }: { as?: 'button' | 'div'; grip: Record<string, unknown>; bar?: boolean; actions?: React.ReactNode; onClose: (e: React.MouseEvent) => void; closeLabel: string; className?: string; children: React.ReactNode }) {
+  const Grip = as as 'div';
+  return (
+    <div data-sheet-header className={`relative flex min-h-14 shrink-0 items-center ${className}`}>
+      <Grip {...(as === 'button' && { type: 'button' })} {...grip} className="sheet-grip flex min-h-14 min-w-0 flex-1 flex-col justify-center pb-1 pl-4 pt-4 text-left">{children}</Grip>
+      {bar && <span aria-hidden="true" data-sheet-handle className="pointer-events-none absolute left-1/2 top-2 -ml-5 h-1 w-10 rounded-full bg-zinc-600" />}
+      <div className="flex shrink-0 items-center pr-1 pt-3">{actions}<CloseButton label={closeLabel} onClick={onClose} /></div>
+    </div>
+  );
 }
 
 /** Voce da toccare per intero: accesa = riquadro arancione con la spunta. wide: tutta la larghezza, per le note lunghe.
@@ -58,7 +68,7 @@ export function Tile({ label, note, icon, on, onToggle, wide, info, off }: { key
       </span>
       {icon}
       <span className="min-w-0">
-        <span className="block text-[13px] leading-tight">{label}</span>
+        <span className="block text-sm leading-tight">{label}</span>
         {text && <span className="mt-0.5 block text-xs leading-snug text-zinc-400">{text}</span>}
       </span>
     </button>
@@ -71,7 +81,7 @@ export const ACTION = 'flex touch min-h-9 min-w-0 cursor-pointer flex-col items-
 export const ACTION_LOOK = {
   plain: 'border-zinc-700 bg-zinc-800 text-zinc-200 active:bg-zinc-700',
   main: 'border-orange-500 bg-orange-600 text-white active:bg-orange-700',
-  route: 'border-emerald-500/50 bg-emerald-950/70 text-emerald-300 active:bg-emerald-900',
+  route: 'border-emerald-500/50 bg-emerald-950/60 text-emerald-400 active:bg-emerald-700',
   on: 'border-orange-500 bg-orange-500/15 text-white',
 };
 export function Action({ icon, label, look, onClick, pressed, title }: { icon: React.ReactNode; label: string; look: keyof typeof ACTION_LOOK; onClick: (e: React.MouseEvent) => void; pressed?: boolean; title: string }) {
@@ -108,8 +118,8 @@ export const LINK = 'flex touch min-h-9 min-w-0 cursor-pointer flex-wrap content
 /** Colori con il loro nome: nel menu Mappe sotto la voce accesa, e nella Legenda. */
 export function ColorLegend({ items }: { items: [label: string, color: string][] }) {
   return (
-    <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-[11px] text-zinc-300 col-span-2">
-      {items.map(([label, color]) => <span key={label} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: color }} />{label}</span>)}
+    <div className="flex flex-wrap gap-x-3 gap-y-1 px-1 pb-1 text-2xs text-zinc-300 col-span-2">
+      {items.map(([label, color]) => <span key={label} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-none" style={{ background: color }} />{label}</span>)}
     </div>
   );
 }

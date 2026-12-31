@@ -67,7 +67,7 @@ export default function SportPage({ sport, choose, state: s, edit, reset, rename
           {id === 'custom' && (
             <label className="block">
               <span className={`${SECTION_TITLE} mb-1 block`}>Nome del preset</span>
-              <input type="text" value={sport.customName} maxLength={CUSTOM_NAME_MAX} placeholder={CUSTOM_NAME} onChange={e => rename(e.target.value)} className="h-11 w-full rounded-lg border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-orange-500 focus:outline-none" />
+              <input type="text" value={sport.customName} maxLength={CUSTOM_NAME_MAX} placeholder={CUSTOM_NAME} onChange={e => rename(e.target.value)} className="h-11 w-full rounded-xl border border-zinc-800 bg-zinc-950 px-3 text-sm text-zinc-100 placeholder:text-zinc-600 focus:border-orange-500 focus:outline-none" />
             </label>
           )}
           <h4 className={SECTION_TITLE}>Mappa</h4>

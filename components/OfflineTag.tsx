@@ -22,7 +22,7 @@ interface Props {
 const Row = ({ name, ok, children }: { name: string; ok: boolean; children: ReactNode }) => (
   <div className="py-1.5">
     <dt className="text-xs text-zinc-400">{name}</dt>
-    <dd className={`text-sm font-semibold ${ok ? 'text-zinc-100' : 'text-orange-300'}`}>{children}</dd>
+    <dd className={`text-sm font-semibold ${ok ? 'text-zinc-100' : 'text-orange-400'}`}>{children}</dd>
   </div>
 );
 
@@ -30,7 +30,7 @@ export default function OfflineTag({ open, setOpen, forced, mapMissing, hasTrail
   return (
     <div className="pointer-events-none! relative flex min-w-0 flex-1 justify-center *:pointer-events-auto">
       <button type="button" data-offline-tag data-map-missing={mapMissing || undefined} aria-expanded={open} onClick={() => setOpen(!open)}
-        className={`touch flex h-10 min-w-0 items-center gap-1.5 rounded-xl border bg-zinc-900/95 px-2.5 text-xs font-bold shadow-xl ${mapMissing ? 'border-orange-500 text-orange-300' : 'border-zinc-800 text-zinc-300'}`}>
+        className={`touch flex h-10 min-w-0 items-center gap-1.5 rounded-xl border bg-zinc-900/95 px-2.5 text-xs font-bold shadow-xl ${mapMissing ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300'}`}>
         <WifiOff size={15} className="shrink-0" /> <span className="truncate">{forced ? 'Modalità offline' : 'Senza rete'}</span>
       </button>
       {open && (

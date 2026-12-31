@@ -15,6 +15,8 @@ import { ALL_ALERTS, type AlertKind } from './weatherAlerts.ts';
 
 export type UserPacePreset = 'relaxed' | 'standard' | 'fast' | 'trail_running' | 'custom';
 
+export type TextSize = 'small' | 'medium' | 'large';
+
 export interface UserAppSettings {
   hikerName: string;
   iceContact: string;
@@ -38,6 +40,8 @@ export interface UserAppSettings {
   autoSaveFilters: boolean;
   coordFormat: 'dd' | 'dms';
   coordinateFormat: 'dd' | 'dms';
+  /** Grandezza dei testi di tutta l'app: classe messa da App, misure in index.css. */
+  textSize: TextSize;
   /** Testi più chiari e bordi più netti, per il sole forte. */
   highContrast: boolean;
   /** Vibrazione breve quando si sceglie un punto sulla mappa (services/vibration.ts). */
@@ -172,6 +176,7 @@ export const DEFAULT_USER_SETTINGS: UserAppSettings = {
   autoSaveFilters: true,
   coordFormat: 'dd',
   coordinateFormat: 'dd',
+  textSize: 'small',
   highContrast: false,
   vibrateOnPoint: true,
   updatesWifiOnly: true,
@@ -216,6 +221,7 @@ export const loadUserSettings = (): UserAppSettings => {
       rememberFiltersOnStartup: autoSaveFilters,
       coordinateFormat: coordFmt,
       coordFormat: coordFmt,
+      textSize: parsed.textSize === 'medium' || parsed.textSize === 'large' ? parsed.textSize : 'small',
       horizSpeedKmh: Math.max(1.5, Math.min(12, Number(parsed.horizSpeedKmh) || 4.0)),
       ascentSpeedMh: Math.max(150, Math.min(1200, Number(parsed.ascentSpeedMh) || 350)),
       descentSpeedMh: Math.max(200, Math.min(1500, Number(parsed.descentSpeedMh) || 500)),

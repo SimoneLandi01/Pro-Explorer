@@ -133,7 +133,7 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
   return (
     <div className="fixed inset-0 z-[9000] bg-black/70 flex items-end sm:items-center justify-center" onClick={onClose}>
       <div
-        className="w-full sm:max-w-md bg-zinc-950 border-t-2 sm:border-2 border-red-600 rounded-t-3xl sm:rounded-3xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 max-h-[92vh] overflow-y-auto scroll-tondo"
+        className="w-full sm:max-w-md bg-zinc-950 border-t-2 sm:border-2 border-red-600 rounded-t-2xl sm:rounded-2xl p-4 pb-[calc(1rem+env(safe-area-inset-bottom))] space-y-3 max-h-[92vh] overflow-y-auto scroll-tondo"
         onClick={e => e.stopPropagation()}
         role="dialog"
         aria-label="Emergenza SOS"
@@ -145,7 +145,7 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
           <CloseButton label="Chiudi" onClick={onClose} className="-my-1 -mr-1" />
         </div>
 
-        <a href="tel:112" className="w-full py-4 rounded-2xl bg-red-600 active:bg-red-700 text-white text-xl font-black flex items-center justify-center gap-3 shadow-lg shadow-red-900/40">
+        <a href="tel:112" className="w-full py-4 rounded-2xl bg-red-600 active:bg-red-700 text-white text-lg font-black flex items-center justify-center gap-3 shadow-lg shadow-red-900/40">
           <Phone size={26} /> Chiama 112
         </a>
 
@@ -163,12 +163,12 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
           <div className="text-sm text-zinc-200">
             Quota: <b>{altitude != null ? `${altitude} m` : 'N/D'}</b>
           </div>
-          <div className={`text-[11px] ${fix.source === 'gps' ? 'text-emerald-300' : 'text-amber-300'}`}>
+          <div className={`text-2xs ${fix.source === 'gps' ? 'text-emerald-400' : 'text-amber-300'}`}>
             Fonte: {sourceLabel}
             {gpsError && fix.source !== 'gps' ? ` (${gpsError})` : ''}
           </div>
           {nearest && (
-            <div className="text-[12px] text-zinc-300 pt-1">
+            <div className="text-xs text-zinc-300 pt-1">
               Più vicino: <b>{nearest.name}</b> a{' '}
               {nearest.distanceKm < 1 ? `${Math.round(nearest.distanceKm * 1000)} m` : `${fmtNum(nearest.distanceKm, 1)} km`} verso {nearest.bearingCardinal}
             </div>
@@ -194,12 +194,12 @@ const SosSheet: React.FC<Props> = ({ onClose, settings, shelters, lastKnown, map
             <Copy size={17} /> Copia scheda
           </button>
         </div>
-        <p className="text-[11px] text-zinc-400 leading-snug">
+        <p className="text-2xs text-zinc-400 leading-snug">
           {settings.iceContactPhone
             ? `L'SMS si apre già indirizzato a ${settings.iceContactName || settings.iceContactPhone}: controlla e invia.`
             : "L'SMS si apre senza destinatario: scegli tu a chi mandarlo. Il contatto di emergenza si imposta in Impostazioni."}
         </p>
-        <ul className="text-[11px] text-zinc-400 leading-snug list-disc pl-4 space-y-0.5">
+        <ul className="text-2xs text-zinc-400 leading-snug list-disc pl-4 space-y-0.5">
           <li>Al 112 di' cosa è successo, quante persone, e detta le coordinate sopra.</li>
           <li>Senza campo del tuo operatore il 112 passa da qualsiasi rete disponibile: prova comunque.</li>
           <li>L'app ufficiale «112 Where ARE U», dove il 112 unico è attivo, manda la posizione alla centrale: installala prima di partire.</li>

@@ -80,7 +80,7 @@ function HistoryChart({ days }: { days: (DayDanger & { today?: boolean })[] }) {
       {days.map(d => (
         <li key={d.day} data-history-day={d.day} className="min-w-0 flex-1 text-center" aria-label={`${d.day}: ${d.high} in alto, ${d.low} in basso`}>
           {cell(d.high, 'rounded-t-md')}<span className="block h-px" />{cell(d.low, 'rounded-b-md')}
-          <span className={`mt-1 block text-[11px] ${d.today ? 'font-bold text-white' : 'text-zinc-400'}`}>{new Date(`${d.day}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short' })}</span>
+          <span className={`mt-1 block text-2xs ${d.today ? 'font-bold text-white' : 'text-zinc-400'}`}>{new Date(`${d.day}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short' })}</span>
         </li>
       ))}
     </ol>
@@ -90,7 +90,7 @@ function HistoryChart({ days }: { days: (DayDanger & { today?: boolean })[] }) {
 const VERDICT = {
   pericolo: 'border-red-500/40 bg-red-500/15 text-red-200',
   attenzione: 'border-amber-500/40 bg-amber-500/15 text-amber-100',
-  ok: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-100',
+  ok: 'border-emerald-500/50 bg-emerald-950/60 text-emerald-400',
 };
 
 /** Zone con un bollettino, dalla più vicina */
@@ -206,7 +206,7 @@ export default function AvalanchePage({ avalanche, spot, onClose }: { avalanche:
               <Box title="Il punto scelto" aside={terrain ? `${terrain.elevation} m` : undefined}>
                 <p data-point-slope className="text-xs text-zinc-100">{terrainLoading ? 'Guardo il pendio…' : terrain ? slopeText(terrain) : 'Pendio non disponibile: serve il rilievo scaricato o la rete.'}</p>
                 {check && (
-                  <p data-verdict={check.verdict} className={`mt-2 flex items-start gap-2 rounded-lg border p-2 text-xs leading-snug ${VERDICT[check.verdict]}`}>
+                  <p data-verdict={check.verdict} className={`mt-2 flex items-start gap-2 rounded-xl border p-2 text-xs leading-snug ${VERDICT[check.verdict]}`}>
                     {check.verdict === 'ok' ? <ShieldCheck size={15} className="mt-px shrink-0" /> : <AlertTriangle size={15} className="mt-px shrink-0" />}<span>{check.message}</span>
                   </p>
                 )}
@@ -219,10 +219,10 @@ export default function AvalanchePage({ avalanche, spot, onClose }: { avalanche:
                   {shown.problems.map((p, i) => {
                     const hit = check?.matchingProblems.includes(p);
                     return (
-                      <li key={i} data-problem={p.type} className={`flex items-center gap-3 rounded-lg p-2 ${hit ? 'border border-orange-500/30 bg-orange-500/10' : 'bg-zinc-900/40'}`}>
+                      <li key={i} data-problem={p.type} className={`flex items-center gap-3 rounded-xl p-2 ${hit ? 'border border-orange-500/50 bg-orange-500/15' : 'bg-zinc-900/40'}`}>
                         <AspectRose aspects={p.aspects} highlight={here ? terrain?.aspect : null} size={46} />
                         <div className="min-w-0 text-xs leading-snug text-zinc-400">
-                          <p className="text-[13px] font-bold text-zinc-100">{PROBLEM_LABELS[p.type] || p.type}</p>
+                          <p className="text-sm font-bold text-zinc-100">{PROBLEM_LABELS[p.type] || p.type}</p>
                           <p>{elevationLabel(p)}{p.aspects.length === 8 || !p.aspects.length ? ' · tutti i versanti' : ` · ${p.aspects.map(a => ASPECT_LABELS[a] || a).join(' ')}`}</p>
                           <p>{[frequencyLabel(p.frequency), p.size ? `valanghe fino a dimensione ${p.size}` : '', periodLabel(p.period)].filter(Boolean).join(' · ')}</p>
                         </div>
@@ -251,7 +251,7 @@ export default function AvalanchePage({ avalanche, spot, onClose }: { avalanche:
               {(all ? zones : zones.slice(0, NEAR)).map(b => (
                 <li key={b.regionId} className="border-t border-zinc-700/50 first:border-0">
                   <button type="button" data-other-zone={b.regionId} onClick={() => pickZone(b.regionId)} className="flex min-h-11 w-full items-center gap-3 text-left">
-                    <DangerBadge level={b.maxDanger} small /><span className="min-w-0 flex-1 truncate text-[13px] text-zinc-100">{zoneName(b)}</span>
+                    <DangerBadge level={b.maxDanger} small /><span className="min-w-0 flex-1 truncate text-sm text-zinc-100">{zoneName(b)}</span>
                   </button>
                 </li>
               ))}
@@ -261,7 +261,7 @@ export default function AvalanchePage({ avalanche, spot, onClose }: { avalanche:
         )}
 
         {shown && (
-          <div className="space-y-2 text-[11px] leading-snug text-zinc-400">
+          <div className="space-y-2 text-2xs leading-snug text-zinc-400">
             <SiteLink href={officialBulletinUrl(shown.regionId)} className={LINK}>Bollettino ufficiale <ArrowUpRight size={14} /></SiteLink>
             <p>{shown.provider}{(set as BulletinSet | null)?.fetchedAt ? ` · scaricato ${fmtTime(set!.fetchedAt)}` : ''}</p>
             <p>Pendenza ed esposizione vengono dal rilievo delle quote: non sostituiscono la valutazione sul posto.</p>

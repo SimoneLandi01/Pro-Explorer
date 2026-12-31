@@ -18,7 +18,7 @@ export default function SportChoice({ sport, onPick, addSports }: { sport: Sport
               <Icon size={20} className={`shrink-0 ${on ? 'text-orange-400' : 'text-zinc-400'}`} />
               <span className="min-w-0">
                 <span className="block break-words text-sm font-bold leading-tight">{name}</span>
-                <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{note}</span>
+                <span className="mt-0.5 block text-2xs leading-snug text-zinc-400">{note}</span>
               </span>
             </button>
           );

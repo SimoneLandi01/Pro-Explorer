@@ -85,7 +85,7 @@ export default function StopList({ stops, loop, route, onMove, onRemove, onToggl
           return (
             <li key={`${s.id}-${i}`} data-stop={s.name} className={`relative ${held ? 'z-10' : drag ? 'transition-transform duration-150' : ''}`}
               style={drag ? { transform: `translateY(${held ? drag.dy : (at - i) * drag.height}px)` } : undefined}>
-              <div className={`flex items-center rounded-xl border bg-zinc-800 ${held ? 'border-emerald-400 shadow-2xl' : 'border-zinc-700'}`}>
+              <div className={`flex items-center rounded-xl border bg-zinc-800 ${held ? 'border-emerald-500 shadow-2xl' : 'border-zinc-700'}`}>
                 <button type="button" data-stop-grip aria-label={`Sposta ${s.name}`} title="Trascina per cambiare l'ordine" className={`${ICON_BUTTON} touch-none cursor-grab`}
                   onPointerDown={e => grab(e, i)} onPointerMove={e => { if (live.current) live.current.y = e.clientY; }}
                   onPointerUp={() => stop(true)} onPointerCancel={() => stop(false)}
@@ -93,7 +93,7 @@ export default function StopList({ stops, loop, route, onMove, onRemove, onToggl
                   <GripVertical size={18} />
                 </button>
                 <button type="button" onClick={() => onShow(s)} title="Mostra sulla mappa" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
-                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-white ${at === 0 ? 'bg-emerald-600' : at === n - 1 && !loop ? 'bg-orange-600' : 'border border-emerald-400 bg-zinc-900 text-emerald-300'}`}>{at + 1}</span>
+                  <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-black text-white ${at === 0 ? 'bg-emerald-600' : at === n - 1 && !loop ? 'bg-orange-600' : 'border border-emerald-500 bg-zinc-900 text-emerald-400'}`}>{at + 1}</span>
                   <span className="truncate text-sm font-semibold text-zinc-100">{s.name}</span>
                 </button>
                 {(night === i || (huts[i] && canSleepAt(n, loop, i))) && (

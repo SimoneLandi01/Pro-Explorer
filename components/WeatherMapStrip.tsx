@@ -70,20 +70,20 @@ export default function WeatherMapStrip({ visible, frames, index, nowIndex, setI
             <div aria-hidden="true" className="absolute inset-x-0 top-1/2 h-2 -translate-y-1/2 overflow-hidden rounded-full bg-zinc-500">
               <div className="absolute inset-y-0 right-0" style={{ left: at, background: 'repeating-linear-gradient(135deg,#f59e0b 0 5px,#78350f 5px 9px)' }} />
             </div>
-            <div aria-hidden="true" className="absolute top-1/2 h-6 w-1 -translate-x-1/2 -translate-y-1/2 rounded bg-white" style={{ left: at }} />
+            <div aria-hidden="true" className="absolute top-1/2 h-6 w-1 -translate-x-1/2 -translate-y-1/2 rounded-md bg-white" style={{ left: at }} />
             <input type="range" min={0} max={frames.length - 1} step={1} value={index} onChange={e => go(Number(e.target.value))} aria-label="Ora del radar" aria-valuetext={`${label.title} ${dayTime(frame.time)}`} className="radar-slider relative block h-11 w-full" />
           </div>
-          <div className="flex items-center justify-between text-[11px] tabular-nums text-zinc-400">
+          <div className="flex items-center justify-between text-2xs tabular-nums text-zinc-400">
             <span>{hhmm(frames[0].time)} misurato</span>
             <span className={hasForecast ? 'text-amber-400' : ''}>{hasForecast ? `previsto ${dayTime(frames[frames.length - 1].time)}` : forecastRun === undefined ? 'Carico la previsione…' : 'Previsione non disponibile'}</span>
           </div>
-          <div className="mt-1.5 flex items-center justify-between gap-1 overflow-hidden whitespace-nowrap text-[11px] text-zinc-300">
+          <div className="mt-1.5 flex items-center justify-between gap-1 overflow-hidden whitespace-nowrap text-2xs text-zinc-300">
             {LEGEND.map(([name, color]) => (
-              <span key={name} className="flex items-center gap-1"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm" style={{ background: color }} />{name}</span>
+              <span key={name} className="flex items-center gap-1"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-none" style={{ background: color }} />{name}</span>
             ))}
           </div>
           {/* Sempre una riga: la barra non cambia altezza e i pulsanti della mappa, spostati sopra (App.tsx), restano liberi */}
-          <p className="mt-1 truncate text-[11px] leading-snug text-zinc-400">{frame.isForecast && frame.model ? `Stima ${dayName(frame.model.run) ? `di ${dayTime(frame.model.run)}` : `delle ${hhmm(frame.model.run)}`}, ${frame.model.hourly ? 'media dell’ora' : 'solo Nord-Est'} · ${frame.model.source}, Open-Meteo` : 'Pioggia misurata dai radar · RainViewer'}</p>
+          <p className="mt-1 truncate text-2xs leading-snug text-zinc-400">{frame.isForecast && frame.model ? `Stima ${dayName(frame.model.run) ? `di ${dayTime(frame.model.run)}` : `delle ${hhmm(frame.model.run)}`}, ${frame.model.hourly ? 'media dell’ora' : 'solo Nord-Est'} · ${frame.model.source}, Open-Meteo` : 'Pioggia misurata dai radar · RainViewer'}</p>
         </>
       )}
     </div>

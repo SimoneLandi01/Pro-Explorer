@@ -7,7 +7,7 @@ import { signalReason, signalSummary } from '../utils/signalText';
 import { InfoButton } from './PanelUi.tsx';
 
 const BARS: Record<SignalLevel, { n: number; color: string; label: string }> = {
-  buono: { n: 3, color: 'bg-emerald-400', label: 'Buono' },
+  buono: { n: 3, color: 'bg-emerald-600', label: 'Buono' },
   debole: { n: 2, color: 'bg-amber-400', label: 'Debole' },
   scarso: { n: 1, color: 'bg-orange-500', label: 'Molto debole' },
   assente: { n: 0, color: 'bg-zinc-600', label: 'Assente' },
@@ -29,7 +29,7 @@ const useSignal = (lat: number, lng: number, on = true) => {
 
 const Bars = ({ level }: { level: SignalLevel }) => (
   <span className="flex h-3 shrink-0 items-end gap-0.5" aria-hidden>
-    {[1, 2, 3].map(i => <i key={i} style={{ height: `${i * 4}px` }} className={`w-1 rounded-sm ${i <= BARS[level].n ? BARS[level].color : 'bg-zinc-700'}`} />)}
+    {[1, 2, 3].map(i => <i key={i} style={{ height: `${i * 4}px` }} className={`w-1 rounded-none ${i <= BARS[level].n ? BARS[level].color : 'bg-zinc-700'}`} />)}
   </span>
 );
 
@@ -70,7 +70,7 @@ export default function SignalBox({ lat, lng, operator }: Props) {
               const b = BARS[s.level];
               const mine = s.id === operator;
               return (
-                <div key={s.id} className={`flex items-center gap-2 ${mine ? 'rounded-lg bg-zinc-900/80 px-1.5 py-1' : operator ? 'px-1.5' : ''}`}>
+                <div key={s.id} className={`flex items-center gap-2 ${mine ? 'rounded-xl bg-zinc-900/80 px-1.5 py-1' : operator ? 'px-1.5' : ''}`}>
                   <Bars level={s.level} />
                   <span className={`w-[62px] shrink-0 text-xs ${mine ? 'font-bold text-white' : 'text-zinc-200'}`}>{NETWORKS.find(n => n.id === s.id)!.name}</span>
                   <span className="min-w-0 text-xs leading-tight">

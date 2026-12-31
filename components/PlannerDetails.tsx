@@ -124,7 +124,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
         </div>
         {offline ? <p className="text-xs text-zinc-300">{NEEDS_NET}</p>
           : !timed ? <p className="text-xs text-zinc-300">Senza la salita non si sa a che ora passi.</p>
-          : weather.state === 'calcolo' ? <p className="flex items-center gap-2 text-xs text-zinc-300"><Loader2 size={14} className="animate-spin text-orange-500" /> Cerco le previsioni…</p>
+          : weather.state === 'calcolo' ? <p className="flex items-center gap-2 text-xs text-zinc-300"><Loader2 size={14} className="animate-spin text-orange-400" /> Cerco le previsioni…</p>
           : weather.state === 'errore' ? <p data-weather-error className="text-xs text-amber-300">Meteo non disponibile per questa partenza. Riprova più tardi o scegli un altro giorno.</p>
           : <WeatherPassages checkpoints={weather.checks} alerts={weatherAlerts(weather.checks)} onPick={onShowPlace} />}
       </section>
@@ -145,7 +145,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
                 <button type="button" onClick={() => onShowPlace(p)} title="Mostra sulla mappa" className="flex min-h-11 min-w-0 flex-1 items-center gap-2 text-left">
                   <KindIcon kind={p.kind} size={18} className={p.poi.type === POIType.REFUGE ? 'text-red-400' : hut ? 'text-orange-400' : 'text-sky-400'} />
                   <span className="min-w-0">
-                    <span className="block truncate text-[13px] font-semibold text-zinc-100">{p.name}</span>
+                    <span className="block truncate text-sm font-semibold text-zinc-100">{p.name}</span>
                     <span className="block truncate text-xs text-zinc-400">km {fmtNum(p.dist)}{timed ? ` · ${passage(p.dist)}` : ''}{hut ? '' : ` · ${drinkableText(p.poi).toLowerCase()}`}</span>
                   </span>
                 </button>
@@ -160,7 +160,7 @@ export default function PlannerDetails({ route, stops, loop, places, points, dat
           })}
         </ul>
         {along.length > SHOWN && <button type="button" onClick={() => setAll(v => !v)} className="min-h-11 text-xs font-bold text-orange-400">{all ? 'Mostra meno' : `Mostra tutti (${along.length})`}</button>}
-        {along.length > 0 && <p className="mt-1 text-[11px] leading-snug text-zinc-400">Rifugi chiusi e fontane senz'acqua fuori stagione: controlla prima di partire.</p>}
+        {along.length > 0 && <p className="mt-1 text-2xs leading-snug text-zinc-400">Rifugi chiusi e fontane senz'acqua fuori stagione: controlla prima di partire.</p>}
       </Box>
 
       <Box title="Terreno">

@@ -16,9 +16,9 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 ## Stato attuale
 
-- **Versione pubblicata: web 1.15.0** (31/12/2026), APK 1.1.12 (versionCode 14). «Pro Explorer Test» ha la stessa 1.15.0. Novità: bollettino valanghe con pagina propria, sette giorni, tratti critici del percorso e notifica (63); schede che si trascinano da tutta la testata (64).
+- **Versione pubblicata: web 1.16.0** (31/12/2026), APK 1.1.12 (versionCode 14). «Pro Explorer Test» ha la stessa 1.16.0. Novità: stile unico (testi, colori, angoli e testata delle schede da un posto solo) e pagina Impostazioni › Aspetto con la grandezza dei testi (65, 66). La 1.15.0, dello stesso giorno: bollettino valanghe con pagina propria, sette giorni, tratti critici del percorso e notifica (63); schede che si trascinano da tutta la testata (64).
 - Se una prova dà «fetch failed», l'app è stata riavviata: rifare `adb forward tcp:9333 localabstract:webview_devtools_remote_<pid>`.
-- **Prossimo lavoro: richiesta 32** in `docs/gruppo-6-pianificatore.md` (pianificatore): scelta la misura **Tutto**. Passi 1 e 2 e la parte «Completa» del 3 pubblicati; **da fare il resto di «Tutto»** (quota massima nei giri, fino a cinque giorni, giri di più giorni) e le richieste da decidere col proprietario: **58** (regole e blocchi), **62** (pulsanti della mappa), **63** (bollettino valanghe). Poi la **tenda** (48, `docs/gruppo-8-tenda.md`). Caduti e poi sempre passati, causa ignota: `info` (29/12), `sport-profilo` e `sport-backup` una volta (30/12: la pagina non trovava un suo file; 3 ripetizioni buone). Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. **Non provato:** download su Android 14 e 15; scaricamento vero dentro l'app della mappa del 29/12 (345 MB), provati invece la rete dei sentieri (70 MB, identica) e 1,7 GB a schermo spento.
+- **Prossimo lavoro: richiesta 32** in `docs/gruppo-6-pianificatore.md` (pianificatore): scelta la misura **Tutto**. Passi 1 e 2 e la parte «Completa» del 3 pubblicati; **da fare il resto di «Tutto»** (quota massima nei giri, fino a cinque giorni, giri di più giorni) e da decidere col proprietario **62 e 66** (app configurabile: proposta pronta in `docs/gruppo-9-configurabile.md`; per lui è «la via che dobbiamo prendere prossimamente», chiedergli se viene prima del resto della 32). Poi la **tenda** (48, `docs/gruppo-8-tenda.md`). **Prove della 1.16.0:** sul telefono tutti gli scenari tranne `zone`, `centro-mappe`, `annulla-download` e `mappa-online` (download non toccati), più le tracce vere. Caduti e poi sempre passati, causa ignota: `info` (29/12), `sport-profilo` e `sport-backup` una volta (30/12: la pagina non trovava un suo file; 3 ripetizioni buone). Aperto il difetto 157 (grado CAI/SAC). Il 162 è provato solo con il test automatico. **Non provato:** download su Android 14 e 15; scaricamento vero dentro l'app della mappa del 29/12 (345 MB), provati invece la rete dei sentieri (70 MB, identica) e 1,7 GB a schermo spento.
 - Mappe pubblicate: indirizzi e dimensioni in `services/appShared.ts`. Mappa Montagna: `mappe-2026-12-29-sentieri`; rilievo fine: `mappe-2026-12-24-fine`; rilievo a 26 m (`TERRAIN_BASE`, usato da neve, copertura e profili): `mappe-2026-12-24`; rete dei sentieri a 0,5 m: `mappe-2026-12-28`; satellite a 10 m e a 1,6 m: `mappe-2026-12-28-satellite`.
 - Gli aggiornamenti si scaricano da soli ma si attivano solo con «Riavvia ora» (dalla 1.9.6). Il passaggio dalla 1.9.5 alla 1.9.6 avviene ancora da solo.
 - Come sono fatti i lavori già chiusi (radar, webcam, neve, ricerca, icone, rilievo, schede): `docs/storia-lavori.md` e i documenti dedicati in «Dove sono le cose».
@@ -46,6 +46,8 @@ In parallelo: radar (il proprietario sa che non è semplice, si affronta più av
 
 - Ha poca esperienza di sviluppo: spiegare in parole semplici e proporre un piano, non solo il codice.
 - Fare domande mentre si ragiona, se servono per un risultato migliore. Le decisioni importanti le prende lui.
+- **Stile scelto (31/12/2026):** cinque testi, tre angoli, pochi arancioni e verdi, una testata sola per le schede. Regole in `docs/regole-interazione.md`, «Stile scelto»; le controlla `tests/stile.test.ts`. Le schermate nuove o molto cambiate gli si mostrano (immagine) prima di pubblicare; il resto si pubblica come sempre.
+- **App configurabile (31/12/2026):** per ogni cosa nuova chiedersi che cosa vorrebbe regolare la persona, e proporlo.
 - A fine risposta dire a che punto siamo e qual è il prossimo passo.
 - Usa l'app da smartphone: ogni modifica va provata sul telefono (fluidità, tocco, gesti).
 - Vuole finire l'app prima di condividerla con gli amici.
@@ -115,6 +117,8 @@ Tutto in `docs/prove-telefono.md`: leggerlo prima di usare il telefono.
 | `utils/climb.ts`, `docs/dislivello.md` | Salita e discesa: unico calcolo, verifica e limiti |
 | `docs/storia-lavori.md` | Lavori già chiusi, nel dettaglio: cercarci dentro, non leggerlo tutto |
 | `docs/richieste-27-12-2026.md` | Richieste con lo stato |
+| `tailwind.config.js`, `index.css`, `components/PanelUi.tsx`, `components/LookSettings.tsx` | Stile: testi, angoli, colori, testata `SheetHeader`, pagina Aspetto (`docs/regole-interazione.md`, «Stile scelto»; pagina campione `docs/stile/campione.html`) |
+| `docs/gruppo-9-configurabile.md` | App configurabile: proposta da decidere |
 | `docs/gruppo-6-pianificatore.md` | Schede dei prossimi lavori, in ordine |
 | `docs/gruppo-7-download-e-mappe.md` | Download, mappa online, Montagna a zone |
 | `docs/gruppo-5-apk-nuovo.md` | Registrazione, avvisi meteo, widget, bassi consumi: decisioni e com'è fatto |
@@ -136,7 +140,7 @@ L'app salva e ragiona in «zoom app». Le funzioni di conversione sono `toMapZoo
 ## Stato di git
 
 - Si lavora su `main`. Prima di iniziare guardare `git status` e `git log origin/main..main`.
-- Al 30/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
+- Al 31/12/2026 tutto è caricato su GitHub. Restano modificati solo `android/app/capacitor.build.gradle` e `android/capacitor.settings.gradle`: li riscrive Capacitor a ogni build, non vanno caricati. Non tracciate di proposito: `.claude/` e `docs/icona/`.
 - I flussi «Neve di oggi» e «Webcam» aggiornano da soli le release `neve` e `webcam`. L'indirizzo «latest» deve restare quello dell'app.
 
 ## Decisioni prese (in ordine di tempo)

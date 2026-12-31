@@ -87,7 +87,7 @@ export default function TargetLockCard(props: TargetLockCardProps) {
                         {targetLock.name}
                       </span>
                     </div>
-                    <div className="flex items-center gap-2 text-[10px] font-mono text-zinc-300 mt-0.5 flex-wrap">
+                    <div className="flex items-center gap-2 text-2xs font-mono text-zinc-300 mt-0.5 flex-wrap">
                       <span className="text-cyan-400 font-bold">
                         {cai.linearDistKm < 1 ? `${Math.round(cai.linearDistKm * 1000)} m` : `${fmtNum(cai.linearDistKm, 1)} km`}
                       </span>

@@ -7,6 +7,18 @@ export default {
     hoverOnlyWhenSupported: true,
   },
   theme: {
+    // Stile scelto dal proprietario (docs/regole-interazione.md, «Stile scelto»): cinque testi e tre angoli, e basta.
+    // Le misure dei testi stanno in index.css, così «Grandezza dei testi» le cambia tutte insieme.
+    // Una classe fuori da qui non esiste più: la trova tests/stile.test.ts.
+    fontSize: {
+      '2xs': 'var(--testo-1)',
+      xs: ['var(--testo-2)', { lineHeight: '1.334' }],
+      sm: ['var(--testo-3)', { lineHeight: '1.43' }],
+      base: ['var(--testo-4)', { lineHeight: '1.47' }],
+      lg: ['var(--testo-5)', { lineHeight: '1.4' }],
+    },
+    // 2xl schede, xl pulsanti e riquadri, full tondo; md solo caselle da spuntare e targhette
+    borderRadius: { none: '0', md: '6px', xl: '12px', '2xl': '16px', full: '9999px' },
     extend: {
       // Contrasto (docs/regole-interazione.md): i grigi dei testi e i pulsanti pieni stanno in index.css,
       // così «Contrasto alto» li cambia tutti insieme. Sfondi e bordi zinc restano quelli di Tailwind.

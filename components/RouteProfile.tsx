@@ -64,7 +64,7 @@ const eleAt = (points: ProfilePoint[], km: number) => {
 function Pill({ label, tour, on, onClick, children }: { label: string; tour: string; on?: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button type="button" data-tour={tour} aria-label={label} title={label} aria-pressed={on} onClick={onClick}
-      className={`relative flex h-6 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full border px-2 text-[11px] font-bold after:absolute after:-inset-x-[3px] after:-inset-y-2.5 after:content-[''] ${on ? 'border-orange-500 bg-orange-500/15 text-orange-400' : 'border-zinc-700 bg-zinc-800 text-zinc-300'}`}>
+      className={`relative flex h-6 min-w-9 shrink-0 items-center justify-center gap-1 rounded-full border px-2 text-2xs font-bold after:absolute after:-inset-x-[3px] after:-inset-y-2.5 after:content-[''] ${on ? 'border-orange-500 bg-orange-500/15 text-orange-400' : 'border-zinc-700 bg-zinc-800 text-zinc-300'}`}>
       {children}
     </button>
   );
@@ -224,7 +224,7 @@ export default function RouteProfile({ points, segments: known, findSegments, to
             <span><span className="font-normal text-zinc-400">media </span>{span.grade == null ? '–' : `${signed(span.grade)}%`}</span>
           </div>
         ) : (
-          <span className="min-w-0 truncate text-[11px] text-zinc-400">{compact ? `Un dito: dati del punto${onPair ? ' · due dita: confronto' : ''}` : `Quota ${Math.round(data.min)}–${Math.round(data.max)} m · tieni premuto`}</span>
+          <span className="min-w-0 truncate text-2xs text-zinc-400">{compact ? `Un dito: dati del punto${onPair ? ' · due dita: confronto' : ''}` : `Quota ${Math.round(data.min)}–${Math.round(data.max)} m · tieni premuto`}</span>
         )}
       </div>
       <div
@@ -277,7 +277,7 @@ export default function RouteProfile({ points, segments: known, findSegments, to
             />
             </>}
             {/* Dati nel lato libero del grafico, così il dito e il punto restano visibili */}
-            <div className={`pointer-events-none absolute top-1.5 max-w-[62%] rounded-lg border border-zinc-700 bg-zinc-900/95 px-2 py-1 text-[11px] leading-snug text-zinc-300 shadow-xl ${left < 50 ? 'right-1.5' : 'left-1.5'}`}>
+            <div className={`pointer-events-none absolute top-1.5 max-w-[62%] rounded-xl border border-zinc-700 bg-zinc-900/95 px-2 py-1 text-2xs leading-snug text-zinc-300 shadow-xl ${left < 50 ? 'right-1.5' : 'left-1.5'}`}>
               {place && <div className="truncate font-bold text-white">{place}</div>}
               <div>
                 <b className="text-white">{Math.round(p.ele)} m</b> · {fmtKm(p.dist)}
@@ -310,10 +310,10 @@ export default function RouteProfile({ points, segments: known, findSegments, to
         </div>
       )}
       {missing && !floorPct && (
-        <div data-floor-note role="status" className="mt-2 text-[11px] text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
+        <div data-floor-note role="status" className="mt-2 text-2xs text-zinc-400">{searching ? 'Cerco i sentieri percorsi…' : 'Qui la mappa scaricata non ha sentieri sotto la traccia.'}</div>
       )}
       {floorPct && (
-        <div data-floor-legend className="mt-2 flex flex-wrap gap-x-3 text-[11px] text-zinc-400">
+        <div data-floor-legend className="mt-2 flex flex-wrap gap-x-3 text-2xs text-zinc-400">
           {floorPct.map((_, i) => i).filter(i => floorPct[i] > 0).sort((a, b) => floorPct[b] - floorPct[a]).map(i => (
             <div key={i} className="flex items-center gap-1 whitespace-nowrap">
               <span style={{ backgroundColor: TERRAINS[i].color }} className="h-2 w-2 shrink-0 rounded-full" />
@@ -323,7 +323,7 @@ export default function RouteProfile({ points, segments: known, findSegments, to
         </div>
       )}
       {!compact && !floor && (
-        <div data-slope-legend className="mt-2 flex flex-wrap justify-between gap-x-2 text-[11px] text-zinc-400">
+        <div data-slope-legend className="mt-2 flex flex-wrap justify-between gap-x-2 text-2xs text-zinc-400">
           {SLOPE_BANDS.map((b, i) => (
             <div key={b.label} className="flex items-center gap-1 whitespace-nowrap">
               <span style={{ backgroundColor: b.color }} className="h-2 w-2 shrink-0 rounded-full" />

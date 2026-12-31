@@ -18,7 +18,7 @@ export function InfoCard({ info }: { info: InfoText }) {
         {PARTS.map(([key, heading]) => (
           <div key={key}>
             <h3 className={SECTION_TITLE}>{heading}</h3>
-            <p className="mt-0.5 text-[13px] leading-snug text-zinc-200">{info[key]}</p>
+            <p className="mt-0.5 text-sm leading-snug text-zinc-200">{info[key]}</p>
           </div>
         ))}
       </div>

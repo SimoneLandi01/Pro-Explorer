@@ -97,7 +97,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
 
   return (
     <div data-track-facts data-tour="track-facts" className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">
-      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5"><Route size={13} className="text-orange-500" /> Il percorso in breve</span>
+      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5"><Route size={13} className="text-orange-400" /> Il percorso in breve</span>
       {desc && (
         <div className="text-xs leading-relaxed text-zinc-200">
           <p className={`whitespace-pre-line break-words ${longText && !open ? 'line-clamp-3' : ''}`}>{desc}</p>
@@ -116,7 +116,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
         <div className="space-y-1" data-altitude-bands>
           <div className="text-xs font-bold text-zinc-400">Km per quota</div>
           {[...bands].reverse().map(b => (
-            <div key={b.from} className="grid grid-cols-[86px_1fr_52px] items-center gap-2 text-[11px] text-zinc-300">
+            <div key={b.from} className="grid grid-cols-[86px_1fr_52px] items-center gap-2 text-2xs text-zinc-300">
               <span className="whitespace-nowrap">{b.from}–{b.from + BAND_M} m</span>
               <span className="h-2 overflow-hidden rounded-full bg-zinc-800"><i style={{ width: `${(b.km / total) * 100}%` }} className="block h-full rounded-full bg-orange-500" /></span>
               <span className="whitespace-nowrap text-right">{len(b.km)}</span>
@@ -125,7 +125,7 @@ export default function TrackFacts({ track, line, steepest, pois, operator, depa
         </div>
       )}
       {link && (
-        <SiteLink href={link} className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-orange-300">
+        <SiteLink href={link} className="flex min-h-11 items-center gap-1.5 text-xs font-bold text-orange-400">
           <ExternalLink size={14} className="shrink-0" /> Pagina del percorso su {new URL(link).hostname.replace(/^www\./, '')}
         </SiteLink>
       )}

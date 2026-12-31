@@ -48,11 +48,12 @@ Disposizione scelta dal proprietario il 30/12/2026, provata da lui (misure in `d
 
 Scelto dal proprietario il 31/12/2026 sulla pagina campione (`docs/stile/campione.html`). Vale per tutto quello che si disegna da qui in poi.
 
-- **Testi:** cinque grandezze, 11, 12, 13, 15 e 18 px («piccoli»); la persona potrà ingrandirli dalle Impostazioni.
+- **Testi:** cinque grandezze, 11, 12, 13, 15 e 18 px («piccoli»); chi vuole li ingrandisce in Impostazioni › Aspetto (medi 12, 13, 14, 16, 20; grandi 13, 14, 16, 18, 22).
 - **Arancione e verde:** quelli di oggi, in poche tonalità: arancione pieno, testo, bordo e sfondo leggero; verde pieno, testo e sfondo, solo per «va bene» e percorso pianificato.
 - **Angoli:** 16 px le schede, 12 px pulsanti e riquadri, tondo il resto.
 - **Testata delle schede:** una sola per tutte, titolo a sinistra, barretta al centro della scheda, X a destra.
 - **Pulsanti:** alti 36 px con la zona di tocco da 44; uno solo principale per scheda, arancione pieno.
+- **Dove sta nel codice:** testi e angoli in `tailwind.config.js`, misure in `index.css` (`--testo-1`…`--testo-5`), testata in `SheetHeader` (`components/PanelUi.tsx`). `tests/stile.test.ts` ferma ogni classe fuori tabella; sul telefono lo scenario `aspetto` cerca scritte tagliate con le tre grandezze. Le caselle da spuntare e le targhette hanno angoli da 6 px: con 12 diventerebbero tonde.
 - **Schermate nuove o molto cambiate:** mandare l'immagine al proprietario prima di pubblicare. Le correzioni piccole si pubblicano come sempre.
 - **App configurabile:** è la direzione dei prossimi lavori. Per ogni cosa nuova chiedersi se la persona vorrebbe regolarla, e proporlo.
 
@@ -82,7 +83,7 @@ Deciso il 23/12/2026 (punto 3 di `docs/analisi-grafica.md`). La stessa cosa si d
 | Senza rete | ciò che senza rete non mostra niente resta al suo posto, grigio, con scritto «Serve la rete»; mai nascosto (29/12/2026). Se era acceso si può ancora spegnere, la «i» resta premibile. Chi ha dati salvati non si spegne: dice quanto sono vecchi. In alto un solo segnale, la targhetta «Senza rete» o «Modalità offline» (arancione se qui la mappa non è salvata): toccandola dice che cosa funziona (30/12/2026). Un sito si apre solo con `SiteLink` | `off` di `Tile`, `NEEDS_NET` e `OFF_LOOK` in `components/PanelUi.tsx`, `components/SiteLink.tsx`, `hooks/useOnline.ts` |
 | Aggiornamento pronto | un pallino arancione solo: sulla mappa sul pulsante della Lista, nella Lista sull'ingranaggio delle Impostazioni. Mai sull'omino (28/12/2026) | `UpdateDot` in `components/UpdateChecker.tsx` |
 | Parole | «percorso»; mai «Tour», «Giro», «Itinerario» (gli itinerari di scialpinismo restano itinerari) | – |
-| Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Mappa) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |
+| Contrasto | testi almeno 4,5; con «Contrasto alto» (Impostazioni → Aspetto) almeno 7 | colori in `index.css`, usati da `tailwind.config.js` |
 
 Le X piccole che non chiudono (svuotare una casella, togliere una tappa) possono essere diverse.
 

@@ -14,7 +14,7 @@ import { altitudeText, equipmentCount } from '../utils/poiFilter.ts';
 
 type Set = (v: Partial<Filters>) => void;
 const flip = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter(x => x !== v) : [...list, v]);
-const BADGE = 'text-xs font-bold text-orange-500';
+const BADGE = 'text-xs font-bold text-orange-400';
 // A passi di 50 m; in fondo al cursore vale «senza limite»
 const TOP = 4800;
 const snap = (v: number) => (v >= TOP ? 4810 : Math.round(v / 50) * 50);

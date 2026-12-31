@@ -2956,7 +2956,7 @@ export default function App() {
         ? 'bg-emerald-600 border-white text-white'
         : isEnd
         ? 'bg-orange-600 border-white text-white'
-        : 'bg-zinc-900 border-emerald-400 text-emerald-300';
+        : 'bg-zinc-900 border-emerald-500 text-emerald-400';
 
       const wpIcon = divIcon({
         className: 'tour-waypoint-marker',
@@ -2965,7 +2965,7 @@ export default function App() {
             <div class="w-7 h-7 rounded-full border-2 shadow-xl flex items-center justify-center font-mono text-xs font-black ${badgeBg} transition-transform group-hover:scale-110">
               ${idx + 1}
             </div>
-            <div class="mt-0.5 px-1.5 py-0.2 rounded bg-zinc-950/90 border border-zinc-700 text-[9px] font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">
+            <div class="mt-0.5 px-1.5 py-0.2 rounded-md bg-zinc-950/90 border border-zinc-700 text-2xs font-bold text-white whitespace-nowrap shadow-md max-w-[110px] truncate">
               ${idx === night ? 'Notte · ' : ''}${escapeHtml(wp.name)}
             </div>
           </div>
@@ -3680,7 +3680,12 @@ export default function App() {
   };
 
   useEffect(() => { setPointVibration(userSettings.vibrateOnPoint); }, [userSettings.vibrateOnPoint]);
-  useEffect(() => { document.documentElement.classList.toggle('alto-contrasto', userSettings.highContrast); }, [userSettings.highContrast]);
+  useEffect(() => {
+    const c = document.documentElement.classList;
+    c.toggle('alto-contrasto', userSettings.highContrast);
+    c.toggle('testi-medi', userSettings.textSize === 'medium');
+    c.toggle('testi-grandi', userSettings.textSize === 'large');
+  }, [userSettings.highContrast, userSettings.textSize]);
 
   useEffect(() => { if (!isSidebarOpen && !isOfflineRef.current && viewMode === 'map') executeFetch(); }, [isSidebarOpen, viewMode]);
   
@@ -5137,7 +5142,7 @@ export default function App() {
         <header className="absolute top-3 left-2.5 right-2.5 sm:top-4 sm:left-4 sm:right-4 flex flex-col gap-1.5 sm:gap-2.5 pointer-events-none">
            <div data-map-work={mapWork || undefined} className={`relative ${offlineOpen ? 'z-[4600]' : 'z-[2900]'} has-[[data-search-screen]]:z-[7000] flex items-center gap-1.5 sm:gap-2 w-full max-w-lg mx-auto pointer-events-none transition-[opacity,visibility] duration-200 ${hideTop ? hiddenCls : '*:pointer-events-auto'}`}>
              <button data-tour="list" onClick={() => setViewMode(v => v === 'list' ? 'map' : 'list')} className="relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border border-zinc-800 rounded-xl flex items-center justify-center shadow-xl text-zinc-300 hover:text-white transition-all shrink-0 cursor-pointer" title={viewMode === 'list' ? 'Passa alla Mappa' : 'Passa alla Lista'}> {viewMode === 'list' ? <MapIcon size={19}/> : <List size={19}/>} {pendingUpdate && viewMode === 'map' && <UpdateDot />} </button>
-             <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
+             <button type="button" data-tour="search" aria-label="Cerca" title="Cerca" onClick={openSearch} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${searchQuery ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`}>
                <Search size={18}/>
              </button>
              {isOffline ? <OfflineTag open={offlineOpen} setOpen={setOfflineOpen} forced={!userSettings.forceOfflineMode && !userSettings.lowPower ? null : userSettings.lowPower ? 'lowPower' : 'offline'} mapMissing={mapMissing && !useSavedAreas} hasTrails={!!outdoorInfo.trails && !outdoorInfo.trails.damaged} weatherAt={savedWeatherAt} onMaps={() => { setOfflineOpen(false); setIsOfflineManagerOpen(true); }} /> : <div className="pointer-events-none! flex-1" />}
@@ -5167,15 +5172,15 @@ export default function App() {
                    run: () => { setOfflineManagerTab('downloaded'); setIsOfflineManagerOpen(true); },
                  });
                }}
-               className={`relative w-10 h-10 sm:w-11 sm:h-11 border rounded-xl flex items-center justify-center shadow-xl text-sm font-black transition-all shrink-0 cursor-pointer ${is3dTerrain ? 'bg-orange-600 border-orange-400 text-white' : 'bg-zinc-900/95 border-zinc-800 text-zinc-300 hover:text-white'}`}
+               className={`relative w-10 h-10 sm:w-11 sm:h-11 border rounded-xl flex items-center justify-center shadow-xl text-sm font-black transition-all shrink-0 cursor-pointer ${is3dTerrain ? 'bg-orange-600 border-orange-500 text-white' : 'bg-zinc-900/95 border-zinc-800 text-zinc-300 hover:text-white'}`}
              >
                {is3dTerrain ? '2D' : '3D'}
              </button>
                    )}
-                   <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
+                   <button data-tour="filters" onClick={() => setIsSidebarOpen(true)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all shrink-0 cursor-pointer ${activeCount > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title="Apri filtri">
                      <Filter size={17}/>
                      {activeCount > 0 && (
-                       <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-[9px] font-bold flex items-center justify-center border border-zinc-950 shadow">
+                       <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-orange-600 text-white text-2xs font-bold flex items-center justify-center border border-zinc-950 shadow">
                          {activeCount}
                        </span>
                      )}
@@ -5188,7 +5193,7 @@ export default function App() {
           <div data-map-row className={`relative ${isTrailsMenuOpen || isSportMenuOpen ? 'z-[5600]' : 'z-[2900]'} mx-auto flex w-full max-w-lg items-start gap-1.5 pointer-events-none ${mapWork ? 'hidden' : ''}`}>
              {viewMode === 'map' && (
                      <div ref={sportMenuRef} data-tour="profile" className={`relative shrink-0 pointer-events-auto ${hideTop ? hiddenCls : ''}`}>
-                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport, sport.current)}`}>
+                       <button aria-haspopup="menu" aria-expanded={isSportMenuOpen} onClick={() => setIsSportMenuOpen(v => !v)} className={`relative w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border rounded-xl flex items-center justify-center shadow-xl transition-all cursor-pointer ${isSportMenuOpen || sport.current !== 'explorer' ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300 hover:text-white'}`} title={`Sport: ${sportName(sport, sport.current)}`}>
                          <UserIcon size={18}/>
                        </button>
                        {isSportMenuOpen && (
@@ -5204,7 +5209,7 @@ export default function App() {
              )}
           <div className={`flex min-w-0 flex-1 justify-center flex-wrap gap-1.5 pt-1 animate-in fade-in slide-in-from-top-2 pointer-events-none *:pointer-events-auto transition-[opacity,visibility] duration-200 ${hideFilterChips ? hiddenCls : ''}`}>
              {home && homeMaxKm > 0 && (
-               <button onClick={() => setHomeMaxKm(0)} aria-label="Togli il filtro distanza da casa" className="h-7 px-2.5 bg-orange-600/95 shadow-md rounded-full text-white text-[11px] font-bold border border-orange-500 cursor-pointer">{homeMaxKm} km da casa</button>
+               <button onClick={() => setHomeMaxKm(0)} aria-label="Togli il filtro distanza da casa" className="h-7 px-2.5 bg-orange-600 shadow-md rounded-full text-white text-2xs font-bold border border-orange-500 cursor-pointer">{homeMaxKm} km da casa</button>
              )}
              {showFavoritesOnly && (
                <button onClick={() => setShowFavoritesOnly(false)} className="w-7 h-7 bg-red-600/95 hover:bg-red-500 shadow-md rounded-full text-white border border-red-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95" title="Solo preferiti (tocca per rimuovere)">
@@ -5216,7 +5221,7 @@ export default function App() {
                   <button 
                     key={st} 
                     onClick={() => toggleType(st)}
-                    className="w-7 h-7 bg-orange-600/95 hover:bg-orange-500 shadow-md rounded-full text-white border border-orange-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95"
+                    className="w-7 h-7 bg-orange-600 hover:bg-orange-500 shadow-md rounded-full text-white border border-orange-500 flex items-center justify-center cursor-pointer transition-transform active:scale-95"
                     title={`${st} (tocca per rimuovere)`}
                   >
                      <KindIcon kind={KIND_OF_TYPE[st]} size={13} />
@@ -5245,7 +5250,7 @@ export default function App() {
                     {/* Pianifica in cima (A4.3, approvato il 21/12/2026), con Registra accanto (proprietario, 30/12/2026) */}
                     <div className="mb-3 space-y-2">
                       {recorder.available && recorder.status.state === 'none' && (
-                        <button type="button" data-record-start data-tour="record-start" onClick={() => { setIsTrailsMenuOpen(false); void recorder.start(); }} className="w-full py-2 px-3 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl text-[11px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
+                        <button type="button" data-record-start data-tour="record-start" onClick={() => { setIsTrailsMenuOpen(false); void recorder.start(); }} className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer">
                           <CircleDot size={13} className="text-emerald-400" />
                           <span>Registra l'uscita</span>
                         </button>
@@ -5254,7 +5259,7 @@ export default function App() {
                         onClick={() => {
                           startDrawingTour();
                         }}
-                        className="w-full py-2 px-3 bg-emerald-950/50 hover:bg-emerald-900/60 text-emerald-300 border border-emerald-500/40 rounded-xl text-[11px] font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
+                        className="w-full py-2 px-3 bg-emerald-950/60 hover:bg-emerald-700 text-emerald-400 border border-emerald-500/50 rounded-xl text-2xs font-bold flex items-center justify-center gap-2 transition-colors cursor-pointer"
                       >
                         <Route size={13} className="text-emerald-400" />
                         <span>
@@ -5275,14 +5280,14 @@ export default function App() {
                               <span>Distanza massima</span>
                               <b className="text-zinc-100">{trackBuffer < 1 ? `${trackBuffer * 1000} m` : `${fmtMax(trackBuffer)} km`}</b>
                             </div>
-                            <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="h-1 w-full cursor-pointer appearance-none rounded-lg bg-zinc-800 accent-orange-500" />
+                            <input type="range" min="0.5" max="10" step="0.5" value={trackBuffer} onChange={(e) => setTrackBuffer(parseFloat(e.target.value))} className="h-1 w-full cursor-pointer appearance-none rounded-xl bg-zinc-800 accent-orange-500" />
                           </div>
                         )}
                       </div>
                     )}
                   </div>
                )}
-               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) setIsLayersMenuOpen(false); }} className={`w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-500' : 'border-zinc-800 text-zinc-300'} rounded-xl flex items-center justify-center shadow-xl hover:text-white transition-all cursor-pointer`} title="Percorsi"> <Footprints size={18}/> </button>
+               <button data-tour="trails" onClick={() => { const next = !isTrailsMenuOpen; setIsTrailsMenuOpen(next); if (next) setIsLayersMenuOpen(false); }} className={`w-10 h-10 sm:w-11 sm:h-11 bg-zinc-900/95 border ${isTrailsMenuOpen || tracks.length > 0 ? 'border-orange-500 text-orange-400' : 'border-zinc-800 text-zinc-300'} rounded-xl flex items-center justify-center shadow-xl hover:text-white transition-all cursor-pointer`} title="Percorsi"> <Footprints size={18}/> </button>
              </div>
              )}
           </div>
@@ -5291,7 +5296,7 @@ export default function App() {
 
           {isSearchingArea && viewMode === 'map' && (
             <div className="relative z-[2900] flex justify-center pointer-events-none animate-in fade-in slide-in-from-top-1">
-              <span className="px-3 py-1 bg-zinc-900/95 backdrop-blur shadow-xl rounded-full text-[11px] font-bold text-orange-400 border border-orange-500/50 flex items-center gap-2">
+              <span className="px-3 py-1 bg-zinc-900/95 backdrop-blur shadow-xl rounded-full text-2xs font-bold text-orange-400 border border-orange-500/50 flex items-center gap-2">
                 <Loader2 size={12} className="animate-spin"/> Aggiorno mappa...
               </span>
             </div>
@@ -5300,13 +5305,13 @@ export default function App() {
           {pickingTargetOrigin && viewMode === 'map' && (
             <div className="relative z-[2900] pointer-events-auto mx-auto bg-cyan-950/95 backdrop-blur-md border border-cyan-400/70 rounded-full px-3.5 py-1.5 shadow-2xl flex items-center gap-2.5 animate-in fade-in slide-in-from-top-2">
               <Compass size={14} className="text-cyan-400 animate-pulse shrink-0" />
-              <span className="text-[11px] font-bold text-cyan-100">
+              <span className="text-2xs font-bold text-cyan-100">
                 Tocca un altro punto sulla mappa per puntarlo
               </span>
               <button
                 type="button"
                 onClick={() => setPickingTargetOrigin(null)}
-                className="px-2 py-0.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-[10px] font-bold text-zinc-300 hover:text-white border border-zinc-700 cursor-pointer"
+                className="px-2 py-0.5 rounded-full bg-zinc-900/80 hover:bg-zinc-800 text-2xs font-bold text-zinc-300 hover:text-white border border-zinc-700 cursor-pointer"
               >
                 Annulla
               </button>
@@ -5357,7 +5362,7 @@ export default function App() {
               type="button"
               onClick={() => setIsSosOpen(true)}
               data-tour="sos"
-              className={`pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-red-600 border border-red-400/70 rounded-2xl flex items-center justify-center shadow-lg active:bg-red-700 text-white text-[11px] font-black tracking-wide cursor-pointer ${hideSide ? hiddenCls : ''}`}
+              className={`pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-red-600 border border-red-400/70 rounded-2xl flex items-center justify-center shadow-lg active:bg-red-700 text-white text-2xs font-black tracking-wide cursor-pointer ${hideSide ? hiddenCls : ''}`}
               title="Emergenza: chiama 112 e invia la posizione"
               aria-label="Emergenza SOS"
             >
@@ -5368,13 +5373,13 @@ export default function App() {
                    {/* Senza rete il numero di prima sembrerebbe attuale: il pannello mostra la previsione salvata con la sua data */}
                    {isOffline && !cardPoint && (
                      <button type="button" data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto flex min-h-11 items-center gap-2 rounded-2xl border border-zinc-800 bg-zinc-900/90 px-3 text-left shadow-2xl">
-                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-[10px] leading-tight text-zinc-400">{savedWeatherAt === null ? 'non salvato qui' : `salvato ${agoText(savedWeatherAt)}`}</span></span>
+                       <span><span className="block text-xs font-bold leading-tight text-zinc-300">Meteo</span><span className="block text-2xs leading-tight text-zinc-400">{savedWeatherAt === null ? 'non salvato qui' : `salvato ${agoText(savedWeatherAt)}`}</span></span>
                      </button>
                    )}
                    {centerWeather && !isOffline && !cardPoint && (
                      <div data-tour="weather-chip" onClick={() => handleOpenWeatherPanel()} className="pointer-events-auto bg-zinc-900/90 border border-zinc-700/50 rounded-2xl p-2.5 shadow-2xl flex items-center gap-3 animate-in fade-in slide-in-from-bottom-4 cursor-pointer hover:bg-zinc-800 transition-all duration-300 group">
                          <div className="bg-zinc-800 rounded-xl p-1.5 flex items-center justify-center group-hover:bg-zinc-700 transition-colors"> {getWeatherIcon(centerWeather.code, isNightAtCenter())} </div>
-                         <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{Math.round(centerWeather.temp)}°C</div> <div className="text-[10px] text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
+                         <div> <div className="text-xs font-bold text-white leading-none mb-0.5">{Math.round(centerWeather.temp)}°C</div> <div className="text-2xs text-blue-400 font-bold flex items-center gap-1"> <Droplets size={10} className="fill-blue-400"/> {centerWeather.humidity}% </div> </div>
                      </div>
                    )}
                    {/* Scala delle distanze accanto al meteo, in linea con il fondo dei pulsanti; sopra, le fonti della mappa */}
@@ -5441,7 +5446,7 @@ export default function App() {
                    {Math.abs(mapBearing % 360) > 0.5 && (
                      <button
                        onClick={resetMapNorth}
-                       className="pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 border border-orange-500/70 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
+                       className="pointer-events-auto w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900/95 border border-orange-500/50 rounded-2xl flex flex-col items-center justify-center shadow-2xl hover:bg-zinc-800 active:scale-95 transition-all cursor-pointer animate-in zoom-in-90 fade-in duration-150 relative group"
                        title="Riporta la mappa con il Nord in alto (0°)"
                      >
                        <div
@@ -5459,7 +5464,7 @@ export default function App() {
                        </div>
                        <span
                          ref={compassDegTextRef}
-                         className="text-[8px] font-mono font-bold text-orange-400 leading-none -mt-0.5"
+                         className="text-2xs font-mono font-bold text-orange-400 leading-none -mt-0.5"
                        >
                          {Math.round((mapBearing % 360 + 360) % 360)}°
                        </span>
@@ -5467,12 +5472,12 @@ export default function App() {
                    )}
              
              <div ref={layersMenuRef} className="relative">
-               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) setIsTrailsMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-500' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
+               <button data-tour="layers" onClick={() => { const next = !isLayersMenuOpen; setIsLayersMenuOpen(next); if (next) setIsTrailsMenuOpen(false); }} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLayersMenuOpen ? 'border-orange-500 text-orange-400' : 'border-zinc-700 text-zinc-300'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all cursor-pointer`} title="Mappa e Livelli"> <Layers size={20}/> </button>
              </div>
             
 
             <button data-tour="locate" onClick={handleLocateUser} className={`w-11 h-11 sm:w-12 sm:h-12 bg-zinc-900 border ${isLocating ? 'border-orange-500' : 'border-zinc-700'} rounded-2xl flex items-center justify-center shadow-lg hover:bg-zinc-800 transition-all text-zinc-200 cursor-pointer`} title="La mia posizione">
-                {isLocating ? <Loader2 size={21} className="animate-spin text-orange-500"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
+                {isLocating ? <Loader2 size={21} className="animate-spin text-orange-400"/> : <Locate size={21} className={userLocation ? "text-blue-500 fill-blue-500/20" : ""} />}
             </button>
 
             <div data-zoom className="flex flex-col rounded-2xl overflow-hidden shadow-lg border border-zinc-700 bg-zinc-900">
@@ -5484,23 +5489,23 @@ export default function App() {
       </main>
 
       {viewMode === 'map' && showOutdoorUpdateBanner && !isOfflineManagerOpen && !isDrawingTour && (
-        <div className="fixed left-3 right-3 top-[124px] z-[3500] mx-auto max-w-sm rounded-2xl border border-orange-500/60 bg-zinc-900/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
+        <div className="fixed left-3 right-3 top-[124px] z-[3500] mx-auto max-w-sm rounded-2xl border border-orange-500/50 bg-zinc-900/95 px-3.5 py-2.5 shadow-2xl backdrop-blur-md">
           <div className="flex items-start gap-2.5">
-            <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-300" />
+            <RefreshCw size={16} className="mt-0.5 shrink-0 text-orange-400" />
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-bold text-zinc-100">{outdoorDamaged ? 'Mappa danneggiata sul telefono' : 'Mappa aggiornata disponibile'}</div>
-              <div className="text-[11.5px] text-zinc-400">
+              <div className="text-sm font-bold text-zinc-100">{outdoorDamaged ? 'Mappa danneggiata sul telefono' : 'Mappa aggiornata disponibile'}</div>
+              <div className="text-2xs text-zinc-400">
                 {outdoorDamaged ? 'File incompleto, da scaricare di nuovo: ' : 'Nuovi punti e dati per '}{[...outdoorStaleKinds.map(k => OUTDOOR_KIND_LABELS[k].split(' (')[0].toLowerCase()), ...MAP_ZONES.filter(z => outdoorInfo.zones?.[z.id]?.stale).map(z => z.name)].join(', ')}. {formatBytes(outdoorUpdateBytes)}, meglio in Wi-Fi e con almeno {String(freeSpaceGB(outdoorUpdateBytes)).replace('.', ',')} GB liberi.
               </div>
               <div className="mt-2 flex gap-2">
                 <button
                   type="button"
                   onClick={() => { setIsOfflineManagerOpen(true); }}
-                  className="rounded-lg bg-orange-600 px-3 py-1.5 text-xs font-bold text-white active:bg-orange-500"
+                  className="rounded-xl bg-orange-600 px-3 py-1.5 text-xs font-bold text-white active:bg-orange-500"
                 >
                   {outdoorDamaged ? 'Riscarica' : 'Aggiorna'}
                 </button>
-                <button type="button" onClick={dismissOutdoorUpdate} className="rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700">
+                <button type="button" onClick={dismissOutdoorUpdate} className="rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700">
                   Più tardi
                 </button>
               </div>
@@ -5520,7 +5525,7 @@ export default function App() {
             <div className="relative h-10 w-10">
               <div className="absolute left-1/2 top-0 h-full w-[2px] -translate-x-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
               <div className="absolute top-1/2 left-0 h-[2px] w-full -translate-y-1/2 bg-white shadow-[0_0_0_1px_rgba(0,0,0,0.6)]" />
-              <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-400" />
+              <div className="absolute left-1/2 top-1/2 h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-emerald-500" />
             </div>
           </div>
         );
@@ -5634,7 +5639,7 @@ export default function App() {
         <div className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+124px)] z-[8500] sm:left-auto sm:w-96 bg-zinc-900/95 backdrop-blur border border-emerald-500/50 rounded-2xl shadow-2xl p-3 flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-white">Nuova versione {apkUpdate.versionName}</div>
-            <div className="text-[11px] text-zinc-400 leading-snug">
+            <div className="text-2xs text-zinc-400 leading-snug">
               {apkUpdateProgress === undefined
                 ? 'Si installa sopra questa: mappa e dati restano.'
                 : apkUpdateProgress === null
@@ -5646,7 +5651,7 @@ export default function App() {
             type="button"
             disabled={apkUpdateProgress !== undefined}
             onClick={() => void installApk(apkUpdate.url)}
-            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-800 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 disabled:opacity-60 text-white text-xs font-bold cursor-pointer"
           >
             Aggiorna
           </button>
@@ -5658,7 +5663,7 @@ export default function App() {
         <div className="fixed left-3 right-3 top-[calc(env(safe-area-inset-top)+124px)] z-[8500] sm:left-auto sm:w-96 bg-zinc-900/95 backdrop-blur border border-emerald-500/50 rounded-2xl shadow-2xl p-3 flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="text-sm font-bold text-white">Aggiornamento {webUpdateReady.version} pronto</div>
-            <div className="text-[11px] text-zinc-400 leading-snug">Si attiva solo quando lo decidi tu. Con la X lo ritrovi in Impostazioni, Informazioni.</div>
+            <div className="text-2xs text-zinc-400 leading-snug">Si attiva solo quando lo decidi tu. Con la X lo ritrovi in Impostazioni, Informazioni.</div>
           </div>
           <button
             type="button"
@@ -5672,7 +5677,7 @@ export default function App() {
               applyWebUpdateNow(id).catch(fail);
               window.setTimeout(() => { applyWebUpdateNow(id).catch(fail); }, 2500);
             }}
-            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-800 text-white text-xs font-bold cursor-pointer"
+            className="px-3 py-2 rounded-xl bg-emerald-600 active:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
           >
             Riavvia ora
           </button>
@@ -5701,7 +5706,7 @@ export default function App() {
 
       {/* Banner compatto su Mappa quando un download continua in background fuori dalla pagina Mappe Offline */}
       {!isOfflineManagerOpen && !customAreaSelecting && activeDownloadProgress && (
-        <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-[6500] bg-zinc-900/95 backdrop-blur-md border border-orange-500/60 rounded-2xl p-3 shadow-2xl animate-in slide-in-from-bottom-3">
+        <div className="fixed bottom-4 left-3 right-3 sm:left-1/2 sm:-translate-x-1/2 sm:w-[420px] z-[6500] bg-zinc-900/95 backdrop-blur-md border border-orange-500/50 rounded-2xl p-3 shadow-2xl animate-in slide-in-from-bottom-3">
           <div className="flex items-center justify-between gap-2 mb-1.5">
             <button
               type="button"
@@ -5713,7 +5718,7 @@ export default function App() {
                 <div className="text-xs font-bold text-white truncate">
                   {activeDownloadProgress.packageName}
                 </div>
-                <div className="text-[10px] text-orange-300 truncate">
+                <div className="text-2xs text-orange-400 truncate">
                   {activeDownloadProgress.phaseLabel}
                 </div>
               </div>
@@ -5774,11 +5779,11 @@ export default function App() {
 
       {/* Toast Notification Banner */}
       {toastMessage && (
-        <div className={`fixed ${mapWork || viewMode !== 'map' ? 'top-20' : 'top-[106px] sm:top-[122px]'} left-1/2 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 z-[9000] bg-zinc-900/95 backdrop-blur border border-orange-500/60 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-3 pointer-events-none`}>
-          <CheckCircle2 size={16} className="text-orange-500 shrink-0"/>
+        <div className={`fixed ${mapWork || viewMode !== 'map' ? 'top-20' : 'top-[106px] sm:top-[122px]'} left-1/2 w-max max-w-[calc(100vw-32px)] -translate-x-1/2 z-[9000] bg-zinc-900/95 backdrop-blur border border-orange-500/50 text-white px-4 py-2.5 rounded-xl shadow-2xl text-xs font-bold flex items-center gap-2 animate-in fade-in slide-in-from-top-3 pointer-events-none`}>
+          <CheckCircle2 size={16} className="text-orange-400 shrink-0"/>
           <span>{toastMessage}</span>
           {toastAction && (
-            <button type="button" onClick={() => { const { run } = toastAction; setToastMessage(null); setToastAction(null); run(); }} className="pointer-events-auto min-h-11 shrink-0 rounded-lg bg-orange-600 px-3 text-white active:bg-orange-500">{toastAction.label}</button>
+            <button type="button" onClick={() => { const { run } = toastAction; setToastMessage(null); setToastAction(null); run(); }} className="pointer-events-auto min-h-11 shrink-0 rounded-xl bg-orange-600 px-3 text-white active:bg-orange-500">{toastAction.label}</button>
           )}
         </div>
       )}

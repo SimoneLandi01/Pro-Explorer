@@ -31,7 +31,7 @@ export default function PoiRow({ poi, from, onOpen, look = '', id, facts, badge,
   const detail = [!kind.toLowerCase().startsWith(title.toLowerCase()) && kind, poi.locality].filter(Boolean).join(' · ');
   return (
     <div id={id} data-poi-row onClick={onOpen} className={`flex min-h-14 cursor-pointer items-center gap-2.5 py-1.5 pl-2 pr-3 transition-colors active:bg-zinc-800/70 ${look}`}>
-      <div className="flex w-14 shrink-0 flex-col items-center gap-1 text-orange-500">
+      <div className="flex w-14 shrink-0 flex-col items-center gap-1 text-orange-400">
         <KindIcon kind={listKind(poi)} size={19} />
         <span data-row-km className="flex items-center gap-0.5 whitespace-nowrap text-xs font-medium leading-none">
           <svg aria-hidden="true" width="8" height="8" viewBox="0 0 24 24" style={{ transform: `rotate(${computeBearing(from.lat, from.lng, lat, lng).deg}deg)` }} className="shrink-0 fill-current">
@@ -42,12 +42,12 @@ export default function PoiRow({ poi, from, onOpen, look = '', id, facts, badge,
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 items-baseline gap-1.5">
-          <span className="truncate text-[15.5px] leading-tight text-zinc-100">{title}</span>
-          {poi.altitude > 0 && <span className="shrink-0 text-[13px] text-zinc-400">{Math.round(poi.altitude)} m</span>}
+          <span className="truncate text-base leading-tight text-zinc-100">{title}</span>
+          {poi.altitude > 0 && <span className="shrink-0 text-sm text-zinc-400">{Math.round(poi.altitude)} m</span>}
           {badge}
         </div>
-        {detail && <div className="mt-0.5 truncate text-[12.5px] leading-tight text-zinc-400">{detail}</div>}
-        {facts && <div className="mt-0.5 line-clamp-2 text-[12.5px] leading-snug text-zinc-300">{facts}</div>}
+        {detail && <div className="mt-0.5 truncate text-xs leading-tight text-zinc-400">{detail}</div>}
+        {facts && <div className="mt-0.5 line-clamp-2 text-xs leading-snug text-zinc-300">{facts}</div>}
       </div>
       {children}
     </div>

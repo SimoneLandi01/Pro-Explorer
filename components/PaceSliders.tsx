@@ -21,7 +21,7 @@ export default function PaceSliders({ pace, onChange }: { pace: Speeds; onChange
           step="0.5"
           value={pace.horizSpeedKmh}
           onValueChange={v => onChange({ horizSpeedKmh: v })}
-          className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
+          className="w-full h-1.5 bg-zinc-800 rounded-xl appearance-none cursor-pointer accent-orange-500"
         />
       </div>
 
@@ -38,7 +38,7 @@ export default function PaceSliders({ pace, onChange }: { pace: Speeds; onChange
           step="25"
           value={pace.ascentSpeedMh}
           onValueChange={v => onChange({ ascentSpeedMh: v })}
-          className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-orange-500"
+          className="w-full h-1.5 bg-zinc-800 rounded-xl appearance-none cursor-pointer accent-orange-500"
         />
       </div>
 
@@ -55,7 +55,7 @@ export default function PaceSliders({ pace, onChange }: { pace: Speeds; onChange
           step="50"
           value={pace.descentSpeedMh}
           onValueChange={v => onChange({ descentSpeedMh: v })}
-          className="w-full h-1.5 bg-zinc-800 rounded-lg appearance-none cursor-pointer accent-sky-500"
+          className="w-full h-1.5 bg-zinc-800 rounded-xl appearance-none cursor-pointer accent-sky-500"
         />
       </div>
     </div>

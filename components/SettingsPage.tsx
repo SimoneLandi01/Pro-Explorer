@@ -1,7 +1,7 @@
 // Estratto da App.tsx (20/12/2026): riceve da App tutto lo stato e le funzioni che usa.
 import { UserPacePreset, PACE_PRESET_CONFIGS, formatCoordinatesDms, buildSosEmergencyReport, DEFAULT_MAP_CHOICES, defaultMapChoice } from '../services/settingsService.ts';
 import { NETWORKS } from '../services/signalModel';
-import { Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow, CircleDot, Bell, Battery, LayoutGrid, KeyRound } from 'lucide-react';
+import { ALargeSmall, Map as MapIcon, Mountain, ChevronLeft, ChevronRight, Heart, Trash2, Info, BookOpen, WifiOff, Download, Settings, Shapes, ShieldAlert, User, Sliders, Upload, Copy, PhoneCall, BatteryCharging, Footprints, MountainSnow, CircleDot, Bell, Battery, LayoutGrid, KeyRound } from 'lucide-react';
 import { TOUR_STEPS, TOUR_SECTION_LABELS, resetSectionTours, TourSection } from './AppTour.tsx';
 import { POIType } from '../types.ts';
 import HomePicker from './HomePicker.tsx';
@@ -14,6 +14,7 @@ import { PRACTICED, sportName, type PracticedId, type SportId, type SportState, 
 import { GRID, InfoButton, SECTION_TITLE, Tile } from './PanelUi.tsx';
 import AlertSettings from './AlertSettings.tsx';
 import { PermissionSettings } from './PermissionList.tsx';
+import LookSettings from './LookSettings.tsx';
 import PowerSettings from './PowerSettings.tsx';
 import RecordSettings from './RecordSettings.tsx';
 import WidgetSettings from './WidgetSettings.tsx';
@@ -27,7 +28,7 @@ import { dbService } from '../services/dbService.ts';
 import { persistOverpassCellCache } from '../services/overpassCellCache.ts';
 
 /** Sotto-pagine delle Impostazioni (approvate il 21/12/2026, vedi docs/mappa-menu.md) */
-export type SettingsSubPage = 'profile' | 'tracks' | 'record' | 'sport' | 'sos' | 'alerts' | 'power' | 'widget' | 'permissions' | 'map' | 'data' | 'guide' | 'info';
+export type SettingsSubPage = 'profile' | 'tracks' | 'record' | 'sport' | 'sos' | 'alerts' | 'power' | 'widget' | 'permissions' | 'look' | 'map' | 'data' | 'guide' | 'info';
 type SettingsGroup = 'Tu' | 'Sicurezza' | 'App';
 const GROUPS: SettingsGroup[] = ['Tu', 'Sicurezza', 'App'];
 const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label: string; hint: string; Icon: any; color: string }[] = [
@@ -39,7 +40,8 @@ const SUB_PAGES: { id: SettingsSubPage | 'offline'; group: SettingsGroup; label:
   { id: 'alerts', group: 'Sicurezza', label: 'Avvisi meteo', hint: 'Quali pericoli, vicino a te e nei tuoi posti', Icon: Bell, color: 'text-red-400' },
   { id: 'power', group: 'Sicurezza', label: 'Bassi consumi', hint: 'Resta accesa solo la posizione', Icon: Battery, color: 'text-red-400' },
   { id: 'widget', group: 'App', label: 'Widget', hint: 'Meteo e uscita sulla schermata del telefono', Icon: LayoutGrid, color: 'text-orange-400' },
-  { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, contrasto, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
+  { id: 'look', group: 'App', label: 'Aspetto', hint: 'Grandezza dei testi e contrasto', Icon: ALargeSmall, color: 'text-orange-400' },
+  { id: 'map', group: 'App', label: 'Mappa', hint: 'Mappa predefinita, coordinate, vibrazione, cosa ricordare al riavvio', Icon: Sliders, color: 'text-sky-400' },
   { id: 'offline', group: 'App', label: 'Mappe offline', hint: 'Scarica, aggiorna o elimina le mappe sul telefono', Icon: Download, color: 'text-emerald-400' },
   { id: 'permissions', group: 'App', label: 'Permessi', hint: 'Posizione, notifiche, passi e batteria', Icon: KeyRound, color: 'text-orange-400' },
   { id: 'data', group: 'App', label: 'Dati e backup', hint: 'Offline forzato, backup, esporta preferiti, svuota database', Icon: BatteryCharging, color: 'text-amber-400' },
@@ -182,7 +184,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 >
                   <ChevronLeft size={20} />
                 </button>
-                <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
+                <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/50 flex items-center justify-center text-orange-400 shrink-0">
                   <Settings size={20} />
                 </div>
                 <div className="min-w-0">
@@ -223,7 +225,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                           <sp.Icon size={20} className={`${sp.color} shrink-0`} />
                           <span className="min-w-0 flex-1">
                             <span className="block text-sm font-bold text-white">{sp.label}</span>
-                            <span className={`block text-[11px] truncate ${(sp.id === 'info' && pendingUpdate) || (sp.id === 'offline' && props.offlineBusy) ? 'text-emerald-400' : 'text-zinc-400'}`}>
+                            <span className={`block text-2xs truncate ${(sp.id === 'info' && pendingUpdate) || (sp.id === 'offline' && props.offlineBusy) ? 'text-emerald-400' : 'text-zinc-400'}`}>
                               {sp.id === 'info' && pendingUpdate ? `Aggiornamento ${pendingUpdate.version} pronto` : (sp.id === 'offline' && props.offlineBusy) || sp.hint}
                             </span>
                           </span>
@@ -241,6 +243,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 )}
 
                 {settingsPage === 'permissions' && <PermissionSettings />}
+                {settingsPage === 'look' && <LookSettings settings={userSettings} update={updateUserSettings} />}
                 {settingsPage === 'power' && <PowerSettings settings={userSettings} update={updateUserSettings} />}
                 {settingsPage === 'widget' && <WidgetSettings settings={userSettings} update={updateUserSettings} />}
                 {settingsPage === 'alerts' && <AlertSettings settings={userSettings} update={updateUserSettings} />}
@@ -252,7 +255,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 )}
 
                 {/* Guida dell'app: si può riaprire tutta o per un solo menu */}
-                {settingsPage === 'guide' && (<section className="lg:col-span-2 bg-zinc-900 border border-orange-500/40 rounded-2xl p-4 space-y-3 shadow-xl">
+                {settingsPage === 'guide' && (<section className="lg:col-span-2 bg-zinc-900 border border-orange-500/50 rounded-2xl p-4 space-y-3 shadow-xl">
                   <div className="flex items-center justify-between gap-3">
                     <div className="min-w-0">
                       <h3 className="text-sm font-bold text-white">Guida dell'app</h3>
@@ -267,14 +270,14 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </button>
                   </div>
                   <div>
-                    <p className="text-[11px] text-zinc-500 mb-1.5">Solo un menu:</p>
+                    <p className="text-2xs text-zinc-500 mb-1.5">Solo un menu:</p>
                     <div className="flex flex-wrap gap-1.5">
                       {(Object.keys(TOUR_SECTION_LABELS) as TourSection[]).map(sec => (
                         <button
                           key={sec}
                           type="button"
                           onClick={() => openSectionGuide(sec)}
-                          className="rounded-lg border border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 text-[11px] font-semibold text-zinc-200 active:bg-zinc-700"
+                          className="rounded-xl border border-zinc-700 bg-zinc-800/80 px-2.5 py-1.5 text-2xs font-semibold text-zinc-200 active:bg-zinc-700"
                         >
                           {TOUR_SECTION_LABELS[sec]}
                         </button>
@@ -296,7 +299,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div>
                         <h3 className="text-sm sm:text-base font-bold text-white flex items-center gap-2">
                           <span>Strumento Rapido Coordinate SOS 112</span>
-                          <span className="px-2 py-0.5 rounded bg-red-500/20 text-red-300 border border-red-500/40 text-xs font-mono">
+                          <span className="px-2 py-0.5 rounded-md bg-red-500/20 text-red-300 border border-red-500/40 text-xs font-mono">
                             Soccorso Alpino
                           </span>
                         </h3>
@@ -318,7 +321,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   {/* Riquadro Coordinate DD + DMS + Quota */}
                   <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-3.5 space-y-2.5">
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <div className="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2.5">
+                      <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5">
                         <div className="text-xs font-bold text-zinc-500">
                           Gradi Decimali (WGS84 DD)
                         </div>
@@ -326,7 +329,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                           {refCoords.lat.toFixed(6)}°N, {refCoords.lng.toFixed(6)}°E
                         </div>
                       </div>
-                      <div className="bg-zinc-900/90 border border-zinc-800 rounded-lg p-2.5">
+                      <div className="bg-zinc-900/90 border border-zinc-800 rounded-xl p-2.5">
                         <div className="text-xs font-bold text-zinc-500">
                           Gradi Minuti Secondi (DMS Elicottero)
                         </div>
@@ -337,7 +340,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     </div>
 
                     <div className="grid grid-cols-2 gap-2.5 pt-1">
-                      <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5 flex items-center justify-between">
+                      <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-2.5 flex items-center justify-between">
                         <div>
                           <div className="text-xs font-bold text-zinc-500">Quota Altimetrica</div>
                           <div className="text-sm font-mono font-bold text-emerald-400">
@@ -348,10 +351,10 @@ export default function SettingsPage(props: SettingsPageProps) {
                               : 'N/D'}
                           </div>
                         </div>
-                        <Mountain size={18} className="text-emerald-500/60 shrink-0" />
+                        <Mountain size={18} className="text-emerald-400 shrink-0" />
                       </div>
 
-                      <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-lg p-2.5">
+                      <div className="bg-zinc-900/70 border border-zinc-800/80 rounded-xl p-2.5">
                         <div className="text-xs font-bold text-zinc-500">Punto d'Appoggio Vicino</div>
                         {nearestShelterInfo ? (
                           <div className="text-xs font-bold text-zinc-200 break-words" title={nearestShelterInfo.name}>
@@ -408,7 +411,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                   {/* Contatto ICE (In Case of Emergency) */}
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                     <div>
-                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                      <label className="block text-2xs font-semibold text-zinc-400 mb-1">
                         Nome Contatto Emergenza (ICE)
                       </label>
                       <input
@@ -416,11 +419,11 @@ export default function SettingsPage(props: SettingsPageProps) {
                         value={userSettings.iceContactName}
                         onChange={e => updateUserSettings({ iceContactName: e.target.value })}
                         placeholder="Es. Mario Rossi (Familiare)"
-                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
+                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-xl px-3 text-xs text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
                       />
                     </div>
                     <div>
-                      <label className="block text-[11px] font-semibold text-zinc-400 mb-1">
+                      <label className="block text-2xs font-semibold text-zinc-400 mb-1">
                         Telefono Contatto ICE
                       </label>
                       <input
@@ -428,7 +431,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         value={userSettings.iceContactPhone}
                         onChange={e => updateUserSettings({ iceContactPhone: e.target.value })}
                         placeholder="Es. +39 333 1234567"
-                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-lg px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
+                        className="w-full h-9 bg-zinc-950 border border-zinc-800 rounded-xl px-3 text-xs font-mono text-zinc-100 placeholder:text-zinc-600 focus:border-red-500 outline-none"
                       />
                     </div>
                   </div>
@@ -449,7 +452,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                 {/* 2. PROFILO PASSO CAI & PARAMETRI FISICI (PESO E ZAINO) */}
                 {settingsPage === 'profile' && (<section className="bg-zinc-900 border border-zinc-800 rounded-2xl p-5 space-y-4 shadow-xl">
                   <div className="flex items-center gap-2.5">
-                    <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/30 flex items-center justify-center text-orange-400 shrink-0">
+                    <div className="w-10 h-10 rounded-xl bg-orange-500/15 border border-orange-500/50 flex items-center justify-center text-orange-400 shrink-0">
                       <User size={20} />
                     </div>
                     <div>
@@ -476,12 +479,12 @@ export default function SettingsPage(props: SettingsPageProps) {
                           onClick={() => applyPacePreset(presetKey)}
                           className={`p-2.5 rounded-xl border text-left transition-all cursor-pointer ${
                             isSelected
-                              ? 'bg-orange-600/20 border-orange-500 text-white shadow'
+                              ? 'bg-orange-500/15 border-orange-500 text-white shadow'
                               : 'bg-zinc-950 border-zinc-800 text-zinc-400 hover:border-zinc-700 hover:text-zinc-200'
                           }`}
                         >
                           <div className="text-xs font-bold truncate">{cfg.label}</div>
-                          <div className="text-[10px] font-mono text-orange-400 mt-0.5">
+                          <div className="text-2xs font-mono text-orange-400 mt-0.5">
                             {fmtNum(cfg.horizSpeedKmh)} km/h · +{cfg.ascentSpeedMh} m/h
                           </div>
                         </button>
@@ -532,7 +535,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         max={160}
                         value={userSettings.bodyWeightKg}
                         onChange={v => updateUserSettings({ bodyWeightKg: v })}
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-white outline-none focus:border-orange-500"
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-white outline-none focus:border-orange-500"
                       />
                     </div>
 
@@ -546,7 +549,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         max={45}
                         value={userSettings.backpackWeightKg}
                         onChange={v => updateUserSettings({ backpackWeightKg: v })}
-                        className="w-full bg-zinc-900 border border-zinc-700 rounded-lg px-2.5 py-1.5 text-sm font-mono font-bold text-orange-400 outline-none focus:border-orange-500"
+                        className="w-full bg-zinc-900 border border-zinc-700 rounded-xl px-2.5 py-1.5 text-sm font-mono font-bold text-orange-400 outline-none focus:border-orange-500"
                       />
                     </div>
 
@@ -555,7 +558,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                       <div className="text-sm font-mono font-bold text-emerald-400 mt-0.5">
                         ~{approxKcalPerHourAscent} kcal/h
                       </div>
-                      <div className="text-[10px] text-zinc-500">
+                      <div className="text-2xs text-zinc-500">
                         Carico tot: {fmtMax(totalWeightKg)} kg
                       </div>
                     </div>
@@ -602,7 +605,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <WifiOff size={15} className={userSettings.forceOfflineMode ? 'text-amber-400' : 'text-zinc-500'} />
                         <span>Forza Modalità 100% Offline (Risparmio Batteria in Quota)</span>
                       </div>
-                      <p className="text-[11px] text-zinc-400">
+                      <p className="text-2xs text-zinc-400">
                         Blocca i tentativi di connessione su segnale debole o assente, usando solo Mappe, DEM e Bivacchi già in memoria.
                       </p>
                     </div>
@@ -672,7 +675,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                     className="touch min-h-9 w-full py-1.5 px-3 bg-zinc-800 hover:bg-zinc-700 text-zinc-200 rounded-xl text-xs font-bold flex items-center justify-between transition-colors border border-zinc-700 cursor-pointer"
                   >
                     <span className="flex items-center gap-2"><Heart size={14} className="text-red-400" /> Esporta Preferiti, Waypoint & Note (Garmin / Suunto)</span>
-                    <span className="text-[10px] font-mono bg-zinc-900 px-1.5 py-0.5 rounded text-zinc-400">.GPX</span>
+                    <span className="text-2xs font-mono bg-zinc-900 px-1.5 py-0.5 rounded-md text-zinc-400">.GPX</span>
                   </button>
                   <div className="flex items-center">
                   <button
@@ -730,13 +733,13 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <div className="text-xs font-bold text-white">
                           Ricorda ultima posizione mappa, zoom e livello al riavvio
                         </div>
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="text-2xs text-zinc-400">
                           Riapre la mappa esattamente sull'ultima valle o cima consultata
                         </div>
                       </div>
                       <div
                         className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${
-                          userSettings.autoSaveMapPosition ? 'bg-emerald-500' : 'bg-zinc-700'
+                          userSettings.autoSaveMapPosition ? 'bg-emerald-600' : 'bg-zinc-700'
                         }`}
                       >
                         <div
@@ -744,24 +747,6 @@ export default function SettingsPage(props: SettingsPageProps) {
                             userSettings.autoSaveMapPosition ? 'left-5' : 'left-0.5'
                           }`}
                         />
-                      </div>
-                    </button>
-
-                    {/* Contrasto alto: colori in index.css, classe messa da App (23/12/2026) */}
-                    <button
-                      type="button"
-                      role="switch"
-                      aria-checked={userSettings.highContrast}
-                      aria-label="Contrasto alto"
-                      onClick={() => updateUserSettings({ highContrast: !userSettings.highContrast })}
-                      className="w-full p-3 rounded-xl bg-zinc-950 border border-zinc-800 flex items-center justify-between gap-3 text-left cursor-pointer"
-                    >
-                      <div>
-                        <div className="text-xs font-bold text-white">Contrasto alto</div>
-                        <div className="text-[11px] text-zinc-400">Testi più chiari e bordi più netti, per leggere al sole</div>
-                      </div>
-                      <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.highContrast ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
-                        <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.highContrast ? 'left-5' : 'left-0.5'}`} />
                       </div>
                     </button>
 
@@ -776,9 +761,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                     >
                       <div>
                         <div className="text-xs font-bold text-white">Vibrazione sui punti</div>
-                        <div className="text-[11px] text-zinc-400">Un colpetto quando scegli un punto sulla mappa</div>
+                        <div className="text-2xs text-zinc-400">Un colpetto quando scegli un punto sulla mappa</div>
                       </div>
-                      <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.vibrateOnPoint ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
+                      <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.vibrateOnPoint ? 'bg-emerald-600' : 'bg-zinc-700'}`}>
                         <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.vibrateOnPoint ? 'left-5' : 'left-0.5'}`} />
                       </div>
                     </button>
@@ -795,13 +780,13 @@ export default function SettingsPage(props: SettingsPageProps) {
                         <div className="text-xs font-bold text-white">
                           Salva e mantieni i Filtri Bivacchi/Rifugi preferiti al riavvio
                         </div>
-                        <div className="text-[11px] text-zinc-400">
+                        <div className="text-2xs text-zinc-400">
                           Conserva automaticamente tipologie selezionate, quota, acqua e capienza
                         </div>
                       </div>
                       <div
                         className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${
-                          userSettings.autoSaveFilters ? 'bg-emerald-500' : 'bg-zinc-700'
+                          userSettings.autoSaveFilters ? 'bg-emerald-600' : 'bg-zinc-700'
                         }`}
                       >
                         <div
@@ -828,7 +813,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                               updateUserSettings({ defaultMapStyle: st.id });
                               setMapStyle(st.id);
                             }}
-                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                            className={`py-1.5 px-2 rounded-xl text-2xs font-bold border transition-colors cursor-pointer ${
                               defaultMapChoice(userSettings.defaultMapStyle) === st.id
                                 ? 'bg-orange-600 border-orange-500 text-white'
                                 : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
@@ -855,7 +840,7 @@ export default function SettingsPage(props: SettingsPageProps) {
                             key={cf.id}
                             type="button"
                             onClick={() => updateUserSettings({ coordinateFormat: cf.id })}
-                            className={`py-1.5 px-2 rounded-lg text-[11px] font-bold border transition-colors cursor-pointer ${
+                            className={`py-1.5 px-2 rounded-xl text-2xs font-bold border transition-colors cursor-pointer ${
                               userSettings.coordinateFormat === cf.id
                                 ? 'bg-orange-600 border-orange-500 text-white'
                                 : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
@@ -884,9 +869,9 @@ export default function SettingsPage(props: SettingsPageProps) {
                   >
                     <div>
                       <div className="text-xs font-bold text-white">Aggiornamenti solo con il Wi-Fi</div>
-                      <div className="text-[11px] text-zinc-400">Con i dati del telefono non si scaricano da soli</div>
+                      <div className="text-2xs text-zinc-400">Con i dati del telefono non si scaricano da soli</div>
                     </div>
-                    <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.updatesWifiOnly ? 'bg-emerald-500' : 'bg-zinc-700'}`}>
+                    <div className={`w-10 h-5 rounded-full relative transition-colors shrink-0 ${userSettings.updatesWifiOnly ? 'bg-emerald-600' : 'bg-zinc-700'}`}>
                       <div className={`absolute top-0.5 w-4 h-4 rounded-full bg-white transition-all ${userSettings.updatesWifiOnly ? 'left-5' : 'left-0.5'}`} />
                     </div>
                   </button>

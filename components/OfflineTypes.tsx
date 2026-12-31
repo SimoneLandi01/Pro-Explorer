@@ -172,11 +172,11 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
                   {done
                     ? <CheckCircle2 size={20} className="shrink-0 text-emerald-400" />
                     : <Tick on={on} />}
-                  <img src={r.img} alt="" width={56} height={56} draggable={false} className="h-14 w-14 shrink-0 rounded-lg object-cover" />
+                  <img src={r.img} alt="" width={56} height={56} draggable={false} className="h-14 w-14 shrink-0 rounded-xl object-cover" />
                   <span className="min-w-0">
                     <span className="block text-sm font-bold text-zinc-100">{MAP_NAMES[r.id]}</span>
-                    <span className="mt-0.5 block text-[11px] leading-snug text-zinc-400">{r.text}</span>
-                    <span className={`mt-1 block text-[11px] font-semibold leading-snug ${done ? 'text-emerald-300' : r.damaged || r.used > 0 ? 'text-orange-300' : 'text-zinc-300'}`}>
+                    <span className="mt-0.5 block text-2xs leading-snug text-zinc-400">{r.text}</span>
+                    <span className={`mt-1 block text-2xs font-semibold leading-snug ${done ? 'text-emerald-400' : r.damaged || r.used > 0 ? 'text-orange-400' : 'text-zinc-300'}`}>
                       {status}{r.used > 0 && ` · ${formatBytes(r.used)}${r.line ? ` · ${r.line}` : ''}`}
                     </span>
                   </span>
@@ -196,7 +196,7 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
                       />
                     ))}
                   </div>
-                  <p className="mt-1.5 text-[11px] leading-snug text-zinc-400">
+                  <p className="mt-1.5 text-2xs leading-snug text-zinc-400">
                     {fine ? 'Trentino e Alto Adige: un punto ogni 1,6 metri, si vedono sentieri e singoli alberi. Veneto e dintorni: 10 metri.' : 'Un punto ogni 10 metri ovunque: si vedono boschi, prati, ghiaioni e strade, non i sentieri.'}
                   </p>
                 </div>
@@ -209,7 +209,7 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
                     <Choice label="Solo alcune zone" on={zones !== 'tutta'} onPick={() => { if (zones === 'tutta') setZones([]); pickMontagna(); }} />
                   </div>
                   {zones === 'tutta'
-                    ? info.zones && <p className="text-[11px] leading-snug text-zinc-400">Quando è arrivata tutta, le zone salvate si tolgono da sole.</p>
+                    ? info.zones && <p className="text-2xs leading-snug text-zinc-400">Quando è arrivata tutta, le zone salvate si tolgono da sole.</p>
                     : (<>
                       {MAP_ZONES.map(z => {
                         const saved = info.zones?.[z.id], ready = !!saved && !saved.todo.length, want = ready || !!saved || zones.includes(z.id);
@@ -226,8 +226,8 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
                                 className="flex min-h-11 min-w-0 flex-1 items-center gap-2.5 px-2.5 text-left cursor-pointer disabled:cursor-default"
                               >
                                 {ready ? <CheckCircle2 size={20} className="shrink-0 text-emerald-400" /> : <Tick on={want} />}
-                                <span className="min-w-0 flex-1 text-xs font-bold text-zinc-100">{z.name}{z.hint && <span className="block text-[11px] font-normal text-zinc-400">{z.hint}</span>}</span>
-                                <span className={`shrink-0 text-[11px] font-semibold ${ready ? 'text-emerald-300' : saved ? 'text-orange-300' : 'text-zinc-300'}`}>
+                                <span className="min-w-0 flex-1 text-xs font-bold text-zinc-100">{z.name}{z.hint && <span className="block text-2xs font-normal text-zinc-400">{z.hint}</span>}</span>
+                                <span className={`shrink-0 text-2xs font-semibold ${ready ? 'text-emerald-400' : saved ? 'text-orange-400' : 'text-zinc-300'}`}>
                                   {ready ? formatBytes(saved!.sizeBytes) : saved ? `${saved.stale ? 'Aggiornamento' : 'Da completare'}: ${formatBytes(mapFilesBytes(saved.todo))}` : formatBytes(zoneBytes(z.id))}
                                 </span>
                               </button>
@@ -237,14 +237,14 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
                           </div>
                         );
                       })}
-                      <p className="text-[11px] leading-snug text-zinc-400">
+                      <p className="text-2xs leading-snug text-zinc-400">
                         Ogni zona arriva poco oltre il suo confine. {info.trails ? '' : `Con la prima si scarica anche la rete per i percorsi, ${formatBytes(mapFileSpec('trails').total)}. `}Con la rete la mappa si vede ovunque.
                       </p>
                     </>)}
                 </div>
               )}
               {r.id === 'montagna' && canZones === false && !r.used && !busy && Capacitor.isNativePlatform() && (
-                <p className="px-2.5 pb-2.5 text-[11px] leading-snug text-zinc-400">Per scaricare solo alcune zone installa l'app nuova da Impostazioni › Informazioni.</p>
+                <p className="px-2.5 pb-2.5 text-2xs leading-snug text-zinc-400">Per scaricare solo alcune zone installa l'app nuova da Impostazioni › Informazioni.</p>
               )}
               {confirm === r.id && !busy && (
                 <ConfirmDelete onClick={() => { setConfirm(null); setPicked(p => p.filter(x => x !== r.id)); if (r.id === 'montagna' && zones !== 'tutta') setZones([]); void remove(r.id); }} />
@@ -253,7 +253,7 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
           );
         })}
       </div>
-      <p className="text-[11px] leading-snug text-zinc-400">«Neve satellite» si vede solo con la rete.</p>
+      <p className="text-2xs leading-snug text-zinc-400">«Neve satellite» si vede solo con la rete.</p>
 
       {busy && (
         <div>
@@ -262,18 +262,18 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
             <span className="shrink-0 font-mono tabular-nums">{formatBytes(busy.loaded)}{busy.total ? ` / ${formatBytes(busy.total)}` : ''}</span>
           </div>
           <div className="h-2 w-full overflow-hidden rounded-full bg-zinc-950">
-            <div className="h-full bg-emerald-500 transition-all duration-150" style={{ width: `${busy.total ? Math.min(100, (busy.loaded / busy.total) * 100) : 5}%` }} />
+            <div className="h-full bg-emerald-600 transition-all duration-150" style={{ width: `${busy.total ? Math.min(100, (busy.loaded / busy.total) * 100) : 5}%` }} />
           </div>
           {busy.phase && <p className="mt-1.5 text-xs leading-snug text-zinc-400">Puoi uscire dall'app o spegnere lo schermo: il download continua e lo segui dalle notifiche.</p>}
         </div>
       )}
-      {!canSave && <p className="text-xs text-orange-300">Questo dispositivo non permette di salvare le mappe.</p>}
+      {!canSave && <p className="text-xs text-orange-400">Questo dispositivo non permette di salvare le mappe.</p>}
 
       <div className="flex flex-wrap gap-2">
         {busy ? (<>
           {busy.phase && <button type="button" onClick={() => { (busy.phase === 'pausa' ? resumeDownloads() : pauseDownloads()).catch(e => setProblem(e?.message ?? '')); }} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer">{busy.phase === 'pausa' ? 'Riprendi' : 'Pausa'}</button>}
           <button type="button" onClick={() => abortRef.current?.abort()} disabled={!abortRef.current} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Annulla</button>
-          {problem && busy.phase === 'pausa' && <p className="basis-full text-xs text-orange-300">{problem}</p>}
+          {problem && busy.phase === 'pausa' && <p className="basis-full text-xs text-orange-400">{problem}</p>}
         </>
         ) : (
           <>
@@ -282,15 +282,15 @@ export default function OfflineTypes({ info, busy, abortRef, fileInputRef, isOff
               data-offline-download
               onClick={() => void download(chosen.map(r => r.id), fine, canZones === false ? 'tutta' : zones)}
               disabled={isOffline || !canSave || !chosen.length}
-              className="flex touch min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-500 cursor-pointer disabled:opacity-40"
+              className="flex touch min-h-9 items-center gap-1.5 rounded-xl bg-emerald-600 px-4 text-xs font-bold text-white hover:bg-emerald-600 cursor-pointer disabled:opacity-40"
             >
               <Download size={14} />
               {chosen.length ? `Scarica (${formatBytes(bytes)}, meglio in Wi-Fi)` : rows.every(r => r.todo === 0 && r.used > 0) ? 'Tutto scaricato' : 'Scegli cosa scaricare'}
             </button>
             <button type="button" onClick={() => fileInputRef.current?.click()} disabled={!canSave} className="touch min-h-9 rounded-xl border border-zinc-700 bg-zinc-800 px-4 text-xs font-bold text-zinc-100 cursor-pointer disabled:opacity-40">Importa file .pmtiles</button>
-            {isOffline && chosen.length > 0 && <p className="basis-full text-[11.5px] leading-snug text-orange-300">Per scaricare serve la rete.</p>}
+            {isOffline && chosen.length > 0 && <p className="basis-full text-2xs leading-snug text-orange-400">Per scaricare serve la rete.</p>}
             {bytes > 0 && (
-              <p data-spazio-mappe className="basis-full text-[11.5px] leading-snug text-zinc-400">
+              <p data-spazio-mappe className="basis-full text-2xs leading-snug text-zinc-400">
                 Prima di scaricare tieni liberi almeno {String(freeSpaceGB(bytes)).replace('.', ',')} GB sul telefono: con meno spazio Android può cancellare le mappe salvate.
               </p>
             )}

@@ -18,7 +18,7 @@ function Releases({ list }: { list: Release[] }) {
           <p className="text-sm font-bold text-zinc-100">Versione {r.version} <span className="text-xs font-normal text-zinc-400">· {longDate(r.date)}</span></p>
           <ul className="mt-1.5 space-y-2">
             {r.changes.map(([kind, text]) => (
-              <li key={text} className="text-[13px] leading-snug text-zinc-300">
+              <li key={text} className="text-sm leading-snug text-zinc-300">
                 <span className={`font-bold ${KINDS[kind].color}`}>{KINDS[kind].label}:</span> {text}
               </li>
             ))}

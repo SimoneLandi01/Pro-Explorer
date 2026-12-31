@@ -79,14 +79,14 @@ export default function OfflineManager(props: OfflineManagerProps) {
 
                 <div className="min-w-0">
                   <div className="flex items-center gap-2">
-                    <h1 className="text-base sm:text-xl font-bold text-white truncate">
+                    <h1 className="text-base sm:text-lg font-bold text-white truncate">
                       Mappe offline
                     </h1>
                     <span
                       className={`px-2 py-0.5 rounded-md text-xs font-bold border ${
                         isOffline
-                          ? 'bg-orange-950/60 border-orange-500/50 text-orange-300'
-                          : 'bg-emerald-950/50 border-emerald-500/40 text-emerald-300'
+                          ? 'bg-orange-500/15 border-orange-500/50 text-orange-400'
+                          : 'bg-emerald-950/60 border-emerald-500/50 text-emerald-400'
                       }`}
                     >
                       {isOffline ? 'Modalità Offline Attiva' : 'Online'}
@@ -128,7 +128,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
 
             {/* Barra Progresso Download Attivo Integrata nell'Header Pagina */}
             {activeDownloadProgress && (
-              <div className="border-t border-orange-500/40 bg-orange-950/30">
+              <div className="border-t border-orange-500/50 bg-orange-500/15">
                 <div className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-3">
                   <div className="flex items-center justify-between gap-3 mb-1.5">
                     <div className="min-w-0 flex items-center gap-2.5">
@@ -137,7 +137,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                         <div className="text-xs sm:text-sm font-bold text-white truncate">
                           Download in corso: {activeDownloadProgress.packageName}
                         </div>
-                        <div className="text-[11px] text-orange-300 truncate">
+                        <div className="text-2xs text-orange-400 truncate">
                           {activeDownloadProgress.phaseLabel}
                         </div>
                       </div>
@@ -173,7 +173,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                   onClick={() => setShowOfflineBoundsOnMap(prev => !prev)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors cursor-pointer whitespace-nowrap ${
                     showOfflineBoundsOnMap
-                      ? 'bg-emerald-950/40 border-emerald-500/40 text-emerald-300'
+                      ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-400'
                       : 'bg-zinc-900 border-zinc-800 text-zinc-400 hover:text-zinc-200'
                   }`}
                   title="Mostra o nascondi il perimetro verde delle aree scaricate sulla mappa"
@@ -224,7 +224,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                               key={f.id}
                               type="button"
                               onClick={() => setDownloadedTypeFilter(f.id)}
-                              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                              className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
                                 downloadedTypeFilter === f.id
                                   ? 'bg-zinc-800 text-white border border-zinc-700'
                                   : 'text-zinc-400 hover:text-zinc-200'
@@ -263,19 +263,19 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                     className={`mb-3 px-3 py-2.5 rounded-xl border ${styleMeta.accentBg} ${styleMeta.accentBorder} flex items-center justify-between gap-2`}
                                   >
                                     <div className="min-w-0">
-                                      <div className={`text-[11px] font-bold tracking-wide ${styleMeta.accentText}`}>
+                                      <div className={`text-2xs font-bold tracking-wide ${styleMeta.accentText}`}>
                                         {styleMeta.badgeTitle}
                                       </div>
                                       <div className="text-xs text-zinc-200 font-medium truncate">
                                         {styleMeta.fullLabel}
                                       </div>
                                     </div>
-                                    <span className="text-xs font-mono font-bold text-white shrink-0 tabular-nums bg-zinc-950/60 px-2 py-1 rounded-lg border border-zinc-800">
+                                    <span className="text-xs font-mono font-bold text-white shrink-0 tabular-nums bg-zinc-950/60 px-2 py-1 rounded-xl border border-zinc-800">
                                       {sizeMB} MB
                                     </span>
                                   </div>
 
-                                  <div className="text-[11px] text-zinc-400 mb-0.5">
+                                  <div className="text-2xs text-zinc-400 mb-0.5">
                                     {pkg.isCustomArea ? 'Riquadro Manuale Personalizzato' : `Zona Alpina · ${pkg.regionGroup}`}
                                   </div>
                                   <h4 className="text-base font-bold text-white leading-snug mb-1">
@@ -284,7 +284,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                   <p className="text-xs text-zinc-400 mb-3">{pkg.subtitle}</p>
 
                                   {/* Dettaglio strati inclusi nel pacchetto */}
-                                  <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-xl p-3 mb-3 space-y-1 text-[11px] text-zinc-300">
+                                  <div className="bg-zinc-950/80 border border-zinc-800/80 rounded-xl p-3 mb-3 space-y-1 text-2xs text-zinc-300">
                                     <div className="text-zinc-300 font-medium">{styleMeta.layersSummary}</div>
                                     <div className="flex flex-wrap items-center gap-1.5 text-zinc-400 font-mono tabular-nums pt-0.5">
                                       <span>Area ~{pkg.areaKm2} km²</span>
@@ -305,7 +305,7 @@ export default function OfflineManager(props: OfflineManagerProps) {
                                   <button
                                     type="button"
                                     onClick={() => focusOfflinePackageOnMap(pkg)}
-                                    className="touch min-h-9 flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-500 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
+                                    className="touch min-h-9 flex-1 py-1.5 px-3 bg-emerald-600 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold flex items-center justify-center gap-1.5 transition-colors cursor-pointer"
                                   >
                                     <MapIcon size={14} /> Apri ({styleMeta.shortLabel})
                                   </button>

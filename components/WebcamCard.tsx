@@ -104,7 +104,7 @@ export function WebcamCard({ cams, onClose }: { cams: Webcam[]; onClose: () => v
         </div>
       ) : <p className="mt-3 text-xs leading-snug text-zinc-300">Questa webcam si guarda solo sul suo sito.</p>}
       {age && <p className={`mt-2 text-xs ${age.old ? 'text-amber-300' : 'text-zinc-200'}`}>{age.text}</p>}
-      <p className="mt-1 text-[11px] text-zinc-400">Webcam di {cam.credito}</p>
+      <p className="mt-1 text-2xs text-zinc-400">Webcam di {cam.credito}</p>
       <div className="mt-3 flex items-center gap-2 text-xs font-semibold">
         {cams.length > 1 && (
           <div className="flex items-center rounded-xl border border-zinc-700 bg-zinc-800">

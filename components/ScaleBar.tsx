@@ -67,7 +67,7 @@ export default function ScaleBar({ mapRef }: { mapRef: React.MutableRefObject<Ml
   const halo = { textShadow: '0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff' };
   return (
     <div className="pointer-events-none select-none" aria-label={`Scala: ${s.full} ${s.unit}`}>
-      <div className="relative h-3.5 text-[10.5px] font-bold leading-none text-zinc-800" style={{ width: s.widthPx + 22, ...halo }}>
+      <div className="relative h-3.5 text-2xs font-bold leading-none text-zinc-800" style={{ width: s.widthPx + 22, ...halo }}>
         <span className="absolute left-0 -translate-x-1/2 bottom-0.5">0</span>
         <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx / 2 }}>{s.half}</span>
         <span className="absolute -translate-x-1/2 bottom-0.5" style={{ left: s.widthPx }}>{s.full}</span>

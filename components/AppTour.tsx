@@ -430,12 +430,12 @@ export default function AppTour({ steps, isNews, more = false, onClose }: Props)
       )}
       {/* Il velo intercetta i tocchi: la guida non fa premere i pulsanti per sbaglio */}
       <div className="absolute inset-0" />
-      <div className="absolute left-4 right-4 mx-auto max-w-sm rounded-2xl border border-orange-500/60 bg-zinc-900 p-4 shadow-2xl" style={cardStyle}>
-        <div className="text-[10px] font-bold uppercase tracking-wider text-orange-300">
+      <div className="absolute left-4 right-4 mx-auto max-w-sm rounded-2xl border border-orange-500/50 bg-zinc-900 p-4 shadow-2xl" style={cardStyle}>
+        <div className="text-2xs font-bold uppercase tracking-wider text-orange-400">
           {isNews ? 'Novità' : 'Guida'} · {i + 1} di {steps.length}
         </div>
         <div className="mt-1 text-base font-bold text-zinc-100">{step.title}</div>
-        <p className="mt-1 text-[13px] leading-snug text-zinc-300">{step.text}</p>
+        <p className="mt-1 text-sm leading-snug text-zinc-300">{step.text}</p>
         <div className="mt-3 flex items-center gap-2">
           {!last && (
             <button type="button" onClick={() => finish(false)} className="mr-auto px-2 py-1.5 text-xs font-semibold text-zinc-400 active:text-zinc-200">
@@ -443,14 +443,14 @@ export default function AppTour({ steps, isNews, more = false, onClose }: Props)
             </button>
           )}
           {i > 0 && (
-            <button type="button" onClick={() => setI(i - 1)} className={`${last ? 'mr-auto ' : ''}rounded-lg bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700`}>
+            <button type="button" onClick={() => setI(i - 1)} className={`${last ? 'mr-auto ' : ''}rounded-xl bg-zinc-800 px-3 py-1.5 text-xs font-bold text-zinc-200 active:bg-zinc-700`}>
               Indietro
             </button>
           )}
           <button
             type="button"
             onClick={() => (lastHere ? finish(true) : setI(i + 1))}
-            className="rounded-lg bg-orange-600 px-4 py-1.5 text-xs font-bold text-white active:bg-orange-500"
+            className="rounded-xl bg-orange-600 px-4 py-1.5 text-xs font-bold text-white active:bg-orange-500"
           >
             {last ? 'Fine' : 'Avanti'}
           </button>

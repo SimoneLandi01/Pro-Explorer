@@ -17,7 +17,7 @@ function Rows({ status, busy, ask }: Pick<ReturnType<typeof usePermissions>, 'st
             <span className="block text-xs leading-snug text-zinc-400">{p.why}</span>
           </span>
           {status[p.id]
-            ? <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-300"><Check size={16} /> Concesso</span>
+            ? <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-emerald-400"><Check size={16} /> Concesso</span>
             : <button type="button" disabled={busy} aria-label={`Consenti: ${p.label}`} onClick={() => void ask(p.id)} className={SMALL}>Consenti</button>}
         </li>
       ))}

@@ -124,8 +124,8 @@ export default function PoiList({ pois, position, center, mapShape, first, first
               {view && (
                 <div className="relative shrink-0">
                   <button type="button" data-tour="list-order" aria-haspopup="menu" aria-expanded={orderOpen} aria-label={`Ordine: ${ORDERS[order]}`} onClick={() => setOrderOpen(!orderOpen)} className="flex min-h-11 cursor-pointer items-center">
-                    <span className="flex items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-200">
-                      <ArrowUpDown size={13} className="text-orange-500" />{ORDERS[order]}<ChevronDown size={14} className="text-zinc-400" />
+                    <span className="flex items-center gap-1.5 rounded-xl border border-zinc-700 bg-zinc-800 px-2.5 py-1.5 text-xs font-medium text-zinc-200">
+                      <ArrowUpDown size={13} className="text-orange-400" />{ORDERS[order]}<ChevronDown size={14} className="text-zinc-400" />
                     </span>
                   </button>
                   {orderOpen && (
@@ -135,7 +135,7 @@ export default function PoiList({ pois, position, center, mapShape, first, first
                       <div role="menu" aria-label="Ordine della lista" className="absolute right-0 top-full z-[4001] w-48 rounded-xl border border-zinc-700 bg-zinc-900 py-1 shadow-2xl">
                         {(Object.keys(ORDERS) as Order[]).map(o => (
                           <button key={o} type="button" role="menuitemradio" data-order={o} aria-checked={o === order} onClick={() => pickOrder(o)} className={`flex min-h-11 w-full cursor-pointer items-center justify-between px-3 text-left text-sm active:bg-zinc-800 ${o === order ? 'font-bold text-white' : 'text-zinc-300'}`}>
-                            {ORDERS[o]}{o === order && <Check size={16} className="text-orange-500" />}
+                            {ORDERS[o]}{o === order && <Check size={16} className="text-orange-400" />}
                           </button>
                         ))}
                       </div>

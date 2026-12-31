@@ -4,7 +4,7 @@ import { fmtDuration, fmtNum } from '../utils/poiText.ts';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Download, Mountain, Info, Loader2, AlertCircle, Plus, Key, Footprints, Activity, CloudSun, Navigation } from 'lucide-react';
 import WeatherPassages from './WeatherPassages.tsx';
-import { CloseButton, InfoButton, NEEDS_NET, PANEL_TITLE, SheetHandle } from './PanelUi.tsx';
+import { InfoButton, NEEDS_NET, PANEL_TITLE, SheetHeader } from './PanelUi.tsx';
 import { TrackPoint, LoadedTrack, GpxWeatherWatchData } from '../services/trackTypes.ts';
 import { candidatesNear, ownCandidate, placesAlong, thinOnMap, type ProfilePlace } from '../services/profilePlaces.ts';
 import { mergeWaypoints, samePlace, withKnownPois } from '../services/trackWaypoints.ts';
@@ -149,13 +149,16 @@ export default function TrackPanel(props: TrackPanelProps) {
       <div data-sheet-box data-track-sheet={trackSize} className={`fixed bottom-0 left-0 right-0 z-[5500] bg-zinc-900 border-t border-zinc-800 shadow-2xl transition-transform duration-300 ease-out flex flex-col ${isTrackPanelOpen && tracks.length > 0 ? '' : 'h-0 translate-y-full overflow-hidden'}`}>
          
          {/* DRAG HANDLE & HEADER */}
-         <div 
-            className="w-full flex flex-col items-center pt-2 pb-1 bg-zinc-900 border-b border-zinc-800/50 cursor-grab active:cursor-grabbing sheet-grip shrink-0"
-            {...drag.handle}
-            onClick={() => { if (drag.tapped()) setTrackSize(trackSize === 'third' ? 'mid' : 'third'); }}
+         <SheetHeader
+            as="div"
+            className="border-b border-zinc-800/50 bg-zinc-900"
+            closeLabel="Chiudi traccia"
+            onClose={() => {
+              setIsTrackPanelOpen(false);
+              if (currentStatsTrack) centerOnTrack(currentStatsTrack, false);
+            }}
+            grip={{ ...drag.handle, onClick: () => { if (drag.tapped()) setTrackSize(trackSize === 'third' ? 'mid' : 'third'); } }}
          >
-            <SheetHandle className="mb-2" />
-            <div className="w-full flex items-center justify-between px-4 pb-1">
                 <div className="flex items-center gap-3 overflow-x-auto no-scrollbar mask-linear-fade">
                     {tracks.length > 1 ? (
                         <div className="flex items-center gap-1">
@@ -167,7 +170,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                         setFocusedTrackId(t.id); 
                                         centerOnTrack(t, true); // Added offset centering
                                     }}
-                                    className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-[10px] font-bold border transition-all whitespace-nowrap ${focusedTrackId === t.id ? 'bg-zinc-800 border-zinc-600 text-white shadow-sm' : 'bg-transparent border-transparent text-zinc-500 hover:bg-zinc-800/50'}`}
+                                    className={`flex items-center gap-1.5 px-2 py-1 rounded-full text-2xs font-bold border transition-all whitespace-nowrap ${focusedTrackId === t.id ? 'bg-zinc-800 border-zinc-600 text-white shadow-sm' : 'bg-transparent border-transparent text-zinc-500 hover:bg-zinc-800/50'}`}
                                 >
                                     <div className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: t.color }} />
                                     <span>{t.name}</span>
@@ -180,21 +183,13 @@ export default function TrackPanel(props: TrackPanelProps) {
                              {isTrackPanelExpanded && <button onClick={(e) => {
                                  e.stopPropagation();
                                  fileInputRef.current?.click();
-                             }} className="p-1 bg-zinc-800 hover:bg-zinc-700 rounded-lg text-zinc-400 hover:text-white transition-colors">
+                             }} className="p-1 bg-zinc-800 hover:bg-zinc-700 rounded-xl text-zinc-400 hover:text-white transition-colors">
                                 <Plus size={14} />
                              </button>}
                          </div>
                     )}
                 </div>
-                <div className="flex items-center gap-2">
-                    <CloseButton label="Chiudi traccia" className="-my-1.5 -mr-2" onClick={(e) => {
-                        e.stopPropagation();
-                        setIsTrackPanelOpen(false);
-                        if(currentStatsTrack) centerOnTrack(currentStatsTrack, false);
-                    }} />
-                </div>
-            </div>
-         </div>
+         </SheetHeader>
 
          {/* CONTENT */}
          <div ref={drag.area} style={drag.style} className={`shrink-0 overflow-y-auto overscroll-contain ${trackSize === 'low' && !drag.dragging ? 'hidden' : ''} ${isTrackPanelExpanded ? 'px-4 py-3 space-y-3' : 'px-3 pt-1.5 pb-1 space-y-1.5'}`}>
@@ -202,47 +197,47 @@ export default function TrackPanel(props: TrackPanelProps) {
                <>
                  {/* GRID STATS - Optimized for Expanded/Collapsed */}
                  <div data-track-stats className={`grid ${isTrackPanelExpanded ? 'grid-cols-4 gap-1.5 mb-1.5' : 'grid-cols-5 gap-0'} transition-all duration-300`}>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Distanza</span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
-                             {fmtNum(currentStatsTrack.stats.totalDistance)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">km</span>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-2xs whitespace-nowrap'}`}>Distanza</span>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-base leading-tight whitespace-nowrap' : 'text-xs'}`}>
+                             {fmtNum(currentStatsTrack.stats.totalDistance)}<span className="text-2xs font-normal text-zinc-500 ml-0.5">km</span>
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Salita</span>
-                        <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
-                            {currentStatsTrack.stats.elevationUnknown || (noEle && !currentStatsTrack.stats.elevationGain) ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-2xs whitespace-nowrap'}`}>Salita</span>
+                        <span className={`font-bold text-orange-400 transition-all ${isTrackPanelExpanded ? 'text-base leading-tight whitespace-nowrap' : 'text-xs'}`}>
+                            {currentStatsTrack.stats.elevationUnknown || (noEle && !currentStatsTrack.stats.elevationGain) ? '–' : `+${Math.round(currentStatsTrack.stats.elevationGain)}`}<span className="text-2xs font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>Tempo</span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50 last:border-0'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-2xs whitespace-nowrap'}`}>Tempo</span>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-base leading-tight whitespace-nowrap' : 'text-xs'}`}>
                             {fmtDuration((currentStatsTrack.stats.totalTimeSeconds || 0) / 60)}
                         </span>
                     </div>
-                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-lg border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50'}`}>
-                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-[11px] whitespace-nowrap'}`}>
+                    <div className={`flex flex-col items-center justify-center transition-all ${isTrackPanelExpanded ? 'bg-zinc-800/50 px-1 py-1.5 rounded-xl border border-zinc-700/50' : 'p-0.5 border-r border-zinc-800/50'}`}>
+                        <span className={`text-zinc-500 font-bold transition-all flex items-center gap-1 ${isTrackPanelExpanded ? 'text-xs whitespace-nowrap' : 'text-2xs whitespace-nowrap'}`}>
                           <span>Quota max</span>
                           {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.maxElevationSource === 'osm_peak' && (
-                            <span className="text-[8px] px-1 py-0.2 rounded bg-orange-500/20 text-orange-400 border border-orange-500/40 font-mono" title={`Quota ufficiale Cima OSM: ${gpxTrailAnalysis[currentStatsTrack.id]?.summitName || 'Vetta'}`}>
+                            <span className="text-2xs px-1 py-0.2 rounded-md bg-orange-500/15 text-orange-400 border border-orange-500/50 font-mono" title={`Quota ufficiale Cima OSM: ${gpxTrailAnalysis[currentStatsTrack.id]?.summitName || 'Vetta'}`}>
                               ▲ OSM
                             </span>
                           )}
                         </span>
-                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-[15px] leading-tight whitespace-nowrap' : 'text-xs'}`}>
-                             {noEle && !currentStatsTrack.stats.maxElevation ? '–' : Math.round(currentStatsTrack.stats.maxElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                        <span className={`font-bold text-white transition-all ${isTrackPanelExpanded ? 'text-base leading-tight whitespace-nowrap' : 'text-xs'}`}>
+                             {noEle && !currentStatsTrack.stats.maxElevation ? '–' : Math.round(currentStatsTrack.stats.maxElevation)}<span className="text-2xs font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                         {isTrackPanelExpanded && gpxTrailAnalysis[currentStatsTrack.id]?.summitName && (
-                          <span className="text-[9px] text-orange-400 font-medium truncate max-w-[110px] mt-0.5" title={gpxTrailAnalysis[currentStatsTrack.id]?.summitName}>
+                          <span className="text-2xs text-orange-400 font-medium truncate max-w-[110px] mt-0.5" title={gpxTrailAnalysis[currentStatsTrack.id]?.summitName}>
                             ▲ {gpxTrailAnalysis[currentStatsTrack.id]?.summitName}
                           </span>
                         )}
                     </div>
                     {!isTrackPanelExpanded && (
                       <div className="flex flex-col items-center justify-center p-0.5">
-                        <span className="text-[11px] whitespace-nowrap font-bold text-zinc-500">Quota min</span>
+                        <span className="text-2xs whitespace-nowrap font-bold text-zinc-500">Quota min</span>
                         <span className="text-xs font-bold text-white">
-                          {noEle && !currentStatsTrack.stats.minElevation ? '–' : Math.round(currentStatsTrack.stats.minElevation)}<span className="text-[9px] font-normal text-zinc-500 ml-0.5">m</span>
+                          {noEle && !currentStatsTrack.stats.minElevation ? '–' : Math.round(currentStatsTrack.stats.minElevation)}<span className="text-2xs font-normal text-zinc-500 ml-0.5">m</span>
                         </span>
                       </div>
                     )}
@@ -251,21 +246,21 @@ export default function TrackPanel(props: TrackPanelProps) {
                  {/* EXTRA STATS (If Expanded) */}
                  {isTrackPanelExpanded && (
                      <div className="grid grid-cols-4 gap-1.5 animate-in fade-in slide-in-from-bottom-2">
-                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-xl border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Pend. max</span>
                             <span className="text-sm font-bold text-orange-400">{steepest ? `${Math.abs(Math.round(steepest.max))}%` : '–'}</span>
                         </div>
-                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-xl border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="flex items-center text-xs text-zinc-500 font-bold">VAM<InfoButton id="trackNumbers" className="-my-3.5 -mr-4" /></span>
-                            <span className="text-sm font-bold text-white">{measuredVam(currentStatsTrack.stats) ? <>{measuredVam(currentStatsTrack.stats)}<span className="text-[10px] font-normal text-zinc-500">m/h</span></> : '–'}</span>
+                            <span className="text-sm font-bold text-white">{measuredVam(currentStatsTrack.stats) ? <>{measuredVam(currentStatsTrack.stats)}<span className="text-2xs font-normal text-zinc-500">m/h</span></> : '–'}</span>
                         </div>
-                         <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                         <div className="bg-zinc-800/30 px-1 py-1.5 rounded-xl border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Discesa</span>
-                            <span className="text-sm font-bold text-sky-400">-{Math.round(currentStatsTrack.stats.elevationLoss)}<span className="text-[10px] font-normal text-zinc-400">m</span></span>
+                            <span className="text-sm font-bold text-sky-400">-{Math.round(currentStatsTrack.stats.elevationLoss)}<span className="text-2xs font-normal text-zinc-400">m</span></span>
                         </div>
-                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-lg border border-zinc-700/30 flex flex-col items-center justify-center">
+                        <div className="bg-zinc-800/30 px-1 py-1.5 rounded-xl border border-zinc-700/30 flex flex-col items-center justify-center">
                             <span className="text-xs text-zinc-500 font-bold">Velocità</span>
-                            <span className="text-sm font-bold text-white">{fmtNum(currentStatsTrack.stats.avgSpeedKmh || 0)}<span className="text-[10px] font-normal text-zinc-500">km/h</span></span>
+                            <span className="text-sm font-bold text-white">{fmtNum(currentStatsTrack.stats.avgSpeedKmh || 0)}<span className="text-2xs font-normal text-zinc-500">km/h</span></span>
                         </div>
                      </div>
                  )}
@@ -299,7 +294,7 @@ export default function TrackPanel(props: TrackPanelProps) {
 
                  {/* Seguire vuol dire anche registrare: l'avviso fuori percorso deve funzionare a schermo spento (richiesta 26) */}
                  {isTrackPanelExpanded && !trackEditActive && recorder.available && track && recorder.status.state !== 'stopped' && (
-                   <button type="button" data-track-follow data-tour="track-follow" onClick={() => (following ? recorder.unfollow() : recorder.start(track))} className="flex touch min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-950/50 px-3 text-xs font-bold text-emerald-300 active:bg-emerald-900/60">
+                   <button type="button" data-track-follow data-tour="track-follow" onClick={() => (following ? recorder.unfollow() : recorder.start(track))} className="flex touch min-h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl border border-emerald-500/50 bg-emerald-950/60 px-3 text-xs font-bold text-emerald-400 active:bg-emerald-700">
                      <Navigation size={14} className="text-emerald-400" /> {following ? 'Smetti di seguire' : recorder.status.state === 'none' ? 'Segui e registra' : 'Segui questo percorso'}
                    </button>
                  )}
@@ -318,7 +313,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                  <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-3">
                    <div className="flex items-center justify-between gap-2 flex-wrap">
                      <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                       <Footprints size={13} className="text-orange-500" /> Analisi Fondo, Sentiero & Difficoltà SAC
+                       <Footprints size={13} className="text-orange-400" /> Analisi Fondo, Sentiero & Difficoltà SAC
                        <InfoButton id="grade" className="-my-3 -ml-2" />
                      </span>
 
@@ -327,14 +322,14 @@ export default function TrackPanel(props: TrackPanelProps) {
                          const analysis = gpxTrailAnalysis[currentStatsTrack.id];
                          const gradeColors =
                            analysis.overallSacScale === 'T1'
-                             ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                             ? 'bg-emerald-950/60 border-emerald-500/50 text-emerald-400'
                              : analysis.overallSacScale === 'T2'
                              ? 'bg-amber-500/15 border-amber-500/40 text-amber-300'
                              : analysis.overallSacScale === 'T3'
-                             ? 'bg-orange-500/20 border-orange-500/50 text-orange-300'
+                             ? 'bg-orange-500/15 border-orange-500/50 text-orange-400'
                              : 'bg-red-500/20 border-red-500/50 text-red-300';
                          return (
-                           <span className={`text-[10px] font-mono font-bold px-2 py-0.5 rounded-md border ${gradeColors}`}>
+                           <span className={`text-2xs font-mono font-bold px-2 py-0.5 rounded-md border ${gradeColors}`}>
                              CAI {analysis.overallCaiGrade} · SAC {analysis.overallSacScale}
                            </span>
                          );
@@ -343,7 +338,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                          type="button"
                          onClick={() => runGpxTrailAnalysis(currentStatsTrack)}
                          disabled={isLoadingTrailAnalysis}
-                         className="px-2 py-0.5 rounded-md text-[9px] font-bold bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
+                         className="px-2 py-0.5 rounded-md text-2xs font-bold bg-zinc-900 hover:bg-zinc-800 border border-zinc-700 text-zinc-300 transition-colors cursor-pointer disabled:opacity-50"
                          title="Ricalcola analisi cartografica OSM di sentieri, superfici e cime"
                        >
                          {isLoadingTrailAnalysis ? '...' : 'Aggiorna'}
@@ -353,7 +348,7 @@ export default function TrackPanel(props: TrackPanelProps) {
 
                    {isLoadingTrailAnalysis && !gpxTrailAnalysis[currentStatsTrack.id] ? (
                      <div className="flex items-center gap-2 text-xs text-zinc-400 py-2">
-                       <Loader2 size={14} className="animate-spin text-orange-500" />
+                       <Loader2 size={14} className="animate-spin text-orange-400" />
                        <span>Analisi cartografica OSM di sentieri, superfici, grado SAC e cime...</span>
                      </div>
                    ) : gpxTrailAnalysis[currentStatsTrack.id] ? (() => {
@@ -362,9 +357,9 @@ export default function TrackPanel(props: TrackPanelProps) {
                          <div className="space-y-3">
                            {/* Descrizione sintetica difficoltà + eventuale avviso Via Ferrata / Tratto Attrezzato */}
                            <div className="flex flex-col gap-1.5">
-                             <div className="text-[11px] text-zinc-300 font-medium flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800/90 rounded-xl px-2.5 py-1.5">
+                             <div className="text-2xs text-zinc-300 font-medium flex items-center justify-between gap-2 bg-zinc-900/90 border border-zinc-800/90 rounded-xl px-2.5 py-1.5">
                                <span>{analysis.overallDifficultyLabel}</span>
-                               <div className="flex items-center gap-1 text-[9px] font-mono text-zinc-400 shrink-0">
+                               <div className="flex items-center gap-1 text-2xs font-mono text-zinc-400 shrink-0">
                                  <span>T1:{analysis.sacDistribution.t1Pct}%</span>
                                  <span>·</span>
                                  <span>T2:{analysis.sacDistribution.t2Pct}%</span>
@@ -379,10 +374,10 @@ export default function TrackPanel(props: TrackPanelProps) {
                                </div>
                              </div>
 
-                             {gradeNote && <p className="px-1 text-[11px] leading-snug text-zinc-400">{gradeNote}</p>}
+                             {gradeNote && <p className="px-1 text-2xs leading-snug text-zinc-400">{gradeNote}</p>}
 
                              {analysis.hasViaFerrataOrAssisted && (
-                               <div className="px-2.5 py-1.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-[11px] font-semibold flex items-center gap-2">
+                               <div className="px-2.5 py-1.5 rounded-xl bg-red-950/60 border border-red-500/50 text-red-200 text-2xs font-semibold flex items-center gap-2">
                                  <AlertCircle size={14} className="text-red-400 shrink-0" />
                                  <span>Attenzione: Rilevati tratti attrezzati / Via Ferrata sul percorso (richiesto kit ferrata/casco).</span>
                                </div>
@@ -396,7 +391,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  <span className="flex items-center gap-1">
                                    <Mountain size={12} className="text-orange-400" /> Cime & Valichi Cartografici sul Percorso
                                  </span>
-                                 <span className="text-[9px] font-mono text-emerald-400 normal-case">
+                                 <span className="text-2xs font-mono text-emerald-400 normal-case">
                                    Quota allineata a mappa OSM
                                  </span>
                                </div>
@@ -418,11 +413,11 @@ export default function TrackPanel(props: TrackPanelProps) {
                                        {pk.kind === 'peak' ? '▲' : '⛌'}
                                      </span>
                                      <div>
-                                       <div className="text-[11px] font-bold text-white flex items-center gap-1.5">
+                                       <div className="text-2xs font-bold text-white flex items-center gap-1.5">
                                          <span>{pk.name}</span>
                                          <span className="font-mono text-orange-400">{pk.ele} m</span>
                                        </div>
-                                       <div className="text-[9px] font-mono text-zinc-400">
+                                       <div className="text-2xs font-mono text-zinc-400">
                                          km {fmtNum(pk.distKm)}
                                          {Math.abs(pk.ele - pk.rawGpxEle) >= 3 && (
                                            <span className="text-zinc-500 ml-1">
@@ -453,7 +448,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                {analysis.waytypes.hikingPathPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.waytypes.hikingPathPct}%` }}
-                                   className="bg-emerald-500 h-full"
+                                   className="bg-emerald-600 h-full"
                                    title={`Sentiero Escursionistico / Mulattiera: ${analysis.waytypes.hikingPathPct}% (${fmtNum(analysis.waytypes.hikingPathKm)} km)`}
                                  />
                                )}
@@ -472,20 +467,20 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  />
                                )}
                              </div>
-                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[9px] font-mono text-zinc-300">
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-2xs font-mono text-zinc-300">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-orange-500 shrink-0" />
                                  <span className="truncate">Sent. Alpino {analysis.waytypes.alpinePathPct}% ({fmtNum(analysis.waytypes.alpinePathKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
-                                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
+                                 <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
                                  <span className="truncate">Sentiero {analysis.waytypes.hikingPathPct}% ({fmtNum(analysis.waytypes.hikingPathKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-amber-500 shrink-0" />
                                  <span className="truncate">Forestale {analysis.waytypes.forestTrackPct}% ({fmtNum(analysis.waytypes.forestTrackKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-sky-500 shrink-0" />
                                  <span className="truncate">Asfalto {analysis.waytypes.pavedRoadPct}% ({fmtNum(analysis.waytypes.pavedRoadKm)} km)</span>
                                </div>
@@ -508,7 +503,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                                {analysis.surfaces.naturalEarthPct > 0 && (
                                  <div
                                    style={{ width: `${analysis.surfaces.naturalEarthPct}%` }}
-                                   className="bg-emerald-500 h-full"
+                                   className="bg-emerald-600 h-full"
                                    title={`Fondo Naturale / Terra & Radici: ${analysis.surfaces.naturalEarthPct}% (${fmtNum(analysis.surfaces.naturalEarthKm)} km)`}
                                  />
                                )}
@@ -527,20 +522,20 @@ export default function TrackPanel(props: TrackPanelProps) {
                                  />
                                )}
                              </div>
-                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[9px] font-mono text-zinc-300">
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                             <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-2xs font-mono text-zinc-300">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
                                  <span className="truncate">Roccia/Pietraia {analysis.surfaces.rockScreePct}% ({fmtNum(analysis.surfaces.rockScreeKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
-                                 <span className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
+                                 <span className="w-2 h-2 rounded-full bg-emerald-600 shrink-0" />
                                  <span className="truncate">Terra/Sentiero {analysis.surfaces.naturalEarthPct}% ({fmtNum(analysis.surfaces.naturalEarthKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-yellow-500 shrink-0" />
                                  <span className="truncate">Sterrato/Ghiaia {analysis.surfaces.gravelCompactedPct}% ({fmtNum(analysis.surfaces.gravelCompactedKm)} km)</span>
                                </div>
-                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-lg border border-zinc-800/80">
+                               <div className="flex items-center gap-1.5 bg-zinc-900/70 px-2 py-1 rounded-xl border border-zinc-800/80">
                                  <span className="w-2 h-2 rounded-full bg-indigo-400 shrink-0" />
                                  <span className="truncate">Asfalto/Pietra {analysis.surfaces.asphaltPavedPct}% ({fmtNum(analysis.surfaces.asphaltPavedKm)} km)</span>
                                </div>
@@ -554,7 +549,7 @@ export default function TrackPanel(props: TrackPanelProps) {
                          <button
                            type="button"
                            onClick={() => runGpxTrailAnalysis(currentStatsTrack)}
-                           className="px-2.5 py-1 rounded-lg bg-orange-600 hover:bg-orange-500 text-white text-[10px] font-bold cursor-pointer"
+                           className="px-2.5 py-1 rounded-xl bg-orange-600 hover:bg-orange-500 text-white text-2xs font-bold cursor-pointer"
                          >
                            Analizza Percorso
                          </button>
@@ -566,11 +561,11 @@ export default function TrackPanel(props: TrackPanelProps) {
                    <div className="bg-zinc-950/80 border border-zinc-800 rounded-2xl p-3 space-y-2.5">
                      <div className="flex items-center justify-between gap-2 flex-wrap">
                        <span className="text-xs font-bold text-zinc-400 flex items-center gap-1.5">
-                         <CloudSun size={13} className="text-orange-500" /> GPX Weather Watch (Meteo sul Tracciato)
+                         <CloudSun size={13} className="text-orange-400" /> GPX Weather Watch (Meteo sul Tracciato)
                          <InfoButton id="trackWeather" className="-my-3 -ml-2" />
                        </span>
                        {watch && (
-                         <span className="text-[10px] font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
+                         <span className="text-2xs font-mono text-blue-300 bg-blue-950/60 border border-blue-800/50 px-2 py-0.5 rounded-md">
                            Zero termico: {watch.freezingLevel} m
                          </span>
                        )}
@@ -582,11 +577,11 @@ export default function TrackPanel(props: TrackPanelProps) {
                      {!isLoadingGpxWeather && watch && !watchIsForDeparture && (
                        <p data-weather-saved className="text-xs text-amber-300">Previsione salvata, per la partenza di {shortDay(watch.departureDate)} alle {watch.departureTime}.</p>
                      )}
-                     {!isLoadingGpxWeather && watch && <p data-weather-age className="text-[11px] text-zinc-400">{watch.savedAt ? `Previsione scaricata ${savedAtLabel(watch.savedAt)}` : 'Previsione salvata: non si sa di quando è'}</p>}
+                     {!isLoadingGpxWeather && watch && <p data-weather-age className="text-2xs text-zinc-400">{watch.savedAt ? `Previsione scaricata ${savedAtLabel(watch.savedAt)}` : 'Previsione salvata: non si sa di quando è'}</p>}
 
                      {isLoadingGpxWeather ? (
                        <div className="flex items-center gap-2 text-xs text-zinc-400 py-2">
-                         <Loader2 size={14} className="animate-spin text-orange-500" />
+                         <Loader2 size={14} className="animate-spin text-orange-400" />
                          <span>Calcolo meteo orario per Partenza, Quota Max e Arrivo...</span>
                        </div>
                      ) : watch ? (

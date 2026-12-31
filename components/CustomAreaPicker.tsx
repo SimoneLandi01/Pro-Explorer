@@ -27,14 +27,14 @@ export default function CustomAreaPicker(props: CustomAreaPickerProps) {
       {customAreaSelecting && viewMode === 'map' && (
         <>
           {/* Cornice visiva mirino sull'area della mappa */}
-          <div className="fixed inset-x-6 top-24 bottom-52 sm:inset-x-20 sm:top-24 sm:bottom-48 z-[3400] pointer-events-none border-2 border-dashed border-orange-500/80 rounded-3xl shadow-[0_0_0_9999px_rgba(9,9,11,0.45)] flex items-center justify-center">
-            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-orange-600 text-white text-[10px] font-bold tracking-wide shadow">
+          <div className="fixed inset-x-6 top-24 bottom-52 sm:inset-x-20 sm:top-24 sm:bottom-48 z-[3400] pointer-events-none border-2 border-dashed border-orange-500/50 rounded-2xl shadow-[0_0_0_9999px_rgba(9,9,11,0.45)] flex items-center justify-center">
+            <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-3 py-0.5 rounded-full bg-orange-600 text-white text-2xs font-bold tracking-wide shadow">
               Muovi e zooma la mappa per inquadrare l'area
             </div>
-            <div className="w-5 h-5 border-t-2 border-l-2 border-orange-400 absolute top-3 left-3 rounded-tl-md" />
-            <div className="w-5 h-5 border-t-2 border-r-2 border-orange-400 absolute top-3 right-3 rounded-tr-md" />
-            <div className="w-5 h-5 border-b-2 border-l-2 border-orange-400 absolute bottom-3 left-3 rounded-bl-md" />
-            <div className="w-5 h-5 border-b-2 border-r-2 border-orange-400 absolute bottom-3 right-3 rounded-br-md" />
+            <div className="w-5 h-5 border-t-2 border-l-2 border-orange-500 absolute top-3 left-3 rounded-tl-md" />
+            <div className="w-5 h-5 border-t-2 border-r-2 border-orange-500 absolute top-3 right-3 rounded-tr-md" />
+            <div className="w-5 h-5 border-b-2 border-l-2 border-orange-500 absolute bottom-3 left-3 rounded-bl-md" />
+            <div className="w-5 h-5 border-b-2 border-r-2 border-orange-500 absolute bottom-3 right-3 rounded-br-md" />
           </div>
 
           {/* Barra di controllo inferiore per scaricare il riquadro selezionato */}
@@ -45,10 +45,10 @@ export default function CustomAreaPicker(props: CustomAreaPickerProps) {
                 <div className="flex items-center justify-between gap-2 mb-2.5">
                   <div>
                     <h4 className="text-sm font-bold text-white flex items-center gap-2">
-                      <Download size={15} className="text-orange-500" />
+                      <Download size={15} className="text-orange-400" />
                       Riquadro Mappa Personalizzato
                     </h4>
-                    <p className="text-[11px] text-zinc-400 font-mono tabular-nums">
+                    <p className="text-2xs text-zinc-400 font-mono tabular-nums">
                       Area ~{liveStats.areaKm2} km² · {liveStats.tileCount} tasselli (Z{liveStats.minZoom}–Z{liveStats.maxNativeZoom} + Overzoom Z19) · ~{liveStats.sizeMB} MB
                     </p>
                   </div>
@@ -87,7 +87,7 @@ export default function CustomAreaPicker(props: CustomAreaPickerProps) {
                           setOfflineDownloadStyle(st.id);
                           setMapStyle(st.id);
                         }}
-                        className={`px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer ${
+                        className={`px-2.5 py-1.5 rounded-xl text-2xs font-semibold transition-colors cursor-pointer ${
                           offlineDownloadStyle === st.id
                             ? 'bg-orange-600 text-white'
                             : 'text-zinc-400 hover:text-zinc-200'
@@ -114,7 +114,7 @@ export default function CustomAreaPicker(props: CustomAreaPickerProps) {
                     <button
                       type="button"
                       onClick={cancelOfflinePackageDownload}
-                      className="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-lg text-xs font-semibold cursor-pointer"
+                      className="w-full py-1.5 bg-zinc-800 hover:bg-zinc-700 text-zinc-300 rounded-xl text-xs font-semibold cursor-pointer"
                     >
                       Annulla download
                     </button>

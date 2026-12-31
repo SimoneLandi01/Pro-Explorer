@@ -7,7 +7,7 @@ import { createPortal } from 'react-dom';
 import type { Map as MlMap } from 'maplibre-gl';
 import type { PMTiles } from 'pmtiles';
 import { Check, Shapes, Snowflake } from 'lucide-react';
-import { Choice, CloseButton, ColorLegend, GRID, NEEDS_NET, PANEL_TITLE, SheetHandle, Tile } from './PanelUi.tsx';
+import { Choice, CloseButton, ColorLegend, GRID, NEEDS_NET, PANEL_TITLE, SheetHeader, Tile } from './PanelUi.tsx';
 import SiteLink from './SiteLink.tsx';
 import { useOnline } from '../hooks/useOnline.ts';
 import { loadMapsPrefs, MAP_CONTENT_ITEMS, MAP_NAMES, mapIdOf, saveMapsPrefs, WINTER_CONTENT_ITEMS, type MapContent, type MapId, type MapsPrefs, type WinterContent } from '../services/mapContent.ts';
@@ -332,24 +332,24 @@ export default function MapsSheet(p: Props) {
       <Tile wide info="snow" label="Neve stimata" note={snowNote} off={offline && !(snowInfo && onPhone.neve)} on={on} onToggle={() => set(!on)} />
       {on && (
         <div className="col-span-2 px-1 pb-1">
-          <label className="flex items-center gap-3 text-[11px] text-zinc-400">
+          <label className="flex items-center gap-3 text-2xs text-zinc-400">
             Intensità
             <input type="range" min={0.3} max={1} step={0.05} value={prefs.opacity} onChange={e => patch({ opacity: Number(e.target.value) })} className="h-6 flex-1 accent-orange-500" />
           </label>
-          {age > 2 && <p className="pb-1 text-[11px] font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.{snowProblem && ` ${snowProblemText(snowProblem, age)}`}</p>}
+          {age > 2 && <p className="pb-1 text-2xs font-semibold leading-snug text-amber-300">Stima di {age} giorni fa: la neve può essere cambiata.{snowProblem && ` ${snowProblemText(snowProblem, age)}`}</p>}
           {age > 2 && snowProblem && (
             <SiteLink href={SNOW_ACTIONS_PAGE} className="mb-2 flex touch min-h-9 w-full items-center justify-center gap-1.5 rounded-xl border border-amber-500/60 bg-zinc-800 text-xs font-semibold text-amber-200">
               {snowProblem === 'sospeso' ? 'Apri GitHub per riattivarlo' : 'Apri GitHub per vedere perché'}
             </SiteLink>
           )}
           {snowInfo && (snowSaved && saving === null
-            ? <p className="pb-1 text-[11px] text-emerald-300">Salvata: sulla mappa Neve si vede anche senza rete.</p>
+            ? <p className="pb-1 text-2xs text-emerald-400">Salvata: sulla mappa Neve si vede anche senza rete.</p>
             : (
               <button type="button" disabled={offline && saving === null} onClick={saveOffline} className="mt-2 mb-1 touch min-h-9 w-full rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold disabled:border-zinc-800 disabled:bg-transparent disabled:text-zinc-500">
                 {offline && saving === null ? `Salva la neve · ${NEEDS_NET}` : saving === null ? `Salva la neve per l'uso senza rete (${Math.round(snowInfo.neve.byte / 1e6)} MB)` : `Annulla: scaricato ${Math.round(saving * 100)}%`}
               </button>
             ))}
-          <p className="text-[11px] leading-snug text-amber-200">Stima: può sbagliare, soprattutto nel bosco. Non dice nulla sulle valanghe.</p>
+          <p className="text-2xs leading-snug text-amber-200">Stima: può sbagliare, soprattutto nel bosco. Non dice nulla sulle valanghe.</p>
         </div>
       )}
     </React.Fragment>
@@ -359,7 +359,7 @@ export default function MapsSheet(p: Props) {
       <React.Fragment key={id}>
         <Tile label={id === 'skitour' ? 'Scialpinismo: salite e discese' : label} on={content[id]} onToggle={() => toggle(id)} />
         {id === 'skitour' && content.skitour && (
-          <div className="col-span-2 px-1 pb-1 text-[11px] text-zinc-300">
+          <div className="col-span-2 px-1 pb-1 text-2xs text-zinc-300">
             <div className="flex flex-wrap gap-x-3 gap-y-1">
               {[1, 2, 3, 4, 0].map(l => (
                 <span key={l} className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full ring-1 ring-white" style={{ background: LEVELS[l].color }} />{LEVELS[l].name}</span>
@@ -385,32 +385,30 @@ export default function MapsSheet(p: Props) {
 
   const sheet = open && (
     <div data-maps-sheet role="dialog" aria-label="Mappe" style={{ height }} className={`fixed inset-x-0 bottom-0 z-[4700] mx-auto flex max-w-xl flex-col border-t border-zinc-700 bg-zinc-900 text-zinc-100 shadow-2xl ${dragY === null ? 'transition-[height] duration-200' : ''} ${full ? 'pt-[env(safe-area-inset-top)]' : 'rounded-t-2xl'}`}>
-      <div className="flex items-center">
-        <button
-          type="button"
-          data-tour="maps-drag"
-          aria-label={full ? 'Riduci e mostra la mappa' : 'Apri a schermo intero'}
-          className="flex-1 sheet-grip px-4 pb-2 pt-2 text-left"
-          onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, h: height }; }}
-          onPointerMove={e => { if (drag.current && Math.abs(e.clientY - drag.current.y) > 8) setDragY(Math.min(window.innerHeight, Math.max(120, drag.current.h - (e.clientY - drag.current.y)))); }}
-          onPointerUp={e => endDrag(e.clientY)}
-          onPointerCancel={() => { drag.current = null; setDragY(null); }}
-          onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') setFull(!full); }}
-        >
-          <SheetHandle className="mb-2 translate-x-[26px]" />
-          <span className={PANEL_TITLE}>Mappe</span>
-        </button>
-        <CloseButton label="Chiudi mappe" onClick={() => setOpen(false)} className="mr-2" />
-      </div>
-      <div data-tour="maps-four" className="grid shrink-0 grid-cols-4 gap-2 px-4 pb-3">
+      <SheetHeader
+        closeLabel="Chiudi mappe"
+        onClose={() => setOpen(false)}
+        grip={{
+          'data-tour': 'maps-drag',
+          'aria-label': full ? 'Riduci e mostra la mappa' : 'Apri a schermo intero',
+          onPointerDown: (e: React.PointerEvent) => { e.currentTarget.setPointerCapture(e.pointerId); drag.current = { y: e.clientY, h: height }; },
+          onPointerMove: (e: React.PointerEvent) => { if (drag.current && Math.abs(e.clientY - drag.current.y) > 8) setDragY(Math.min(window.innerHeight, Math.max(120, drag.current.h - (e.clientY - drag.current.y)))); },
+          onPointerUp: (e: React.PointerEvent) => endDrag(e.clientY),
+          onPointerCancel: () => { drag.current = null; setDragY(null); },
+          onKeyDown: (e: React.KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') setFull(!full); },
+        }}
+      >
+        <span className={PANEL_TITLE}>Mappe</span>
+      </SheetHeader>
+      <div data-tour="maps-four" className="grid shrink-0 grid-cols-4 items-start gap-2 px-4 pb-3">
         {(Object.keys(THUMBS) as MapId[]).map(id => {
           const t = THUMBS[id];
           const on = id === current, off = offline && id === 'nevesat';
           return (
-            <button key={id} type="button" aria-label={`Mappa ${t.name}`} aria-pressed={on} disabled={off} onClick={() => choose(id)} className={`text-[11px] leading-tight ${off ? 'text-zinc-500' : on ? 'font-bold text-white' : 'text-zinc-300'}`}>
+            <button key={id} type="button" aria-label={`Mappa ${t.name}`} aria-pressed={on} disabled={off} onClick={() => choose(id)} className={`text-2xs leading-tight ${off ? 'text-zinc-500' : on ? 'font-bold text-white' : 'text-zinc-300'}`}>
               <img src={t.img} alt="" width={240} height={240} draggable={false} className={`mb-1 block aspect-square h-auto w-full rounded-xl border-[3px] object-cover ${off ? 'opacity-40 grayscale' : ''} ${on ? 'border-orange-500' : 'border-zinc-700'}`} />
               {t.name}
-              {off && <span className="block text-[10px] font-normal text-zinc-400">{NEEDS_NET}</span>}
+              {off && <span className="block text-2xs font-normal text-zinc-400">{NEEDS_NET}</span>}
             </button>
           );
         })}
@@ -461,7 +459,7 @@ export default function MapsSheet(p: Props) {
         {p.showAvalancheLayer && (
           <>
             <ColorLegend items={DANGER_LEGEND} />
-            <p className="col-span-2 px-1 pb-1 text-[11px] leading-snug text-zinc-400">
+            <p className="col-span-2 px-1 pb-1 text-2xs leading-snug text-zinc-400">
               {p.avalancheLoading ? 'Scarico il bollettino...'
                 : p.avalancheError && !p.avalancheSet ? `Bollettino non disponibile: ${p.avalancheError}`
                 : allBulletinsExpired(p.avalancheSet) ? 'Bollettini scaduti: zone in grigio. Servono rete e un nuovo scaricamento.'
@@ -476,7 +474,7 @@ export default function MapsSheet(p: Props) {
         <button type="button" data-tour="maps-legend" onClick={p.openLegend} className="mt-2 flex touch min-h-9 w-full items-center justify-center gap-2 rounded-xl border border-zinc-700 bg-zinc-800 text-xs font-semibold">
           <Shapes className="h-4 w-4 text-orange-400" /> Legenda: simboli, linee e colori
         </button>
-        <p className="pt-3 text-[10px] leading-snug text-zinc-500">
+        <p className="pt-3 text-2xs leading-snug text-zinc-500">
           Dati mappa © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener noreferrer" className="underline">OpenStreetMap contributors</a> (ODbL). Foto aeree © Esri, Maxar, Earthstar Geographics; senza rete Provincia autonoma di Bolzano 2023 e Provincia autonoma di Trento 2015 (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>, ridotte e ricomposte) e dati Copernicus Sentinel modificati 2026. Neve: contiene dati Copernicus Sentinel modificati {snowInfo?.stima.slice(0, 4) ?? new Date().getFullYear()}, meteo <a href="https://open-meteo.com" target="_blank" rel="noopener noreferrer" className="underline">Open-Meteo.com</a> (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>), miniature: contengono dati Copernicus Sentinel modificati 2025–2026, bosco e laghi © <a href="https://esa-worldcover.org" target="_blank" rel="noopener noreferrer" className="underline">ESA WorldCover</a> 2021 (CC BY 4.0). Antenne: Provincia di Bolzano (CC0), APPA Trento, ARPAV (<a href="https://creativecommons.org/licenses/by/4.0/deed.it" target="_blank" rel="noopener noreferrer" className="underline">CC BY 4.0</a>). Scialpinismo: © <a href="https://www.camptocamp.org" target="_blank" rel="noopener noreferrer" className="underline">Camptocamp</a> (CC BY-SA) e OpenStreetMap; verso e dislivello calcolati da noi. Webcam: elenchi di Open Data Hub Alto Adige, ARPAV, Meteotrentino, Provincia di Trento, ARPA FVG, foto-webcam.eu e Panomax; le foto sono dei rispettivi gestori.
         </p>
       </div>
@@ -495,12 +493,12 @@ export default function MapsSheet(p: Props) {
       </p>
       <div className="mt-3 grid grid-cols-3 gap-2 text-center">
         {[['Salita', `${skiTour.disl} m`], ['Tracciato', `${String(skiTour.km).replace('.', ',')} km`], ['Quote', `${skiTour.min}–${skiTour.max} m`]].map(([k, v]) => (
-          <div key={k}><div className="text-sm font-bold">{v}</div><div className="text-[11px] text-zinc-400">{k}</div></div>
+          <div key={k}><div className="text-sm font-bold">{v}</div><div className="text-2xs text-zinc-400">{k}</div></div>
         ))}
       </div>
-      {skiTour.vers && <p className="mt-2 text-[11px] text-zinc-400">Versanti: {skiTour.vers.replace(/W/g, 'O')}</p>}
-      <p className="mt-2 text-[11px] leading-snug text-amber-200">Traccia indicativa, non dice se oggi è sicura: guarda il bollettino valanghe.</p>
-      <p className="mt-1 text-[11px] text-zinc-400">
+      {skiTour.vers && <p className="mt-2 text-2xs text-zinc-400">Versanti: {skiTour.vers.replace(/W/g, 'O')}</p>}
+      <p className="mt-2 text-2xs leading-snug text-amber-200">Traccia indicativa, non dice se oggi è sicura: guarda il bollettino valanghe.</p>
+      <p className="mt-1 text-2xs text-zinc-400">
         Fonte: {skiTour.fonte === 'c2c'
           ? <SiteLink href={`https://www.camptocamp.org/routes/${skiTour.id.slice(1)}`} className="underline">Camptocamp, descrizione completa</SiteLink>
           : 'OpenStreetMap'}

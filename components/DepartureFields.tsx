@@ -29,7 +29,7 @@ export default function DepartureFields({ date, time, onDate, onTime }: Props) {
         <button type="button" onClick={() => { const n = new Date(); onDate(isoDay(n)); onTime(hourMin(n)); }}
           className="min-h-11 cursor-pointer rounded-xl border border-zinc-700 bg-zinc-800 px-2.5 text-xs font-bold text-orange-400 active:bg-zinc-700">Adesso</button>
       </div>
-      {isFarDay(date, now) && <p className="text-[11px] leading-snug text-amber-300">Oltre 7 giorni la previsione è solo indicativa: ricontrollala prima di partire.</p>}
+      {isFarDay(date, now) && <p className="text-2xs leading-snug text-amber-300">Oltre 7 giorni la previsione è solo indicativa: ricontrollala prima di partire.</p>}
     </div>
   );
 }

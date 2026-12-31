@@ -87,7 +87,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
           <p className="flex-1 text-xs text-zinc-300">Versione {st.version} scaricata.</p>
           <button
             type="button"
-            className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}
+            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
             onClick={() => applyWebUpdateNow(st.id).catch(() => setSt({ kind: 'msg', text: 'Non riesco ad attivarlo ora: riprova tra poco.' }))}
           >
             Riavvia ora
@@ -100,7 +100,7 @@ export default function UpdateChecker({ pending }: { pending: PendingUpdate | nu
           <p className="flex-1 text-xs text-zinc-300">Nuova app {st.versionName}: si installa sopra, mappa e dati restano.{st.onData ? ' Ora useresti i dati del telefono.' : ''}</p>
           <button
             type="button"
-            className={`${btn} bg-emerald-600 active:bg-emerald-800 text-white`}
+            className={`${btn} bg-emerald-600 active:bg-emerald-700 text-white`}
             onClick={() => {
               const text = 'Scarico la nuova app…', out = canQueueDownloads() ? ' Puoi uscire: la segui dalle notifiche.' : '';
               setSt({ kind: 'busy', text: text + out });

@@ -38,7 +38,7 @@ export default function WeatherNow({ analysis, loading, retry, altitude = 0, chi
       <div className="flex items-center gap-2.5">
         {getWeatherIcon(w.conditionCode, w.night)}
         <span className="min-w-0 flex-1 text-base text-zinc-100">{w.description}</span>
-        <span data-temp className="text-2xl font-bold text-white">{Math.round(w.temp)}°</span>
+        <span data-temp className="text-lg font-bold text-white">{Math.round(w.temp)}°</span>
       </div>
       {(w.snowDepth > 0 || iceRisk(altitude, w)) && (
         <p className="flex items-start gap-2.5 text-sm text-sky-200">
